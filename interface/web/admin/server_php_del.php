@@ -45,6 +45,7 @@ require_once '../../lib/app.inc.php';
 //* Check permissions for module
 $app->auth->check_module_permissions('admin');
 $app->auth->check_security_permissions('admin_allow_server_php');
+if(!$app->auth->is_admin()) $app->error('This function needs admin privileges');
 
 $app->uses('tpl,tform,tform_actions');
 $app->load('tform_actions');

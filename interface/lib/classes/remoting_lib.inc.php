@@ -296,7 +296,14 @@ class remoting_lib extends tform_base {
 		if(!isset($params['modules'])) {
 			$modules = $conf['interface_modules_enabled'];
 		} else {
+			// Check if modules are allowed
+			$allowed_modules = explode(',', $conf['interface_modules_enabled']);
 			$modules = $params['modules'];
+			foreach(explode(',', $modules) as $module) {
+				if(!in_array($module, $allowed_modules)) {
+					throw new SoapFault('Invalid modules', 'Module '.$module.' is not allowed.');
+				}
+			}
 		}
 		if(isset($params['limit_client']) && $params['limit_client'] > 0) {
 			$modules .= ',client';
@@ -306,7 +313,7 @@ class remoting_lib extends tform_base {
 			$startmodule = 'dashboard';
 		} else {
 			$startmodule = $params["startmodule"];
-			if(!preg_match('/'.$startmodule.'/', $modules)) {
+			if(!in_array($startmodule, explode(',', $modules))) {
 				$_modules = explode(',', $modules);
 				$startmodule=$_modules[0];
 			}
