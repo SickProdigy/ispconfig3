@@ -200,7 +200,7 @@ $items[] = array(   'title'   => 'Web traffic',
 	'html_id' => 'websites_stats');
 
 if($app->auth->get_client_limit($userid, 'ftp_user') != 0) {
-	$items[] = array(   'title'   => 'FTP traffic',
+	$items[] = array(   'title'   => 'FTP転送量',
 		'target'  => 'content',
 		'link'    => 'sites/ftp_sites_stats.php',
 		'html_id' => 'ftpsites_stats');
@@ -210,14 +210,14 @@ $items[] = array(   'title'   => 'Website quota (Harddisk)',
 	'link'    => 'sites/user_quota_stats.php',
 	'html_id' => 'user_quota_stats');
 
-$items[] = array(   'title'   => 'Database quota',
+$items[] = array(   'title'   => 'DB容量',
 	'target'  => 'content',
 	'link'    => 'sites/database_quota_stats.php',
 	'html_id' => 'databse_quota_stats');
 
 if($app->auth->get_client_limit($userid, 'backup') != 'n') {
         $items[] = array (
-                'title'   => 'Backup Stats',
+                'title'   => 'バックアップ統計',
                 'target'  => 'content',
                 'link'    => 'sites/backup_stats.php',
                 'html_id' => 'backup_stats'
