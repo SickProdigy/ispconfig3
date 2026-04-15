@@ -68,7 +68,7 @@ if(! $app->auth->is_admin() && $app->auth->get_client_limit($userid, 'mail_wblis
 		'html_id' => 'mail_blacklist_list');
 
 if($app->auth->get_client_limit($userid, 'mailrouting') != 0) {
-	$items[] = array( 'title'  => 'メールルーティング',
+	$items[] = array( 'title'  => 'Email Routing',
 		'target'  => 'content',
 		'link' => 'mail/mail_transport_list.php',
 		'html_id' => 'mail_transport_list');
@@ -191,7 +191,7 @@ $items[] = array( 'title'  => 'Mailbox traffic',
 
 if($app->auth->get_client_limit($userid, 'mail_backup') != 'n') {
         $items[] = array (
-            'title'   => 'バックアップ統計',
+            'title'   => 'Backup Stats',
             'target'  => 'content',
             'link'    => 'mail/backup_stats.php',
             'html_id' => 'backup_stats');
@@ -205,37 +205,37 @@ $module['nav'][] = array( 'title' => 'Statistics',
 //**** Global filters menu
 $items = array();
 if($app->auth->is_admin()) {
-	$items[] = array(   'title'  => 'Postfix ホワイトリスト',
+	$items[] = array(   'title'  => 'Postfix Whitelist',
 		'target'  => 'content',
 		'link'     => 'mail/mail_whitelist_list.php',
 		'html_id' => 'mail_whitelist_list');
 
 
-	$items[] = array(   'title'  => 'Postfix ブラックリスト',
+	$items[] = array(   'title'  => 'Postfix Blacklist',
 		'target'  => 'content',
 		'link'     => 'mail/mail_blacklist_list.php',
 		'html_id' => 'mail_blacklist_list');
 
 
-	$items[] = array(   'title'  => 'コンテンツフィルタ',
+	$items[] = array(   'title'  => 'Content Filter',
 		'target'  => 'content',
 		'link'     => 'mail/mail_content_filter_list.php',
 		'html_id' => 'mail_content_filter_list');
 
 
-	$items[] = array( 'title'  => 'メールルーティング',
+	$items[] = array( 'title'  => 'Email Routing',
 		'target'  => 'content',
 		'link' => 'mail/mail_transport_list.php',
 		'html_id' => 'mail_transport_list');
 
 
-	$items[] = array(   'title'  => 'リレードメイン',
+	$items[] = array(   'title'  => 'Relay Domains',
 		'target'  => 'content',
 		'link'     => 'mail/mail_relay_domain_list.php',
 		'html_id' => 'mail_relay_domain_list');
 
 
-	$items[] = array(   'title'  => 'リレー受信者',
+	$items[] = array(   'title'  => 'Relay Recipients',
 		'target'  => 'content',
 		'link'     => 'mail/mail_relay_recipient_list.php',
 		'html_id' => 'mail_relay_recipient_list');
