@@ -87,6 +87,10 @@ class monitor_tools {
 				$mainver = $ver;
 			}
 			switch ($mainver){
+			case "26.04":
+				$relname = "(Resolute Raccoon)";
+				$distconfid = 'ubuntu2604';
+				break;
 			case "24.04":
 				$relname = "(Noble Numbat)";
 				$distconfid = 'ubuntu2404';
