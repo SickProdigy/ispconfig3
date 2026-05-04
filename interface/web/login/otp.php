@@ -32,10 +32,14 @@ require_once '../../lib/config.inc.php';
 require_once '../../lib/app.inc.php';
 require_once 'lib/password_check.inc.php';
 
-// Check if we have an active users ession.
+// Check if we have an active users session.
 if($_SESSION['s']['user']['active'] == 1) {
 	header('Location: /index.php');
 	die();
+}
+
+if (!filter_var($_SERVER['REMOTE_ADDR'], FILTER_VALIDATE_IP)) {
+ die('Invalid IP address.');
 }
 
 // If we don't have a 2fa session go back to login page.
@@ -187,7 +191,7 @@ if($_SESSION['otp']['type'] == 'email') {
 
 			$app->ispcmail->setSender($mail_config['admin_mail'], $mail_config['admin_name']);
 			$app->ispcmail->setSubject($wb['otp_code_email_subject_txt']);
-			$app->ispcmail->setMailText(sprintf($wb['otp_code_email_template_txt'], $new_otp_code));
+			$app->ispcmail->setMailText(sprintf($wb['otp_code_email_template_txt'], $new_otp_code, $_SERVER['REMOTE_ADDR']));
 			$send_result = $app->ispcmail->send($email_to);
 			$app->ispcmail->finish();
 
