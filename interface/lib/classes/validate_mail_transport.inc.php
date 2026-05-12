@@ -47,12 +47,15 @@ class validate_mail_transport {
 
 		if(isset($app->remoting_lib->primary_id)) {
 			$id = $app->remoting_lib->primary_id;
+			$server_id = $app->remoting_lib->dataRecord['server_id'];
 		} else {
 			$id = $app->tform->primary_id;
+			$server_id = $app->tform_actions->dataRecord['server_id'];
 		}
 
-		$sql = "SELECT domain_id, domain FROM mail_domain WHERE domain = ? AND domain_id != ?";
-		$domain_check = $app->db->queryOneRecord($sql, $field_value, $id);
+		// Only error if the domain exists as mail_domain on the same server
+		$sql = "SELECT domain_id, domain FROM mail_domain WHERE domain = ? AND server_id = ? AND domain_id != ?";
+		$domain_check = $app->db->queryOneRecord($sql, $field_value, $server_id, $id);
 
 		if($domain_check) return $this->get_error('domain_is_maildomain');
 
@@ -81,13 +84,15 @@ class validate_mail_transport {
 
 		if(isset($app->remoting_lib->primary_id)) {
 			$id = $app->remoting_lib->primary_id;
+			$server_id = $app->remoting_lib->dataRecord['server_id'];
 		} else {
 			$id = $app->tform->primary_id;
+			$server_id = $app->tform_actions->dataRecord['server_id'];
 		}
 
 		// mail_transport.domain (could also be an email address) must be unique per server
-		$sql = "SELECT transport_id, domain FROM mail_transport WHERE domain = ? AND transport_id != ?";
-		$domain_check = $app->db->queryOneRecord($sql, $field_value, $id);
+		$sql = "SELECT transport_id, domain FROM mail_transport WHERE domain = ? AND server_id = ? AND transport_id != ?";
+		$domain_check = $app->db->queryOneRecord($sql, $field_value, $server_id, $id);
 
 		if($domain_check) return $this->get_error('domain_error_unique');
 	}
