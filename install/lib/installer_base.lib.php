@@ -4102,6 +4102,11 @@ class installer_base extends stdClass {
 		if(is_file($conf['amavis']['config_dir'].'/50-user~')) chmod($conf['amavis']['config_dir'].'/50-user~', 0400);
 		if(is_file($conf['amavis']['config_dir'].'/amavisd.conf')) chmod($conf['amavis']['config_dir'].'/amavisd.conf', 0640);
 		if(is_file($conf['amavis']['config_dir'].'/amavisd.conf~')) chmod($conf['amavis']['config_dir'].'/amavisd.conf~', 0400);
+
+		//* Configure PHP-FPM systemd overrides for IDS temp folder access
+		if($this->install_ispconfig_interface == true) {
+			$this->configure_php_fpm_systemd_overrides();
+		}
 	}
 
 	public function configure_dbserver() {
@@ -4383,6 +4388,69 @@ class installer_base extends stdClass {
 		$tContents = str_replace('{mysql_server_port}', $conf["mysql"]["port"], $tContents);
 
 		return $tContents;
+	}
+
+	/**
+	 * Configure systemd overrides for PHP-FPM services to allow write access
+	 * to the ISPConfig interface temp directory.
+	 *
+	 * This is needed because some PHP-FPM packages (e.g., from deb.sury.org)
+	 * enable ProtectSystem=full which makes /usr/local read-only at runtime,
+	 * breaking the IDS temp folder write access.
+	 */
+	public function configure_php_fpm_systemd_overrides() {
+		global $conf;
+
+		if(!is_executable('/usr/bin/systemctl')) {
+			swriteln('Systemd not found, skipping PHP-FPM systemd overrides.');
+			return;
+		}
+
+		$ispconfig_temp_dir = $conf['ispconfig_install_dir'] . '/interface/temp';
+
+		$output = array();
+		exec('systemctl list-unit-files "php*-fpm.service" --no-legend 2>/dev/null', $output);
+
+		if(empty($output)) {
+			swriteln('No PHP-FPM services found, skipping systemd overrides.');
+			return;
+		}
+
+		//* Load the template (allows customization via conf-custom)
+		$override_content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/php_fpm_systemd_override.conf.master', 'tpl/php_fpm_systemd_override.conf.master');
+		$override_content = str_replace('{ispconfig_temp_dir}', $ispconfig_temp_dir, $override_content);
+
+		$services_configured = array();
+
+		foreach($output as $line) {
+			$parts = preg_split('/\s+/', trim($line));
+			if(empty($parts[0])) continue;
+
+			$service_name = $parts[0];
+			if(!preg_match('/^php[0-9\.]+-fpm\.service$/', $service_name)) continue;
+
+			$override_dir = '/etc/systemd/system/' . $service_name . '.d';
+			$override_file = $override_dir . '/ispconfig.conf';
+
+			if(!is_dir($override_dir)) {
+				mkdir($override_dir, 0755, true);
+			}
+
+			file_put_contents($override_file, $override_content);
+			chmod($override_file, 0644);
+
+			$services_configured[] = $service_name;
+		}
+
+		if(!empty($services_configured)) {
+			swriteln('Configured systemd overrides for: ' . implode(', ', $services_configured));
+
+			exec('systemctl daemon-reload 2>&1');
+
+			foreach($services_configured as $service_name) {
+				exec('systemctl is-active --quiet ' . escapeshellarg($service_name) . ' && systemctl restart ' . escapeshellarg($service_name) . ' 2>&1');
+			}
+		}
 	}
 
 }
