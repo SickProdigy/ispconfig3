@@ -75,7 +75,6 @@ class installer_base extends stdClass {
 		global $conf;
 
 		if(is_installed('rsync')) {
-			swriteln('rsync is already installed.');
 			return true;
 		}
 
