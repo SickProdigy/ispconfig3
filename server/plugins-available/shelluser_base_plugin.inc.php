@@ -664,21 +664,21 @@ fi
 
 		// Check if the web's used PHP binary exists in jail
 		if(!file_exists($php_binary_path)) {
-			$app->log("The PHP cli binary " . $this->web['php_cli_binary'] . " is not available in the jail of the web " . $this->web['domain'] . " / SSH/SFTP user: " . $this->data['new']['username'] . ". Check your Jailkit setup!", LOGLEVEL_WARN);
 
-			// Check if any PHP binary is available in the system and use the most recent version as fallback
+			// The configured PHP binary is not present at the expected path. Check if any other
+			// PHP binary is available and use the most recent version as fallback. Only warn if
+			// there is no usable PHP binary at all.
 			$fallback_php = $app->system->get_newest_php_bin($this->web['document_root'] . $php_bin_dir);
+			$fallback_php_bin = !empty($fallback_php) ? str_replace($this->web['document_root'], '', $fallback_php) : '';
 
-			if (!empty($fallback_php)) {
-				$fallback_php_bin = str_replace($this->web['document_root'], '', $fallback_php);
-
-				if(file_exists($fallback_php_bin)) {
-					if(is_link($home_php) || is_file($home_php) || !file_exists($home_php)) {
-						unlink($home_php);
-					}
-					symlink($fallback_php_bin, $home_php);
-					$app->log("Found " . $fallback_php_bin . " as a fallback PHP binary in the jail of " . $this->web['domain'], LOGLEVEL_DEBUG);
+			if(!empty($fallback_php_bin) && file_exists($fallback_php_bin)) {
+				if(is_link($home_php) || is_file($home_php) || !file_exists($home_php)) {
+					unlink($home_php);
 				}
+				symlink($fallback_php_bin, $home_php);
+				$app->log("The configured PHP cli binary " . $this->web['php_cli_binary'] . " is not available for the web " . $this->web['domain'] . ". Using " . $fallback_php_bin . " as a fallback PHP binary instead.", LOGLEVEL_DEBUG);
+			} else {
+				$app->log("The PHP cli binary " . $this->web['php_cli_binary'] . " is not available in the jail of the web " . $this->web['domain'] . " / SSH/SFTP user: " . $this->data['new']['username'] . ". Check your Jailkit setup!", LOGLEVEL_WARN);
 			}
 
 		} else {

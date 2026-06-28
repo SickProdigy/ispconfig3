@@ -1702,7 +1702,7 @@ class apache2_plugin {
 		$tpl->setVar('php_fpm_chroot_web_folder', sprintf('/%s', trim($web_folder, '/')));
 		$fpm_socket = $socket_dir.$pool_name.'.sock';
 		$tpl->setVar('fpm_socket', $fpm_socket);
-		$tpl->setVar('fpm_port', $web_config['php_fpm_start_port'] + $data['new']['domain_id'] - 1);
+		$tpl->setVar('fpm_port', (int)$web_config['php_fpm_start_port'] + (int)$data['new']['domain_id'] - 1);
 
 		/**
 		 * install cgi starter script and add script alias to config.
@@ -3384,7 +3384,7 @@ class apache2_plugin {
 		$tpl->setVar('fpm_listen_mode', '0660');
 
 		$tpl->setVar('fpm_pool', $pool_name);
-		$tpl->setVar('fpm_port', $web_config['php_fpm_start_port'] + $data['new']['domain_id'] - 1);
+		$tpl->setVar('fpm_port', (int)$web_config['php_fpm_start_port'] + (int)$data['new']['domain_id'] - 1);
 		$tpl->setVar('fpm_user', $data['new']['system_user']);
 		$tpl->setVar('fpm_group', $data['new']['system_group']);
 		$tpl->setVar('fpm_listen_user', $data['new']['system_user']);

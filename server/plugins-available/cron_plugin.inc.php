@@ -299,7 +299,16 @@ class cron_plugin {
 						$app->log("PHP CLI binary not set for the website\'s selected PHP version or Default was selected. Fall back to \"/usr/bin/php\" for cronjob id " . $job['id'], LOGLEVEL_DEBUG);
 						if($job['type'] == 'chrooted') {
 							if(!file_exists($this->parent_domain['document_root'] . $web_php_cli)) {
-								$app->log("The PHP cli binary " . $web_php_cli . " is not available in the jail of the web " . $web_domain . " / cronjob_id: " . $job['id']  . ". Check your Jailkit setup!", LOGLEVEL_WARN);
+								// /usr/bin/php is not present in the jail. Check if any other PHP binary
+								// is available in the jail (e.g. provided through a global jailkit section)
+								// and use the most recent version. Only warn if no PHP is available at all.
+								$fallback_php = $app->system->get_newest_php_bin($this->parent_domain['document_root'] . dirname($web_php_cli));
+								if(!empty($fallback_php)) {
+									$web_php_cli = str_replace($this->parent_domain['document_root'], '', $fallback_php);
+									$app->log("The PHP cli binary /usr/bin/php is not available in the jail of the web " . $web_domain . " / cronjob_id: " . $job['id'] . ". Using " . $web_php_cli . " from the jail as a fallback PHP binary instead.", LOGLEVEL_DEBUG);
+								} else {
+									$app->log("The PHP cli binary " . $web_php_cli . " is not available in the jail of the web " . $web_domain . " / cronjob_id: " . $job['id']  . ". Check your Jailkit setup!", LOGLEVEL_WARN);
+								}
 							}
 						}
 					} else {

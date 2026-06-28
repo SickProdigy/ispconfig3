@@ -226,7 +226,7 @@ $form["tabs"]['domain'] = array (
 		'errordocs' => array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'CHECKBOX',
-			'default' => '1',
+			'default' => '0',
 			'value'  => array(0 => '0', 1 => '1')
 		),
 		'subdomain' => array (

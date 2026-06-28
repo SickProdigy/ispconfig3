@@ -81,6 +81,23 @@ $conf['server_id'] = intval($conf['server_id']);
 $app->uses('modules,ini_parser,file,services,getconf,system,cron,functions,plugins');
 $app->load('libdatetime,cronjob');
 
+// Load the server configuration so that admin email notifications work during cron runs.
+// Unlike server.php, cron.php does not load these settings on its own, which means that
+// errors logged by cron jobs (e.g. failed nightly backups) would never be reported to the
+// admin via email. See $app->log() in lib/app.inc.php.
+$server_config = $app->getconf->get_server_config($conf['server_id'], 'server');
+
+// Set the level from which the admin should be notified by email
+if(!isset($server_config['admin_notify_events']) || $server_config['admin_notify_events'] === '') {
+	$server_config['admin_notify_events'] = 3;
+}
+$conf['admin_notify_priority'] = intval($server_config['admin_notify_events']);
+
+// Retrieve the admin email address for notifications
+$global_mail_config = $app->getconf->get_global_config('mail');
+$conf['admin_mail'] = (isset($global_mail_config['admin_mail']) ? $global_mail_config['admin_mail'] : '');
+unset($server_config, $global_mail_config);
+
 // read all cron jobs
 $path = SCRIPT_PATH . '/lib/classes/cron.d';
 if(!is_dir($path)) die('Cron path missing!');
