@@ -10,23 +10,31 @@ class pureftpd_sni_plugin {
 	var $class_name = 'pureftpd_sni_plugin';
 
 	/**
-	 * ISPConfigのプラグインローダーが呼び出す必須メソッド
+	 * This function is called when the plugin is loaded
 	 */
 	function onLoad() {
-		// 読み込み時に実行する特殊な規律があればここに記述しますが、通常は空で問題ありません
+		global $app;
+
+		$app->plugins->registerEvent('web_domain_insert', $this->plugin_name, 'ssl');
+		$app->plugins->registerEvent('web_domain_update', $this->plugin_name, 'ssl');
 	}
 
 	/**
-	 * インストール/有効化時にイベントを登録する規律
+	 * This function is called during ispconfig installation to determine
+	 * if a symlink shall be created for this plugin.
 	 */
 	function onInstall() {
-		global $app;
-		$app->plugins->registerEvent('web_vhost_domain_insert', $this->plugin_name, 'ssl');
-		$app->plugins->registerEvent('web_vhost_domain_update', $this->plugin_name, 'ssl');
+		global $conf;
+
+		if($conf['services']['web'] == true) {
+			return true;
+		} else {
+			return false;
+		}
 	}
 
 	/**
-	 * SSL更新時に執行されるメインロジック
+	 * Main logic executed on SSL update
 	 */
 	function ssl($event_name, $data) {
 		global $app, $conf;
