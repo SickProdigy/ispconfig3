@@ -1951,6 +1951,8 @@ class installer_base extends stdClass {
 			// first remove the old service definitions
 			$this->remove_postfix_service('amavis','unix');
 			$this->remove_postfix_service('127.0.0.1:10025','inet');
+			$this->remove_postfix_service('pickup','unix');
+			$this->remove_postfix_service('pickup','fifo');
 			$this->remove_postfix_service('127.0.0.1:10027','inet');
 
 			// then add them back
@@ -1959,6 +1961,10 @@ class installer_base extends stdClass {
 			unset($content);
 
 			$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/master_cf_amavis10025.master', 'tpl/master_cf_amavis10025.master');
+			af($config_dir.'/master.cf', $content);
+			unset($content);
+
+			$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/master_cf_amavis10026.master', 'tpl/master_cf_amavis10026.master');
 			af($config_dir.'/master.cf', $content);
 			unset($content);
 
