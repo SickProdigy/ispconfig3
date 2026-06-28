@@ -453,7 +453,8 @@ function swriteln($text = '') {
 }
 
 function ilog($msg){
-	exec("echo `date` \"- [ISPConfig] - \"".$msg.' >> '.ISPC_LOG_FILE);
+	$logline = date('Y-m-d H:i:s') . ' - [ISPConfig] - ' . $msg . "\n";
+	file_put_contents(ISPC_LOG_FILE, $logline, FILE_APPEND);
 }
 
 function error($msg){
