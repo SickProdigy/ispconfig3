@@ -2154,7 +2154,7 @@ class installer_base extends stdClass {
 			'milter_headers.conf',
 			'neural.conf',
 			'neural_group.conf',
-			'users.conf',
+			'settings.conf',
 			'groups.conf',
 			'arc.conf',
 		);
@@ -2198,6 +2198,16 @@ class installer_base extends stdClass {
 		if(file_exists("/etc/rspamd/local.d/greylist.conf")) {
 			rename("/etc/rspamd/local.d/greylist.conf", "/etc/rspamd/local.d/greylist.old");
 		}
+		if(file_exists("/etc/rspamd/local.d/users.conf")) {
+			rename("/etc/rspamd/local.d/users.conf", "/etc/rspamd/local.d/users.conf.old");
+		}
+
+		# remove faulty include directive for users.conf from rspamd.conf
+		if(file_exists('/etc/rspamd/rspamd.conf')) {
+			$rspamd_conf = rf('/etc/rspamd/rspamd.conf');
+			$rspamd_conf = str_replace('.include "$LOCAL_CONFDIR/local.d/users.conf"', '', $rspamd_conf);
+			wf('/etc/rspamd/rspamd.conf', $rspamd_conf);
+		}
 
 		exec('chmod a+r,-x+X /etc/rspamd/local.d/* /etc/rspamd/local.d/maps.d/* /etc/rspamd/override.d/*');
 		# protect passwords in these files
@@ -2215,9 +2225,8 @@ class installer_base extends stdClass {
 			caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		}
 
-		if(strpos(rf('/etc/rspamd/rspamd.conf'), '.include "$LOCAL_CONFDIR/local.d/users.conf"') === false){
-			af('/etc/rspamd/rspamd.conf', '.include "$LOCAL_CONFDIR/local.d/users.conf"');
-		}
+		# Note: settings.conf is included by default by /etc/rspamd/settings.conf
+		# No manual include directive needed in rspamd.conf
 
 		if(!isset($mail_config['rspamd_password']) || !$mail_config['rspamd_password']) {
 			$mail_config['rspamd_password'] = str_shuffle(bin2hex(openssl_random_pseudo_bytes(12)));
