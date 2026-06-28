@@ -67,7 +67,7 @@ function get_distname() {
 				}
 
 				$distname = 'Ubuntu';
-				$distid = 'debian40';
+				$distid = 'debian60';
 				$distbaseid = 'debian';
 				$ver = explode(' ', $issue);
 				$ver = array_filter($ver);
