@@ -37,6 +37,7 @@ $wb['otp_code_desc_txt'] = '输入您从身份验证器应用或通过电子邮�
 $wb['otp_code_placeholder_txt'] = 'OTP代码';
 $wb['otp_code_email_sent_txt'] = '电子邮件已发送至';
 $wb['otp_code_email_subject_txt'] = 'ISPConfig 登录验证';
+$wb['otp_code_email_template_txt'] = 'Your One time login code is %s' . PHP_EOL . 'This code is valid for 10 minutes.' . PHP_EOL . PHP_EOL . 'Requested from IP: %s' . PHP_EOL;
 $wb['otp_code_resend_txt'] = '请求新代码';
 $wb['otp_code_email_sent_failed_txt'] = '向 %s 发送电子邮件失败';
 $wb['otp_code_email_sent_wait_txt'] = '请稍等，重新发送代码只能在 %s 秒后才能进行。';
