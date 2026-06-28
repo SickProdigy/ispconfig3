@@ -3122,7 +3122,6 @@ class installer_base extends stdClass {
 		}
 
 		$response = curl_exec($ch);
-		curl_close($ch);
 
 		return $response;
 	}
@@ -3211,6 +3210,12 @@ class installer_base extends stdClass {
 				}
 			}
 		}
+
+		// Filter out loopback and link-local IPs that may come from /etc/hosts via systemd-resolved
+		$dns_ips = array_filter($dns_ips, function($ip) {
+			return !preg_match('/^(127\.|::1|fe80:|169\.254\.)/', $ip);
+		});
+		$dns_ips = array_values($dns_ips);
 
 		//* Define and check ISPConfig SSL folder */
 		$ssl_dir = $conf['ispconfig_install_dir'] . '/interface/ssl';
@@ -3343,7 +3348,11 @@ class installer_base extends stdClass {
 		$acme_log = $conf['ispconfig_log_dir'] . '/acme.log';
 
 		$ip_address_match = false;
-		if(!(($svr_ip4 && in_array($svr_ip4, $dns_ips)) || ($svr_ip6 && in_array($svr_ip6, $dns_ips)))) {
+		if(empty($dns_ips)) {
+			swriteln('No public DNS records found for ' . $hostname . ' (only loopback/local IPs from resolver). Skipping DNS check.');
+			ilog('No public DNS records found for ' . $hostname . ' - only loopback/link-local IPs returned by resolver, skipping DNS check');
+			$ip_address_match = true;
+		} elseif(!(($svr_ip4 && in_array($svr_ip4, $dns_ips)) || ($svr_ip6 && in_array($svr_ip6, $dns_ips)))) {
 			swriteln('Server\'s public ip(s) (' . implode(', ', array_filter([$svr_ip4, $svr_ip6])) . ') not found in A/AAAA records for ' . $hostname . ': ' . implode(', ', $dns_ips));
 			ilog('DNS mismatch: server IPs (' . implode(', ', array_filter([$svr_ip4, $svr_ip6])) . ') not in A/AAAA records for ' . $hostname . ': ' . implode(', ', $dns_ips));
 			if(strtolower($this->simple_query('Ignore DNS check and continue to request certificate?', array('y', 'n'), 'n', 'ignore_hostname_dns')) == 'y') {
