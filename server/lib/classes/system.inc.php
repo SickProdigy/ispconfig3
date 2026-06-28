@@ -2982,8 +2982,10 @@ class system{
 					if(!empty($options['php_cli_binary'])) {
 						$php_bin_dir = dirname($options['php_cli_binary']);
 						if(!file_exists($home_dir . '/' . $options['php_cli_binary'])) {
-							$app->log("update_jailkit_chroot: The PHP cli binary " . $options['php_cli_binary'] . " is not available in the jail of the web " . $options['domain'], LOGLEVEL_WARN);
-
+							// The configured PHP binary is not present at the expected path in the jail.
+							// Check if any other PHP binary is available in the jail (e.g. provided through
+							// a global jailkit section) and use the most recent version as fallback. Only
+							// warn if there is no usable PHP binary in the jail at all.
 							$fallback_php = $app->system->get_newest_php_bin($home_dir . $php_bin_dir);
 							$fallback_php_bin = str_replace($home_dir, '', $fallback_php !== null ? $fallback_php : '');
 
@@ -2994,8 +2996,10 @@ class system{
 								if(!file_exists($php_binary) && !is_link($php_binary)) {
 									symlink($fallback_php_bin, $php_binary);
 								}
-								$app->log("update_jailkit_chroot: Found " . $fallback_php_bin . " as a fallback for PHP in the jail of " . $options['domain'], LOGLEVEL_DEBUG);
+								$app->log("update_jailkit_chroot: The PHP cli binary " . $options['php_cli_binary'] . " is not available in the jail of the web " . $options['domain'] . ". Using " . $fallback_php_bin . " from the jail as a fallback PHP binary instead.", LOGLEVEL_DEBUG);
 
+							} else {
+								$app->log("update_jailkit_chroot: The PHP cli binary " . $options['php_cli_binary'] . " is not available in the jail of the web " . $options['domain'], LOGLEVEL_WARN);
 							}
 						} else {
 								if(file_exists($php_binary) && $used_os_type != "debian" && $used_os_type != "ubuntu") {
