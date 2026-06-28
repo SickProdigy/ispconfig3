@@ -43,10 +43,22 @@ class installer_base extends stdClass {
 	}
 
 	private function install_acme() {
-		$install_cmd = 'wget -O -  https://get.acme.sh | sh';
+		if(is_executable('/usr/bin/wget') || is_executable('/usr/local/bin/wget')) {
+			$install_cmd = 'wget -O - https://get.acme.sh | sh';
+		} elseif(is_executable('/usr/bin/curl') || is_executable('/usr/local/bin/curl')) {
+			$install_cmd = 'curl -fsSL https://get.acme.sh | sh';
+		} else {
+			ilog('Cannot install acme.sh: neither wget nor curl found');
+			return false;
+		}
 		$ret = null;
 		$val = 0;
 		exec($install_cmd . ' 2>&1', $ret, $val);
+		if($val != 0) {
+			ilog('acme.sh installation failed (exit code ' . $val . '): ' . implode(' ', (array)$ret));
+		} else {
+			ilog('acme.sh installed successfully');
+		}
 
 		return ($val == 0 ? true : false);
 	}
@@ -3216,6 +3228,7 @@ class installer_base extends stdClass {
 		// Request for certs if no LE SSL folder for server fqdn exist
 
 		swriteln('Checking / creating certificate for ' . $hostname);
+		ilog('Checking / creating certificate for ' . $hostname);
 
 		// Get the default LE client name and version
 		$which_certbot = shell_exec('which certbot /root/.local/share/letsencrypt/bin/letsencrypt /opt/eff.org/certbot/venv/bin/certbot letsencrypt');
@@ -3228,6 +3241,7 @@ class installer_base extends stdClass {
 			if(preg_match('/^(\S+|\w+)\s+(\d+(\.\d+)+)$/', $output, $matches)) {
 				$certbot_version = $matches[2];
 				swriteln('Discovered certbot version ' . $certbot_version . ' with certificate home /etc/letsencrypt');
+				ilog('Discovered certbot version ' . $certbot_version);
 			} else {
 				$certbot = '';
 			}
@@ -3240,12 +3254,17 @@ class installer_base extends stdClass {
 		$acme_version = '0.0.0-unknown';
 
 		if(!$certbot && !$acme) {
+			ilog('Neither certbot nor acme.sh found, attempting to install acme.sh');
 			$this->install_acme();
 			$which_acme = shell_exec('which acme.sh /usr/local/ispconfig/server/scripts/acme.sh /root/.acme.sh/acme.sh');
 			$acme = explode("\n", $which_acme ?: '');
 			$acme = reset($acme);
+			if(!$acme) {
+				ilog('acme.sh still not found after installation attempt');
+			}
 		}
 		if($acme) {
+			ilog('Found acme.sh at ' . $acme);
 			// always update acme.sh
 			$this->update_acme();
 			$matches = [];
@@ -3253,6 +3272,7 @@ class installer_base extends stdClass {
 			if(preg_match('/^v(\d+(\.\d+)+)$/m', $output, $matches)) {
 				$acme_version = $matches[1];
 			} else {
+				ilog('acme.sh version detection failed. --version output was: ' . trim($output));
 				$acme = '';
 			}
 			if($acme) {
@@ -3286,10 +3306,12 @@ class installer_base extends stdClass {
 				]), $acme_cert_home, $ret);
 				$acme_cert_home = trim(implode("\n", $acme_cert_home));
 				if($ret != 0 || empty($acme_cert_home) || !is_dir($acme_cert_home)) {
-					swriteln('Cannot find acme.sh certificate home: ' . $acme_cert_home);
+						swriteln('Cannot find acme.sh certificate home: ' . $acme_cert_home);
+					ilog('Cannot find acme.sh certificate home: ' . $acme_cert_home);
 					$acme = '';
 				} else {
 					swriteln('Discovered acme.sh version ' . $acme_version . ' with certificate home ' . $acme_cert_home);
+					ilog('Discovered acme.sh version ' . $acme_version . ' with certificate home ' . $acme_cert_home);
 				}
 			}
 		}
@@ -3304,12 +3326,15 @@ class installer_base extends stdClass {
 			}
 			$check_acme_file = $acme_cert_dir . '/cert.pem';
 			swriteln('Using certificate path ' . $acme_cert_dir . ' / ' . $check_acme_file);
+			ilog('Using certbot certificate path ' . $acme_cert_dir);
 		} elseif($acme) {
 			$acme_cert_dir = $acme_cert_home . '/' . $hostname . '_ecc'; // always use ECC since we updated acme.sh
 			$check_acme_file = $acme_cert_dir . '/' . $hostname . '.cer';
 			swriteln('Using certificate path ' . $acme_cert_dir . ' / ' . $check_acme_file);
+			ilog('Using acme.sh certificate path ' . $acme_cert_dir);
 		} else {
 			swriteln('Failed discovering certbot or acme.sh and installing acme.sh. Will not be able to issue certificate during install.');
+			ilog('Failed discovering certbot or acme.sh. Cannot issue certificate during install.');
 		}
 
 		if(!is_dir($conf['ispconfig_log_dir'])) {
@@ -3320,6 +3345,7 @@ class installer_base extends stdClass {
 		$ip_address_match = false;
 		if(!(($svr_ip4 && in_array($svr_ip4, $dns_ips)) || ($svr_ip6 && in_array($svr_ip6, $dns_ips)))) {
 			swriteln('Server\'s public ip(s) (' . implode(', ', array_filter([$svr_ip4, $svr_ip6])) . ') not found in A/AAAA records for ' . $hostname . ': ' . implode(', ', $dns_ips));
+			ilog('DNS mismatch: server IPs (' . implode(', ', array_filter([$svr_ip4, $svr_ip6])) . ') not in A/AAAA records for ' . $hostname . ': ' . implode(', ', $dns_ips));
 			if(strtolower($this->simple_query('Ignore DNS check and continue to request certificate?', array('y', 'n'), 'n', 'ignore_hostname_dns')) == 'y') {
 				$ip_address_match = true;
 			}
@@ -3476,7 +3502,8 @@ class installer_base extends stdClass {
 					exec("$acme --install-cert --log $acme_log -d " . escapeshellarg($hostname) . " --ecc $acme_key $acme_chain");
 					$issued_successfully = true;
 				} else {
-					swriteln('Issuing certificate via acme.sh failed. Please check that your hostname can be verified by letsencrypt');
+						swriteln('Issuing certificate via acme.sh failed. Please check that your hostname can be verified by letsencrypt');
+					ilog('acme.sh --issue failed with exit code ' . $ret . '. Output: ' . implode(' ', (array)$out));
 				}
 
 				// Else, we attempt to use the official LE certbot client certbot
@@ -3551,6 +3578,13 @@ class installer_base extends stdClass {
 			if($ip_address_match) {
 				// the directory already exists, so we have to assume that it was created previously
 				$issued_successfully = true;
+				ilog('Certificate directory already exists, assuming previously issued for ' . $hostname);
+			} else {
+				$skip_reasons = [];
+				if(!$acme && !$certbot) $skip_reasons[] = 'no acme.sh or certbot available';
+				if(!$ip_address_match) $skip_reasons[] = 'DNS IP mismatch';
+				ilog('Skipping certificate issuance for ' . $hostname . ': ' . implode(', ', $skip_reasons));
+				swriteln('Skipping certificate issuance: ' . implode(', ', $skip_reasons));
 			}
 		}
 
@@ -3558,8 +3592,10 @@ class installer_base extends stdClass {
 		if(!is_dir($acme_cert_dir) || !file_exists($check_acme_file) || !$issued_successfully) {
 			if(!$issued_successfully) {
 				swriteln('Could not issue letsencrypt certificate, falling back to self-signed.');
+				ilog('Could not issue letsencrypt certificate for ' . $hostname . ', falling back to self-signed.');
 			} else {
 				swriteln('Issuing certificate seems to have succeeded but ' . $check_acme_file . ' seems to be missing. Falling back to self-signed.');
+				ilog('Certificate file ' . $check_acme_file . ' missing after seemingly successful issuance. Falling back to self-signed.');
 			}
 
 			// We can still use the old self-signed method
