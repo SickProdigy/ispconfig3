@@ -144,10 +144,25 @@ class mail_user_filter_plugin {
 				unset($parts);
 			}
 
+			$address_headers = array('from', 'to', 'cc', 'bcc', 'reply-to', 'sender');
+			$source_lower = strtolower($page_form->dataRecord["source"]);
+			
 			if($page_form->dataRecord["op"] == 'domain') {
-				$content .= 'if address :domain :is "'.strtolower($page_form->dataRecord["source"]).'" "'.$page_form->dataRecord["searchterm"].'" {'."\n";
+				if(in_array($source_lower, $address_headers)) {
+					$content .= 'if address :domain :is "'.$source_lower.'" "'.$page_form->dataRecord["searchterm"].'" {'."\n";
+				} else {
+					$domain_escaped = preg_quote($page_form->dataRecord["searchterm"], '/');
+					$domain_escaped = str_replace('"', '\\"', $domain_escaped);
+					$content .= 'if header :regex "'.$source_lower.'" "@'.$domain_escaped.'(>|\\\\s|$)" {'."\n";
+				}
 			} elseif ($page_form->dataRecord["op"] == 'localpart') {
-				$content .= 'if address :localpart :is "'.strtolower($page_form->dataRecord["source"]).'" "'.$page_form->dataRecord["searchterm"].'" {'."\n";
+				if(in_array($source_lower, $address_headers)) {
+					$content .= 'if address :localpart :is "'.$source_lower.'" "'.$page_form->dataRecord["searchterm"].'" {'."\n";
+				} else {
+					$localpart_escaped = preg_quote($page_form->dataRecord["searchterm"], '/');
+					$localpart_escaped = str_replace('"', '\\"', $localpart_escaped);
+					$content .= 'if header :regex "'.$source_lower.'" "(^|<|\\\\s)'.$localpart_escaped.'@" {'."\n";
+				}
 			} elseif ($page_form->dataRecord["source"] == 'Size') {
 				if(substr(trim($page_form->dataRecord["searchterm"]),-1) == 'k' || substr(trim($page_form->dataRecord["searchterm"]),-1) == 'K') {
 					$unit = 'k';

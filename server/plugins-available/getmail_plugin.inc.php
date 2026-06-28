@@ -100,6 +100,13 @@ class getmail_plugin {
 				return false;
 			}
 
+			// Verify the resolved path is within the getmail config directory
+			$real_config_dir = realpath($this->getmail_config_dir);
+			$real_config_file = realpath($config_file_path);
+			if($real_config_file !== false && strpos($real_config_file, $real_config_dir) !== 0) {
+				$app->log("Resolved getmail config path '$real_config_file' is outside config directory '$real_config_dir'. File is not written.", LOGLEVEL_ERROR);
+				return false;
+			}
 
 			if($data["new"]["active"] == 'y') {
 				// Open master template
@@ -133,11 +140,29 @@ class getmail_plugin {
 					$tpl = str_replace('{TYPE}', 'SimpleIMAPSSLRetriever', $tpl);
 				}
 
-				// Set server, username, password and destination.
-				$tpl = str_replace('{SERVER}', $data["new"]["source_server"], $tpl);
-				$tpl = str_replace('{USERNAME}', $data["new"]["source_username"], $tpl);
-				$tpl = str_replace('{PASSWORD}', $data["new"]["source_password"], $tpl);
-				$tpl = str_replace('{DESTINATION}', $data["new"]["destination"], $tpl);
+				// Strip newlines and null bytes from all values to prevent INI section injection
+				$server = str_replace(array("\r", "\n", "\0"), '', $data["new"]["source_server"]);
+				$username = str_replace(array("\r", "\n", "\0"), '', $data["new"]["source_username"]);
+				$password = str_replace(array("\r", "\n", "\0"), '', $data["new"]["source_password"]);
+				$destination = str_replace(array("\r", "\n", "\0"), '', $data["new"]["destination"]);
+
+				// Validate destination is a valid email address
+				if(!preg_match('/^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/', $destination)) {
+					$app->log("Invalid destination email address in getmail config: '$destination'. File is not written.", LOGLEVEL_ERROR);
+					return false;
+				}
+
+				$tpl = str_replace('{SERVER}', $server, $tpl);
+				$tpl = str_replace('{USERNAME}', $username, $tpl);
+				$tpl = str_replace('{PASSWORD}', $password, $tpl);
+				$tpl = str_replace('{DESTINATION}', $destination, $tpl);
+
+				// Verify the config file path is not a symlink before writing
+				if(is_link($config_file_path)) {
+					$app->log("Symlink detected at getmail config path: '$config_file_path'. File is not written.", LOGLEVEL_ERROR);
+					@unlink($config_file_path);
+					return false;
+				}
 
 				// Write the config file.
 				file_put_contents($config_file_path, $tpl);
@@ -149,6 +174,11 @@ class getmail_plugin {
 
 			} else {
 				// If record is set to inactive, we will delete the file
+				if(is_link($config_file_path)) {
+					$app->log("Symlink detected at getmail config path: '$config_file_path'. File is not deleted.", LOGLEVEL_ERROR);
+					@unlink($config_file_path);
+					return false;
+				}
 				if(is_file($config_file_path)) unlink($config_file_path);
 			}
 		}
@@ -165,6 +195,20 @@ class getmail_plugin {
 		$config_file_path = $this->getmail_config_dir.'/'.$this->_clean_path($data["old"]["source_server"]).'_'.$this->_clean_path($data["old"]["source_username"]).'.conf';
 		if(stristr($config_file_path, "..") || stristr($config_file_path, "|") || stristr($config_file_path, ";") || stristr($config_file_path, '$')) {
 			$app->log("Possibly faked path for getmail config file: '$config_file_path'. File is not written.", LOGLEVEL_ERROR);
+			return false;
+		}
+
+		// Verify the resolved path is within the getmail config directory
+		$real_config_dir = realpath($this->getmail_config_dir);
+		$real_config_file = realpath($config_file_path);
+		if($real_config_file !== false && strpos($real_config_file, $real_config_dir) !== 0) {
+			$app->log("Resolved getmail config path '$real_config_file' is outside config directory '$real_config_dir'. File is not deleted.", LOGLEVEL_ERROR);
+			return false;
+		}
+
+		if(is_link($config_file_path)) {
+			$app->log("Symlink detected at getmail config path: '$config_file_path'. File is not deleted.", LOGLEVEL_ERROR);
+			@unlink($config_file_path);
 			return false;
 		}
 		if(is_file($config_file_path)) unlink($config_file_path);
