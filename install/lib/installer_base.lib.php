@@ -1786,7 +1786,26 @@ class installer_base extends stdClass {
 				file_put_contents($config_dir.'/'.$configfile,$content);
 				unset($content);
 			}
-			if(version_compare($dovecot_version,2.3) >= 0) {
+
+			if(version_compare($dovecot_version, 2.4) >= 0) {
+				// Dovecot 2.4 requires dovecot_config_version as first setting
+				$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/debian6_dovecot2.4.conf.master', 'tpl/debian6_dovecot2.4.conf.master');
+				$content = str_replace('{server_id}', $conf['server_id'], $content);
+				wf($config_dir.'/'.$configfile, $content);
+
+				// Copy custom config file
+				if(is_file($conf['ispconfig_install_dir'].'/server/conf-custom/install/dovecot_custom.conf.master')) {
+					if(!@is_dir($config_dir . '/conf.d')) {
+						@mkdir($config_dir . '/conf.d');
+					}
+					copy($conf['ispconfig_install_dir'].'/server/conf-custom/install/dovecot_custom.conf.master', $config_dir.'/conf.d/99-ispconfig-custom-config.conf');
+				}
+				replaceLine($config_dir.'/'.$configfile, 'postmaster_address = postmaster@example.com', 'postmaster_address = postmaster@'.$conf['hostname'], 1, 0);
+				replaceLine($config_dir.'/'.$configfile, 'postmaster_address = webmaster@localhost', 'postmaster_address = postmaster@'.$conf['hostname'], 1, 0);
+
+				unset($content);
+
+			} elseif(version_compare($dovecot_version,2.3) >= 0) {
 				// Remove deprecated setting(s)
 				removeLine($config_dir.'/'.$configfile, 'ssl_protocols =');
 
@@ -1844,7 +1863,11 @@ class installer_base extends stdClass {
 			copy($config_dir.'/'.$configfile, $config_dir.'/'.$configfile.'~');
 		}
 		if(is_file($config_dir.'/'.$configfile.'~')) chmod($config_dir.'/'.$configfile.'~', 0400);
-		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/debian_dovecot-sql.conf.master', 'tpl/debian_dovecot-sql.conf.master');
+		if(version_compare($dovecot_version, 2.4) >= 0) {
+			$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/debian6_dovecot2.4-sql.conf.master', 'tpl/debian6_dovecot2.4-sql.conf.master');
+		} else {
+			$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/debian_dovecot-sql.conf.master', 'tpl/debian_dovecot-sql.conf.master');
+		}
 		$content = str_replace('{mysql_server_ispconfig_user}', $conf['mysql']['ispconfig_user'], $content);
 		$content = str_replace('{mysql_server_ispconfig_password}', $conf['mysql']['ispconfig_password'], $content);
 		$content = str_replace('{mysql_server_database}', $conf['mysql']['database'], $content);
