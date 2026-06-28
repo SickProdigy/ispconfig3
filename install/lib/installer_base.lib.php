@@ -2155,7 +2155,6 @@ class installer_base extends stdClass {
 			'neural.conf',
 			'neural_group.conf',
 			'settings.conf',
-			'groups.conf',
 			'arc.conf',
 		);
 		foreach ($local_d as $f) {
@@ -2202,10 +2201,17 @@ class installer_base extends stdClass {
 			rename("/etc/rspamd/local.d/users.conf", "/etc/rspamd/local.d/users.conf.old");
 		}
 
+		# migrate conf-custom rspamd_users.conf.master to rspamd_settings.conf.master
+		if(file_exists($conf['ispconfig_install_dir']."/server/conf-custom/install/rspamd_users.conf.master")
+			&& !file_exists($conf['ispconfig_install_dir']."/server/conf-custom/install/rspamd_settings.conf.master")) {
+			rename($conf['ispconfig_install_dir']."/server/conf-custom/install/rspamd_users.conf.master",
+				$conf['ispconfig_install_dir']."/server/conf-custom/install/rspamd_settings.conf.master");
+		}
+
 		# remove faulty include directive for users.conf from rspamd.conf
 		if(file_exists('/etc/rspamd/rspamd.conf')) {
 			$rspamd_conf = rf('/etc/rspamd/rspamd.conf');
-			$rspamd_conf = str_replace('.include "$LOCAL_CONFDIR/local.d/users.conf"', '', $rspamd_conf);
+			$rspamd_conf = str_replace('.include "$LOCAL_CONFDIR/local.d/users.conf"' . "\n", '', $rspamd_conf);
 			wf('/etc/rspamd/rspamd.conf', $rspamd_conf);
 		}
 
