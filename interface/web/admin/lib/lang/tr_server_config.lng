@@ -361,6 +361,11 @@ $wb['php_fpm_incron_reload_txt'] = 'Install incron trigger file to reload PHP-FP
 $wb['error_mailbox_message_size_txt'] = 'Mailbox size must be larger or equal to message size';
 $wb['php_fpm_reload_mode_txt'] = 'PHP-FPM reload mode';
 $wb['content_filter_txt'] = 'Content Filter';
+$wb['rspamd_dmarc_enforcement_txt'] = 'Inbound DMARC enforcement';
+$wb['tooltip_rspamd_dmarc_enforcement_txt'] = 'Enforce the DMARC policy published by the sender domain on inbound mail. \'Quarantine\' adds a spam header for messages failing a p=quarantine or p=reject policy, \'Reject\' additionally rejects messages failing a p=reject policy at SMTP level. \'Disabled\' keeps the Rspamd default (scoring only).';
+$wb['dmarc_enforcement_disabled_txt'] = 'Disabled';
+$wb['dmarc_enforcement_quarantine_txt'] = 'Quarantine';
+$wb['dmarc_enforcement_reject_txt'] = 'Reject';
 $wb['le_signature_type_txt'] = 'Certificate signature type';
 $wb['le_auto_cleanup_txt'] = 'Automatically purge unused Let\'s Encrypt certificates';
 $wb['le_auto_cleanup_denylist_txt'] = 'Domains that should never be purged';

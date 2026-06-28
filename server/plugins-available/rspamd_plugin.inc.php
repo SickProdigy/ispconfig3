@@ -581,6 +581,35 @@ class rspamd_plugin {
 		exec('chgrp _rspamd /etc/rspamd/local.d/redis.conf /etc/rspamd/local.d/classifier-bayes.conf /etc/rspamd/local.d/worker-controller.inc');
 		exec('chmod 640 /etc/rspamd/local.d/redis.conf /etc/rspamd/local.d/classifier-bayes.conf /etc/rspamd/local.d/worker-controller.inc');
 
+		# inbound DMARC policy enforcement (local.d/dmarc.conf), controlled by the mail server config
+		$tpl = new tpl();
+		if (file_exists($conf['rootpath']."/conf-custom/install/rspamd_dmarc.conf.master")) {
+			$tpl->newTemplate($conf['rootpath']."/conf-custom/install/rspamd_dmarc.conf.master");
+		} else {
+			$tpl->newTemplate("rspamd_dmarc.conf.master");
+		}
+		$tpl->setVar('dmarc_actions', $this->_get_dmarc_actions(isset($mail_config['rspamd_dmarc_enforcement']) ? $mail_config['rspamd_dmarc_enforcement'] : 'disabled'));
+		$app->system->file_put_contents('/etc/rspamd/local.d/dmarc.conf', $tpl->grab());
+		exec('chmod a+r,-x+X /etc/rspamd/local.d/dmarc.conf');
+		if($mail_config['content_filter'] == 'rspamd'){
+			$app->services->restartServiceDelayed('rspamd', 'reload');
+		}
+
+	}
+
+	/**
+	 * Returns the Rspamd DMARC "actions" block for the given inbound enforcement mode.
+	 * An empty string keeps the Rspamd default (scoring only).
+	 */
+	private function _get_dmarc_actions($mode) {
+		switch($mode) {
+			case 'reject':
+				return "actions {\n  quarantine = \"add_header\";\n  reject = \"reject\";\n}";
+			case 'quarantine':
+				return "actions {\n  quarantine = \"add_header\";\n}";
+			default:
+				return '';
+		}
 	}
 
 	private function _is_valid_ip_address($ip) {

@@ -488,6 +488,12 @@ $form["tabs"]['mail'] = array(
 			'default' => 'rspamd',
 			'value' => array('amavisd' => 'Amavisd', 'rspamd' => 'Rspamd')
 		),
+		'rspamd_dmarc_enforcement' => array(
+			'datatype' => 'VARCHAR',
+			'formtype' => 'SELECT',
+			'default' => 'disabled',
+			'value' => array('disabled' => 'dmarc_enforcement_disabled_txt', 'quarantine' => 'dmarc_enforcement_quarantine_txt', 'reject' => 'dmarc_enforcement_reject_txt')
+		),
 		'rspamd_password' => array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',

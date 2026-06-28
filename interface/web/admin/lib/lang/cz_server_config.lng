@@ -323,6 +323,11 @@ $wb['php_default_name_error_empty'] = 'Popis výchozí verze PHP nesmí být pr�
 $wb['error_mailbox_message_size_txt'] = 'Mailbox size must be larger or equal to message size';
 $wb['php_fpm_reload_mode_txt'] = 'PHP-FPM reload mode';
 $wb['content_filter_txt'] = 'Filtr obsahu';
+$wb['rspamd_dmarc_enforcement_txt'] = 'Inbound DMARC enforcement';
+$wb['tooltip_rspamd_dmarc_enforcement_txt'] = 'Enforce the DMARC policy published by the sender domain on inbound mail. \'Quarantine\' adds a spam header for messages failing a p=quarantine or p=reject policy, \'Reject\' additionally rejects messages failing a p=reject policy at SMTP level. \'Disabled\' keeps the Rspamd default (scoring only).';
+$wb['dmarc_enforcement_disabled_txt'] = 'Disabled';
+$wb['dmarc_enforcement_quarantine_txt'] = 'Quarantine';
+$wb['dmarc_enforcement_reject_txt'] = 'Reject';
 $wb['rspamd_url_txt'] = 'Rspamd URL';
 $wb['rspamd_user_txt'] = 'Rspamd User';
 $wb['rspamd_password_txt'] = 'Rspamd heslo';

@@ -2213,6 +2213,31 @@ class installer_base extends stdClass {
 			}
 		}
 
+		# inbound DMARC policy enforcement (local.d/dmarc.conf), controlled by the mail server config.
+		# Only create it if it does not exist yet, so that the panel-managed file and any admin
+		# customizations are never overwritten or removed during an update.
+		if(!file_exists('/etc/rspamd/local.d/dmarc.conf')) {
+			$dmarc_mode = isset($mail_config['rspamd_dmarc_enforcement']) ? $mail_config['rspamd_dmarc_enforcement'] : 'disabled';
+			switch($dmarc_mode) {
+				case 'reject':
+					$dmarc_actions = "actions {\n  quarantine = \"add_header\";\n  reject = \"reject\";\n}";
+					break;
+				case 'quarantine':
+					$dmarc_actions = "actions {\n  quarantine = \"add_header\";\n}";
+					break;
+				default:
+					$dmarc_actions = '';
+			}
+			$tpl = new tpl();
+			if (file_exists($conf['ispconfig_install_dir']."/server/conf-custom/install/rspamd_dmarc.conf.master")) {
+				$tpl->newTemplate($conf['ispconfig_install_dir']."/server/conf-custom/install/rspamd_dmarc.conf.master");
+			} else {
+				$tpl->newTemplate("rspamd_dmarc.conf.master");
+			}
+			$tpl->setVar('dmarc_actions', $dmarc_actions);
+			wf('/etc/rspamd/local.d/dmarc.conf', $tpl->grab());
+		}
+
 		# local.d/maps.d templates without template tags
 		$maps_d = array(
 			'dkim_whitelist.inc.ispc',
