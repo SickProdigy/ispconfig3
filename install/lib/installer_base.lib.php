@@ -4490,25 +4490,21 @@ class installer_base extends stdClass {
 		global $conf;
 
 		if(!is_executable('/usr/bin/systemctl')) {
-			swriteln('Systemd not found, skipping PHP-FPM systemd overrides.');
+			swriteln('Systemd not found, skipping systemd overrides.');
 			return;
 		}
 
 		$ispconfig_temp_dir = $conf['ispconfig_install_dir'] . '/interface/temp';
-
-		$output = array();
-		exec('systemctl list-unit-files "php*-fpm.service" --no-legend 2>/dev/null', $output);
-
-		if(empty($output)) {
-			swriteln('No PHP-FPM services found, skipping systemd overrides.');
-			return;
-		}
 
 		//* Load the template (allows customization via conf-custom)
 		$override_content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/php_fpm_systemd_override.conf.master', 'tpl/php_fpm_systemd_override.conf.master');
 		$override_content = str_replace('{ispconfig_temp_dir}', $ispconfig_temp_dir, $override_content);
 
 		$services_configured = array();
+
+		//* Apply override to PHP-FPM services
+		$output = array();
+		exec('systemctl list-unit-files "php*-fpm.service" --no-legend 2>/dev/null', $output);
 
 		foreach($output as $line) {
 			$parts = preg_split('/\s+/', trim($line));
@@ -4528,6 +4524,26 @@ class installer_base extends stdClass {
 			chmod($override_file, 0644);
 
 			$services_configured[] = $service_name;
+		}
+
+		//* Apply override to Apache/httpd (ISPConfig interface uses mod_fcgid under Apache's context)
+		$apache_service = '';
+		if($conf['apache']['installed'] == true) {
+			$apache_service = $conf['apache']['init_script'] . '.service';
+			$check = shell_exec('systemctl show ' . escapeshellarg($apache_service) . ' --property=ProtectSystem 2>/dev/null');
+			if($check && strpos($check, 'full') !== false || strpos($check, 'strict') !== false) {
+				$override_dir = '/etc/systemd/system/' . $apache_service . '.d';
+				$override_file = $override_dir . '/ispconfig.conf';
+
+				if(!is_dir($override_dir)) {
+					mkdir($override_dir, 0755, true);
+				}
+
+				file_put_contents($override_file, $override_content);
+				chmod($override_file, 0644);
+
+				$services_configured[] = $apache_service;
+			}
 		}
 
 		if(!empty($services_configured)) {
