@@ -728,8 +728,9 @@ class installer_base extends stdClass {
 			 */
 			$query = "SELECT Host, User FROM mysql.user WHERE User like 'ispcsrv%' ORDER BY User, Host";
 			$data = $this->dbmaster->queryAllRecords($query);
-			if($data === false) {
+			if(empty($data)) {
 				$this->error('Unable to get the user rights: '.$value['db'].' Error: '.$this->dbmaster->errorMessage);
+				return;
 			}
 			foreach ($data as $item){
 				$hosts[$item['Host']]['user'] = $item['User'];

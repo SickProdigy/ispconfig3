@@ -310,7 +310,9 @@ if($conf['mysql']['master_slave_setup'] == 'y') {
 	$inst->dbmaster->setDBData($conf['mysql']["master_host"], $conf['mysql']["master_admin_user"], $conf['mysql']["master_admin_password"], $conf['mysql']["master_port"]);
 	$inst->dbmaster->setDBName($conf['mysql']["master_database"]);
 } else {
-	$inst->dbmaster = $inst->db;
+	$inst->dbmaster= new db();
+	$inst->dbmaster->setDBData($conf['mysql']["host"], $conf['mysql']["admin_user"], $conf['mysql']["admin_password"], $conf['mysql']["port"]);
+	$inst->dbmaster->setDBName($conf['mysql']['database']);
 }
 
 /*
