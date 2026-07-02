@@ -130,6 +130,10 @@ class dashlet_limits
             'db_where' => "");
 
 
+        //* Add limits registered by modules (see lib/classes/limits_registry.inc.php)
+        $app->load('limits_registry');
+        $limits = array_merge($limits, limits_registry::get_dashlet_limits());
+
         //* Loading Template
         $app->uses('tpl,tform');
 
@@ -145,6 +149,7 @@ class dashlet_limits
         if (is_file($lng_file)) {
             include $lng_file;
         }
+        $wb = array_merge($wb, limits_registry::get_labels());
         $tpl->setVar($wb);
 
         if ($limit_to_client_id != null) {
