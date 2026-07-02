@@ -44,6 +44,9 @@ elif [[ "$SOURCE" == "nightly" ]] ; then
 	URL="https://www.ispconfig.org/downloads/ISPConfig-3-nightly.tar.gz"
 elif [[ "$SOURCE" == "git-develop" ]] ; then
 	URL="https://git.ispconfig.org/ispconfig/ispconfig3/-/archive/develop/ispconfig3-develop.tar.gz"
+elif [[ "$SOURCE" == git:* ]] ; then
+	BRANCH="${SOURCE#git:}"
+	URL="https://git.ispconfig.org/ispconfig/ispconfig3/-/archive/${BRANCH}/ispconfig3-${BRANCH}.tar.gz?ref_type=heads"
 else 
 	echo "Please choose an installation source (stable, nightly, git-develop)"
 	exit 1
