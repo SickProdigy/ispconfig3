@@ -61,7 +61,7 @@ class update_cli extends cli {
       $this->swriteln("---------------------------------");
       $this->swriteln("ispc update - Start ISPConfig update.");
       $this->swriteln("ispc update --autoinstall=/path/to/autoinstall.conf.php - Unattended update.");
-      $this->swriteln("ispc update --update-source=SOURCE - Choose update source (e.g. stable, nightly or git-develop).");
+      $this->swriteln("ispc update --update-source=SOURCE - Choose update source (e.g. stable, nightly, git-develop or git:<branchname>).");
       $this->swriteln("---------------------------------");
       $this->swriteln();
     }

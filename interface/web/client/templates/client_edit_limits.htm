@@ -465,6 +465,29 @@
     </div>
   </div>
   </tmpl_if>
+  <tmpl_if name="extension_limits_present">
+  <tmpl_loop name="extension_limit_sections">
+  <div class="panel panel-default">
+    <div class="panel-heading" role="tab" id="heading{tmpl_var name='section_id'}">
+      <h4 class="panel-title">
+        <a class="collapsed" role="button" data-toggle="collapse" data-parent="#accordion" href="#collapse{tmpl_var name='section_id'}" aria-expanded="false" aria-controls="collapse{tmpl_var name='section_id'}">
+          {tmpl_var name='section_title'}
+        </a>
+      </h4>
+    </div>
+    <div id="collapse{tmpl_var name='section_id'}" class="panel-collapse collapse" role="tabpanel" aria-labelledby="heading{tmpl_var name='section_id'}">
+      <div class="panel-body">
+        <tmpl_loop name="fields">
+          <div class="form-group">
+            <label for="{tmpl_var name='name'}" class="col-sm-3 control-label">{tmpl_var name='label'}</label>
+            <div class="col-sm-9"><input type="text" name="{tmpl_var name='name'}" id="{tmpl_var name='name'}" value="{tmpl_var name='value'}" class="form-control" /></div>
+          </div>
+        </tmpl_loop>
+      </div>
+    </div>
+  </div>
+  </tmpl_loop>
+  </tmpl_if>
 </div>
         <input type="hidden" name="id" value="{tmpl_var name='id'}">
 

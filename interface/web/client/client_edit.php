@@ -293,6 +293,16 @@ class page_action extends tform_actions {
 			$app->tpl->setVar("parent_client_id", $client_select);
 		}
 
+		//* Render limit fields registered by modules (see lib/classes/limits_registry.inc.php)
+		$app->load('limits_registry');
+		$ext_record = ($this->id > 0) ? $app->tform->getDataRecord($this->id) : array();
+		$ext_limit_sections = limits_registry::get_template_sections('client', $ext_record);
+		if(!empty($ext_limit_sections)) {
+			$app->tpl->setLoop('extension_limit_sections', $ext_limit_sections);
+			$app->tpl->setVar('extension_limits_present', 1);
+			$app->tpl->setVar(limits_registry::get_labels());
+		}
+
 		parent::onShowEnd();
 
 	}
