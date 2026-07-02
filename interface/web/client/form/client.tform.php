@@ -1605,7 +1605,7 @@ $form["tabs"]['ipaddress'] = array (
 );
 */
 
-// Inject limit fields registered by modules via interface/web/client/limits.d/
+// Inject limit fields registered by modules via interface/web/client/lib/limits.d/
 $app->load('limits_registry');
 limits_registry::apply_to_form($form, 'client');
 

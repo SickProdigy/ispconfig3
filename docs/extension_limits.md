@@ -41,7 +41,7 @@ works for any number of extensions at once.
 
 1. Add your limit columns to the `client` and `client_template` tables (§6).
 2. Drop a definition file at
-   `interface/web/client/limits.d/<your_extension>.php` (§4).
+   `interface/web/client/lib/limits.d/<your_extension>.php` (§4).
 3. Call `checkClientLimit()` / `checkResellerLimit()` in your extension's edit
    controllers (§7).
 
@@ -53,10 +53,10 @@ merge, SOAP exposure and dashboard bars follow automatically.
 ## 3. The drop-in directory
 
 ```
-interface/web/client/limits.d/<your_extension>.php
+interface/web/client/lib/limits.d/<your_extension>.php
 ```
 
-The registry scans `interface/web/client/limits.d/*.php` once per request. The
+The registry scans `interface/web/client/lib/limits.d/*.php` once per request. The
 core ships this directory with an `empty.dir` placeholder; your installer simply
 copies one file into it.
 
@@ -259,7 +259,7 @@ with `$app->load('limits_registry')`.
 An extension `example` that ships scheduled jobs with two limits — a count and a
 total size — grouped in one panel, both shown on the dashboard.
 
-`interface/web/client/limits.d/example.php`:
+`interface/web/client/lib/limits.d/example.php`:
 
 ```php
 <?php
@@ -297,6 +297,19 @@ return array(
 Installer SQL:
 
 ```sql
+-- The extension's own data table (referenced by the 'usage' block for dashboard reporting)
+CREATE TABLE IF NOT EXISTS `example_job` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `sys_userid` int(11) unsigned NOT NULL DEFAULT '0',
+  `sys_groupid` int(11) unsigned NOT NULL DEFAULT '0',
+  `sys_perm_user` varchar(5) NOT NULL DEFAULT 'riud',
+  `sys_perm_group` varchar(5) NOT NULL DEFAULT 'ru',
+  `sys_perm_other` varchar(5) NOT NULL DEFAULT '',
+  `size_mb` int(11) NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- Limit columns on the client / client_template tables
 ALTER TABLE `client`          ADD COLUMN IF NOT EXISTS `limit_example_job`  int(11) NOT NULL DEFAULT '-1';
 ALTER TABLE `client`          ADD COLUMN IF NOT EXISTS `limit_example_size` int(11) NOT NULL DEFAULT '-1';
 ALTER TABLE `client_template` ADD COLUMN IF NOT EXISTS `limit_example_job`  int(11) NOT NULL DEFAULT '-1';
@@ -318,7 +331,7 @@ if(!$app->tform->checkResellerLimit('limit_example_job')) { /* refuse */ }
 - [ ] Columns added to `client` (for `client`/`reseller`) and/or
       `client_template` (for `client_template`) with a sensible default, usually
       `-1` (§6).
-- [ ] Definition file at `interface/web/client/limits.d/<extension>.php` returns
+- [ ] Definition file at `interface/web/client/lib/limits.d/<extension>.php` returns
       an array with `extension` and `limits` (§4).
 - [ ] Each limit has a `label`; numeric limits have an `ISINT` validator whose
       `errmsg` is the full message text (§4.4).
