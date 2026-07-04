@@ -1484,7 +1484,16 @@ class page_action extends tform_actions {
 
 		if(isset($this->dataRecord['folder_directive_snippets'])) $app->db->query("UPDATE web_domain SET folder_directive_snippets = ? WHERE domain_id = ?", $this->dataRecord['folder_directive_snippets'], $this->id);
 
-		// Triggers an update of the website's cronjobs and shell users when the PHP version is changed
+	}
+
+	function onAfterDatalogSave($insert = false) {
+		global $app, $conf;
+
+		if($insert) return;
+
+		// Triggers an update of the website's cronjobs and shell users when the PHP version is changed.
+		// This must run after the web_domain datalog entry is saved (i.e. in onAfterDatalogSave, not
+		// onAfterUpdate) to ensure correct datalog ordering on secondary servers.
 		if(isset($this->dataRecord['server_php_id']) && $this->oldDataRecord['server_php_id'] != $this->dataRecord['server_php_id']) {
 			$cronjob_list = $app->db->queryAllRecords("SELECT * FROM cron WHERE parent_domain_id = ? and active = 'y'", $this->dataRecord['id']);
 			if(is_array($cronjob_list)) {
