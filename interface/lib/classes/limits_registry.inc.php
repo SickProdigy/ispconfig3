@@ -8,7 +8,7 @@
  * forms, templates, language files or the dashboard dashlet. Each provider
  * drops one definition file into:
  *
- *     interface/web/client/limits.d/<name>.php
+ *     interface/web/client/lib/limits.d/<name>.php
  *
  * The file returns an array describing one or more limit columns (see the
  * format below). The registry then:
@@ -74,7 +74,7 @@ class limits_registry {
 	private static $columns = array();
 
 	/**
-	 * Scan interface/web/client/limits.d/ for definition files, validate and
+	 * Scan interface/web/client/lib/limits.d/ for definition files, validate and
 	 * merge them. Result is cached for the duration of the request.
 	 *
 	 * @return array extension => definition
@@ -83,7 +83,7 @@ class limits_registry {
 		if(self::$cache !== null) return self::$cache;
 		self::$cache = array();
 
-		$dir = ISPC_WEB_PATH.'/client/limits.d';
+		$dir = ISPC_WEB_PATH.'/client/lib/limits.d';
 		if(!is_dir($dir)) return self::$cache;
 
 		$files = glob($dir.'/*.php');
