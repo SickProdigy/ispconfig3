@@ -3099,6 +3099,8 @@ class nginx_plugin {
 	private function php_fpm_pool_delete ($data, $web_config) {
 		global $app, $conf;
 
+		$php_fpm_reload_mode = ($web_config['php_fpm_reload_mode'] == 'reload')?'reload':'restart';
+
 		$default_php_fpm = true;
 
 		if($data['old']['server_php_id'] != 0 && $data['old']['php'] != 'no'){
