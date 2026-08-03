@@ -205,3 +205,4 @@ $wb['ssl_options_not_for_le_txt'] = 'You have Let\'s Encrypt certificates enable
 $wb['disable_symlinknotowner_txt'] = 'Deactivate symlinks restriction of the web space';
 $wb['tooltip_disable_symlinknotowner_txt'] = 'WARNING: This function deactivates the restriction SymLinksIfOwnerMatch (Apache) and disable_symlinks if_not_owner (Nginx).';
 
+$wb['limit_traffic_quota_not_0_txt'] = 'A traffic quota of 0 is only allowed for deactivated websites. Use -1 for unlimited traffic.';

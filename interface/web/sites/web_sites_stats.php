@@ -64,7 +64,8 @@ class list_action extends listform_actions {
 		$rec['last_year'] = $app->functions->formatBytes($tmp_rec['t']);
 		$this->sum_last_year += $tmp_rec['t'];
 
-		$rec['percentage'] = $rec['traffic_quota'] == '-1' ? -1 : round((($rec['this_month_sort']/($rec['traffic_quota']*1024*1024))*100));
+		//* a traffic quota <= 0 is not enforced, so do not show a percentage (and avoid a division by zero)
+		$rec['percentage'] = $rec['traffic_quota'] <= 0 ? -1 : round((($rec['this_month_sort']/($rec['traffic_quota']*1024*1024))*100));
 		$rec['progressbar'] = $rec['percentage'] > 100 ? 100 : $rec['percentage'];
 		$rec['quota_sort'] = $rec['traffic_quota'];
 		$rec['quota'] = $rec['traffic_quota'] == '-1' ? 'unlimited' : $app->functions->formatBytes($rec['traffic_quota']*1024*1024);
