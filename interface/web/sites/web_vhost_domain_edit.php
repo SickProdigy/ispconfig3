@@ -976,6 +976,13 @@ class page_action extends tform_actions {
 
 
 
+		//* A traffic quota of 0 is neither unlimited (-1) nor enforced by the server,
+		//* so it is only allowed on deactivated websites.
+		if(isset($_POST["traffic_quota"]) && trim($_POST["traffic_quota"]) !== '' && $app->functions->intval($_POST["traffic_quota"]) === 0
+			&& isset($this->dataRecord["active"]) && $this->dataRecord["active"] == 'y') {
+			$app->tform->errorMessage .= $app->tform->lng("limit_traffic_quota_not_0_txt")."<br>";
+		}
+
 		if($_SESSION["s"]["user"]["typ"] != 'admin') {
 			// Get the limits of the client
 			$client_group_id = $app->functions->intval($_SESSION["s"]["user"]["default_group"]);
