@@ -189,7 +189,8 @@ if($_SESSION['otp']['type'] == 'email') {
 				}
 			}
 
-			$app->ispcmail->setSender($mail_config['admin_mail'], $mail_config['admin_name']);
+			$app->ispcmail->setSender($mail_config['server_sender_mail'], $mail_config['admin_name']);
+			if(!empty($mail_config['admin_mail'])) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
 			$app->ispcmail->setSubject($wb['otp_code_email_subject_txt']);
 			$app->ispcmail->setMailText(sprintf($wb['otp_code_email_template_txt'], $new_otp_code, $_SERVER['REMOTE_ADDR']));
 			$send_result = $app->ispcmail->send($email_to);

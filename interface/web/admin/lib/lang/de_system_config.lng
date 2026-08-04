@@ -2,6 +2,9 @@
 $wb['system_config_title'] = 'System Config';
 $wb['system_config_desc_txt'] = 'Systemkonfiguration';
 $wb['smtp_missing_admin_mail_txt'] = 'Bitte geben Sie die Administrator E-Mail und den Namen ein, wenn Sie SMTP Versand nutzen wollen.';
+$wb['admin_mail_note_txt'] = 'Recipient and reply-to address for admin notifications and OTP mails.';
+$wb['server_sender_mail_txt'] = 'Server sender e-mail address';
+$wb['server_sender_mail_note_txt'] = 'From address used for system mails.';
 $wb['warning'] = 'Bearbeiten Sie diese Werte sorgfältig! Entfernen Sie die Präfixe nicht auf Systemen mit mehr als einem Kunden.';
 $wb['tab_change_warning_txt'] = 'Reiter Wechsel Warnung';
 $wb['tab_change_discard_txt'] = 'Verwerfe Änderungen bei Reiter Wechsel';

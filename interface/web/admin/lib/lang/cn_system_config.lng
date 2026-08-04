@@ -2,6 +2,9 @@
 $wb['system_config_title'] = '系统配置';
 $wb['system_config_desc_txt'] = '';
 $wb['smtp_missing_admin_mail_txt'] = '如果您想使用SMTP邮件发送，请输入管理员名称和管理员电子邮件地址。';
+$wb['admin_mail_note_txt'] = 'Recipient and reply-to address for admin notifications and OTP mails.';
+$wb['server_sender_mail_txt'] = 'Server sender e-mail address';
+$wb['server_sender_mail_note_txt'] = 'From address used for system mails.';
 $wb['dashboard_atom_url_admin_txt'] = '仪表板Atom源URL（管理员）';
 $wb['dashboard_atom_url_reseller_txt'] = '仪表板Atom源URL（经销商）';
 $wb['dashboard_atom_url_client_txt'] = '仪表板Atom源URL（客户端）';

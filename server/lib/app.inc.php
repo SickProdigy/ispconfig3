@@ -353,7 +353,7 @@ class app extends stdClass {
 			$mailHeaders      = "MIME-Version: 1.0" . "\n";
 			$mailHeaders     .= "Content-type: text/plain; charset=utf-8" . "\n";
 			$mailHeaders     .= "Content-Transfer-Encoding: 8bit" . "\n";
-			$mailHeaders     .= "From: ". $conf['admin_mail'] . "\n";
+			$mailHeaders     .= "From: ". $conf['server_sender_mail'] . "\n";
 			$mailHeaders     .= "Reply-To: ". $conf['admin_mail'] . "\n";
 
 			mail($conf['admin_mail'], $mailSubject, $mailBody, $mailHeaders);
