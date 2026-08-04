@@ -383,6 +383,16 @@ class rspamd_plugin {
 			}
 		}
 
+		//* The settings file of an address is written by its spamfilter user record, so changes
+		//* of the mailbox or forwarding itself, e.g. of the greylisting setting, have to be
+		//* applied by rewriting the settings file of that record, see #7027
+		if($mode !== 'delete' && ($type === 'mail_user' || $type === 'mail_forwarding')) {
+			$spamfilter_user = $app->db->queryOneRecord('SELECT * FROM spamfilter_users WHERE `server_id` = ? AND `email` = ?', $conf['server_id'], $email_address);
+			if($spamfilter_user) {
+				$this->user_settings_update('spamfilter_users_update', ['old' => $spamfilter_user, 'new' => $spamfilter_user], true);
+			}
+		}
+
 		if($internal !== true && $mail_config['content_filter'] == 'rspamd'){
 			$app->services->restartServiceDelayed('rspamd', 'reload');
 		}
