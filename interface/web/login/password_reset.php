@@ -95,7 +95,9 @@ if(isset($_POST['username']) && is_string($_POST['username']) && $_POST['usernam
 				$mail_config['use_smtp'] = true;
 				$app->ispcmail->setOptions($mail_config);
 			}
-			$app->ispcmail->setSender($mail_config['admin_mail'], $mail_config['admin_name']);
+			$sender_mail = (!empty($mail_config['server_sender_mail']) ? $mail_config['server_sender_mail'] : $mail_config['admin_mail']);
+			$app->ispcmail->setSender($sender_mail, $mail_config['admin_name']);
+			if(!empty($mail_config['admin_mail'])) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
 			$app->ispcmail->setSubject($wb['pw_reset_act_mail_title']);
 			$app->ispcmail->setMailText($wb['pw_reset_act_mail_msg'].$server_domain . '/login/password_reset.php?username=' . urlencode($username) . '&hash=' . urlencode($password_hash));
 			$send_result = $app->ispcmail->send(array($client['contact_name'] => $client['email']));
@@ -146,7 +148,9 @@ if(isset($_POST['username']) && is_string($_POST['username']) && $_POST['usernam
 				$mail_config['use_smtp'] = true;
 				$app->ispcmail->setOptions($mail_config);
 			}
-			$app->ispcmail->setSender($mail_config['admin_mail'], $mail_config['admin_name']);
+			$sender_mail = (!empty($mail_config['server_sender_mail']) ? $mail_config['server_sender_mail'] : $mail_config['admin_mail']);
+			$app->ispcmail->setSender($sender_mail, $mail_config['admin_name']);
+			if(!empty($mail_config['admin_mail'])) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
 			$app->ispcmail->setSubject($wb['pw_reset_mail_title']);
 			$app->ispcmail->setMailText($wb['pw_reset_mail_msg'].$new_password);
 			$send_result = $app->ispcmail->send(array($client['contact_name'] => $client['email']));

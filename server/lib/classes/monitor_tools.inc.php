@@ -932,14 +932,39 @@ class monitor_tools {
 		}
 		$mailBody = trim($mailBody);
 
+		//* Get the mail addresses used for system mails, see #7028
+		$app->uses('getconf');
+		$mail_config = $app->getconf->get_global_config('mail');
+		$admin_mail = (isset($mail_config['admin_mail']) ? $mail_config['admin_mail'] : '');
+		$sender_mail = (isset($mail_config['server_sender_mail']) && $mail_config['server_sender_mail'] != '' ? $mail_config['server_sender_mail'] : $admin_mail);
+
+		//* Make the sender address available to custom mail templates as well
+		if(!isset($placeholders['{server_sender_mail}'])) $placeholders['{server_sender_mail}'] = ($sender_mail != '' ? $sender_mail : 'root');
+
 		//* Replace placeholders
 		$mailHeaders = strtr($mailHeaders, $placeholders);
 		$mailFrom = strtr($mailFrom, $placeholders);
 		$mailSubject = strtr($mailSubject, $placeholders);
 		$mailBody = strtr($mailBody, $placeholders);
 
+		//* Split the From header of the template into sender name and mail address
+		$mailFromName = '';
+		$mailFromMail = trim($mailFrom);
+		if(preg_match('/^(.*?)\s*<\s*([^>]+?)\s*>$/', $mailFromMail, $matches)) {
+			$mailFromName = trim($matches[1], " \t\"");
+			$mailFromMail = trim($matches[2]);
+		}
+
+		//* Templates that send from the administrators contact address are switched to the
+		//* server sender address, a custom sender address of a template is not changed.
+		$mailReplyTo = '';
+		if($sender_mail != '' && ($mailFromMail == '' || $mailFromMail == $admin_mail)) {
+			if($admin_mail != '' && $admin_mail != $sender_mail) $mailReplyTo = $admin_mail;
+			$mailFromMail = $sender_mail;
+		}
+
 		for($r = 0; $r < count($recipients); $r++) {
-			$app->functions->mail($recipients[$r], $mailSubject, $mailBody, $mailFrom);
+			$app->functions->mail($recipients[$r], $mailSubject, $mailBody, $mailFromMail, '', 'application/pdf', '', '', '', $mailFromName, $mailReplyTo);
 		}
 
 		return true;

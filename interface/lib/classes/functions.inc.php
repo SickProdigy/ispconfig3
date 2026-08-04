@@ -37,7 +37,7 @@ class functions {
 	var $idn_converter = null;
 	var $idn_converter_name = '';
 
-	public function mail($to, $subject, $text, $from, $filepath = '', $filetype = 'application/pdf', $filename = '', $cc = '', $bcc = '', $from_name = '') {
+	public function mail($to, $subject, $text, $from, $filepath = '', $filetype = 'application/pdf', $filename = '', $cc = '', $bcc = '', $from_name = '', $reply_to = '') {
 		global $app, $conf;
 
 		if($conf['demo_mode'] == true) $app->error("Mail sending disabled in demo mode.");
@@ -59,6 +59,7 @@ class functions {
 
 		if($cc != '') $app->ispcmail->setHeader('Cc', $cc);
 		if($bcc != '') $app->ispcmail->setHeader('Bcc', $bcc);
+		if($reply_to != '') $app->ispcmail->setHeader('Reply-To', $reply_to);
 
 		if(is_string($to) && strpos($to, ',') !== false) {
 				$to = preg_split('/\s*,\s*/', $to);

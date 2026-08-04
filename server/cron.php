@@ -96,6 +96,7 @@ $conf['admin_notify_priority'] = intval($server_config['admin_notify_events']);
 // Retrieve the admin email address for notifications
 $global_mail_config = $app->getconf->get_global_config('mail');
 $conf['admin_mail'] = (isset($global_mail_config['admin_mail']) ? $global_mail_config['admin_mail'] : '');
+$conf['server_sender_mail'] = (isset($global_mail_config['server_sender_mail']) ? $global_mail_config['server_sender_mail'] : '');
 unset($server_config, $global_mail_config);
 
 // read all cron jobs

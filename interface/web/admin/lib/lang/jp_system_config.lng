@@ -1,6 +1,9 @@
 <?php
 $wb['system_config_title'] = 'システム設定';
 $wb['smtp_missing_admin_mail_txt'] = 'Please enter the admin name and admin mail address. / SMTP送信を使用する場合は、管理者名と管理者メールアドレスを入力してください。';
+$wb['admin_mail_note_txt'] = 'Recipient and reply-to address for admin notifications and OTP mails.';
+$wb['server_sender_mail_txt'] = 'Server sender e-mail address';
+$wb['server_sender_mail_note_txt'] = 'From address used for system mails.';
 $wb['dashboard_atom_url_admin_txt'] = 'ダッシュボード AtomフィードURL (管理者)';
 $wb['dashboard_atom_url_reseller_txt'] = 'ダッシュボード AtomフィードURL (リセラー)';
 $wb['dashboard_atom_url_client_txt'] = 'ダッシュボード AtomフィードURL (クライアント)';
