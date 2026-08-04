@@ -102,6 +102,7 @@ if ($app->dbmaster->testConnection()) {
 	$sys_ini = $app->db->queryOneRecord("SELECT * FROM sys_ini WHERE sysini_id = 1");
 	$conf['sys_ini'] = $app->ini_parser->parse_ini_string(stripslashes($sys_ini['config']));
 	$conf['admin_mail'] = (isset($conf['sys_ini']['mail']['admin_mail']) ? $conf['sys_ini']['mail']['admin_mail'] : '');
+	$conf['server_sender_mail'] = (isset($conf['sys_ini']['mail']['server_sender_mail']) ? $conf['sys_ini']['mail']['server_sender_mail'] : '');
 	unset($sys_ini);
 
 	/*

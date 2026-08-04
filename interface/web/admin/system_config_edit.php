@@ -123,6 +123,10 @@ class page_action extends tform_actions {
 		$server_config_array = $app->getconf->get_global_config();
 		$new_config = $app->tform->encode($this->dataRecord, $section);
 		if($section == 'mail') {
+			if((!isset($new_config['server_sender_mail']) || $new_config['server_sender_mail'] == '') && !empty($new_config['admin_mail'])) {
+				$new_config['server_sender_mail'] = $new_config['admin_mail'];
+				$this->dataRecord['server_sender_mail'] = $new_config['admin_mail'];
+			}
 			if($new_config['smtp_pass'] == '') $new_config['smtp_pass'] = $server_config_array['smtp_pass'];
 			if($new_config['smtp_enabled'] == 'y' && ($new_config['admin_mail'] == '' || $new_config['admin_name'] == '')) {
 				$app->tform->errorMessage .= $app->tform->lng("smtp_missing_admin_mail_txt");

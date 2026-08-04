@@ -2,6 +2,9 @@
 $wb['system_config_title'] = 'System Config';
 $wb['system_config_desc_txt'] = '';
 $wb['smtp_missing_admin_mail_txt'] = 'SMTP e-posta gönderimini kullanmak için yönetici adı ve yönetici e-posta adresini yazmalısınız.';
+$wb['admin_mail_note_txt'] = 'Recipient and reply-to address for admin notifications and OTP mails.';
+$wb['server_sender_mail_txt'] = 'Server sender e-mail address';
+$wb['server_sender_mail_note_txt'] = 'From address used for system mails.';
 $wb['dashboard_atom_url_admin_txt'] = 'Panel Atom akışının İnternet adresi (yönetici)';
 $wb['dashboard_atom_url_reseller_txt'] = 'Panel Atom akışının İnternet adresi (bayi)';
 $wb['dashboard_atom_url_client_txt'] = 'Panel Atom akışının İnternet adresi (müşteri)';

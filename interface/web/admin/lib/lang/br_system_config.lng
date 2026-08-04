@@ -2,6 +2,9 @@
 $wb['system_config_title'] = 'Configuração do Sistema';
 $wb['system_config_desc_txt'] = '';
 $wb['smtp_missing_admin_mail_txt'] = 'Por favor, insira um nome e email do administrador se você usar smtp para envio dos emails do sistema.';
+$wb['admin_mail_note_txt'] = 'Recipient and reply-to address for admin notifications and OTP mails.';
+$wb['server_sender_mail_txt'] = 'Server sender e-mail address';
+$wb['server_sender_mail_note_txt'] = 'From address used for system mails.';
 $wb['dashboard_atom_url_admin_txt'] = 'URL do Dashboard Atom (admin)';
 $wb['dashboard_atom_url_reseller_txt'] = 'URL do Dashboard Atom (revendas)';
 $wb['dashboard_atom_url_client_txt'] = 'URL do Dashboard Atom  (clientes)';

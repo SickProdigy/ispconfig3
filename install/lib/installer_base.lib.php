@@ -87,7 +87,6 @@ class installer_base extends stdClass {
 		global $conf;
 
 		if(is_installed('rsync')) {
-			swriteln('rsync is already installed.');
 			return true;
 		}
 
@@ -729,8 +728,9 @@ class installer_base extends stdClass {
 			 */
 			$query = "SELECT Host, User FROM mysql.user WHERE User like 'ispcsrv%' ORDER BY User, Host";
 			$data = $this->dbmaster->queryAllRecords($query);
-			if($data === false) {
+			if(empty($data)) {
 				$this->error('Unable to get the user rights: '.$value['db'].' Error: '.$this->dbmaster->errorMessage);
+				return;
 			}
 			foreach ($data as $item){
 				$hosts[$item['Host']]['user'] = $item['User'];
@@ -1987,6 +1987,8 @@ class installer_base extends stdClass {
 			// first remove the old service definitions
 			$this->remove_postfix_service('amavis','unix');
 			$this->remove_postfix_service('127.0.0.1:10025','inet');
+			$this->remove_postfix_service('pickup','unix');
+			$this->remove_postfix_service('pickup','fifo');
 			$this->remove_postfix_service('127.0.0.1:10027','inet');
 
 			// then add them back
@@ -1995,6 +1997,10 @@ class installer_base extends stdClass {
 			unset($content);
 
 			$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/master_cf_amavis10025.master', 'tpl/master_cf_amavis10025.master');
+			af($config_dir.'/master.cf', $content);
+			unset($content);
+
+			$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/master_cf_amavis10026.master', 'tpl/master_cf_amavis10026.master');
 			af($config_dir.'/master.cf', $content);
 			unset($content);
 

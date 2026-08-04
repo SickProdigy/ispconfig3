@@ -80,15 +80,15 @@ class cronjob_monitor_email_quota extends cronjob {
 
 			//* with dovecot we can use doveadm instead of 'du -s'
 			$dovecotQuotaUsage = array();
-			if (isset($mail_config['pop3_imap_daemon']) && $mail_config ['pop3_imap_daemon'] = 'dovecot') {
+			if (isset($mail_config['pop3_imap_daemon']) && $mail_config['pop3_imap_daemon'] == 'dovecot') {
 				exec("doveadm quota get -A 2>&1", $res, $retval);
 				if ($retval == 0) {
 					foreach ($res as $v) {
 						$s = preg_split('/\s+/', $v);
 						if ($s[2] == 'STORAGE') {
-							$dovecotQuotaUsage[$s[0]] = $s[3] * 1024; // doveadm output is in kB
+							$dovecotQuotaUsage[$s[0]] = (int)$s[3] * 1024; // doveadm output is in kB
 						} elseif ($s[3] == 'STORAGE') {
-							$dovecotQuotaUsage[$s[0]] = $s[4] * 1024; // doveadm output is in kB
+							$dovecotQuotaUsage[$s[0]] = (int)$s[4] * 1024; // doveadm output is in kB
 						}
 					}
 				}
