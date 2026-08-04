@@ -358,10 +358,14 @@ class page_action extends tform_actions {
 			}
 
 			//* Get sender address
+			$reply_to = '';
 			if($app->auth->is_admin()) {
 				$app->uses('getconf');
-				$system_config = $app->getconf->get_global_config();
-				$from = $system_config['admin_mail'];
+				$system_config = $app->getconf->get_global_config('mail');
+				//* System mails are sent from the server sender address, the administrators
+				//* contact address is used as reply address, see #7028
+				$from = (!empty($system_config['server_sender_mail']) ? $system_config['server_sender_mail'] : $system_config['admin_mail']);
+				if(!empty($system_config['admin_mail']) && $system_config['admin_mail'] != $from) $reply_to = $system_config['admin_mail'];
 			} else {
 				$client_group_id = $app->functions->intval($_SESSION["s"]["user"]["default_group"]);
 				$reseller = $app->db->queryOneRecord("SELECT client.email FROM sys_group,client WHERE client.client_id = sys_group.client_id and sys_group.groupid = ?", $client_group_id);
@@ -369,7 +373,7 @@ class page_action extends tform_actions {
 			}
 
 			//* Send the email
-			$app->functions->mail($client['email'], $subject, $message, $from);
+			$app->functions->mail($client['email'], $subject, $message, $from, '', 'application/pdf', '', '', '', '', $reply_to);
 		}
 
 		parent::onAfterInsert();
