@@ -564,6 +564,27 @@ class functions {
 		}
 	}
 
+	// Function to check if a theme is compatible with the installed ISPConfig version.
+	// The theme version (from the ispconfig_version or ISPC_VERSION file inside the
+	// theme directory) only needs to match the major.minor version of ISPConfig,
+	// so a theme made for 3.3.1 stays usable on e.g. 3.3.1p2 and 3.3.2.
+	public function theme_is_compatible($theme) {
+		if($theme == 'default') return true;
+		if(!preg_match('/^[a-zA-Z0-9_\-]+$/', $theme)) return false;
+		$theme_path = ISPC_THEMES_PATH.'/'.$theme;
+		if(!@is_dir($theme_path)) return false;
+		$theme_version = '';
+		if(@is_file($theme_path.'/ispconfig_version')) {
+			$theme_version = trim(@file_get_contents($theme_path.'/ispconfig_version'));
+		} elseif(@is_file($theme_path.'/ISPC_VERSION')) {
+			$theme_version = trim(@file_get_contents($theme_path.'/ISPC_VERSION'));
+		}
+		if($theme_version == '') return false;
+		if(!preg_match('/^(\d+\.\d+)/', $theme_version, $theme_tmp)) return false;
+		if(!preg_match('/^(\d+\.\d+)/', ISPC_APP_VERSION, $app_tmp)) return false;
+		return $theme_tmp[1] === $app_tmp[1];
+	}
+
         // Function to lock a client
 	public function func_client_lock($client_id,$locked) {
 		global $app;
