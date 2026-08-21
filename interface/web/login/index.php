@@ -116,14 +116,11 @@ function process_login_request(app $app, &$error, $conf, $module)
 			$_SESSION['s']['module'] = $module;
 		}
 		// check if the user theme is valid
-		if ($_SESSION['s']['user']['theme'] != 'default') {
-			$tmp_path = ISPC_THEMES_PATH."/".$_SESSION['s']['user']['theme'];
-			if (!@is_dir($tmp_path) || !@file_exists($tmp_path."/ispconfig_version") || trim(file_get_contents($tmp_path."/ispconfig_version")) != ISPC_APP_VERSION) {
-				// fall back to default theme if this one is not compatible with current ispc version
-				$_SESSION['s']['user']['theme'] = 'default';
-				$_SESSION['s']['theme'] = 'default';
-				$_SESSION['show_error_msg'] = $app->lng('theme_not_compatible');
-			}
+		if (!$app->functions->theme_is_compatible($_SESSION['s']['user']['theme'])) {
+			// fall back to default theme if this one is not compatible with current ispc version
+			$_SESSION['s']['user']['theme'] = 'default';
+			$_SESSION['s']['theme'] = 'default';
+			$_SESSION['show_error_msg'] = $app->lng('theme_not_compatible');
 		}
 
 

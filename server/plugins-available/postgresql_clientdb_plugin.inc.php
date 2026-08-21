@@ -487,20 +487,62 @@ END $$;';
 	 * @return array
 	 */
 	private function getHostList($db_record) {
+		global $app;
+
 		$host_list = [];
 		if($db_record['remote_access'] == 'y') {
-			$host_list = array_filter(array_map(function($ip) {
-				return filter_var(trim($ip), FILTER_VALIDATE_IP);
-			}, explode(',', $db_record['remote_ips'] ?: '')));
-			if(empty($host_list)) {
+			$remote_ips = array_filter(array_map('trim', explode(',', $db_record['remote_ips'] ?: '')), 'strlen');
+			foreach($remote_ips as $ip) {
+				$host = $this->getHbaAddress($ip);
+				if($host === false) {
+					$app->log('PostgreSQL clientdb: ignoring invalid remote access IP "'.$ip.'", expected an IP address or CIDR subnet.', LOGLEVEL_WARN);
+					continue;
+				}
+				$host_list[] = $host;
+			}
+			// Only open up the database when no restriction was requested at all. Falling
+			// back to "any host" because every entry was rejected would silently expose it.
+			if(empty($remote_ips)) {
 				$host_list[] = '0.0.0.0/0';
+				$host_list[] = '::/0';
 			}
 		}
 		$host_list[] = '127.0.0.1/32';
+		$host_list[] = '::1/128';
 		$host_list = array_values(array_unique($host_list));
 		sort($host_list);
 
 		return $host_list;
+	}
+
+
+	/**
+	 * Convert a host entry into the address format expected by pg_hba.conf.
+	 *
+	 * pg_hba.conf rejects a bare IP address, so a single host gets the
+	 * matching full-length netmask appended.
+	 *
+	 * @param string $ip
+	 * @return string|false
+	 */
+	private function getHbaAddress($ip) {
+		$ip = trim($ip);
+		$prefix = '';
+		if(strpos($ip, '/') !== false) {
+			list($ip, $prefix) = explode('/', $ip, 2);
+		}
+
+		$ip = filter_var($ip, FILTER_VALIDATE_IP);
+		if($ip === false) return false;
+
+		$max_prefix = (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) ? 32 : 128;
+		if($prefix === '') {
+			$prefix = $max_prefix;
+		} elseif(!preg_match('/^\d+$/', $prefix) || intval($prefix) > $max_prefix) {
+			return false;
+		}
+
+		return $ip . '/' . intval($prefix);
 	}
 
 
@@ -561,7 +603,7 @@ $clientdb_password              = \''.$clientdb_password.'\';
 				$this->psql("CREATE ROLE ispconfig WITH SUPERUSER CREATEDB CREATEROLE LOGIN PASSWORD '$clientdb_password';");
 
 				$pg_hba_path = $this->get_pg_hba_path();
-				$config = "local   all             ispconfig                               scram-sha-256\nhost    all             ispconfig          127.0.0.1/32         scram-sha-256";
+				$config = "\nlocal   all             ispconfig                               scram-sha-256\nhost    all             ispconfig          127.0.0.1/32         scram-sha-256\nhost    all             ispconfig          ::1/128              scram-sha-256";
 				file_put_contents($pg_hba_path,$config,FILE_APPEND);
 
 				$this->pg_reload_service();
