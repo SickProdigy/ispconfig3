@@ -39,9 +39,20 @@ class cronjob {
 	// if true, this job is run when it is first recognized. If false, the next run is calculated from schedule on first run.
 	protected $_run_at_new = false;
 
+	// maximum expected run time of this job in seconds. It is used to release the lock of a job that is still
+	// marked as running although the cron run that started it has died, but only when the process that started
+	// the job is not known (e.g. for jobs that were started by a previous ISPConfig version). Jobs that may run
+	// for an arbitrarily long time, like backups, should set this to 0 to disable the timeout.
+	protected $_max_runtime = 3600;
+
 	protected $_last_run = null;
 	protected $_next_run = null;
 	private $_running = false;
+	private $_pid = null;
+
+	// name of the job that is currently marked as running, used by the shutdown handler
+	private static $_running_job = null;
+	private static $_shutdown_registered = false;
 
 	// services for delayed restart/reload
 	private $_delayed_restart_services = array();
@@ -102,19 +113,16 @@ class cronjob {
 		if($conf['log_priority'] <= LOGLEVEL_DEBUG) print "Called onPrepare() for class " . get_class($this) . "\n";
 		// check the run time and values for this job
 
-		// remove stale cronjobs
-               $data = $app->db->queryAllRecords("SELECT `name`, `last_run` FROM `sys_cron` WHERE `name` = ? AND (`last_run` IS NOT NULL AND `last_run` < DATE_SUB(NOW(), INTERVAL 24 HOUR)) AND `running` = 1", get_class($this));
-		foreach ($data as $rec) {
-			if($conf['log_priority'] <= LOGLEVEL_WARN) print "Removing stale sys_cron entry for ".get_class($this)." (last run ".$rec['last_run'].")\n";
-			$app->db->query("DELETE FROM `sys_cron` WHERE `name` = ? AND `last_run` = ? AND `running` = 1", $rec['name'], $rec['last_run']);
-		}
+		// release the lock of a job that is still marked as running although the cron run that started it has died
+		$this->_releaseStaleLock();
 
 		// get previous run data
-		$data = $app->db->queryOneRecord("SELECT `last_run`, `next_run`, IF(`last_run` IS NOT NULL AND `last_run` < DATE_SUB(NOW(), INTERVAL 24 HOUR), 0, `running`) as `running` FROM `sys_cron` WHERE `name` = ?", get_class($this));
+		$data = $app->db->queryOneRecord("SELECT `last_run`, `next_run`, `running`, `pid` FROM `sys_cron` WHERE `name` = ?", get_class($this));
 		if($data) {
 			if($data['last_run']) $this->_last_run = $data['last_run'];
 			if($data['next_run']) $this->_next_run = $data['next_run'];
 			if($data['running'] == 1) $this->_running = true;
+			if($data['pid']) $this->_pid = $app->functions->intval($data['pid']);
 		}
 		if(!$this->_next_run) {
 			if($this->_run_at_new == true) {
@@ -124,9 +132,71 @@ class cronjob {
 				$next_run = $app->cron->getNextRun(ISPConfigDateTime::dbtime());
 				$this->_next_run = $next_run;
 
-				$app->db->query("REPLACE INTO `sys_cron` (`name`, `last_run`, `next_run`, `running`) VALUES (?, ?, ?, ?)", get_class($this), ($this->_last_run ? $this->_last_run : "#NULL#"), ($next_run === false ? "#NULL#" : $next_run), ($this->_running == true ? "1" : "0"));
+				$app->db->query("REPLACE INTO `sys_cron` (`name`, `last_run`, `next_run`, `running`, `pid`) VALUES (?, ?, ?, ?, ?)", get_class($this), ($this->_last_run ? $this->_last_run : "#NULL#"), ($next_run === false ? "#NULL#" : $next_run), ($this->_running == true ? "1" : "0"), ($this->_running == true && $this->_pid ? $this->_pid : "#NULL#"));
 			}
 		}
+	}
+
+	/* this function releases the running lock of this job if it was left behind by an aborted cron run */
+	private function _releaseStaleLock() {
+		global $app, $conf;
+
+		$max_runtime = $app->functions->intval($this->_max_runtime);
+		$data = $app->db->queryOneRecord("SELECT `last_run`, `pid`, IF(`last_run` IS NOT NULL AND `last_run` < DATE_SUB(NOW(), INTERVAL " . $max_runtime . " SECOND), 1, 0) as `timed_out` FROM `sys_cron` WHERE `name` = ? AND `running` = 1", get_class($this));
+		if(!$data) return;
+
+		// check if the cron run that started the job is still alive, null means that we were not able to find out
+		$process_alive = null;
+		if($data['pid']) $process_alive = $this->_isCronProcessAlive($app->functions->intval($data['pid']));
+
+		$reason = '';
+		if($data['last_run'] === null) {
+			// a job that is marked as running without a start time can never time out, so it has to be treated as stale
+			$reason = 'no start time recorded';
+		} elseif($process_alive === false) {
+			// only one cron run is executed at a time, so the job cannot be running anymore if its process is gone
+			$reason = 'process ' . $data['pid'] . ' is not running anymore';
+		} elseif($process_alive !== true && $max_runtime > 0 && $data['timed_out'] == 1) {
+			// we cannot tell if the job is still running, so we have to rely on the maximum run time
+			$reason = 'started at ' . $data['last_run'] . ', maximum run time of ' . $max_runtime . ' seconds exceeded';
+		}
+		if($reason == '') return;
+
+		$app->db->query("UPDATE `sys_cron` SET `running` = 0, `pid` = NULL WHERE `name` = ? AND `running` = 1", get_class($this));
+		$app->log('Released stale cron lock of ' . get_class($this) . ' (' . $reason . ').', LOGLEVEL_WARN);
+		if($conf['log_priority'] <= LOGLEVEL_WARN) print "Released stale cron lock of " . get_class($this) . " (" . $reason . ").\n";
+	}
+
+	/* this function checks if the given process id still belongs to a running cron script.
+	   It returns null if that could not be determined. */
+	private function _isCronProcessAlive($pid) {
+		if($pid < 1) return false;
+
+		// without proc filesystem we cannot check the process
+		if(!is_dir('/proc')) return null;
+		if(!is_dir('/proc/' . $pid)) return false;
+
+		// without the command line we cannot tell if the process id has been reused by another process
+		if(!is_file('/proc/' . $pid . '/cmdline')) return null;
+		$cmdline = @file_get_contents('/proc/' . $pid . '/cmdline');
+		if($cmdline === false) return null;
+
+		return (strpos($cmdline, 'cron.php') !== false || strpos($cmdline, 'cron_debug.php') !== false);
+	}
+
+	/* this function releases the lock of the job that was running when the cron run was aborted */
+	public static function releaseRunningJobOnShutdown() {
+		global $app;
+
+		if(self::$_running_job === null) return;
+		$name = self::$_running_job;
+		self::$_running_job = null;
+
+		// the cron run may have been aborted because the database is not reachable, so do not try to reconnect here
+		if(!isset($app) || !is_object($app->db) || !$app->db->testConnection()) return;
+
+		$app->db->query("UPDATE `sys_cron` SET `running` = 0, `pid` = NULL WHERE `name` = ?", $name);
+		$app->log('Cron run was aborted while ' . $name . ' was running, released its lock.', LOGLEVEL_WARN);
 	}
 
 	/* this function checks if a cron job's next runtime is reached and returns true or false */
@@ -165,7 +235,16 @@ class cronjob {
 
 		if($conf['log_priority'] <= LOGLEVEL_DEBUG) print "Jobs next run is now " . $next_run . "\n";
 
-		$app->db->query("REPLACE INTO `sys_cron` (`name`, `last_run`, `next_run`, `running`) VALUES (?, NOW(), ?, 1)", get_class($this), ($next_run === false ? "#NULL#" : $next_run));
+		$this->_pid = getmypid();
+		$app->db->query("REPLACE INTO `sys_cron` (`name`, `last_run`, `next_run`, `running`, `pid`) VALUES (?, NOW(), ?, 1, ?)", get_class($this), ($next_run === false ? "#NULL#" : $next_run), ($this->_pid === false ? "#NULL#" : $this->_pid));
+
+		// make sure the job does not stay marked as running if this cron run is aborted before onCompleted() is reached
+		self::$_running_job = get_class($this);
+		if(self::$_shutdown_registered == false) {
+			register_shutdown_function(array('cronjob', 'releaseRunningJobOnShutdown'));
+			self::$_shutdown_registered = true;
+		}
+
 		return true;
 	}
 
@@ -194,7 +273,9 @@ class cronjob {
 		global $app, $conf;
 
 		if($conf['log_priority'] <= LOGLEVEL_DEBUG) print "Called onCompleted() for class " . get_class($this) . "\n";
-		$app->db->query("UPDATE `sys_cron` SET `running` = 0 WHERE `name` = ?", get_class($this));
+		$app->db->query("UPDATE `sys_cron` SET `running` = 0, `pid` = NULL WHERE `name` = ?", get_class($this));
+		$this->_pid = null;
+		if(self::$_running_job === get_class($this)) self::$_running_job = null;
 	}
 
 	// child classes may NOT override this!
