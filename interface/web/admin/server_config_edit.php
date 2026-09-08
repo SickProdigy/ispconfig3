@@ -143,7 +143,8 @@ class page_action extends tform_actions {
 			$section = $app->tform->getCurrentTab();
 			$server_id = $this->id;
 
-			$server_config_array = $app->getconf->get_server_config($server_id);
+			// Use the raw (escaped) config as base, the modified array is written back to the database below.
+			$server_config_array = $app->getconf->get_server_config_raw($server_id);
 
 			foreach($app->tform->formDef['tabs'][$section]['fields'] as $key => $field) {
 				if ($field['formtype'] == 'CHECKBOX') {

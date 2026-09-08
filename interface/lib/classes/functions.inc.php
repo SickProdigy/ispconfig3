@@ -462,10 +462,28 @@ class functions {
 	public function getimagesizefromstring($string){
 		if (!function_exists('getimagesizefromstring')) {
 			$uri = 'data://application/octet-stream;base64,' . base64_encode($string);
-			return getimagesize($uri);
+			return @getimagesize($uri);
 		} else {
-			return getimagesizefromstring($string);
+			return @getimagesizefromstring($string);
 		}
+	}
+
+	/*
+	 * Returns the CSS width and height of a base64 encoded logo (data URI) as
+	 * array('width' => '200px', 'height' => '65px'). Both values are empty strings
+	 * when the image can not be measured, e.g. for SVG logos or malformed data,
+	 * so that the stylesheet defaults apply.
+	 */
+	public function get_logo_dimensions($base64_logo_txt) {
+		$logo_dimensions = false;
+		$tmp_base64 = explode(',', (string)$base64_logo_txt, 2);
+		if(isset($tmp_base64[1]) && $tmp_base64[1] != '') {
+			$logo_dimensions = $this->getimagesizefromstring(base64_decode($tmp_base64[1]));
+		}
+		if(is_array($logo_dimensions) && !empty($logo_dimensions[0]) && !empty($logo_dimensions[1])) {
+			return array('width' => $logo_dimensions[0].'px', 'height' => $logo_dimensions[1].'px');
+		}
+		return array('width' => '', 'height' => '');
 	}
 
 	public function password($minLength = 10, $special = false){

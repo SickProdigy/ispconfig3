@@ -79,7 +79,8 @@ class page_action extends tform_actions {
 		$section = $app->tform->getCurrentTab();
 		$server_id = $this->id;
 
-		$server_config_array = $app->getconf->get_server_config($server_id);
+		// Use the raw (escaped) config as base, the modified array is written back to the database below.
+		$server_config_array = $app->getconf->get_server_config_raw($server_id);
 		$server_config_array[$section] = $app->tform->encode($this->dataRecord, $section);
 		$server_config_str = $app->ini_parser->get_ini_string($server_config_array);
 
