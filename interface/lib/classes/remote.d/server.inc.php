@@ -160,8 +160,9 @@ class remoting_server extends remoting {
 			}
 			if (!empty($server_id) && $server_id > 0 && $section != '' && $key != '') {
 				$app->uses('remoting_lib,getconf,ini_parser');
-				$server_config_array = $app->getconf->get_server_config($server_id);
-				$server_config_array[$section][$key] = $value;
+				// Use the raw (escaped) config as base, the modified array is written back to the database below.
+				$server_config_array = $app->getconf->get_server_config_raw($server_id);
+				$server_config_array[$section][$key] = $app->db->quote($value);
 				$server_config_str = $app->ini_parser->get_ini_string($server_config_array);
 				return $app->db->datalogUpdate('server', array("config" => $server_config_str), 'server_id', $server_id);
 			} else {
@@ -247,7 +248,7 @@ class remoting_server extends remoting {
 			if($server_id == 0) $ispc_app_version = array('ispc_app_version' => ISPC_APP_VERSION);
 			else {
 				$rec = $app->db->queryOneRecord("SELECT data FROM monitor_data WHERE type = 'ispc_info' AND server_id = ?", $server_id);
-				$rec = unserialize($rec['data']);
+				$rec = unserialize($rec['data'], ['allowed_classes' => false]);
 				$ispc_app_version = array('ispc_app_version' => $rec['version']);
 				unset($rec);
 			}

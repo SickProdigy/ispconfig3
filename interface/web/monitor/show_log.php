@@ -128,7 +128,7 @@ $app->tpl->setVar("refresh", $tmp);
 $record = $app->db->queryOneRecord("SELECT data, state FROM monitor_data WHERE type = ? and server_id = ? order by created desc", $logId, $_SESSION['monitor']['server_id']);
 
 if(isset($record['data'])) {
-	$data = unserialize($record['data']);
+	$data = unserialize($record['data'], ['allowed_classes' => false]);
 
 	$logData = explode("\n", htmlspecialchars($data));
 	$logDataHtml = '';

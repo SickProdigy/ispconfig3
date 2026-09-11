@@ -52,8 +52,8 @@ $old_record = $app->db->queryOneRecord('SELECT * FROM ?? WHERE ??=?', $record['d
 
 if($record['action'] === 'u') {
 	if (is_array($old_record)) {
-		if(!$data = unserialize(stripslashes($record['data']))) {
-			$data = unserialize($record['data']);
+		if(!$data = unserialize(stripslashes($record['data']), ['allowed_classes' => false])) {
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 		}
 
 		$new_record = $data['old'];
@@ -69,8 +69,8 @@ if($record['action'] === 'u') {
 		$app->tpl->setVar('success', false);
 		$app->tpl->setVar('error_txt', $wb['error_undelete_txt']);
 	} else {
-		if(!$data = unserialize(stripslashes($record['data']))) {
-			$data = unserialize($record['data']);
+		if(!$data = unserialize(stripslashes($record['data']), ['allowed_classes' => false])) {
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 		}
 
 		$new_record = $data['old'];

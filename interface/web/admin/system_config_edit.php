@@ -120,14 +120,14 @@ class page_action extends tform_actions {
 
 		$section = $app->tform->getCurrentTab();
 
-		$server_config_array = $app->getconf->get_global_config();
+		$server_config_array = $app->getconf->get_global_config_raw();
 		$new_config = $app->tform->encode($this->dataRecord, $section);
 		if($section == 'mail') {
 			if((!isset($new_config['server_sender_mail']) || $new_config['server_sender_mail'] == '') && !empty($new_config['admin_mail'])) {
 				$new_config['server_sender_mail'] = $new_config['admin_mail'];
 				$this->dataRecord['server_sender_mail'] = $new_config['admin_mail'];
 			}
-			if($new_config['smtp_pass'] == '') $new_config['smtp_pass'] = $server_config_array['smtp_pass'];
+			if($new_config['smtp_pass'] == '') $new_config['smtp_pass'] = $server_config_array['mail']['smtp_pass'];
 			if($new_config['smtp_enabled'] == 'y' && ($new_config['admin_mail'] == '' || $new_config['admin_name'] == '')) {
 				$app->tform->errorMessage .= $app->tform->lng("smtp_missing_admin_mail_txt");
 			}
@@ -144,7 +144,8 @@ class page_action extends tform_actions {
 
 		$section = $app->tform->getCurrentTab();
 
-		$server_config_array = $app->getconf->get_global_config();
+		// Use the raw (escaped) config as base, the modified array is written back to the database below.
+		$server_config_array = $app->getconf->get_global_config_raw();
 
 		foreach($app->tform->formDef['tabs'][$section]['fields'] as $key => $field) {
 			if ($field['formtype'] == 'CHECKBOX') {

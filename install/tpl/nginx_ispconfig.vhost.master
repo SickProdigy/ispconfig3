@@ -21,6 +21,11 @@ server {
                index index.php index.html;
         }
 
+        # do not expose theme version and meta files
+        location ~ ^/themes/[^/]+/(ispconfig_version|ISPC_VERSION|BUILT-AGAINST\.txt|README\.md)$ {
+               deny all;
+        }
+
         # serve static files directly
         location ~* ^.+\.(jpg|jpeg|gif|css|png|js|ico|html|xml|txt)$ {
                access_log        off;

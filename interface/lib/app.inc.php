@@ -239,12 +239,12 @@ class app extends stdClass {
 			} else {
 				$content = file_get_contents(dirname(__FILE__) . '/../web/themes/default/templates/error.tpl.htm');
 			}
-			if($next_link != '') $msg .= '<a href="'.$next_link.'">Next</a>';
+			if($next_link != '') $msg .= '<a href="'.htmlspecialchars($next_link, ENT_QUOTES).'">Next</a>';
 			$content = str_replace('###ERRORMSG###', $msg, $content);
 			die($content);
 		} else {
 			echo $msg;
-			if($next_link != '') echo "<a href='$next_link'>Next</a>";
+			if($next_link != '') echo "<a href='" . htmlspecialchars($next_link, ENT_QUOTES) . "'>Next</a>";
 		}
 	}
 
@@ -277,6 +277,7 @@ class app extends stdClass {
 	public function load_language_file($filename) {
 		$filename = ISPC_ROOT_PATH.'/'.$filename;
 		if(substr($filename, -4) != '.lng') $this->error('Language file has wrong extension.');
+		if(strpos($filename, '..') !== false) $this->error('Language file has an invalid path.');
 		if(file_exists($filename)) {
 			@include $filename;
 			if(is_array($wb)) {

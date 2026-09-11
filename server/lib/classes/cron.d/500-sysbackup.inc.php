@@ -32,6 +32,9 @@ class cronjob_sysbackup extends cronjob {
 
 	// job schedule
 	protected $_schedule = '0 3 * * *';
+
+	// this job may run for a long time, so its lock is only released when the cron run that started it has died
+	protected $_max_runtime = 0;
     private $_tools = null;
 
 	/* this function is optional if it contains no custom code */

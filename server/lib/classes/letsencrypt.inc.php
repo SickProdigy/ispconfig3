@@ -181,14 +181,14 @@ class letsencrypt {
 			$webroot_args = "--webroot-map " . escapeshellarg(str_replace(array("\r", "\n"), '', json_encode($webroot_map)));
 			// --cert-name might be working with earlier versions of certbot, but there is no exact version documented
 			// So for safety reasons we add it to the 0.30 version check as it is documented to work as expected in this version
-			$cert_selection_command = "--cert-name $primary_domain$name_suffix";
+			$cert_selection_command = "--cert-name " . escapeshellarg($primary_domain . $name_suffix);
 		} else {
 			$cmd = ' --domains ' . join(' --domains ', array_map('escapeshellarg', $domains));
 			$webroot_args = "$cmd --webroot-path /usr/local/ispconfig/interface/acme";
 			$cert_selection_command = "--expand";
 		}
 
-		return $letsencrypt . " certonly -n --text --agree-tos $cert_selection_command --authenticator webroot --server $acme_version $certificate_type_arg --email webmaster@$primary_domain $webroot_args";
+		return $letsencrypt . " certonly -n --text --agree-tos $cert_selection_command --authenticator webroot --server $acme_version $certificate_type_arg --email " . escapeshellarg('webmaster@' . $primary_domain) . " $webroot_args";
 	}
 
 	private function get_reload_command($server_type) {

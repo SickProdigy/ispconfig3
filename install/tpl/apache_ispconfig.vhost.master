@@ -28,6 +28,13 @@ NameVirtualHost *:<tmpl_var name="vhost_port">
     </FilesMatch>
   </Directory>
 
+  # Do not expose theme version and meta files
+  <DirectoryMatch "^/(var/www/ispconfig|usr/local/ispconfig/interface/web)/themes/[^/]+">
+    <FilesMatch "^(ispconfig_version|ISPC_VERSION|BUILT-AGAINST\.txt|README\.md)$">
+        Require all denied
+    </FilesMatch>
+  </DirectoryMatch>
+
   <IfModule mod_fcgid.c>
     DocumentRoot /var/www/ispconfig/
     SuexecUserGroup ispconfig ispconfig

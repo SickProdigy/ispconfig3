@@ -68,5 +68,9 @@ $pending_installs = $app->extension_installer->getPendingInstalls();
 
 $app->tpl->setVar('has_pending_installs', !empty($pending_installs));
 
+$csrf_token = $app->auth->csrf_token_get('extension_install_list');
+$app->tpl->setVar('csrf_id', $csrf_token['csrf_id']);
+$app->tpl->setVar('csrf_key', $csrf_token['csrf_key']);
+
 $app->tpl_defaults();
 $app->tpl->pparse();

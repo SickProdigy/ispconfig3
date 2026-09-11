@@ -55,6 +55,32 @@ class getconf {
 		}
 		return ($section == '') ? $this->config['global'] : $this->config['global'][$section];
 	}
+
+	/*
+	 * The config columns in the server and sys_ini tables are stored escaped
+	 * (tform::encode() quotes the section that is being saved). get_server_config()
+	 * and get_global_config() unescape the whole blob for reading. Code that writes
+	 * a modified config back with ini_parser::get_ini_string() must start from the
+	 * raw column instead, otherwise every section that is not being edited loses
+	 * one level of escaping on each save (e.g. backslashes in smtp_pass).
+	 * Values that are added to the returned array must be escaped with $app->db->quote().
+	 */
+	public function get_server_config_raw($server_id) {
+		global $app;
+
+		$app->uses('ini_parser');
+		$server_id = $app->functions->intval($server_id);
+		$server = $app->db->queryOneRecord('SELECT config FROM server WHERE server_id = ?', $server_id);
+		return $app->ini_parser->parse_ini_string($server['config']);
+	}
+
+	public function get_global_config_raw() {
+		global $app;
+
+		$app->uses('ini_parser');
+		$tmp = $app->db->queryOneRecord('SELECT config FROM sys_ini WHERE sysini_id = 1');
+		return $app->ini_parser->parse_ini_string($tmp['config']);
+	}
 	
 	// Function has been moved to $app->get_security_config($section)
 	public function get_security_config($section = '') {

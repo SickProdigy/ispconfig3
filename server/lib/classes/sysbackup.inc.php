@@ -68,6 +68,10 @@ class sysbackup {
      * @throws Exception if any step of the backup process fails.
      */
     public function backupDatabase($backupFolder, $host, $port, $dbName, $username, $password, $maxBackups) {
+        if ($dbName === '' || $dbName === '.' || $dbName === '..' || basename($dbName) !== $dbName) {
+            throw new Exception("Invalid database name for backup: $dbName");
+        }
+
         // Ensure the backup folder exists.
         if (!is_dir($backupFolder)) {
             if (!mkdir($backupFolder, 0700, true)) {

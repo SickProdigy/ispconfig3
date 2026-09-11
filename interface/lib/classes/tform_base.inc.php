@@ -778,7 +778,7 @@ class tform_base {
 					$_csrf_id = trim($_POST['_csrf_id']);
 					$_csrf_key = trim($_POST['_csrf_key']);
 					if(isset($_SESSION['_csrf']) && isset($_SESSION['_csrf'][$_csrf_id]) && isset($_SESSION['_csrf_timeout']) && isset($_SESSION['_csrf_timeout'][$_csrf_id])) {
-						if($_SESSION['_csrf'][$_csrf_id] === $_csrf_key && $_SESSION['_csrf_timeout'] >= time()) $_csrf_valid = true;
+						if(hash_equals($_SESSION['_csrf'][$_csrf_id], $_csrf_key) && $_SESSION['_csrf_timeout'][$_csrf_id] >= time()) $_csrf_valid = true;
 					}
 				}
 				if($_csrf_valid !== true) {
@@ -1521,7 +1521,7 @@ class tform_base {
 		global $app;
 
 		// If there are no data records on the tab, return empty sql string
-		if(count($this->formDef['tabs'][$tab]['fields']) == 0) return '';
+		if(empty($this->formDef['tabs'][$tab]['fields'])) return '';
 
 		// checking permissions
 		if($this->formDef['auth'] == 'yes' && $_SESSION["s"]["user"]["typ"] != 'admin') {

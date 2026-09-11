@@ -119,12 +119,9 @@ class page_action extends tform_actions {
 	function updateSessionTheme() {
 		global $app, $conf;
 
-		if($this->dataRecord['app_theme'] != 'default') {
-			$tmp_path = ISPC_THEMES_PATH."/".$this->dataRecord['app_theme'];
-			if(!@is_dir($tmp_path) || (@file_exists($tmp_path."/ispconfig_version") && trim(file_get_contents($tmp_path."/ispconfig_version")) != ISPC_APP_VERSION)) {
-				// fall back to default theme if this one is not compatible with current ispc version
-				$this->dataRecord['app_theme'] = 'default';
-			}
+		if(!$app->functions->theme_is_compatible($this->dataRecord['app_theme'])) {
+			// fall back to default theme if this one is not compatible with current ispc version
+			$this->dataRecord['app_theme'] = 'default';
 		}
 		if($this->dataRecord['app_theme'] != $_SESSION['s']['user']['theme']) $this->_theme_changed = true;
 		$_SESSION['s']['theme'] = $this->dataRecord['app_theme'];

@@ -288,6 +288,8 @@ class ispcmail {
 		if(strtolower($header) == 'bcc') $header = 'Bcc';
 		elseif(strtolower($header) == 'cc') $header = 'Cc';
 		elseif(strtolower($header) == 'from') $header = 'From';
+		$header = str_replace(array("\r", "\n", "\0"), '', (string)$header);
+		$value = str_replace(array("\r", "\n", "\0"), '', (string)$value);
 		$this->headers["$header"] = $value;
 	}
 

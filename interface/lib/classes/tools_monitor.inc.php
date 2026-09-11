@@ -36,7 +36,7 @@ class tools_monitor {
 		$record = $app->db->queryOneRecord("SELECT data, state FROM monitor_data WHERE type = 'server_load' AND server_id = ? ORDER BY created DESC", $_SESSION['monitor']['server_id']);
 
 		if(isset($record['data'])) {
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 
 			/*
             Format the data
@@ -83,7 +83,7 @@ class tools_monitor {
 		$record = $app->db->queryOneRecord("SELECT data, state FROM monitor_data WHERE type = 'disk_usage' AND server_id = ? ORDER BY created DESC", $_SESSION['monitor']['server_id']);
 
 		if(isset($record['data'])) {
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 
 			/*
             Format the data
@@ -125,7 +125,7 @@ class tools_monitor {
 		/* fetch the Data from the DB */
 		$record = $app->db->queryOneRecord("SELECT data, state FROM monitor_data WHERE type = 'database_size' AND server_id = ? ORDER BY created DESC", $_SESSION['monitor']['server_id']);
 		if(isset($record['data'])) {
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 			//* format the data
 			$html =
 				'<div class="systemmonitor-state state-'.$record['state'].'">
@@ -171,7 +171,7 @@ class tools_monitor {
 		$record = $app->db->queryOneRecord("SELECT data, state FROM monitor_data WHERE type = 'mem_usage' and server_id = ? ORDER BY created DESC", $_SESSION['monitor']['server_id']);
 
 		if(isset($record['data'])) {
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 
 			/*
             Format the data
@@ -208,7 +208,7 @@ class tools_monitor {
 		$record = $app->db->queryOneRecord("SELECT data, state FROM monitor_data WHERE type = 'cpu_info' and server_id = ? ORDER BY created DESC", $_SESSION['monitor']['server_id']);
 
 		if(isset($record['data'])) {
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 
 			/*
             Format the data
@@ -242,7 +242,7 @@ class tools_monitor {
 		$record = $app->db->queryOneRecord("SELECT data, state FROM monitor_data WHERE type = 'services' and server_id = ? ORDER BY created DESC", $_SESSION['monitor']['server_id']);
 
 		if(isset($record['data'])) {
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 
 			/*
             Format the data
@@ -366,7 +366,7 @@ class tools_monitor {
 				$html .= '<p>'.$app->lng("monitor_updates_nosupport_txt").'</p>';
 			}
 			else {
-				$data = unserialize($record['data']);
+				$data = unserialize($record['data'], ['allowed_classes' => false]);
 				$html .= nl2br(html_entity_decode($data['output']));
 			}
 			$html .= '</div></div>';
@@ -392,7 +392,7 @@ class tools_monitor {
              * First, we have to detect, if there is any monitoring-data.
              * If not (because the server is not a VE) show this.
             */
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 			if ((!isset($data)) || ($data == '')) {
 				$html .= '<p>'.$app->lng("monitor_beancounter_nosupport_txt").'</p>';
 			}
@@ -426,7 +426,7 @@ class tools_monitor {
 				$html .= '<p>'.$app->lng("monitor_nosupportedraid1_txt").'</p>';
 			}
 			else {
-				$data = unserialize($record['data']);
+				$data = unserialize($record['data'], ['allowed_classes' => false]);
 				// improve view @Author <info@typoworx.de>
 				//-- $html .= nl2br($data['output']);
 				$html .= '<xmp>' . $data['output'] . '</xmp>';
@@ -455,7 +455,7 @@ class tools_monitor {
              * First, we have to detect, if there is any monitoring-data.
              * If not (because rkhunter is not installed) show this.
             */
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 			if ($data['output'] == '') {
 				$html .= '<p>'.$app->lng("monitor_norkhunter_txt").'</p>';
 			}
@@ -486,7 +486,7 @@ class tools_monitor {
              * First, we have to detect, if there is any monitoring-data.
              * If not (because fail2ban is not installed) show this.
             */
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 			if ($data == '') {
 				$html .= '<p>'.
 					'fail2ban is not installed on this server.<br />' .
@@ -520,7 +520,7 @@ class tools_monitor {
              * First, we have to detect, if there is any monitoring-data.
              * If not (because mongodb is not installed) show this.
             */
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 			if ($data == '') {
 				$html .= '<p>'.
 					'MongoDB is not installed on this server.<br />' .
@@ -545,7 +545,7 @@ class tools_monitor {
 			$html =
 				'<div class="systemmonitor-state state-'.$record['state'].'">
                 <div class="systemmonitor-content icons32 ico-'.$record['state'].'">';
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
 			if ($data == '') {
 				$html .= '<p>Problem, there are no rules listed for the server</p>';
 			}
@@ -567,7 +567,7 @@ class tools_monitor {
 		$record = $app->db->queryOneRecord("SELECT data, state FROM monitor_data WHERE type = 'mailq' and server_id = ? ORDER BY created DESC", $_SESSION['monitor']['server_id']);
 
 		if(isset($record['data'])) {
-			$data = unserialize($record['data']);
+			$data = unserialize($record['data'], ['allowed_classes' => false]);
                        $html = '<pre>' . htmlspecialchars($data['output']) . '</pre>';
 		} else {
 			$html = '<p>'.$app->lng("no_data_mailq_txt").'</p>';

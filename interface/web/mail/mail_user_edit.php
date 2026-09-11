@@ -113,7 +113,7 @@ class page_action extends tform_actions {
 		unset($tmp_user);
 
 		// Convert quota from Bytes to MB
-		if($this->dataRecord["quota"] != -1) $app->tpl->setVar("quota", $this->dataRecord["quota"] / 1024 / 1024);
+		if(isset($this->dataRecord["quota"]) && $this->dataRecord["quota"] != -1) $app->tpl->setVar("quota", $this->dataRecord["quota"] / 1024 / 1024);
 
 		// Is autoresponder set?
 		if (!empty($this->dataRecord['autoresponder']) && $this->dataRecord['autoresponder'] == 'y') {
@@ -177,6 +177,13 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app, $conf;
+
+		if(isset($this->dataRecord["quota"])) {
+			if(trim($this->dataRecord["quota"]) !== '' && !is_numeric($this->dataRecord["quota"])) {
+				$app->tform->errorMessage .= $app->tform->lng("quota_error_isint")."<br>";
+			}
+			$this->dataRecord["quota"] = $app->functions->intval($this->dataRecord["quota"]);
+		}
 
 		//* Check if Domain belongs to user
 		if(isset($_POST["email_domain"])) {
@@ -286,7 +293,7 @@ class page_action extends tform_actions {
 			unset($this->dataRecord["email_domain"]);
 
 			// Convert quota from MB to Bytes
-			if($this->dataRecord["quota"] != -1) $this->dataRecord["quota"] = $this->dataRecord["quota"] * 1024 * 1024;
+			if(isset($this->dataRecord["quota"]) && $this->dataRecord["quota"] != -1) $this->dataRecord["quota"] = $this->dataRecord["quota"] * 1024 * 1024;
 
 			// setting Maildir, Homedir, UID and GID
 			$maildir = str_replace("[domain]", $domain["domain"], $mail_config["maildir_path"]);

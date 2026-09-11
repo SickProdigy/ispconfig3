@@ -28,7 +28,7 @@ class dashlet_metrics {
 		
 		// Get monitor data
         $rec = $app->db->queryOneRecord("SELECT `data`FROM `monitor_data` WHERE `type` = 'sys_usage' ORDER BY `created` DESC LIMIT 0,1");
-		$data = unserialize($rec['data']);
+		$data = unserialize($rec['data'], ['allowed_classes' => false]);
 
         if(isset($data['load']) && is_array($data['load'])) {
             $tpl->setVar('loadchart_data', implode(', ',$data['load']));

@@ -268,6 +268,7 @@ function fqdn_name( $owner, $origin ) {
 // Import the zone-file
 //if(1=="1")
 if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'])){
+	$app->auth->csrf_token_check();
 	$valid_zone_file = FALSE;
 
 	$sql = "SELECT server_name FROM `server` WHERE server_id=? OR mirror_server_id=? ORDER BY server_name ASC";
@@ -785,6 +786,10 @@ if (count($msg) > 0) {
 	$_msg = '<div class="alert alert-success clear">' . implode( '<br />', $msg) . '</div>';
 }
 $app->tpl->setVar('msg', $_msg);
+
+$csrf_token = $app->auth->csrf_token_get('dns_import');
+$app->tpl->setVar('_csrf_id', $csrf_token['csrf_id']);
+$app->tpl->setVar('_csrf_key', $csrf_token['csrf_key']);
 
 $app->tpl_defaults();
 $app->tpl->pparse();
