@@ -146,7 +146,7 @@ class webserver_plugin {
 
 		if(file_exists(SCRIPT_PATH . '/temp/php.ini.md5sum')) {
 			$rewrite_ini_files = true;
-			$php_ini_md5 = unserialize(base64_decode(trim($app->system->file_get_contents(SCRIPT_PATH . '/temp/php.ini.md5sum'))));
+			$php_ini_md5 = unserialize(base64_decode(trim($app->system->file_get_contents(SCRIPT_PATH . '/temp/php.ini.md5sum'))), ['allowed_classes' => false]);
 		}
 		if(!is_array($php_ini_md5)) $php_ini_md5 = array();
 

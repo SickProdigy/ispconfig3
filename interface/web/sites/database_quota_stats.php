@@ -23,7 +23,7 @@ $tmp_rec =  $app->db->queryAllRecords("SELECT server_id, data from monitor_data 
 $monitor_data = array();
 if(is_array($tmp_rec)) {
 	for($i = 0; $i < count($tmp_rec); $i++) {
-		$tmp_array = unserialize($tmp_rec[$i]['data']);
+		$tmp_array = unserialize($tmp_rec[$i]['data'], ['allowed_classes' => false]);
 		$server_id = $tmp_rec[$i]['server_id'];
 
 		foreach($tmp_array as $database_name => $data) {

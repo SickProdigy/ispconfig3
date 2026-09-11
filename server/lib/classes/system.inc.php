@@ -2177,13 +2177,8 @@ class system{
       		return false;
         }
 
-        //* full path is symlink
-        $full_init_script_path_symlink = $init_script_directory.'/'.$servicename;
-
-        //* check if realpath matches symlink
-        if(strpos($full_init_script_path_symlink,$full_init_script_path) == 0) {
-          $full_init_script_path = $full_init_script_path_symlink;
-        }
+        //* keep symlink as init script
+        $full_init_script_path = $init_script_directory.'/'.$servicename;
       }
     }
 

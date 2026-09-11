@@ -51,6 +51,7 @@ include $lng_file;
 $app->tpl->setVar($wb);
 
 if(isset($_POST['db_hostname']) && $_POST['db_hostname'] != '') {
+	$app->auth->csrf_token_check();
 
 	//* Set external db client flags
 	$db_client_flags = 0;
@@ -89,6 +90,10 @@ $app->tpl->setVar('db_ssl', 'true', true);
 $app->tpl->setVar('local_server_id', $_POST['local_server_id'], true);
 $app->tpl->setVar('msg', $msg);
 $app->tpl->setVar('error', $error);
+
+$csrf_token = $app->auth->csrf_token_get('import_vpopmail');
+$app->tpl->setVar('_csrf_id', $csrf_token['csrf_id']);
+$app->tpl->setVar('_csrf_key', $csrf_token['csrf_key']);
 
 $app->tpl_defaults();
 $app->tpl->pparse();

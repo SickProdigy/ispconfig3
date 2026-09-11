@@ -111,8 +111,8 @@ class modules {
 			foreach($records as $d) {
 
 				//** encode data to utf-8 and unserialize it
-				if(!$data = unserialize(stripslashes($d['data']))) {
-					$data = unserialize($d['data']);
+				if(!$data = unserialize(stripslashes($d['data']), ['allowed_classes' => false])) {
+					$data = unserialize($d['data'], ['allowed_classes' => false]);
 				}
 				//** Decode data back to locale
 				/*
@@ -223,8 +223,8 @@ class modules {
 			foreach($records as $d) {
 
 				//** encode data to utf-8 to be able to unserialize it and then unserialize it
-				if(!$data = unserialize(stripslashes($d['data']))) {
-					$data = unserialize($d['data']);
+				if(!$data = unserialize(stripslashes($d['data']), ['allowed_classes' => false])) {
+					$data = unserialize($d['data'], ['allowed_classes' => false]);
 				}
 
 				//* Data on a single server is never mirrored

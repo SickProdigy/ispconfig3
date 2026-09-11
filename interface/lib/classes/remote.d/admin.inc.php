@@ -118,8 +118,9 @@ class remoting_admin extends remoting {
 		}
 		if ($section != '' && $key != '') {
 			$app->uses('remoting_lib,getconf,ini_parser');
-			$system_config_array = $app->getconf->get_global_config();
-			$system_config_array[$section][$key] = $value;
+			// Use the raw (escaped) config as base, the modified array is written back to the database below.
+			$system_config_array = $app->getconf->get_global_config_raw();
+			$system_config_array[$section][$key] = $app->db->quote($value);
 			$system_config_str = $app->ini_parser->get_ini_string($system_config_array);
 			return $app->db->datalogUpdate('sys_ini', array("config" => $system_config_str), 'sysini_id', 1);
 		} else {

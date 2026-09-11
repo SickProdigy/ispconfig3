@@ -521,7 +521,7 @@ class powerdns_plugin {
 			return;
 		}
 
-		$zone = rtrim($data['new']['origin'],'.');
+		$zone = escapeshellarg(rtrim($data['new']['origin'],'.'));
 		$log = array();
 
 		// We don't log the actual commands here, because having commands in the dnssec_info field will trigger
@@ -567,7 +567,7 @@ class powerdns_plugin {
 					// Only process active keys
 					// 'Active: 1' is pdnssec (PowerDNS 3.x) output
 					// 'Active (' is pdnsutil (PowerDNS 4.x) output
-					if (!strpos($line, 'Active: 1') && !strpos($line, 'Active ( ')) {
+					if (strpos($line, 'Active: 1') === false && strpos($line, 'Active ( ') === false) {
 						break;
 					}
 
@@ -642,7 +642,7 @@ class powerdns_plugin {
 			return;
 		}
 
-		$zone = rtrim($data['new']['origin'],'.');
+		$zone = escapeshellarg(rtrim($data['new']['origin'],'.'));
 		$log = array();
 
 		// We don't log the actual commands here, because having commands in the dnssec_info field will trigger
@@ -669,7 +669,7 @@ class powerdns_plugin {
 			return;
 		}
 
-		$zone = rtrim($data['old']['origin'],'.');
+		$zone = escapeshellarg(rtrim($data['old']['origin'],'.'));
 		$log = array();
 
 		// We don't log the actual commands here, because having commands in the dnssec_info field will trigger

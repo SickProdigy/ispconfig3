@@ -98,8 +98,8 @@ function process_login_request(app $app, &$error, $conf, $module)
 		// this problem.
 		$app->uses('getconf');
 		$security_config = $app->getconf->get_security_config('permissions');
-		if (isset($security_config['session_regenerate_id']) && $security_config['session_regenerate_id'] == 'yes') {
-			if (!$loginAs) session_regenerate_id(true);
+		if (!$loginAs && (!isset($security_config['session_regenerate_id']) || $security_config['session_regenerate_id'] != 'no')) {
+			session_regenerate_id(true);
 		}
 		$_SESSION = array();
 		if ($loginAs) $_SESSION['s_old'] = $oldSession; // keep the way back!
@@ -299,13 +299,13 @@ function validate_and_fetch_user(app $app, $username, $password, $loginAs, $conf
 	$saved_password = stripslashes($user['passwort']);
 	if (substr($saved_password, 0, 1) == '$') {
 		//* The password is encrypted with crypt
-		return crypt(stripslashes($password), $saved_password) == $saved_password
+		return hash_equals($saved_password, crypt(stripslashes($password), $saved_password))
 			? $user
 			: false;
 	}
 
 	//* The password is md5 encrypted
-	if (md5($password) != $saved_password) return false;
+	if (!hash_equals($saved_password, md5($password))) return false;
 
 	// update password with secure algo
 	$sql = 'UPDATE `sys_user` SET `passwort` = ? WHERE `username` = ?';
@@ -327,7 +327,7 @@ function build_fake_user(app $app, $username, $password, array $mailuser, $conf)
 {
 	$saved_password = stripslashes($mailuser['password']);
 	//* Check if mailuser password is correct
-	if (crypt(stripslashes($password), $saved_password) == $saved_password) {
+	if (hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
 		//* Get the sys_user language of the client of the mailuser
 		$sys_user_lang = $app->db->queryOneRecord("SELECT language FROM sys_user WHERE default_group = ?", $mailuser['sys_groupid']);
 
@@ -499,10 +499,9 @@ if ($logo['custom_logo'] != '') {
 } else {
 	$base64_logo_txt = $logo['default_logo'];
 }
-$tmp_base64 = explode(',', $base64_logo_txt, 2);
-$logo_dimensions = $app->functions->getimagesizefromstring(base64_decode($tmp_base64[1]));
-$app->tpl->setVar('base64_logo_width', $logo_dimensions[0].'px');
-$app->tpl->setVar('base64_logo_height', $logo_dimensions[1].'px');
+$logo_dimensions = $app->functions->get_logo_dimensions($base64_logo_txt);
+$app->tpl->setVar('base64_logo_width', $logo_dimensions['width']);
+$app->tpl->setVar('base64_logo_height', $logo_dimensions['height']);
 $app->tpl->setVar('base64_logo_txt', $base64_logo_txt);
 
 // Title

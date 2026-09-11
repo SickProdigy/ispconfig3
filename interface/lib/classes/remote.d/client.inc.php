@@ -618,13 +618,13 @@ class remoting_client extends remoting {
 
 				if(preg_match('/^\$[156]\$/', $saved_password)) {
 					//* The password is crypt encrypted
-					if(crypt(stripslashes($password), $saved_password) !== $saved_password) {
+					if(!hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
 						$user = false;
 					}
 				} else {
 
 					//* The password is md5 encrypted
-					if(md5($password) != $saved_password) {
+					if(!hash_equals($saved_password, md5($password))) {
 						$user = false;
 					}
 				}
@@ -648,14 +648,17 @@ class remoting_client extends remoting {
 
 				if(preg_match('/^\$[156]\$/', $saved_password)) {
 					//* The password is crypt-md5 encrypted
-					if(crypt(stripslashes($password), $saved_password) != $saved_password) {
+					if(!hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
 						$user = false;
 					}
 				} else {
 
 					//* The password is md5 encrypted
-					if(md5($password) != $saved_password) {
+					if(!hash_equals($saved_password, md5($password))) {
 						$user = false;
+					} else {
+						$sql = 'UPDATE `sys_user` SET `passwort` = ? WHERE `username` = ?';
+						$app->db->query($sql, $app->auth->crypt_password($password), $username);
 					}
 				}
 			}

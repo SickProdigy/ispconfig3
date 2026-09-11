@@ -174,7 +174,7 @@ class cronjob_quota_notify extends cronjob {
 				$monitor_data = array();
 				if(is_array($tmp_rec)) {
 					foreach ($tmp_rec as $tmp_mon) {
-						$monitor_data = array_merge_recursive($monitor_data, unserialize($app->db->unquote($tmp_mon['data'])));
+						$monitor_data = array_merge_recursive($monitor_data, unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]));
 					}
 				}
 
@@ -332,7 +332,7 @@ class cronjob_quota_notify extends cronjob {
 				if(is_array($tmp_rec)) {
 					foreach ($tmp_rec as $tmp_mon) {
 						//$monitor_data = array_merge_recursive($monitor_data,unserialize($app->db->unquote($tmp_mon['data'])));
-						$tmp_array = unserialize($app->db->unquote($tmp_mon['data']));
+						$tmp_array = unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]);
 						if(is_array($tmp_array)) {
 							foreach($tmp_array as $username => $data) {
 								if(@!$monitor_data[$username]['used']) $monitor_data[$username]['used'] = $data['used'];
@@ -464,7 +464,7 @@ class cronjob_quota_notify extends cronjob {
 			if(is_array($tmp_rec)) {
 				$monitor_data = array();
 				foreach ($tmp_rec as $tmp_mon) {
-					$tmp_array = unserialize($app->db->unquote($tmp_mon['data']));
+					$tmp_array = unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]);
 					if(is_array($tmp_array))
 						foreach($tmp_array as $sys_groupid => $data)
 							$monitor_data[$data['sys_groupid']][] = $data;

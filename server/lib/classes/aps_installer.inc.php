@@ -161,6 +161,11 @@ class ApsInstaller extends ApsBase
 		if(substr($directory, -1) == '/') $directory = substr($directory, 0, strlen($directory) - 1);
 		if(substr($destination, -1) != '/') $destination .= '/';
 
+		if(!is_dir($destination)) mkdir($destination, 0755, true);
+		$destination_real = realpath($destination);
+		if($destination_real === false) return false;
+		$destination_real = rtrim($destination_real, '/') . '/';
+
 		// Read and extract the ZIP file
 		$ziphandle = zip_open(realpath($filename));
 		if(is_resource($ziphandle))
@@ -172,16 +177,23 @@ class ApsInstaller extends ApsBase
 					// Modify the relative ZIP file path
 					$new_path = substr(zip_entry_name($entry), strlen($directory));
 
+					if($new_path === '' || strpos($new_path, "\0") !== false) continue;
+					$new_path = ltrim(str_replace(chr(92), '/', $new_path), '/');
+					if(in_array('..', explode('/', $new_path), true)) continue;
+
 					if(substr($new_path, -1) == '/') // Identifier for directories
 						{
-						if(!file_exists($destination.$new_path)) mkdir($destination.$new_path, 0777, true);
+						if(!file_exists($destination.$new_path)) mkdir($destination.$new_path, 0755, true);
 					}
 					else // Handle files
 						{
 						if(zip_entry_open($ziphandle, $entry))
 						{
 							$new_dir = dirname($destination.$new_path);
-							if(!file_exists($new_dir)) mkdir($new_dir, 0777, true);
+							if(!file_exists($new_dir)) mkdir($new_dir, 0755, true);
+
+							$new_dir_real = realpath($new_dir);
+							if($new_dir_real === false || strpos(rtrim($new_dir_real, '/') . '/', $destination_real) !== 0) continue;
 
 							$file = fopen($destination.$new_path, 'wb');
 							if($file)
@@ -500,7 +512,6 @@ class ApsInstaller extends ApsBase
 			curl_setopt($conn[$i], CURLOPT_TIMEOUT, 0);
 			curl_setopt($conn[$i], CURLOPT_FAILONERROR, 1);
 			curl_setopt($conn[$i], CURLOPT_FOLLOWLOCATION, 1);
-			curl_setopt($conn[$i], CURLOPT_SSL_VERIFYPEER, 0);
 
 			curl_multi_add_handle($mh, $conn[$i]);
 		}
@@ -635,7 +646,6 @@ class ApsInstaller extends ApsBase
 			curl_setopt($ch, CURLOPT_TIMEOUT, 0);
 			curl_setopt($ch, CURLOPT_FAILONERROR, 1);
 			curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
-			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
 			if(curl_exec($ch) === false) $app->log(curl_error($ch), 1);
 			fclose($fh);
 			curl_close($ch);

@@ -320,7 +320,8 @@ class page_action extends tform_actions {
 		if($this->dataRecord['customer_no'] == $this->dataRecord['customer_no_org']) {
 			//* get the system config
 			$app->uses('getconf');
-			$system_config = $app->getconf->get_global_config();
+			// Use the raw (escaped) config as base, the modified array is written back to the database below.
+			$system_config = $app->getconf->get_global_config_raw();
 			if($system_config['misc']['customer_no_template'] != '') {
 
 				//* save new counter value
@@ -454,7 +455,7 @@ class page_action extends tform_actions {
 			$client_data = $app->db->queryOneRecord('SELECT `tmp_data` FROM `client` WHERE `client_id` = ?', $this->id);
 
 			if($client_data['tmp_data'] == '') $tmp_data = array();
-			else $tmp_data = unserialize($client_data['tmp_data']);
+			else $tmp_data = unserialize($client_data['tmp_data'], ['allowed_classes' => false]);
 
 			if(!is_array($tmp_data)) $tmp_data = array();
 

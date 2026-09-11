@@ -111,7 +111,7 @@ if(count($_POST) > 1)
 			foreach($result['input'] as $key => $value) $app->tpl->setVar('inp_'.$key, $value);
 	}
 }
-else $app->tpl->setVar('inp_main_database_password', ucfirst(substr(md5(crypt(rand(0, 10))), 0, 16)));
+else $app->tpl->setVar('inp_main_database_password', $app->auth->get_random_password(16));
 
 // Pass the package details to the template
 foreach($details as $key => $value)

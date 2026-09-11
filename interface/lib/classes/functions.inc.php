@@ -105,21 +105,19 @@ class functions {
 	}
 
 	public function get_ispconfig_url() {
-		global $app;
+		global $app, $conf;
 
-		$url = (stristr($_SERVER['SERVER_PROTOCOL'], 'HTTPS') || stristr($_SERVER['HTTPS'], 'on'))?'https':'http';
-		if($_SERVER['SERVER_NAME'] != '_') {
-			$url .= '://'.$_SERVER['SERVER_NAME'];
-			if($_SERVER['SERVER_PORT'] != 80 && $_SERVER['SERVER_PORT'] != 443) {
-				$url .= ':'.$_SERVER['SERVER_PORT'];
-			}
-		} else {
-			$app->uses("getconf");
-			$server_config = $app->getconf->get_server_config(1, 'server');
-			$url .= '://'.$server_config['hostname'];
-			if($_SERVER['SERVER_PORT'] != 80 && $_SERVER['SERVER_PORT'] != 443) {
-				$url .= ':'.$_SERVER['SERVER_PORT'];
-			}
+		if(!empty($conf['interface_base_url'])) {
+			return rtrim($conf['interface_base_url'], '/');
+		}
+
+		$app->uses('getconf');
+		$server_config = $app->getconf->get_server_config($conf['server_id'], 'server');
+
+		$url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] == 'on') ? 'https' : 'http';
+		$url .= '://'.$server_config['hostname'];
+		if(isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] != 80 && $_SERVER['SERVER_PORT'] != 443) {
+			$url .= ':'.intval($_SERVER['SERVER_PORT']);
 		}
 		return $url;
 	}
@@ -462,10 +460,28 @@ class functions {
 	public function getimagesizefromstring($string){
 		if (!function_exists('getimagesizefromstring')) {
 			$uri = 'data://application/octet-stream;base64,' . base64_encode($string);
-			return getimagesize($uri);
+			return @getimagesize($uri);
 		} else {
-			return getimagesizefromstring($string);
+			return @getimagesizefromstring($string);
 		}
+	}
+
+	/*
+	 * Returns the CSS width and height of a base64 encoded logo (data URI) as
+	 * array('width' => '200px', 'height' => '65px'). Both values are empty strings
+	 * when the image can not be measured, e.g. for SVG logos or malformed data,
+	 * so that the stylesheet defaults apply.
+	 */
+	public function get_logo_dimensions($base64_logo_txt) {
+		$logo_dimensions = false;
+		$tmp_base64 = explode(',', (string)$base64_logo_txt, 2);
+		if(isset($tmp_base64[1]) && $tmp_base64[1] != '') {
+			$logo_dimensions = $this->getimagesizefromstring(base64_decode($tmp_base64[1]));
+		}
+		if(is_array($logo_dimensions) && !empty($logo_dimensions[0]) && !empty($logo_dimensions[1])) {
+			return array('width' => $logo_dimensions[0].'px', 'height' => $logo_dimensions[1].'px');
+		}
+		return array('width' => '', 'height' => '');
 	}
 
 	public function password($minLength = 10, $special = false){
@@ -590,7 +606,7 @@ class functions {
 		global $app;
 		$client_data = $app->db->queryOneRecord('SELECT `tmp_data` FROM `client` WHERE `client_id` = ?', $client_id);
 		if($client_data['tmp_data'] == '') $tmp_data = array();
-		else $tmp_data = unserialize($client_data['tmp_data']);
+		else $tmp_data = unserialize($client_data['tmp_data'], ['allowed_classes' => false]);
 		if(!is_array($tmp_data)) $tmp_data = array();
 		$to_disable = array('cron' => 'id',
 							'ftp_user' => 'ftp_user_id',
