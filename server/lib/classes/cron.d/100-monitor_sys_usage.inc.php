@@ -69,7 +69,7 @@ class cronjob_monitor_sys_usage extends cronjob {
         $rec = $app->dbmaster->queryOneRecord($sql, $type, $server_id);
 
         if(!empty($rec)) {
-            $data = unserialize($rec['data']);
+            $data = unserialize($rec['data'], ['allowed_classes' => false]);
         } else {
             $data = [];
         }

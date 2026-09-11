@@ -36,6 +36,9 @@ class cronjob_clean_mailboxes extends cronjob {
 	// job schedule
 	protected $_schedule = '00 22 * * *';
 
+	// this job may run for a long time, so its lock is only released when the cron run that started it has died
+	protected $_max_runtime = 0;
+
 	/* this function is optional if it contains no custom code */
 	public function onPrepare() {
 		global $app;

@@ -1673,6 +1673,7 @@ CREATE TABLE IF NOT EXISTS `sys_cron` (
   `last_run` datetime NULL DEFAULT NULL,
   `next_run` datetime NULL DEFAULT NULL,
   `running` tinyint(1) UNSIGNED NOT NULL DEFAULT '0',
+  `pid` int(11) unsigned NULL DEFAULT NULL,
   PRIMARY KEY (`name`)
 ) DEFAULT CHARSET=utf8;
 

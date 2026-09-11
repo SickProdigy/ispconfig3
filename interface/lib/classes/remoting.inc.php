@@ -104,14 +104,16 @@ class remoting {
 
 				if(preg_match('/^\$[156]\$/', $saved_password)) {
 					//* The password is crypt-md5 encrypted
-					if(crypt(stripslashes($password), $saved_password) != $saved_password) {
+					if(!hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
 						throw new SoapFault('client_login_failed', 'The login failed. Username or password wrong.');
 					}
 				} else {
 					//* The password is md5 encrypted
-					if(md5($password) != $saved_password) {
+					if(!hash_equals($saved_password, md5($password))) {
 						throw new SoapFault('client_login_failed', 'The login failed. Username or password wrong.');
 					}
+					$sql = 'UPDATE `sys_user` SET `passwort` = ? WHERE `username` = ?';
+					$app->db->query($sql, $app->auth->crypt_password($password), (string)$username);
 				}
 			} else {
 				if(!$alreadyfailed['times'] )
@@ -158,10 +160,10 @@ class remoting {
 			$remote_user = $app->db->queryOneRecord($sql, (string)$username);
 			if($remote_user) {
 				if(substr($remote_user['remote_password'], 0, 1) === '$') {
-					if(crypt(stripslashes($password), $remote_user['remote_password']) != $remote_user['remote_password']) {
+					if(!hash_equals($remote_user['remote_password'], crypt(stripslashes($password), $remote_user['remote_password']))) {
 						$remote_user = null;
 					}
-				} elseif(md5($password) == $remote_user['remote_password']) {
+				} elseif(hash_equals($remote_user['remote_password'], md5($password))) {
 					// update hash algo
 					$sql = 'UPDATE `remote_user` SET `remote_password` = ? WHERE `remote_username` = ?';
 					$app->db->query($sql, $app->auth->crypt_password($password), (string)$username);

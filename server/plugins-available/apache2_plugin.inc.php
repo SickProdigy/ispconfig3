@@ -2660,6 +2660,8 @@ class apache2_plugin {
 				$app->log('Removed file '.$folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			} else {
 				$app->system->file_put_contents($folder_path.'.htaccess', $ht_file);
+				$app->system->chown($folder_path.'.htaccess', $website['system_user']);
+				$app->system->chgrp($folder_path.'.htaccess', $website['system_group']);
 				$app->log('Removed protection content from file '.$folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			}
 		}
@@ -2740,6 +2742,8 @@ class apache2_plugin {
 					$app->log('Removed file '.$old_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 				} else {
 					$app->system->file_put_contents($old_folder_path.'.htaccess', $ht_file);
+					$app->system->chown($old_folder_path.'.htaccess', $website['system_user']);
+					$app->system->chgrp($old_folder_path.'.htaccess', $website['system_group']);
 					$app->log('Removed protection content from file '.$old_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 				}
 			}
@@ -2791,6 +2795,8 @@ class apache2_plugin {
 				$app->log('Removed file '.$new_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			} else {
 				$app->system->file_put_contents($new_folder_path.'.htaccess', $ht_file);
+				$app->system->chown($new_folder_path.'.htaccess', $website['system_user']);
+				$app->system->chgrp($new_folder_path.'.htaccess', $website['system_group']);
 				$app->log('Removed protection content from file '.$new_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			}
 		}

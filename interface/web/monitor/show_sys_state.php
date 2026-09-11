@@ -248,15 +248,15 @@ function _getServerState($serverId, $serverName) {
 
 		/* if we have the os-info, get it */
 		if ($record['type'] == 'os_info') {
-			$osData = unserialize($record['data']);
+			$osData = unserialize($record['data'], ['allowed_classes' => false]);
 		}
 		/* if we have the ISPConfig-info, get it */
 		if ($record['type'] == 'ispc_info') {
-			$ispcData = unserialize($record['data']);
+			$ispcData = unserialize($record['data'], ['allowed_classes' => false]);
 		}
 		/* if we have the ve-info, get it */
 		if ($record['type'] == 'openvz_veinfo') {
-			$veInfo = unserialize($record['data']);
+			$veInfo = unserialize($record['data'], ['allowed_classes' => false]);
 		}
 	}
 
@@ -741,7 +741,7 @@ function _getMetricsData() {
     $rec = $app->db->queryOneRecord("SELECT `data` FROM `monitor_data` WHERE `type` = 'sys_usage' AND `server_id` = ? ORDER BY `created` DESC LIMIT 0,1", $_SESSION['monitor']['server_id']);
     if(!$rec) return null;
     
-    $data = unserialize($rec['data']);
+    $data = unserialize($rec['data'], ['allowed_classes' => false]);
     $result = array();
     
     if(isset($data['load']) && is_array($data['load'])) {

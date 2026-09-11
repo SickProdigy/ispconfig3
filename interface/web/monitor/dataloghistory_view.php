@@ -52,8 +52,8 @@ $record = $app->db->queryOneRecord('SELECT * FROM sys_datalog WHERE datalog_id =
 $out['id'] = $id;
 $out['username'] = $record['user'];
 
-if(!$data = unserialize(stripslashes($record['data']))) {
-	$data = unserialize($record['data']);
+if(!$data = unserialize(stripslashes($record['data']), ['allowed_classes' => false])) {
+	$data = unserialize($record['data'], ['allowed_classes' => false]);
 }
 
 $out['timestamp'] = date($app->lng('conf_format_datetime'), $record['tstamp']);

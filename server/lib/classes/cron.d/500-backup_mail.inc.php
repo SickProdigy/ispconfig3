@@ -31,6 +31,9 @@ class cronjob_backup_mail extends cronjob {
 
 	// job schedule
 	protected $_schedule = '0 0 * * *';
+
+	// this job may run for a long time, so its lock is only released when the cron run that started it has died
+	protected $_max_runtime = 0;
 	private $tmp_backup_dir = '';
 
 	/**

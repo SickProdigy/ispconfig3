@@ -395,7 +395,8 @@ class page_action extends tform_actions {
 				//* Logged in User is admin
 				//* get the system config
 				$app->uses('getconf');
-				$system_config = $app->getconf->get_global_config();
+				// Use the raw (escaped) config as base, the modified array is written back to the database below.
+				$system_config = $app->getconf->get_global_config_raw();
 				if($system_config['misc']['customer_no_template'] != '') {
 
 					//* save new counter value

@@ -92,6 +92,10 @@ class plugin_backuplist extends plugin_base {
 		$message = '';
 		$error = '';
 
+		if(isset($_GET['make_backup']) || isset($_GET['backup_action'])) {
+			$app->auth->csrf_token_check('GET');
+		}
+
 		if (isset($_GET['make_backup'])) {
 			$this->makeBackup($message, $error, $wb);
 		}
@@ -251,6 +255,9 @@ class plugin_backuplist extends plugin_base {
 		$listTpl->setLoop('records', @$records_new);
 
 		$listTpl->setVar('parent_id', $this->form->id);
+		$csrf_token = $app->auth->csrf_token_get('web_backup_list');
+		$listTpl->setVar('csrf_id', $csrf_token['csrf_id']);
+		$listTpl->setVar('csrf_key', $csrf_token['csrf_key']);
 		$listTpl->setVar('msg', $message);
 		$listTpl->setVar('error', $error);
 

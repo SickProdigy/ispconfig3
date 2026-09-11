@@ -157,6 +157,7 @@ class extension_installer {
 				}
 				// source file must be within /usr/local/ispconfig/extensions, check with realpath
 				$source = realpath($ext_dir.'/'.$source);
+				if($source !== false && strpos($source, rtrim($ext_dir, '/') . '/') !== 0) $source = false;
 
 				// check if empty after realpath
 				if(empty($source)) {
@@ -187,7 +188,7 @@ class extension_installer {
 					}
 					if(!empty($source) && !empty($target) && is_dir($source)) {
 						if(is_link($this->ispconfig_dir.'/'.$target)) unlink($this->ispconfig_dir.'/'.$target);
-						exec('cp -prf '.$source.' '.$this->ispconfig_dir.'/'.$target);
+						exec('cp -prf '.escapeshellarg($source).' '.escapeshellarg($this->ispconfig_dir.'/'.$target));
 						// if target starts with 'interface'
 						if (substr($target, 0, 9) == 'interface') {
 							exec('chown -R ispconfig:ispconfig '.escapeshellarg($this->ispconfig_dir.'/'.$target));
@@ -414,8 +415,6 @@ class extension_installer {
 		// curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
 		curl_setopt($curl, CURLOPT_FAILONERROR, true);
 		curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
-		curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, false);
-		curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, false);
 		
 		// Write the file with .pkg extension
 		$package_file = $ext_dir.'/'.$name.'.pkg';
