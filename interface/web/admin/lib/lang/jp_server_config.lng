@@ -372,3 +372,5 @@ $wb['le_auto_cleanup_denylist_note_txt'] = 'Comma separated list of domain globs
 $wb['le_auto_cleanup_denylist_error_custom'] = 'Invalid list of domain globs / ドメイン除外リストの形式が不正です。';
 $wb['le_delete_on_site_remove_txt'] = 'サイト削除時に Let\'s Encrypt 証明書も削除する';
 $wb['le_revoke_before_delete_txt'] = '証明書削除前に失効(Revoke)処理を行う';
+$wb['firewall_managed_externally_txt'] = 'Firewall managed externally';
+$wb['firewall_managed_externally_help_txt'] = 'The firewall rules of this server are managed by an extension or an external tool. While this is enabled, ISPConfig does not change the firewall rules on this server and the firewall record of this server in System > Firewall is read-only.';

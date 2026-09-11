@@ -52,9 +52,30 @@ $app->uses('tpl,tform,tform_actions');
 $app->load('tform_actions');
 
 class page_action extends tform_actions {
-	
+
+	/**
+	 * Check the server config flag "Firewall managed externally" of a server.
+	 * @param int $server_id
+	 * @return bool
+	 */
+	private function firewall_managed_externally($server_id) {
+		global $app;
+
+		$server_id = intval($server_id);
+		if($server_id == 0) return false;
+
+		$app->uses('getconf');
+		$server_config = $app->getconf->get_server_config($server_id, 'server');
+		return (isset($server_config['firewall_managed_externally']) && $server_config['firewall_managed_externally'] == 'y');
+	}
+
 	function onShowEnd() {
 		global $app;
+
+		//* Show a notice when the firewall of this server is managed externally
+		if($this->id > 0 && $this->firewall_managed_externally($this->dataRecord['server_id'])) {
+			$app->tpl->setVar('firewall_managed_externally', 1);
+		}
 
 		if($this->id ==0) { //* new record
 			$server_list = $app->db->queryAllRecords("SELECT server_id, server_name FROM server WHERE server_id NOT IN (SELECT server_id FROM firewall) ORDER BY server_name");
@@ -67,8 +88,20 @@ class page_action extends tform_actions {
 	}
 
 
+	function onBeforeInsert() {
+		global $app, $conf;
+
+		if($this->firewall_managed_externally($this->dataRecord['server_id'])) {
+			$app->tform->errorMessage .= $app->tform->lng('firewall_managed_externally_error').'<br />';
+		}
+	}
+
 	function onBeforeUpdate() {
 		global $app, $conf;
+
+		if($this->firewall_managed_externally($this->dataRecord['server_id'])) {
+			$app->tform->errorMessage .= $app->tform->lng('firewall_managed_externally_error').'<br />';
+		}
 
 		//* Check if the server has been changed
 		// We do this only for the admin or reseller users, as normal clients can not change the server ID anyway
