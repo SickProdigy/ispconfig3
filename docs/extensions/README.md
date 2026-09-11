@@ -8,6 +8,7 @@ packages that are installed from the ISPConfig extension repository into
 | Document | Content |
 |----------|---------|
 | [sql_files.md](sql_files.md) | Database tables of an extension: install and uninstall SQL, node vs. master scope, schema migrations on update, the `dbversion` file |
+| [master_grants.md](master_grants.md) | Giving the server processes of slave servers access to the extension's own tables in the master database: `install/master_grants.list`, `sys_extension_grant`, when the rights are applied |
 | [extension_limits.md](extension_limits.md) | Registering client, reseller and client-template limits from an extension without touching the core limit forms |
 
 Related code:

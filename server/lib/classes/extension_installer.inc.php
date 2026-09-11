@@ -885,6 +885,213 @@ class extension_installer {
 		return $return_var == 0;
 	}
 
+	/**
+	 * Validate one line of install/master_grants.list: the table must belong to the
+	 * extension (prefix "<extension>_") and only SELECT, INSERT, UPDATE and DELETE may be
+	 * granted. Same rules as installer_base::validate_extension_grant() in the updater.
+	 * @param string $name extension name
+	 * @param string $table
+	 * @param string $privileges comma separated
+	 * @return string|false normalized privilege list or false
+	 */
+	private function validate_master_grant($name, $table, $privileges) {
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/', $name)) return false;
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/', $table)) return false;
+		if(strpos($table, $name.'_') !== 0) return false;
+
+		$allowed = array('SELECT', 'INSERT', 'UPDATE', 'DELETE');
+		$result = array();
+		foreach(explode(',', $privileges) as $privilege) {
+			$privilege = strtoupper(trim($privilege));
+			if($privilege == '') continue;
+			if(!in_array($privilege, $allowed)) return false;
+			if(!in_array($privilege, $result)) $result[] = $privilege;
+		}
+		if(empty($result)) return false;
+
+		return implode(', ', $result);
+	}
+
+	/**
+	 * Parse install/master_grants.list of an extension. One declaration per line:
+	 *   <table>:<privilege>[,<privilege>...]
+	 * Empty lines and lines starting with # are ignored.
+	 * @param string $name
+	 * @return array|false list of array('table' => ..., 'privileges' => ...), false on an invalid line
+	 */
+	private function parse_master_grants($name) {
+		global $app;
+
+		$list_file = $this->extension_basedir.'/'.$name.'/install/master_grants.list';
+		if(!is_file($list_file)) {
+			return array();
+		}
+
+		$grants = array();
+		foreach(file($list_file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+			$line = trim($line);
+			if($line == '' || $line[0] == '#') continue;
+
+			$parts = explode(':', $line);
+			if(count($parts) != 2) {
+				$app->log('Invalid master grant line in extension '.$name.': '.$line, LOGLEVEL_WARN);
+				$this->addError('Invalid master grant line: '.$line);
+				return false;
+			}
+			$table = trim($parts[0]);
+			$privileges = $this->validate_master_grant($name, $table, $parts[1]);
+			if($privileges === false) {
+				$app->log('Invalid master grant in extension '.$name.': '.$line, LOGLEVEL_WARN);
+				$this->addError('Invalid master grant (table must be prefixed with "'.$name.'_", allowed privileges: SELECT, INSERT, UPDATE, DELETE): '.$line);
+				return false;
+			}
+			$grants[$table] = array('table' => $table, 'privileges' => $privileges);
+		}
+
+		return array_values($grants);
+	}
+
+	/**
+	 * Register the master database rights an extension declares for its own tables and
+	 * apply them to the existing server users. Runs only where the master database is
+	 * local (the master server); slaves have nothing to do here.
+	 *
+	 * The declarations are stored in the table sys_extension_grant, from where the
+	 * ISPConfig updater and the setrights script re-apply them for every ispcsrv user
+	 * whenever the master database rights are rebuilt (which starts with REVOKE ALL) and
+	 * when a new slave joins. Additionally they are applied right away when the MySQL root
+	 * credentials of mysql_clientdb.conf are available on this server.
+	 * @param string $name
+	 * @return bool
+	 */
+	public function register_master_grants($name) {
+		global $app;
+
+		if(!$this->is_master_db_local()) {
+			return true;
+		}
+
+		$grants = $this->parse_master_grants($name);
+		if($grants === false) {
+			return false;
+		}
+
+		// replace the stored declarations of this extension
+		$app->db->query("DELETE FROM sys_extension_grant WHERE extension = ?", $name);
+		foreach($grants as $grant) {
+			$app->db->query("INSERT INTO sys_extension_grant (extension, table_name, privileges) VALUES (?, ?, ?)", $name, $grant['table'], $grant['privileges']);
+		}
+
+		if(empty($grants)) {
+			return true;
+		}
+		$app->log('Registered '.count($grants).' master database grant(s) for extension '.$name, LOGLEVEL_INFO);
+
+		return $this->apply_master_grants($name, $grants, 'GRANT');
+	}
+
+	/**
+	 * Revoke and forget the master database rights an extension declared. Runs only
+	 * where the master database is local. Must run before the uninstall SQL drops the
+	 * tables.
+	 * @param string $name
+	 * @return bool
+	 */
+	public function unregister_master_grants($name) {
+		global $app;
+
+		if(!$this->is_master_db_local()) {
+			return true;
+		}
+
+		$grants = array();
+		$records = $app->db->queryAllRecords("SELECT table_name, privileges FROM sys_extension_grant WHERE extension = ?", $name);
+		if(is_array($records)) {
+			foreach($records as $record) {
+				$privileges = $this->validate_master_grant($name, $record['table_name'], $record['privileges']);
+				if($privileges === false) continue;
+				$grants[] = array('table' => $record['table_name'], 'privileges' => $privileges);
+			}
+		}
+
+		$app->db->query("DELETE FROM sys_extension_grant WHERE extension = ?", $name);
+
+		if(empty($grants)) {
+			return true;
+		}
+
+		return $this->apply_master_grants($name, $grants, 'REVOKE');
+	}
+
+	/**
+	 * GRANT or REVOKE the declared rights of an extension for all ispcsrv users of the
+	 * master database, using the MySQL root credentials from mysql_clientdb.conf. When
+	 * those are not available the rights are applied by the next run of the ISPConfig
+	 * updater or of install/setrights.php instead, which is logged.
+	 * @param string $name extension name, for logging
+	 * @param array $grants list of array('table' => ..., 'privileges' => ...), already validated
+	 * @param string $mode 'GRANT' or 'REVOKE'
+	 * @return bool
+	 */
+	private function apply_master_grants($name, $grants, $mode) {
+		global $app, $conf;
+
+		$hint = 'Run install/setrights.php from the ISPConfig tarball on the master server or update ISPConfig to apply them.';
+
+		$clientdb_host = '';
+		$clientdb_user = '';
+		$clientdb_password = '';
+		if(!is_readable(ISPC_LIB_PATH.'/mysql_clientdb.conf') || !include(ISPC_LIB_PATH.'/mysql_clientdb.conf') || $clientdb_user == '') {
+			$app->log('No MySQL root credentials in '.ISPC_LIB_PATH.'/mysql_clientdb.conf, master database grants of extension '.$name.' not applied. '.$hint, LOGLEVEL_INFO);
+			return true;
+		}
+
+		mysqli_report(MYSQLI_REPORT_OFF);
+		$link = new mysqli($clientdb_host, $clientdb_user, $clientdb_password);
+		if($link->connect_error) {
+			$app->log('Unable to connect to MySQL as '.$clientdb_user.' to apply the master database grants of extension '.$name.': '.$link->connect_error.' '.$hint, LOGLEVEL_WARN);
+			$this->addError('Master database grants of extension '.$name.' not applied. '.$hint);
+			return false;
+		}
+
+		// the users of the slave servers; a single server setup has none
+		$users = array();
+		$result = $link->query("SELECT User, Host FROM mysql.user WHERE User LIKE 'ispcsrv%' ORDER BY User, Host");
+		if($result) {
+			while($row = $result->fetch_assoc()) {
+				$users[] = $row;
+			}
+			$result->free();
+		}
+
+		$ok = true;
+		$db = $conf['db_database'];
+		foreach($users as $user) {
+			foreach($grants as $grant) {
+				$target = '`'.str_replace('`', '``', $db).'`.`'.$grant['table'].'`';
+				$account = "'".$link->real_escape_string($user['User'])."'@'".$link->real_escape_string($user['Host'])."'";
+				if($mode == 'REVOKE') {
+					$query = 'REVOKE '.$grant['privileges'].' ON '.$target.' FROM '.$account;
+				} else {
+					$query = 'GRANT '.$grant['privileges'].' ON '.$target.' TO '.$account;
+				}
+				if(!$link->query($query)) {
+					$app->log('Failed: '.$query.' Error: '.$link->error, LOGLEVEL_WARN);
+					$ok = false;
+				}
+			}
+		}
+		$link->close();
+
+		if($ok) {
+			$app->log(($mode == 'REVOKE' ? 'Revoked' : 'Applied').' master database grants of extension '.$name.' for '.count($users).' server user(s)', LOGLEVEL_INFO);
+		} else {
+			$this->addError('Some master database grants of extension '.$name.' could not be '.($mode == 'REVOKE' ? 'revoked' : 'applied').'. '.$hint);
+		}
+
+		return $ok;
+	}
+
 	public function scan_extensions() {
         global $app, $conf;
 
@@ -1030,6 +1237,12 @@ class extension_installer {
             return false;
         }
 
+        // Register the master database rights the extension declares for its tables (master server only)
+        if(!$this->register_master_grants($name)) {
+            $app->log('Extension '.$name.' not enabled because registering its master database grants failed', LOGLEVEL_WARN);
+            return false;
+        }
+
         // enable extension
         $installer->enable($name);
 
@@ -1071,6 +1284,12 @@ class extension_installer {
         // Apply pending schema migrations
         if(!$this->run_sql_migrations($name)) {
             $app->log('Extension '.$name.' not enabled because a schema migration failed', LOGLEVEL_WARN);
+            return false;
+        }
+
+        // Re-register the master database rights, the declarations may have changed (master server only)
+        if(!$this->register_master_grants($name)) {
+            $app->log('Extension '.$name.' not enabled because registering its master database grants failed', LOGLEVEL_WARN);
             return false;
         }
 
@@ -1116,7 +1335,10 @@ class extension_installer {
 		// Uninstall extension
 		$installer->uninstall($name);
 
-		// Run uninstall.sql
+		// Revoke and forget the declared master database rights (master server only)
+		$this->unregister_master_grants($name);
+
+		// Run uninstall SQL
 		$this->run_uninstall_sql($name);
 
 		// Remove extension directory

@@ -27,8 +27,9 @@ SQL of an extension is split into two scopes:
 | `master` | only the server that holds the master database       | tables the panel (interface) reads and writes              |
 
 A table that a server writes and the panel reads (for example scan results) is a
-`master` table: the server process writes it through `$app->dbmaster`, which is
-covered by the master database grants, not by these SQL files.
+`master` table: the server process writes it through `$app->dbmaster`. The
+rights the slave servers need for that are declared in
+`install/master_grants.list`, see [master_grants.md](master_grants.md).
 
 All SQL files run as the local ISPConfig database user (`$conf['db_user']`)
 through the `mysql` command line client against `$conf['db_database']`. That user
@@ -49,6 +50,7 @@ All SQL files live in the `install/` directory of the extension:
     install_master.sql            full schema, master scope (optional)
     uninstall_node.sql            drops the node scope tables (optional)
     uninstall_master.sql          drops the master scope tables (optional)
+    master_grants.list            rights of the slave servers on the master tables (optional)
     incremental/
       upd_0001_node.sql           migration step 1, node scope
       upd_0001_master.sql         migration step 1, master scope
@@ -71,7 +73,10 @@ Every file is optional. An extension without database tables ships none of them.
 2. `install_node.sql` (or legacy `install.sql`) on every server
 3. `install_master.sql`, only where the master database is local
 4. the schema version file `dbversion` is written (see section 5)
-5. `installer->enable()`
+5. the master database grants of `master_grants.list` are registered and
+   applied, only where the master database is local (see
+   [master_grants.md](master_grants.md))
+6. `installer->enable()`
 
 If one of the SQL files fails, the install stops with an error. The extension is
 left downloaded but **not enabled**, and the error is reported to the caller
@@ -87,9 +92,11 @@ so that a fresh install ends up with the same schema as an updated install.
 
 1. `installer->disable()`
 2. `installer->uninstall()`
-3. `uninstall_node.sql` (or legacy `uninstall.sql`) on every server
-4. `uninstall_master.sql`, only where the master database is local
-5. the extension directory is removed
+3. the master database grants are revoked, only where the master database is
+   local
+4. `uninstall_node.sql` (or legacy `uninstall.sql`) on every server
+5. `uninstall_master.sql`, only where the master database is local
+6. the extension directory is removed
 
 A failing uninstall SQL is logged and reported, but the uninstall continues and
 the extension directory is removed anyway. Write uninstall files so they cannot
@@ -99,7 +106,8 @@ fail on a half installed extension: `DROP TABLE IF EXISTS`.
 
 `update_extension()` runs no install SQL. Instead it applies the pending
 migration steps from `install/incremental/` after `installer->update()` and
-before `installer->enable()`.
+before `installer->enable()`. After the migrations the master database grants
+are registered again, so `master_grants.list` may change with an update.
 
 Steps are numbered consecutively, starting at 1, four digits zero padded, with
 the scope as suffix:
