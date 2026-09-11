@@ -165,7 +165,7 @@ class extension_installer {
 				$source = realpath($ext_dir.'/'.$source);
 
 				// check if empty after realpath or outside of the extension directory
-				if(empty($source) || !str_starts_with($source, realpath($ext_dir).'/')) {
+				if(empty($source) || strpos($source, realpath($ext_dir).'/') !== 0) {
 					$app->log('Invalid file list: '.$file_list_path, LOGLEVEL_WARN);
 					$this->addError('Invalid file list: '.$file_list_path);
 					return false;
@@ -326,7 +326,7 @@ class extension_installer {
 				}
 
 				// check if target is within /usr/local/ispconfig and exists
-				if(!str_starts_with($target, $this->ispconfig_dir)) {
+				if(strpos($target, $this->ispconfig_dir) !== 0) {
 					$app->log('Target not within /usr/local/ispconfig: '.$target, LOGLEVEL_WARN);
 					$this->addError('Target not within /usr/local/ispconfig: '.$target);
 					return false;
@@ -578,10 +578,20 @@ class extension_installer {
 	}
 
 	/**
-	 * Load install.sql dump into the database
+	 * Load the install SQL of an extension into the database.
+	 *
+	 * Extensions are installed on every server, so the install SQL is split by scope:
+	 *  - install/install_node.sql   runs on every server against the local ISPConfig database.
+	 *                               install/install.sql is the legacy name with the same meaning.
+	 *  - install/install_master.sql runs additionally on the server which holds the master
+	 *                               database. Slaves never connect to the master database here.
+	 * The install SQL always contains the full current schema, so afterwards the schema
+	 * version of the extension is set to the latest shipped migration, see run_sql_migrations().
+	 * @param string $name
+	 * @return bool
 	 */
 	public function load_install_sql($name) {
-		global $app, $conf;
+		global $app;
 
 		// check name validity
 		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
@@ -594,38 +604,40 @@ class extension_installer {
 
 		// Check if the extension has already been downloaded
 		if(!is_dir($ext_dir)) {
-			$app->log('Loading install.sql for extension'.$name.'failed. No such directory.',LOGLEVEL_WARN);
+			$app->log('Loading install SQL for extension '.$name.' failed. No such directory.',LOGLEVEL_WARN);
 			$this->addError('No such directory: '.$ext_dir);
 			return false;
 		}
 
-		// Check if we have a install.sql
-		$install_sql_path = $ext_dir.'/install/install.sql';
-		if(!file_exists($install_sql_path)) {
-			$app->log('The extension '.$name.' has no install.sql.',LOGLEVEL_DEBUG);
-			//$this->errors[] = 'No install.sql: '.$install_sql_path;
-			return false;
-		}
-		
-		// Load install.sql into the local ISPConfig database
-		if(!$this->exec_sql_file($install_sql_path)) {
-			$app->log('Failed to load install.sql for extension '.$name, LOGLEVEL_WARN);
-			$this->addError('Failed to load install.sql: '.$install_sql_path);
-			return false;
-		}
-		
+		$node_sql = $this->find_sql_file($ext_dir, array('install_node.sql', 'install.sql'));
+		$master_sql = $this->find_sql_file($ext_dir, array('install_master.sql'));
 
-		// log success
-		$app->log('Loaded install.sql for extension '.$name, LOGLEVEL_INFO);
-		
+		if($node_sql === false && $master_sql === false) {
+			$app->log('The extension '.$name.' has no install SQL.', LOGLEVEL_DEBUG);
+		}
+
+		if($node_sql !== false && !$this->run_scoped_sql_file($name, $node_sql, 'node')) {
+			return false;
+		}
+		if($master_sql !== false && !$this->run_scoped_sql_file($name, $master_sql, 'master')) {
+			return false;
+		}
+
+		// the install SQL contains the full schema, all shipped migrations count as applied
+		$this->set_schema_version($ext_dir, $this->get_latest_migration_version($ext_dir));
+
 		return true;
 	}
 
 	/**
-	 * Run uninstall.sql file in the database
+	 * Run the uninstall SQL of an extension. Same split as for the install SQL:
+	 * install/uninstall_node.sql (legacy name: install/uninstall.sql) runs on every server,
+	 * install/uninstall_master.sql only where the master database is local.
+	 * @param string $name
+	 * @return bool
 	 */
 	public function run_uninstall_sql($name) {
-		global $app, $conf;
+		global $app;
 
 		// check name validity
 		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
@@ -638,31 +650,182 @@ class extension_installer {
 
 		// Check if the extension has already been downloaded
 		if(!is_dir($ext_dir)) {
-			$app->log('Loading install.sql for extension'.$name.'failed. No such directory.',LOGLEVEL_WARN);
+			$app->log('Running uninstall SQL for extension '.$name.' failed. No such directory.',LOGLEVEL_WARN);
 			$this->addError('No such directory: '.$ext_dir);
 			return false;
 		}
 
-		// Check if we have a uninstall.sql
-		$uninstall_sql_path = $ext_dir.'/install/uninstall.sql';
-		if(!file_exists($uninstall_sql_path)) {
-			$app->log('The extension '.$name.' has no uninstall.sql.',LOGLEVEL_DEBUG);
-			//$this->errors[] = 'No uninstall.sql: '.$uninstall_sql_path;
-			return false;
-		}
-		
-		// Run uninstall.sql in the local ISPConfig database
-		if(!$this->exec_sql_file($uninstall_sql_path)) {
-			$app->log('Failed to run uninstall.sql for extension '.$name, LOGLEVEL_WARN);
-			$this->addError('Failed to run uninstall.sql: '.$uninstall_sql_path);
-			return false;
-		}
-		
+		$node_sql = $this->find_sql_file($ext_dir, array('uninstall_node.sql', 'uninstall.sql'));
+		$master_sql = $this->find_sql_file($ext_dir, array('uninstall_master.sql'));
 
-		// log success
-		$app->log('Run uninstall.sql for extension '.$name, LOGLEVEL_INFO);
-		
+		if($node_sql === false && $master_sql === false) {
+			$app->log('The extension '.$name.' has no uninstall SQL.', LOGLEVEL_DEBUG);
+		}
+
+		$ok = true;
+		if($node_sql !== false && !$this->run_scoped_sql_file($name, $node_sql, 'node')) {
+			$ok = false;
+		}
+		if($master_sql !== false && !$this->run_scoped_sql_file($name, $master_sql, 'master')) {
+			$ok = false;
+		}
+
+		return $ok;
+	}
+
+	/**
+	 * Apply pending schema migrations of an extension (called on update).
+	 *
+	 * Migrations live in install/incremental/ and are numbered like the core ones:
+	 *  - upd_0001_node.sql   runs on every server against the local database
+	 *  - upd_0001_master.sql runs only on the server which holds the master database
+	 * A step may ship one or both files, steps must be consecutive. The last applied step
+	 * is stored in the file "dbversion" in the extension directory. A missing file counts
+	 * as version 0 (extension installed before migrations existed), so migrations should
+	 * be written re-runnable (CREATE TABLE IF NOT EXISTS, ADD COLUMN IF NOT EXISTS, ...).
+	 * @param string $name
+	 * @return bool false when a migration failed, later steps are then not applied
+	 */
+	public function run_sql_migrations($name) {
+		global $app;
+
+		// check name validity
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
+			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
+			$this->addError('Invalid extension name: '.$name);
+			return false;
+		}
+
+		$ext_dir = $this->extension_basedir.'/'.$name;
+
+		if(!is_dir($ext_dir)) {
+			$app->log('Running migrations for extension '.$name.' failed. No such directory.',LOGLEVEL_WARN);
+			$this->addError('No such directory: '.$ext_dir);
+			return false;
+		}
+
+		$current_version = $this->get_schema_version($ext_dir);
+		$latest_version = $this->get_latest_migration_version($ext_dir);
+
+		if($current_version >= $latest_version) {
+			$app->log('No pending schema migrations for extension '.$name.' (version '.$current_version.')', LOGLEVEL_DEBUG);
+			return true;
+		}
+
+		for($version = $current_version + 1; $version <= $latest_version; $version++) {
+			$prefix = $ext_dir.'/install/incremental/upd_'.str_pad($version, 4, '0', STR_PAD_LEFT);
+			foreach(array('node', 'master') as $scope) {
+				$sql_file = $prefix.'_'.$scope.'.sql';
+				if(!is_file($sql_file)) continue;
+				if(!$this->run_scoped_sql_file($name, $sql_file, $scope)) {
+					// keep the version of the last complete step, so a fixed migration can be retried
+					return false;
+				}
+			}
+			$this->set_schema_version($ext_dir, $version);
+		}
+
+		$app->log('Schema of extension '.$name.' migrated from version '.$current_version.' to '.$latest_version, LOGLEVEL_INFO);
+
 		return true;
+	}
+
+	/**
+	 * Return the first existing file of the given names in the install dir of an extension.
+	 * @param string $ext_dir
+	 * @param array $names
+	 * @return string|false
+	 */
+	private function find_sql_file($ext_dir, $names) {
+		foreach($names as $file) {
+			if(is_file($ext_dir.'/install/'.$file)) {
+				return $ext_dir.'/install/'.$file;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Run a SQL file of the given scope: 'node' files run on every server, 'master' files
+	 * only on the server which holds the master database (skipped with success elsewhere).
+	 * @param string $name extension name, for logging
+	 * @param string $sql_file
+	 * @param string $scope 'node' or 'master'
+	 * @return bool
+	 */
+	private function run_scoped_sql_file($name, $sql_file, $scope) {
+		global $app;
+
+		if($scope == 'master' && !$this->is_master_db_local()) {
+			$app->log('Skipping '.basename($sql_file).' of extension '.$name.', the master database is not on this server', LOGLEVEL_DEBUG);
+			return true;
+		}
+
+		if(!$this->exec_sql_file($sql_file)) {
+			$app->log('Failed to run '.basename($sql_file).' for extension '.$name, LOGLEVEL_WARN);
+			$this->addError('Failed to run '.basename($sql_file).': '.$sql_file);
+			return false;
+		}
+
+		$app->log('Loaded '.basename($sql_file).' for extension '.$name, LOGLEVEL_INFO);
+		return true;
+	}
+
+	/**
+	 * Check whether the master database is the local ISPConfig database of this server,
+	 * i.e. single server setup or the master server of a multiserver setup.
+	 * Same test as used for $app->dbmaster in server/lib/app.inc.php.
+	 * @return bool
+	 */
+	private function is_master_db_local() {
+		global $conf;
+
+		if(empty($conf['dbmaster_host'])) {
+			return true;
+		}
+		return ($conf['dbmaster_host'] == $conf['db_host']
+			&& $conf['dbmaster_database'] == $conf['db_database']
+			&& $conf['dbmaster_port'] == $conf['db_port']);
+	}
+
+	/**
+	 * Read the applied schema version of an extension from the file "dbversion" in the
+	 * extension directory. Missing file = 0.
+	 * @param string $ext_dir
+	 * @return int
+	 */
+	private function get_schema_version($ext_dir) {
+		if(is_file($ext_dir.'/dbversion')) {
+			return intval(trim(file_get_contents($ext_dir.'/dbversion')));
+		}
+		return 0;
+	}
+
+	/**
+	 * Store the applied schema version of an extension.
+	 * @param string $ext_dir
+	 * @param int $version
+	 */
+	private function set_schema_version($ext_dir, $version) {
+		file_put_contents($ext_dir.'/dbversion', intval($version)."\n");
+	}
+
+	/**
+	 * Highest migration step number shipped in install/incremental/ of an extension, 0 if none.
+	 * @param string $ext_dir
+	 * @return int
+	 */
+	private function get_latest_migration_version($ext_dir) {
+		$latest = 0;
+		$files = glob($ext_dir.'/install/incremental/upd_*.sql');
+		if(is_array($files)) {
+			foreach($files as $file) {
+				if(preg_match('/^upd_(\d{4})_(node|master)\.sql$/', basename($file), $matches)) {
+					$latest = max($latest, intval($matches[1]));
+				}
+			}
+		}
+		return $latest;
 	}
 
 	/**
@@ -680,7 +843,7 @@ class extension_installer {
 		}
 		$realdir = realpath($dir);
 		$basedir = realpath($this->extension_basedir);
-		if($realdir === false || $basedir === false || $basedir == '/' || !str_starts_with($realdir, $basedir.'/')) {
+		if($realdir === false || $basedir === false || $basedir == '/' || strpos($realdir, $basedir.'/') !== 0) {
 			$app->log('Refusing to remove directory outside of the extensions dir: '.$dir, LOGLEVEL_WARN);
 			return false;
 		}
@@ -704,11 +867,18 @@ class extension_installer {
 		}
 		chmod($defaults_file, 0600);
 		// double quoted values in a mysql options file: backslash and double quote need escaping
-		$user = str_replace(array('\\', '"'), array('\\\\', '\\"'), $conf['mysql']['user']);
-		$password = str_replace(array('\\', '"'), array('\\\\', '\\"'), $conf['mysql']['password']);
-		file_put_contents($defaults_file, "[client]\nuser=\"".$user."\"\npassword=\"".$password."\"\n");
+		$quote = function($value) {
+			return '"'.str_replace(array('\\', '"'), array('\\\\', '\\"'), $value).'"';
+		};
+		$options = "[client]\n";
+		$options .= 'user='.$quote($conf['db_user'])."\n";
+		$options .= 'password='.$quote($conf['db_password'])."\n";
+		if(!empty($conf['db_host'])) $options .= 'host='.$quote($conf['db_host'])."\n";
+		if(!empty($conf['db_port'])) $options .= 'port='.intval($conf['db_port'])."\n";
+		if(!empty($conf['db_charset'])) $options .= 'default-character-set='.$quote($conf['db_charset'])."\n";
+		file_put_contents($defaults_file, $options);
 
-		exec('mysql --defaults-extra-file='.escapeshellarg($defaults_file).' -D '.escapeshellarg($conf['mysql']['db_name']).' < '.escapeshellarg($sql_file), $output, $return_var);
+		exec('mysql --defaults-extra-file='.escapeshellarg($defaults_file).' -D '.escapeshellarg($conf['db_database']).' < '.escapeshellarg($sql_file), $output, $return_var);
 
 		unlink($defaults_file);
 
@@ -753,7 +923,8 @@ class extension_installer {
 					'name' => basename($extension_directory),
 					'active' => $active,
 					'version' => $version,
-					'license' => $license
+					'license' => $license,
+					'dbversion' => $this->get_schema_version($extension_directory)
 				];
 				$app->log('Found extension: '.basename($extension_directory), LOGLEVEL_DEBUG);
             }
@@ -853,8 +1024,11 @@ class extension_installer {
         // Install extension
         $installer->install($name);
 
-        // Load install.sql
-        $this->load_install_sql($name);
+        // Load install SQL (node part on every server, master part only where the master database is local)
+        if(!$this->load_install_sql($name)) {
+            $app->log('Extension '.$name.' not enabled because loading its install SQL failed', LOGLEVEL_WARN);
+            return false;
+        }
 
         // enable extension
         $installer->enable($name);
@@ -893,6 +1067,12 @@ class extension_installer {
 
         // Update extension
         $installer->update($name);
+
+        // Apply pending schema migrations
+        if(!$this->run_sql_migrations($name)) {
+            $app->log('Extension '.$name.' not enabled because a schema migration failed', LOGLEVEL_WARN);
+            return false;
+        }
 
         // enable extension
         $installer->enable($name);
