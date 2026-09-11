@@ -74,19 +74,7 @@ if(isset($_POST['username']) && is_string($_POST['username']) && $_POST['usernam
 			$password_hash = sha1(random_bytes(20));
 			$app->db->query("UPDATE sys_user SET lost_password_reqtime = NOW(), lost_password_hash = ? WHERE username = ?", $password_hash, $username);
 
-			$server_domain = (isset($_SERVER['SERVER_NAME']) ? $_SERVER['SERVER_NAME'] : $_SERVER['HTTP_HOST']);
-			if($server_domain == '_') {
-				$tmp = explode(':',$_SERVER["HTTP_HOST"]);
-				$server_domain = $tmp[0];
-				unset($tmp);
-			}
-			if(!isset($_SERVER['HTTPS']) || $_SERVER['HTTPS'] != 'on') $server_domain = 'http://' . $server_domain;
-			else $server_domain = 'https://' . $server_domain;
-
-			if(isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] != '443') $server_domain .= ':' . $_SERVER['SERVER_PORT'];
-			if (!empty($conf['interface_base_url'])) {
-				$server_domain = $conf['interface_base_url'];
-			}
+			$server_domain = $app->functions->get_ispconfig_url();
 
 			$app->uses('getconf,ispcmail');
 			$server_config_array = $app->getconf->get_global_config();
@@ -128,7 +116,7 @@ if(isset($_POST['username']) && is_string($_POST['username']) && $_POST['usernam
 		$app->tpl->setVar("error", $wb['lost_password_function_disabled_txt']);
 	} elseif($client['lost_password_expired'] == 1) {
 		$app->tpl->setVar("error", $wb['lost_password_function_expired_txt']);
-	} elseif($client['lost_password_hash'] != $hash) {
+	} elseif(!is_string($hash) || $client['lost_password_hash'] == '' || !hash_equals($client['lost_password_hash'], $hash)) {
 		$app->tpl->setVar("error", $wb['lost_password_function_denied_txt']);
 	} elseif ($continue) {
 		if($client['client_id'] > 0) {

@@ -58,6 +58,7 @@ $app->uses('extension_installer');
 
 // handle form post
 if(count($_POST) > 0) {
+    $app->auth->csrf_token_check();
     if($action == 'install') {
         
 		// check if server exists
@@ -149,6 +150,14 @@ if(count($_POST) > 0) {
 
 $app->tpl->newTemplate('form.tpl.htm');
 $app->tpl->setVar('name', $name);
+
+if(in_array($action, array('delete', 'enable', 'disable', 'update'))) {
+	$app->auth->csrf_token_check('GET');
+}
+
+$csrf_token = $app->auth->csrf_token_get('extension_edit');
+$app->tpl->setVar('_csrf_id', $csrf_token['csrf_id']);
+$app->tpl->setVar('_csrf_key', $csrf_token['csrf_key']);
 
 switch($action) {
     case 'edit':

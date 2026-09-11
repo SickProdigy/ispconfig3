@@ -3134,8 +3134,6 @@ class installer_base extends stdClass {
 
 		$ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
         curl_setopt($ch, CURLOPT_FORBID_REUSE, 1);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
         curl_setopt($ch, CURLOPT_HTTPHEADER, $set_headers);
@@ -4347,6 +4345,7 @@ class installer_base extends stdClass {
 		// Remove files
 		if(is_file('/usr/local/ispconfig/interface/lib/classes/db_firebird.inc.php')) unlink('/usr/local/ispconfig/interface/lib/classes/db_firebird.inc.php');
 		if(is_file('/usr/local/ispconfig/interface/lib/classes/form.inc.php')) unlink('/usr/local/ispconfig/interface/lib/classes/form.inc.php');
+		if(is_file('/usr/local/ispconfig/interface/web/remote/monitor.php')) unlink('/usr/local/ispconfig/interface/web/remote/monitor.php');
 
 		// Remove language editor in admin module
 		if(is_file('/usr/local/ispconfig/interface/web/admin/language_add.php')) unlink('/usr/local/ispconfig/interface/web/admin/language_add.php');

@@ -69,7 +69,7 @@ class page_action extends tform_actions {
 		if($this->id != $conf['server_id']) {
 			$mon = $app->db->queryOneRecord('SELECT `data` FROM `monitor_data` WHERE `server_id` = ? AND `type` = ? ORDER BY `created` DESC', $this->id, 'backup_utils');
 			if($mon) {
-				$missing_utils = unserialize($mon['data']);
+				$missing_utils = unserialize($mon['data'], ['allowed_classes' => false]);
 				if($missing_utils) {
 					$missing_utils = $missing_utils['missing_utils'];
 					$is_borg_installed = ! in_array('borg', $missing_utils);

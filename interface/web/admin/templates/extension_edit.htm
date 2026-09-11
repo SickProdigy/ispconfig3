@@ -64,7 +64,7 @@
             </div>
             <div class="col-sm-3">
                 <tmpl_if name="show_update">
-                    <button class="btn btn-default formbutton-success formbutton-narrow" type="button" data-load-content="admin/extension_edit.php?name={tmpl_var name='name'}&action=update&server_id={tmpl_var name='server_id'}">{tmpl_var name="update_extension_txt"}</button>
+                    <button class="btn btn-default formbutton-success formbutton-narrow" type="button" data-load-content="admin/extension_edit.php?name={tmpl_var name='name'}&action=update&server_id={tmpl_var name='server_id'}&_csrf_id={tmpl_var name='_csrf_id'}&_csrf_key={tmpl_var name='_csrf_key'}">{tmpl_var name="update_extension_txt"}</button>
                 </tmpl_if>
             </div>
         </div>

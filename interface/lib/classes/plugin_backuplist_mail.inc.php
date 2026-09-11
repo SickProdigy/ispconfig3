@@ -54,7 +54,13 @@ class plugin_backuplist_mail extends plugin_base {
 		$error = '';
 
 		if(isset($_GET['backup_action'])) {
+			$app->auth->csrf_token_check('GET');
 			$backup_id = $app->functions->intval($_GET['backup_id']);
+
+			$backup = $app->db->queryOneRecord("SELECT backup_id FROM mail_backup WHERE backup_id = ? AND mailuser_id = ?", $backup_id, $this->form->id);
+			if(!$backup) {
+				$app->error($app->lng('error_no_view_permission'));
+			}
 
 			if($_GET['backup_action'] == 'restore_mail' && $backup_id > 0) {
 				$sql = "SELECT count(action_id) as number FROM sys_remoteaction WHERE action_state = 'pending' AND action_type = 'backup_restore_mail' AND action_param = ?";
@@ -70,8 +76,8 @@ class plugin_backuplist_mail extends plugin_base {
 			}	
 			
 			if($_GET['backup_action'] == 'delete_mail' && $backup_id > 0) {
-				$sql = "SELECT count(action_id) as number FROM sys_remoteaction WHERE action_state = 'pending' AND action_type = 'backup_delete_mail' AND action_param = '$backup_id'";
-				$tmp = $app->db->queryOneRecord($sql);
+				$sql = "SELECT count(action_id) as number FROM sys_remoteaction WHERE action_state = 'pending' AND action_type = 'backup_delete_mail' AND action_param = ?";
+				$tmp = $app->db->queryOneRecord($sql, $backup_id);
 				if($tmp['number'] == 0) {
 					$message .= $wb['delete_info_txt'];
 					$sql = 	"INSERT INTO sys_remoteaction (server_id, tstamp, action_type, action_param, action_state, response) " .
@@ -102,6 +108,9 @@ class plugin_backuplist_mail extends plugin_base {
 		$listTpl->setLoop('records',@$records_new);
 
 		$listTpl->setVar('parent_id',$this->form->id);
+		$csrf_token = $app->auth->csrf_token_get('mail_backup_list');
+		$listTpl->setVar('csrf_id', $csrf_token['csrf_id']);
+		$listTpl->setVar('csrf_key', $csrf_token['csrf_key']);
 		$listTpl->setVar('msg',$message);
 		$listTpl->setVar('error',$error);
 

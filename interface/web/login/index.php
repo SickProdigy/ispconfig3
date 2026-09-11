@@ -98,8 +98,8 @@ function process_login_request(app $app, &$error, $conf, $module)
 		// this problem.
 		$app->uses('getconf');
 		$security_config = $app->getconf->get_security_config('permissions');
-		if (isset($security_config['session_regenerate_id']) && $security_config['session_regenerate_id'] == 'yes') {
-			if (!$loginAs) session_regenerate_id(true);
+		if (!$loginAs && (!isset($security_config['session_regenerate_id']) || $security_config['session_regenerate_id'] != 'no')) {
+			session_regenerate_id(true);
 		}
 		$_SESSION = array();
 		if ($loginAs) $_SESSION['s_old'] = $oldSession; // keep the way back!
@@ -299,13 +299,13 @@ function validate_and_fetch_user(app $app, $username, $password, $loginAs, $conf
 	$saved_password = stripslashes($user['passwort']);
 	if (substr($saved_password, 0, 1) == '$') {
 		//* The password is encrypted with crypt
-		return crypt(stripslashes($password), $saved_password) == $saved_password
+		return hash_equals($saved_password, crypt(stripslashes($password), $saved_password))
 			? $user
 			: false;
 	}
 
 	//* The password is md5 encrypted
-	if (md5($password) != $saved_password) return false;
+	if (!hash_equals($saved_password, md5($password))) return false;
 
 	// update password with secure algo
 	$sql = 'UPDATE `sys_user` SET `passwort` = ? WHERE `username` = ?';
@@ -327,7 +327,7 @@ function build_fake_user(app $app, $username, $password, array $mailuser, $conf)
 {
 	$saved_password = stripslashes($mailuser['password']);
 	//* Check if mailuser password is correct
-	if (crypt(stripslashes($password), $saved_password) == $saved_password) {
+	if (hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
 		//* Get the sys_user language of the client of the mailuser
 		$sys_user_lang = $app->db->queryOneRecord("SELECT language FROM sys_user WHERE default_group = ?", $mailuser['sys_groupid']);
 

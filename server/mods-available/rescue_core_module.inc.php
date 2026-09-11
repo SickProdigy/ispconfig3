@@ -139,7 +139,7 @@ class rescue_core_module {
 		 * Get the monitoring-data
 		 */
 		if (file_exists($dataFilename)) {
-			$data = unserialize(file_get_contents($dataFilename));
+			$data = unserialize(file_get_contents($dataFilename), ['allowed_classes' => false]);
 		} else {
 			$data = array();
 		}
@@ -203,7 +203,7 @@ class rescue_core_module {
 		 * Get the rescue-data
 		 */
 		if (file_exists($dataFilename)) {
-			$data = unserialize(file_get_contents($dataFilename));
+			$data = unserialize(file_get_contents($dataFilename), ['allowed_classes' => false]);
 		} else {
 			$data = array();
 		}

@@ -662,7 +662,7 @@ if ($backup_available) {
 	if($domain_server_id != $conf['server_id']) {
 		$mon = $app->db->queryOneRecord('SELECT `data` FROM `monitor_data` WHERE `server_id` = ? AND `type` = ? ORDER BY `created` DESC', $domain_server_id, 'backup_utils');
 		if($mon) {
-			$missing_utils = unserialize($mon['data']);
+			$missing_utils = unserialize($mon['data'], ['allowed_classes' => false]);
 			if(!$missing_utils) {
 				$missing_utils = array();
 			} else {

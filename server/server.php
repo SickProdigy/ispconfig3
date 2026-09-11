@@ -128,7 +128,7 @@ if ($app->dbmaster->testConnection()) {
 	 */
 	$tmp = array();
 	if (file_exists(dirname(__FILE__) . "/temp/rescue_module_serverconfig.ser.txt")){
-		$tmp = unserialize(file_get_contents(dirname(__FILE__) . "/temp/rescue_module_serverconfig.ser.txt"));
+		$tmp = unserialize(file_get_contents(dirname(__FILE__) . "/temp/rescue_module_serverconfig.ser.txt"), ['allowed_classes' => false]);
 	}
 
 	// maxint at 32 and 64 bit systems

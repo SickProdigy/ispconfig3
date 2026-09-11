@@ -778,7 +778,7 @@ class tform_base {
 					$_csrf_id = trim($_POST['_csrf_id']);
 					$_csrf_key = trim($_POST['_csrf_key']);
 					if(isset($_SESSION['_csrf']) && isset($_SESSION['_csrf'][$_csrf_id]) && isset($_SESSION['_csrf_timeout']) && isset($_SESSION['_csrf_timeout'][$_csrf_id])) {
-						if($_SESSION['_csrf'][$_csrf_id] === $_csrf_key && $_SESSION['_csrf_timeout'] >= time()) $_csrf_valid = true;
+						if(hash_equals($_SESSION['_csrf'][$_csrf_id], $_csrf_key) && $_SESSION['_csrf_timeout'][$_csrf_id] >= time()) $_csrf_valid = true;
 					}
 				}
 				if($_csrf_valid !== true) {
