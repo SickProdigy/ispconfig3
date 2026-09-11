@@ -139,7 +139,13 @@ class extension_installer {
 				if(empty(trim($file))) continue;
 
 				// parse line
-				list($action,$source,$target) = explode(':',trim($file));
+				$parts = explode(':', trim($file));
+				if(count($parts) != 3) {
+					$app->log('Invalid file list line: '.$file, LOGLEVEL_WARN);
+					$this->addError('Invalid file list line: '.$file);
+					return false;
+				}
+				list($action,$source,$target) = $parts;
 				// echo 'Action: '.$action.' Source: '.$source.' Target: '.$target."\n";
 
 				// Check action, must be c or s or d
@@ -158,8 +164,8 @@ class extension_installer {
 				// source file must be within /usr/local/ispconfig/extensions, check with realpath
 				$source = realpath($ext_dir.'/'.$source);
 
-				// check if empty after realpath
-				if(empty($source)) {
+				// check if empty after realpath or outside of the extension directory
+				if(empty($source) || !str_starts_with($source, realpath($ext_dir).'/')) {
 					$app->log('Invalid file list: '.$file_list_path, LOGLEVEL_WARN);
 					$this->addError('Invalid file list: '.$file_list_path);
 					return false;
@@ -187,7 +193,12 @@ class extension_installer {
 					}
 					if(!empty($source) && !empty($target) && is_dir($source)) {
 						if(is_link($this->ispconfig_dir.'/'.$target)) unlink($this->ispconfig_dir.'/'.$target);
-						exec('cp -prf '.$source.' '.$this->ispconfig_dir.'/'.$target);
+						if(is_dir($this->ispconfig_dir.'/'.$target)) {
+							// target exists (e.g. on update): copy the directory contents to avoid nesting
+							exec('cp -prf '.escapeshellarg($source).'/. '.escapeshellarg($this->ispconfig_dir.'/'.$target));
+						} else {
+							exec('cp -prf '.escapeshellarg($source).' '.escapeshellarg($this->ispconfig_dir.'/'.$target));
+						}
 						// if target starts with 'interface'
 						if (substr($target, 0, 9) == 'interface') {
 							exec('chown -R ispconfig:ispconfig '.escapeshellarg($this->ispconfig_dir.'/'.$target));
@@ -208,7 +219,10 @@ class extension_installer {
 						} else {
 							exec('chown root:root '.escapeshellarg($this->ispconfig_dir.'/'.$target));
 						}
-						exec('chmod 640 '.escapeshellarg($this->ispconfig_dir.'/'.$target));
+						// chmod follows the symlink; directories must keep the x bit to stay traversable
+						if(is_file($source)) {
+							exec('chmod 640 '.escapeshellarg($this->ispconfig_dir.'/'.$target));
+						}
 					}
 				}
 
@@ -223,7 +237,8 @@ class extension_installer {
 						} else {
 							exec('chown root:root '.escapeshellarg($this->ispconfig_dir.'/'.$target));
 						}
-						exec('chmod 640 '.escapeshellarg($this->ispconfig_dir.'/'.$target));
+						// directories need the x bit to be traversable
+						exec('chmod 750 '.escapeshellarg($this->ispconfig_dir.'/'.$target));
 					}
 				}
 			}
@@ -278,7 +293,13 @@ class extension_installer {
 				if(empty(trim($file))) continue;
 
 				// parse line
-				list($action,$source,$target) = explode(':',$file);
+				$parts = explode(':', trim($file));
+				if(count($parts) != 3) {
+					$app->log('Invalid file list line: '.$file, LOGLEVEL_WARN);
+					$this->addError('Invalid file list line: '.$file);
+					return false;
+				}
+				list($action,$source,$target) = $parts;
 
 				// Check action, must be c or s or d
 				if($action != 'c' && $action != 's' && $action != 'd') {
@@ -288,7 +309,7 @@ class extension_installer {
 				}
 
 				// Check target
-				if(empty($target) || empty($action) || $target == '/' || $target == '.' || $target == '..') {
+				if(empty($target) || empty($action) || $target == '/' || $target == '.' || strpos($target, '..') !== false) {
 					$app->log('Invalid target: '.$target, LOGLEVEL_WARN);
 					$this->addError('Invalid target: '.$target);
 					return false;
@@ -365,8 +386,8 @@ class extension_installer {
 			return false;
 		}
 
-		// Check if the extension exists in the repository
-		$extension_found = false;
+		// Check if the extension exists in the repository and remember its catalog entry
+		$repo_extension = null;
 		foreach($repo_extensions as $extension) {
 			if($extension['name'] == $name) {
 				if($version) {
@@ -376,12 +397,12 @@ class extension_installer {
 						return false;
 					}
 				}
-				$extension_found = true;
+				$repo_extension = $extension;
 				break;
 			}
 		}
 
-		if(!$extension_found) {
+		if($repo_extension === null) {
 			$app->log('Extension not found in repository', LOGLEVEL_WARN);
 			$this->addError('Extension not found in repository');
 			return false;
@@ -414,8 +435,11 @@ class extension_installer {
 		// curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
 		curl_setopt($curl, CURLOPT_FAILONERROR, true);
 		curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
-		curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, false);
-		curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, false);
+		// TLS certificates are verified (curl default); allow https only, also for redirects
+		curl_setopt($curl, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+		curl_setopt($curl, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
+		curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, 10);
+		curl_setopt($curl, CURLOPT_TIMEOUT, 300);
 		
 		// Write the file with .pkg extension
 		$package_file = $ext_dir.'/'.$name.'.pkg';
@@ -446,7 +470,18 @@ class extension_installer {
 			if(file_exists($package_file)) unlink($package_file);
 			return false;
 		}
-		
+
+		// Verify the package checksum when the repository provides one
+		if(!empty($repo_extension['sha256'])) {
+			$package_hash = hash_file('sha256', $package_file);
+			if(!hash_equals(strtolower($repo_extension['sha256']), strtolower($package_hash))) {
+				$app->log('Checksum mismatch for extension package '.$name, LOGLEVEL_WARN);
+				$this->addError('Checksum mismatch for extension package: '.$name);
+				unlink($package_file);
+				return false;
+			}
+		}
+
 		// unpack the zip archive
 		// check if zip extension in PHP is enabled, if not, use unzip command on the shell
 		if (!extension_loaded('zip')) {
@@ -462,16 +497,16 @@ class extension_installer {
 			
 			// Check if we have a nested directory with the same name
 			if(is_dir($temp_dir.'/'.$name)) {
-				// Move contents from nested directory to the extension directory
-				exec('cp -rf '.escapeshellarg($temp_dir.'/'.$name.'/*').' '.escapeshellarg($ext_dir.'/'));
-				// Remove temporary directory
-				exec('rm -rf '.escapeshellarg($temp_dir));
+				// Copy the contents of the nested directory to the extension directory
+				// ('/.' also covers dotfiles; a quoted '*' glob would not expand)
+				exec('cp -rf '.escapeshellarg($temp_dir.'/'.$name).'/. '.escapeshellarg($ext_dir.'/'));
 			} else {
-				// No nested directory, just move everything
-				exec('cp -rf '.escapeshellarg($temp_dir.'/*').' '.escapeshellarg($ext_dir.'/'));
-				// Remove temporary directory
-				exec('rm -rf '.escapeshellarg($temp_dir));
+				// No nested directory, just copy everything
+				exec('cp -rf '.escapeshellarg($temp_dir).'/. '.escapeshellarg($ext_dir.'/'));
 			}
+			// Remove temporary directory and the downloaded package
+			$this->remove_extension_dir($temp_dir);
+			unlink($package_file);
 		} else {
 			$zip = new ZipArchive();
 			if ($zip->open($package_file) === TRUE) {
@@ -524,7 +559,7 @@ class extension_installer {
 				}
 				
 				// Remove temporary directory
-				$app->system->exec_safe('rm -rf ?', $temp_dir);
+				$this->remove_extension_dir($temp_dir);
 			} else {
 				$app->log('Failed to extract extension '.$name, LOGLEVEL_WARN);
 				$this->addError('Failed to extract extension: '.$name);
@@ -572,11 +607,8 @@ class extension_installer {
 			return false;
 		}
 		
-		// Load install.sql using mysql command with login details from $conf
-		exec('mysql -u '.escapeshellarg($conf['mysql']['user']).' -p'.escapeshellarg($conf['mysql']['password']).' -D '.escapeshellarg($conf['mysql']['db_name']).' < '.escapeshellarg($install_sql_path), $output, $return_var);
-		
-		// check if execcommand was successful
-		if($return_var != 0) {
+		// Load install.sql into the local ISPConfig database
+		if(!$this->exec_sql_file($install_sql_path)) {
 			$app->log('Failed to load install.sql for extension '.$name, LOGLEVEL_WARN);
 			$this->addError('Failed to load install.sql: '.$install_sql_path);
 			return false;
@@ -619,11 +651,8 @@ class extension_installer {
 			return false;
 		}
 		
-		// Run uninstall.sql using mysql command with login details from $conf
-		exec('mysql -u '.escapeshellarg($conf['mysql']['user']).' -p'.escapeshellarg($conf['mysql']['password']).' -D '.escapeshellarg($conf['mysql']['db_name']).' < '.escapeshellarg($uninstall_sql_path), $output, $return_var);
-		
-		// check if execcommand was successful
-		if($return_var != 0) {
+		// Run uninstall.sql in the local ISPConfig database
+		if(!$this->exec_sql_file($uninstall_sql_path)) {
 			$app->log('Failed to run uninstall.sql for extension '.$name, LOGLEVEL_WARN);
 			$this->addError('Failed to run uninstall.sql: '.$uninstall_sql_path);
 			return false;
@@ -634,6 +663,56 @@ class extension_installer {
 		$app->log('Run uninstall.sql for extension '.$name, LOGLEVEL_INFO);
 		
 		return true;
+	}
+
+	/**
+	 * Safely remove a directory below the extensions base directory.
+	 * Safeguard for the rm -rf call: refuses empty paths, symlinks and anything
+	 * that does not resolve to a strict subdirectory of the extensions dir.
+	 * @param string $dir
+	 * @return bool
+	 */
+	private function remove_extension_dir($dir) {
+		global $app;
+
+		if(empty($dir) || is_link($dir) || !is_dir($dir)) {
+			return false;
+		}
+		$realdir = realpath($dir);
+		$basedir = realpath($this->extension_basedir);
+		if($realdir === false || $basedir === false || $basedir == '/' || !str_starts_with($realdir, $basedir.'/')) {
+			$app->log('Refusing to remove directory outside of the extensions dir: '.$dir, LOGLEVEL_WARN);
+			return false;
+		}
+		exec('rm -rf '.escapeshellarg($realdir));
+		return true;
+	}
+
+	/**
+	 * Execute an SQL file in the local ISPConfig database. The credentials are
+	 * passed via a temporary defaults file instead of command line arguments,
+	 * so the password does not show up in the process list.
+	 * @param string $sql_file
+	 * @return bool
+	 */
+	private function exec_sql_file($sql_file) {
+		global $conf;
+
+		$defaults_file = tempnam(sys_get_temp_dir(), 'ispcext');
+		if($defaults_file === false) {
+			return false;
+		}
+		chmod($defaults_file, 0600);
+		// double quoted values in a mysql options file: backslash and double quote need escaping
+		$user = str_replace(array('\\', '"'), array('\\\\', '\\"'), $conf['mysql']['user']);
+		$password = str_replace(array('\\', '"'), array('\\\\', '\\"'), $conf['mysql']['password']);
+		file_put_contents($defaults_file, "[client]\nuser=\"".$user."\"\npassword=\"".$password."\"\n");
+
+		exec('mysql --defaults-extra-file='.escapeshellarg($defaults_file).' -D '.escapeshellarg($conf['mysql']['db_name']).' < '.escapeshellarg($sql_file), $output, $return_var);
+
+		unlink($defaults_file);
+
+		return $return_var == 0;
 	}
 
 	public function scan_extensions() {
@@ -861,9 +940,7 @@ class extension_installer {
 		$this->run_uninstall_sql($name);
 
 		// Remove extension directory
-        if(!empty($this->extension_basedir.'/'.$name) && is_dir($this->extension_basedir.'/'.$name)) {
-            exec('rm -rf '.escapeshellarg($this->extension_basedir.'/'.$name));
-        }
+        $this->remove_extension_dir($this->extension_basedir.'/'.$name);
 
 		return true;
 	}
@@ -1099,7 +1176,8 @@ class extension_installer {
 	 */
 	public function getRepoExtensions() {
 		if(empty($this->repo_cache)) {
-			$response = file_get_contents($this->getRepoListUrl());
+			$context = stream_context_create(array('http' => array('timeout' => 30)));
+			$response = @file_get_contents($this->getRepoListUrl(), false, $context);
 			if (empty($response)) {
 				return [];
 			} else {
