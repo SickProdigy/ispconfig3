@@ -84,12 +84,16 @@ class page_action extends tform_actions {
 			$sql = "SELECT sys_group.groupid, sys_group.name, CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.client_id > 0 ORDER BY client.company_name, client.contact_name, sys_group.name";
 			$clients = $app->db->queryAllRecords($sql);
 			$clients = $app->functions->htmlentities($clients);
+			$client_group_ids = array();
+			if(is_array($clients)) {
+				foreach($clients as $rec) $client_group_ids[] = $rec['groupid'];
+			}
+			$selected_client_group_id = $app->auth->get_selected_client_group_id($this->dataRecord, $client_group_ids, 'domain', 'domain_id', $this->id);
 			$client_select = '';
 			if($_SESSION["s"]["user"]["typ"] == 'admin') $client_select .= "<option value='0'></option>";
-			if($this->id > 0) $tmp_data_record = $app->tform->getDataRecord($this->id); else $tmp_data_record = $this->dataRecord;
 			if(is_array($clients)) {
 				foreach( $clients as $client) {
-					$selected = ($client["groupid"] == $tmp_data_record["sys_groupid"] || $client["groupid"] == $tmp_data_record["client_group_id"])?'SELECTED':'';
+					$selected = ($client["groupid"] == $selected_client_group_id)?'SELECTED':'';
 					$client_select .= "<option value='$client[groupid]' $selected>$client[contactname]</option>\r\n";
 				}
 			}
@@ -107,14 +111,17 @@ class page_action extends tform_actions {
 			$records = $app->db->queryAllRecords($sql, $client['client_id']);
 			$records = $app->functions->htmlentities($records);
 			$tmp = $app->db->queryOneRecord("SELECT groupid FROM sys_group WHERE client_id = ?", $client['client_id']);
-			$client_select = '<option value="'.$tmp['groupid'].'">'.$client['contactname'].'</option>';
-			//$tmp_data_record = $app->tform->getDataRecord($this->id);
+			//* Groups that the select field offers: the reseller himself and his sub clients.
+			$client_group_ids = array($tmp['groupid']);
 			if(is_array($records)) {
-				$selected_client_group_id = 0; // needed to get list of PHP versions
+				foreach($records as $rec) $client_group_ids[] = $rec['groupid'];
+			}
+			$selected_client_group_id = $app->auth->get_selected_client_group_id($this->dataRecord, $client_group_ids, 'domain', 'domain_id', $this->id);
+			$selected = ($tmp['groupid'] == $selected_client_group_id)?'SELECTED':'';
+			$client_select = '<option value="'.$tmp['groupid'].'" '.$selected.'>'.$client['contactname'].'</option>';
+			if(is_array($records)) {
 				foreach( $records as $rec) {
-					if(is_array($this->dataRecord) && ($rec["groupid"] == $this->dataRecord['client_group_id'] || $rec["groupid"] == $this->dataRecord['sys_groupid']) && !$selected_client_group_id) $selected_client_group_id = $rec["groupid"];
-					$selected = @(is_array($this->dataRecord) && ($rec["groupid"] == $this->dataRecord['client_group_id'] || $rec["groupid"] == $this->dataRecord['sys_groupid']))?'SELECTED':'';
-					if($selected == 'SELECTED') $selected_client_group_id = $rec["groupid"];
+					$selected = ($rec["groupid"] == $selected_client_group_id)?'SELECTED':'';
 					$client_select .= "<option value='$rec[groupid]' $selected>$rec[contactname]</option>\r\n";
 				}
 			}
@@ -142,6 +149,13 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app, $conf, $wb;
+
+		//* A reseller may only assign a record to himself or to one of his sub clients,
+		//* so a client group that was sent with the form but may not be used is discarded here.
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && isset($this->dataRecord["client_group_id"]) && !$app->auth->is_allowed_client_group_id($this->dataRecord["client_group_id"])) {
+			$app->log('User ' . $_SESSION['s']['user']['username'] . ' tried to assign a record to client group ' . $app->functions->intval($this->dataRecord["client_group_id"]) . ' which he is not allowed to use.', LOGLEVEL_WARN);
+			unset($this->dataRecord["client_group_id"]);
+		}
 
 		if($_SESSION["s"]["user"]["typ"] == 'admin') {
 			if ($this->id == 0) {
@@ -213,13 +227,6 @@ class page_action extends tform_actions {
 
 	function onAfterUpdate() {
 		global $app, $conf;
-
-		if($_SESSION["s"]["user"]["typ"] != 'admin' && isset($this->dataRecord["client_group_id"])) {
-			$client_group_id = $app->functions->intval($_SESSION["s"]["user"]["default_group"]);
-			$client = $app->db->queryOneRecord("SELECT client.client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
-			$group = $app->db->queryOneRecord("SELECT sys_group.groupid FROM sys_group, client WHERE sys_group.client_id = client.client_id AND client.parent_client_id = ? AND sys_group.groupid = ? ORDER BY client.company_name, client.contact_name, sys_group.name", $client['client_id'], $this->dataRecord["client_group_id"]);
-			$this->dataRecord["client_group_id"] = $group["groupid"];
-		}
 
 		// make sure that the record belongs to the client group and not the admin group when admin inserts it
 		// also make sure that the user can not delete domain created by a admin
