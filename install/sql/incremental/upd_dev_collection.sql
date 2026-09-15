@@ -156,3 +156,14 @@ VALUES
   (NULL, 1, 1, 'riud', 'riud', '', 'Y', 'TWCA',                                'twca.com.tw',               'Y', '', 0),
   -- Viking Cloud (Trustwave / SecureTrust): rebranded from Trustwave (SSLMate)
   (NULL, 1, 1, 'riud', 'riud', '', 'Y', 'Viking Cloud (Trustwave)',             'trustwave.com',             'Y', '', 0);
+-- The public key comment contains the domain or user name, so ssh-keygen output for a
+-- 3072 bit key with a long domain name exceeds 600 characters (#7074).
+ALTER TABLE `client` CHANGE `ssh_rsa` `ssh_rsa` text;
+ALTER TABLE `sys_user`
+	CHANGE `id_rsa` `id_rsa` text,
+	CHANGE `ssh_rsa` `ssh_rsa` text;
+
+-- Give the caching_sha2_password hash column the same length as the other password columns,
+-- the generated hash is exactly 70 characters long and pre-hashed values passed through the
+-- remote API (e.g. by the Migration Tool) can be longer (#7074).
+ALTER TABLE `web_database_user` CHANGE `database_password_sha2` `database_password_sha2` varchar(255) DEFAULT NULL;
