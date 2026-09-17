@@ -283,7 +283,7 @@ class installer_base extends stdClass {
 		if(is_installed('named') || is_installed('bind') || is_installed('bind9')) $conf['bind']['installed'] = true;
 		if(is_installed('squid')) $conf['squid']['installed'] = true;
 		if(is_installed('nginx')) $conf['nginx']['installed'] = true;
-		if(is_installed('apparmor_status')) $conf['apparmor']['installed'] = true;
+		if(is_installed('apparmor_status') || is_installed('aa-status') || is_installed('apparmor_parser')) $conf['apparmor']['installed'] = true;
 		if(is_installed('iptables') && is_installed('ufw')) {
 			$conf['ufw']['installed'] = true;
 		} elseif(is_installed('iptables')) {
@@ -2804,9 +2804,16 @@ class installer_base extends stdClass {
 
 	public function configure_apparmor() {
 		$configfile = 'apparmor_usr.sbin.named';
+		if(!is_dir('/etc/apparmor.d/local')) return;
 		if(is_file('/etc/apparmor.d/local/usr.sbin.named')) copy('/etc/apparmor.d/local/usr.sbin.named', '/etc/apparmor.d/local/usr.sbin.named~');
 		$content = rf("tpl/".$configfile.".master");
 		wf('/etc/apparmor.d/local/usr.sbin.named', $content);
+
+		//* Reload the BIND profile. Without this the rules only become active after a reboot,
+		//* and BIND can not write the zone files of secondary DNS zones until then.
+		if(is_file('/etc/apparmor.d/usr.sbin.named') && is_installed('apparmor_parser')) {
+			caselog('apparmor_parser -r /etc/apparmor.d/usr.sbin.named', __FILE__, __LINE__);
+		}
 	}
 
 	public function configure_ufw_firewall()
