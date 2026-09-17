@@ -2184,6 +2184,50 @@ class backup
     }
 
     /**
+     * Get the mysqldump option that controls how a database is locked while it is dumped.
+     *
+     * mysqldump locks all tables of a database for the whole duration of the dump by default,
+     * so the website that uses the database is blocked until the dump has finished. The option
+     * --single-transaction dumps the database inside a transaction and does not lock it, but it
+     * only produces a consistent dump for transactional storage engines like InnoDB.
+     *
+     * @param string $mode value of the backup_mysqldump_single_transaction server setting.
+     *                     'auto' uses --single-transaction if every table of the database uses a
+     *                     transactional storage engine, 'y' always uses it, 'n' never uses it.
+     * @param string $db_host hostname of the database server
+     * @param string $db_user username of the database server
+     * @param string $db_password password of the database server
+     * @param string $db_name name of the database that is dumped
+     * @return string the mysqldump option to add to the command, or an empty string
+     */
+    protected static function getMysqldumpTransactionOption($mode, $db_host, $db_user, $db_password, $db_name)
+    {
+        global $app;
+
+        if ($mode == 'n' || $mode == '')
+            return '';
+
+        if ($mode == 'y')
+            return '--single-transaction';
+
+        //* Automatic mode: a dump that is made without table locks is only consistent if every
+        //* table of the database uses a transactional storage engine.
+        $sql = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND engine IS NOT NULL AND engine NOT IN ('InnoDB', 'NDB', 'NDBCLUSTER', 'ROCKSDB')";
+        $count = $app->system->exec_safe('mysql -h ? -u ? -p? -N -B -e ? ?', $db_host, $db_user, $db_password, $sql, $db_name);
+        if ($app->system->last_exec_retcode() != 0) {
+            $app->log('Could not read the storage engines of database ' . $db_name . ', dumping it with table locks.', LOGLEVEL_WARN);
+            return '';
+        }
+
+        if (intval($count) > 0) {
+            $app->log('Database ' . $db_name . ' contains tables with a non transactional storage engine, dumping it with table locks.', LOGLEVEL_DEBUG);
+            return '';
+        }
+
+        return '--single-transaction';
+    }
+
+    /**
      * Makes backup of database.
      * The backup directory must be mounted before calling this method.
      * This method is for private use only, don't call this method unless you know what you're doing.
@@ -2225,7 +2269,14 @@ class backup
         $mysqldump_routines = (strpos(implode($tmp), '--routines') !== false) ? '--routines' : '';
         unset($tmp);
 
+        $single_transaction_mode = isset($server_config['backup_mysqldump_single_transaction']) ? $server_config['backup_mysqldump_single_transaction'] : 'auto';
+
         foreach ($records as $rec) {
+            /** @var string $clientdb_host */
+            /** @var string $clientdb_user */
+            /** @var string $clientdb_password */
+            $mysqldump_transaction = self::getMysqldumpTransactionOption($single_transaction_mode, $clientdb_host, $clientdb_user, $clientdb_password, $rec['database_name']);
+
             if (self::backupModeIsRepos($backup_mode)) {
                 //@todo get $password from server config
                 $repos_password = '';
@@ -2238,7 +2289,7 @@ class backup
                 if (self::prepareRepos($backup_mode, $backup_repos_path, $repos_password)) {
                     $db_backup_archive = ($backup_job == 'manual' ? 'manual-' : '') . 'db_' . $db_name . '_' . date('Y-m-d_H-i');
                     $full_archive_path = $backup_repos_path . '::' . $db_backup_archive;
-                    $dump_command = "mysqldump -h ? -u ? -p? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_routines . " ?";
+                    $dump_command = "mysqldump -h ? -u ? -p? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_transaction . " " . $mysqldump_routines . " ?";
                     switch ($backup_mode) {
                         case 'borg':
                             $borg_cmd = self::getBorgCommand('borg create', $repos_password);
@@ -2290,7 +2341,7 @@ class backup
                     $db_file_prefix = 'db_' . $db_name . '_' . date('Y-m-d_H-i');
                     $db_backup_file = $db_file_prefix . '.sql';
                     $db_compressed_file = ($backup_job == 'manual' ? 'manual-' : '') . $db_file_prefix . $backup_extension_db;
-                    $command = "mysqldump -h ? -u ? -p? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_routines . " --result-file=? ?";
+                    $command = "mysqldump -h ? -u ? -p? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_transaction . " " . $mysqldump_routines . " --result-file=? ?";
                     /** @var string $clientdb_host */
                     /** @var string $clientdb_user */
                     /** @var string $clientdb_password */

@@ -88,6 +88,13 @@
                 </div>
             </div>
             <div class="form-group">
+                <label for="backup_mysqldump_single_transaction" class="col-sm-3 control-label">{tmpl_var name='backup_mysqldump_single_transaction_txt'}</label>
+                <div class="col-sm-3"><select name="backup_mysqldump_single_transaction" id="backup_mysqldump_single_transaction" class="form-control">
+                    {tmpl_var name='backup_mysqldump_single_transaction'}
+                </select></div>
+                <div class="col-sm-6">{tmpl_var name='backup_mysqldump_single_transaction_note_txt'}</div>
+            </div>
+            <div class="form-group">
                 <label for="sysbackup_copies" class="col-sm-3 control-label">{tmpl_var name='sysbackup_copies_txt'}</label>
                 <div class="col-sm-3"><input type="text" name="sysbackup_copies" id="sysbackup_copies" value="{tmpl_var name='sysbackup_copies'}" class="form-control" /></div>
                 <div class="col-sm-6">{tmpl_var name='sysbackup_copies_note_txt'}</div>

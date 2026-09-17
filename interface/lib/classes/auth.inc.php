@@ -86,6 +86,89 @@ class auth {
 		}
 	}
 
+	/**
+	 * Check if the logged in user is allowed to assign a record to the given client group.
+	 *
+	 * Admins may use every client group, resellers may use their own group and the groups of
+	 * their sub clients. Every other user may only use his own group.
+	 *
+	 * @param int $group_id id of the client group
+	 * @return bool true if the group may be used by the logged in user
+	 */
+	public function is_allowed_client_group_id($group_id) {
+		global $app;
+
+		$group_id = $app->functions->intval($group_id);
+		if($group_id < 1) return false;
+
+		if($_SESSION['s']['user']['typ'] == 'admin') {
+			$group = $app->db->queryOneRecord("SELECT groupid FROM sys_group WHERE groupid = ? AND client_id > 0", $group_id);
+			return is_array($group);
+		}
+
+		//* A user without sub clients may only use his own group.
+		if(!$this->has_clients($_SESSION['s']['user']['userid'])) {
+			return ($group_id === $app->functions->intval($_SESSION['s']['user']['default_group']));
+		}
+
+		$reseller = $app->db->queryOneRecord("SELECT client_id FROM sys_group WHERE groupid = ?", $app->functions->intval($_SESSION['s']['user']['default_group']));
+		if(!is_array($reseller) || $reseller['client_id'] < 1) return false;
+
+		//* A reseller may keep a record for himself or hand it over to one of his sub clients.
+		$group = $app->db->queryOneRecord("SELECT sys_group.groupid FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.groupid = ? AND ? IN (client.client_id, client.parent_client_id)", $group_id, $reseller['client_id']);
+
+		return is_array($group);
+	}
+
+	/**
+	 * Get the client group that shall be preselected in the client select field of a form.
+	 *
+	 * The fields client_group_id and sys_groupid are not part of any form definition, so they
+	 * are not contained in the dataRecord when a form is redisplayed after a validation error.
+	 * Without a fallback no option of the select field is marked as selected and the browser
+	 * preselects the first one, which silently changes the owner of the record when the form
+	 * is saved again.
+	 *
+	 * @param array $data_record dataRecord of the form
+	 * @param array $group_ids client group ids that the select field offers
+	 * @param string $db_table table that stores the record
+	 * @param string $db_index name of the index column of that table
+	 * @param int $record_id id of the record, 0 for new records
+	 * @return int client group id to preselect, 0 if the owner could not be determined
+	 */
+	public function get_selected_client_group_id($data_record, $group_ids, $db_table = '', $db_index = '', $record_id = 0) {
+		global $app;
+
+		$offered_group_ids = array();
+		if(is_array($group_ids)) {
+			foreach($group_ids as $group_id) $offered_group_ids[] = $app->functions->intval($group_id);
+		}
+
+		//* A client that has been chosen in the form has precedence, so that the choice is kept
+		//* when the form is redisplayed after a validation error. client_group_id is not part of
+		//* the form definition, so it has to be taken from the request in that case.
+		$selected_group_id = 0;
+		if(is_array($data_record) && isset($data_record['client_group_id'])) {
+			$selected_group_id = $app->functions->intval($data_record['client_group_id']);
+		} elseif(isset($_POST['client_group_id'])) {
+			$selected_group_id = $app->functions->intval($_POST['client_group_id']);
+		}
+		if($selected_group_id > 0 && in_array($selected_group_id, $offered_group_ids, true)) return $selected_group_id;
+
+		//* Otherwise fall back to the current owner of the record.
+		if(is_array($data_record) && isset($data_record['sys_groupid']) && $app->functions->intval($data_record['sys_groupid']) > 0) {
+			return $app->functions->intval($data_record['sys_groupid']);
+		}
+
+		$record_id = $app->functions->intval($record_id);
+		if($record_id > 0 && $db_table != '' && $db_index != '') {
+			$tmp = $app->db->queryOneRecord("SELECT sys_groupid FROM ?? WHERE ?? = ?", $db_table, $db_index, $record_id);
+			if(is_array($tmp)) return $app->functions->intval($tmp['sys_groupid']);
+		}
+
+		return 0;
+	}
+
 	//** This function adds a given group id to a given user.
 	public function add_group_to_user($userid, $groupid) {
 		global $app;

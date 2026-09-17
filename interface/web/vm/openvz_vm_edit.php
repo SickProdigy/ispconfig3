@@ -104,11 +104,17 @@ class page_action extends tform_actions {
 			$records = $app->db->queryAllRecords($sql, $client['client_id']);
 			$records = $app->functions->htmlentities($records);
 			$tmp = $app->db->queryOneRecord("SELECT groupid FROM sys_group WHERE client_id = ?", $client['client_id']);
-			$client_select = '<option value="'.$tmp['groupid'].'">'.$client['contactname'].'</option>';
-			//$tmp_data_record = $app->tform->getDataRecord($this->id);
+			//* Groups that the select field offers: the reseller himself and his sub clients.
+			$client_group_ids = array($tmp['groupid']);
+			if(is_array($records)) {
+				foreach($records as $rec) $client_group_ids[] = $rec['groupid'];
+			}
+			$selected_client_group_id = $app->auth->get_selected_client_group_id($this->dataRecord, $client_group_ids, 'openvz_vm', 'vm_id', $this->id);
+			$selected = ($tmp['groupid'] == $selected_client_group_id)?'SELECTED':'';
+			$client_select = '<option value="'.$tmp['groupid'].'" '.$selected.'>'.$client['contactname'].'</option>';
 			if(is_array($records)) {
 				foreach( $records as $rec) {
-					$selected = @(is_array($this->dataRecord) && ($client["groupid"] == $this->dataRecord['client_group_id'] || $client["groupid"] == $this->dataRecord['sys_groupid']))?'SELECTED':'';
+					$selected = ($rec["groupid"] == $selected_client_group_id)?'SELECTED':'';
 					$client_select .= "<option value='$rec[groupid]' $selected>" . $app->functions->htmlentities($rec['contactname']) . "</option>\r\n";
 				}
 			}
@@ -136,11 +142,15 @@ class page_action extends tform_actions {
 			$sql = "SELECT sys_group.groupid, sys_group.name, CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.client_id > 0 ORDER BY client.company_name, client.contact_name, sys_group.name";
 			$clients = $app->db->queryAllRecords($sql);
 			$clients = $app->functions->htmlentities($clients);
+			$client_group_ids = array();
+			if(is_array($clients)) {
+				foreach($clients as $rec) $client_group_ids[] = $rec['groupid'];
+			}
+			$selected_client_group_id = $app->auth->get_selected_client_group_id($this->dataRecord, $client_group_ids, 'openvz_vm', 'vm_id', $this->id);
 			$client_select = "<option value='0'></option>";
-			//$tmp_data_record = $app->tform->getDataRecord($this->id);
 			if(is_array($clients)) {
 				foreach( $clients as $client) {
-					$selected = @(is_array($this->dataRecord) && ($client["groupid"] == $this->dataRecord['client_group_id'] || $client["groupid"] == $this->dataRecord['sys_groupid']))?'SELECTED':'';
+					$selected = ($client["groupid"] == $selected_client_group_id)?'SELECTED':'';
 					$client_select .= "<option value='$client[groupid]' $selected>" . $app->functions->htmlentities($client['contactname']) . "</option>\r\n";
 				}
 			}
@@ -248,6 +258,13 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app, $conf;
+
+		//* A reseller may only assign a record to himself or to one of his sub clients,
+		//* so a client group that was sent with the form but may not be used is discarded here.
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && isset($this->dataRecord["client_group_id"]) && !$app->auth->is_allowed_client_group_id($this->dataRecord["client_group_id"])) {
+			$app->log('User ' . $_SESSION['s']['user']['username'] . ' tried to assign a record to client group ' . $app->functions->intval($this->dataRecord["client_group_id"]) . ' which he is not allowed to use.', LOGLEVEL_WARN);
+			unset($this->dataRecord["client_group_id"]);
+		}
 
 		//* Clients may not set the client_group_id, so we unset them if user is not a admin and the client is not a reseller
 		if($_SESSION["s"]["user"]["typ"] != 'admin' && !$app->auth->has_clients($_SESSION['s']['user']['userid'])) unset($this->dataRecord["client_group_id"]);
