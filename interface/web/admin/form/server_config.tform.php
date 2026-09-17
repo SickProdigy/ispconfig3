@@ -321,6 +321,14 @@ $form["tabs"]['server'] = array(
 			'default' => 'y',
 			'value' => array(0 => 'n', 1 => 'y')
 		),
+		'backup_mysqldump_single_transaction' => array(
+			'datatype' => 'VARCHAR',
+			'formtype' => 'SELECT',
+			'default' => 'auto',
+			'value' => array('auto' => 'backup_mysqldump_single_transaction_auto_txt', 'y' => 'backup_mysqldump_single_transaction_yes_txt', 'n' => 'backup_mysqldump_single_transaction_no_txt'),
+			'width' => '40',
+			'maxlength' => '255'
+		),
 		'sysbackup_copies' => array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
