@@ -377,3 +377,5 @@ $wb['le_auto_cleanup_denylist_note_txt'] = 'Komma-separierte Liste von Domain-Gl
 $wb['le_auto_cleanup_denylist_error_custom'] = 'Domain-Glob Liste ungültig';
 $wb['le_delete_on_site_remove_txt'] = 'Delete Let\'s Encrypt certificate on website removal';
 $wb['le_revoke_before_delete_txt'] = 'Revoke a certificate before deleting it (prevents Let\'s Encrypt renewal warnings)';
+$wb['firewall_managed_externally_txt'] = 'Firewall wird extern verwaltet';
+$wb['firewall_managed_externally_help_txt'] = 'Die Firewall-Regeln dieses Servers werden von einer Erweiterung oder einem externen Programm verwaltet. Solange diese Option aktiv ist, ändert ISPConfig die Firewall-Regeln auf diesem Server nicht und der Firewall-Datensatz dieses Servers unter System > Firewall ist schreibgeschützt.';

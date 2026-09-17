@@ -79,6 +79,9 @@ class firewall_plugin {
 		if(!$data['mirrored']) {
 			$app->uses('getconf');
 			$server_config = $app->getconf->get_server_config($conf['server_id'], 'server');
+			if($this->is_managed_externally($server_config)) {
+				return;
+			}
 			if($server_config['firewall'] == 'ufw') {
 				$this->ufw_update($event_name, $data);
 			} else {
@@ -94,13 +97,32 @@ class firewall_plugin {
 		if(!$data['mirrored']) {
 			$app->uses('getconf');
 			$server_config = $app->getconf->get_server_config($conf['server_id'], 'server');
-
+			if($this->is_managed_externally($server_config)) {
+				return;
+			}
 			if($server_config['firewall'] == 'ufw') {
 				$this->ufw_delete($event_name, $data);
 			} else {
 				$this->bastille_delete($event_name, $data);
 			}
 		}
+	}
+
+	/**
+	 * The firewall rules of this server are managed by an extension or an external tool
+	 * (server config "Firewall managed externally"). The built-in firewall plugin then
+	 * leaves the firewall alone, the firewall record of the server is only stored.
+	 * @param array $server_config [server] section of the server configuration
+	 * @return bool
+	 */
+	private function is_managed_externally($server_config) {
+		global $app;
+
+		if(isset($server_config['firewall_managed_externally']) && $server_config['firewall_managed_externally'] == 'y') {
+			$app->log('Firewall of this server is managed externally, not changing the firewall rules', LOGLEVEL_DEBUG);
+			return true;
+		}
+		return false;
 	}
 
 	private function ufw_update($event_name, $data) {
