@@ -4,8 +4,6 @@
 
 [client]
 
-[dns]
-
 [mail]
 enable_custom_login=n
 show_per_domain_relay_options=n
@@ -77,3 +75,11 @@ min_password_length=8
 min_password_strength=3
 show_delete_on_forms=n
 force_password_change_days=0
+
+[dns]
+default_dnsserver=1
+default_slave_dnsserver=0
+dns_external_slave_fqdn=
+dns_show_zoneexport=n
+
+[dns_ca]
