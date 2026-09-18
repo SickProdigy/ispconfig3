@@ -1478,6 +1478,7 @@ class tform_base {
 			$sql_insert_val = substr($sql_insert_val, 0, -2);
 			$sql = "INSERT INTO ".$escape.$this->formDef['db_table'].$escape." ($sql_insert_key) VALUES ($sql_insert_val)";
 		} else {
+			$primary_id = $app->functions->intval($primary_id);
 			if($this->formDef['auth'] == 'yes') {
 				if($primary_id != 0) {
 					if($api == true && $_SESSION["s"]["user"]["client_id"] > 0 && $_SESSION["s"]["user"]["userid"] > 0 && $_SESSION["s"]["user"]["default_group"] > 0) {

@@ -727,9 +727,15 @@ class installer_base extends stdClass {
 			 * host
 			 */
 			$query = "SELECT Host, User FROM mysql.user WHERE User like 'ispcsrv%' ORDER BY User, Host";
+			$this->dbmaster->errorMessage = '';
 			$data = $this->dbmaster->queryAllRecords($query);
+			if($this->dbmaster->errorMessage != '') {
+				$this->error('Unable to get the user rights from the master database. Error: '.$this->dbmaster->errorMessage);
+				return;
+			}
+			//* A single server has no ispcsrv users, as they are only created for slave servers.
 			if(empty($data)) {
-				$this->error('Unable to get the user rights: '.$value['db'].' Error: '.$this->dbmaster->errorMessage);
+				swriteln('No server users found in the master database, nothing to do.');
 				return;
 			}
 			foreach ($data as $item){

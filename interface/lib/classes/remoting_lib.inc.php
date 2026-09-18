@@ -234,15 +234,11 @@ class remoting_lib extends tform_base {
 	}
 
 	function getDeleteSQL($primary_id) {
+		global $app;
 
-		if(stristr($this->formDef['db_table'], '.')) {
-			$escape = '';
-		} else {
-			$escape = '`';
-		}
-
-		$sql = "DELETE FROM ".$escape.$this->formDef['db_table'].$escape." WHERE ".$this->formDef['db_table_idx']." = ".$primary_id. " AND " . $this->getAuthSQL('d', $this->formDef['db_table']);
-		return $sql;
+		//* getAuthSQL() only contains values from the session, so it is safe to append it to the query.
+		$sql = $app->db->_build_query_string("DELETE FROM ?? WHERE ?? = ?", $this->formDef['db_table'], $this->formDef['db_table_idx'], $app->functions->intval($primary_id));
+		return $sql . " AND " . $this->getAuthSQL('d', $this->formDef['db_table']);
 	}
 
        function getDataRecord($primary_id, $client_id = 0) {
@@ -284,7 +280,7 @@ class remoting_lib extends tform_base {
 			if($sql_offset >= 0 && $sql_limit > 0) $sql .= ' LIMIT ' . $sql_offset . ',' . $sql_limit;
 			return $app->db->queryAllRecords($sql, true, $params);
 		} else {
-			$this->errorMessage = 'The ID must be either an integer or an array.';
+			throw new SoapFault('invalid_id', 'The ID must be either an integer or an array.');
 			return array();
 		}
 	}
