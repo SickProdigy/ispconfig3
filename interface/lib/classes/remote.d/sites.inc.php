@@ -172,7 +172,7 @@ class remoting_sites extends remoting {
 				if(isset($params['backup_copies'])) $sql_set[] = "backup_copies = ".$app->functions->intval($params['backup_copies']);
 				if(isset($params['backup_format_web'])) $sql_set[] = "backup_format_web = ".$app->functions->intval($params['backup_format_web']);
 				if(isset($params['backup_format_db'])) $sql_set[] = "backup_format_db = ".$app->functions->intval($params['backup_format_db']);
-				$this->updateQueryExecute("UPDATE web_database SET ".implode(', ', $sql_set)." WHERE database_id = ".$primary_id, $primary_id, $params);
+				$this->updateQueryExecute($app->db->_build_query_string("UPDATE web_database SET ".implode(', ', $sql_set)." WHERE database_id = ?", $primary_id), $primary_id, $params);
 			}
 
 			return $retval;

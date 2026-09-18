@@ -419,6 +419,12 @@ class remoting {
 	{
 		global $app;
 
+		//* The ID is used in SQL queries and handed to plugins, so it must be a positive integer.
+		$primary_id = $app->functions->intval($primary_id);
+		if($primary_id < 1) {
+			throw new SoapFault('invalid_id', 'The ID has to be > 0.');
+		}
+
 		$app->uses('remoting_lib');
 
 		//* load the user profile of the client
@@ -455,6 +461,12 @@ class remoting {
 	{
 		global $app;
 
+		//* The ID is used in SQL queries and handed to plugins, so it must be a positive integer.
+		$primary_id = $app->functions->intval($primary_id);
+		if($primary_id < 1) {
+			throw new SoapFault('invalid_id', 'The ID has to be > 0.');
+		}
+
 		$app->uses('remoting_lib');
 
 		$old_rec = $app->remoting_lib->getDataRecord($primary_id);
@@ -488,6 +500,12 @@ class remoting {
 	protected function deleteQuery($formdef_file, $primary_id, $event_identifier = '')
 	{
 		global $app;
+
+		//* The ID is used in SQL queries and handed to plugins, so it must be a positive integer.
+		$primary_id = $app->functions->intval($primary_id);
+		if($primary_id < 1) {
+			throw new SoapFault('invalid_id', 'The ID has to be > 0.');
+		}
 
 		$app->uses('remoting_lib');
 
