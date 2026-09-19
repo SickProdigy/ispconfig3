@@ -2280,11 +2280,16 @@ class installer_base extends stdClass {
 				$conf['ispconfig_install_dir']."/server/conf-custom/install/rspamd_settings.conf.master");
 		}
 
-		# remove faulty include directive for users.conf from rspamd.conf
+		# remove faulty include directive for users.conf from rspamd.conf. Older ISPConfig versions
+		# appended the directive without a trailing newline, so it can be the last line of the file
+		# without a line break or even be glued to the end of the previous line. rspamd does not
+		# start as long as the include points to the file that has been renamed above.
 		if(file_exists('/etc/rspamd/rspamd.conf')) {
 			$rspamd_conf = rf('/etc/rspamd/rspamd.conf');
-			$rspamd_conf = str_replace('.include "$LOCAL_CONFDIR/local.d/users.conf"' . "\n", '', $rspamd_conf);
-			wf('/etc/rspamd/rspamd.conf', $rspamd_conf);
+			$rspamd_conf_new = preg_replace('@(\r?\n)?[ \t]*\.include[ \t]+"\$LOCAL_CONFDIR/local\.d/users\.conf"[ \t]*@', '', $rspamd_conf);
+			if($rspamd_conf_new !== null && $rspamd_conf_new !== $rspamd_conf) {
+				wf('/etc/rspamd/rspamd.conf', $rspamd_conf_new);
+			}
 		}
 
 		exec('chmod a+r,-x+X /etc/rspamd/local.d/* /etc/rspamd/local.d/maps.d/* /etc/rspamd/override.d/*');
