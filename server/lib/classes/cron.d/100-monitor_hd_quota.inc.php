@@ -144,17 +144,25 @@ class cronjob_monitor_hd_quota extends cronjob {
 					//* Make a array of the data
 					$s = preg_split('/[\s]+/', $df[$i]);
 					$username = $s[0];
-					if (substr($username, 0, 3) == 'web') {
+					if (substr($username, 0, 3) == 'web' && isset($s[4])) {
+						//* repquota prints the block grace time behind the block limits as soon as the
+						//* block soft limit is exceeded, which shifts the file columns one position to
+						//* the right. The first character of the status field tells us if that happened.
+						$files_pos = (isset($s[1]) && substr($s[1], 0, 1) == '+') ? 6 : 5;
+						$used = intval($s[2]);
+						$soft = intval($s[3]);
+						$hard = intval($s[4]);
+						$files = isset($s[$files_pos]) ? intval($s[$files_pos]) : 0;
 						if (isset($data['user'][$username])) {
-							$data['user'][$username]['used'] += $s[2];
-							$data['user'][$username]['soft'] += $s[3];
-							$data['user'][$username]['hard'] += $s[4];
-							$data['user'][$username]['files'] += $s[5];
+							$data['user'][$username]['used'] += $used;
+							$data['user'][$username]['soft'] += $soft;
+							$data['user'][$username]['hard'] += $hard;
+							$data['user'][$username]['files'] += $files;
 						} else {
-							$data['user'][$username]['used'] = $s[2];
-							$data['user'][$username]['soft'] = $s[3];
-							$data['user'][$username]['hard'] = $s[4];
-							$data['user'][$username]['files'] = $s[5];
+							$data['user'][$username]['used'] = $used;
+							$data['user'][$username]['soft'] = $soft;
+							$data['user'][$username]['hard'] = $hard;
+							$data['user'][$username]['files'] = $files;
 						}
 					}
 				}
@@ -172,15 +180,18 @@ class cronjob_monitor_hd_quota extends cronjob {
 					//* Make a array of the data
 					$s = preg_split('/[\s]+/', $df[$i]);
 					$groupname = $s[0];
-					if (substr($groupname, 0, 6) == 'client') {
+					if (substr($groupname, 0, 6) == 'client' && isset($s[4])) {
+						$used = intval($s[2]);
+						$soft = intval($s[3]);
+						$hard = intval($s[4]);
 						if (isset($data['group'][$groupname])) {
-							$data['group'][$groupname]['used'] += $s[2];
-							$data['group'][$groupname]['soft'] += $s[3];
-							$data['group'][$groupname]['hard'] += $s[4];
+							$data['group'][$groupname]['used'] += $used;
+							$data['group'][$groupname]['soft'] += $soft;
+							$data['group'][$groupname]['hard'] += $hard;
 						} else {
-							$data['group'][$groupname]['used'] = $s[2];
-							$data['group'][$groupname]['soft'] = $s[3];
-							$data['group'][$groupname]['hard'] = $s[4];
+							$data['group'][$groupname]['used'] = $used;
+							$data['group'][$groupname]['soft'] = $soft;
+							$data['group'][$groupname]['hard'] = $hard;
 						}
 					}
 				}
