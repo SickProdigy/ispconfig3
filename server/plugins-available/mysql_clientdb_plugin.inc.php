@@ -282,7 +282,7 @@ class mysql_clientdb_plugin {
 	}
 
 	function dbUserUpdate($event_name, $data) {
-		global $app;
+		global $app, $conf;
 
 		// nothing to do when username and password are the same. No need to check database_password_sha2 since it is always in sync with database_password
 		if($data['old']['database_user'] == $data['new']['database_user'] && ($data['old']['database_password'] == $data['new']['database_password'] || $data['new']['database_password'] == '')) {
@@ -295,7 +295,8 @@ class mysql_clientdb_plugin {
 
 		// get all databases this user was active for
 		$user_id = intval($data['old']['database_user_id']);
-		$db_list = $app->db->queryAllRecords('SELECT `remote_access`, `remote_ips` FROM `web_database` WHERE `database_user_id` = ? OR database_ro_user_id = ?', $user_id, $user_id);
+		$db_list = $app->db->queryAllRecords('SELECT `remote_access`, `remote_ips` FROM `web_database` WHERE `server_id` = ? AND (`database_user_id` = ? OR `database_ro_user_id` = ?)', $conf['server_id'], $user_id, $user_id);
+
 		// nothing to do on this server for this db user
 		if(empty($db_list)) {
 			return;
@@ -823,8 +824,18 @@ class mysql_clientdb_plugin {
 			$app->log('REVOKE ALL PRIVILEGES ON `' . $database_name . "`.* FROM '" . $database_user . "'@'" . $db_host . "' success? " . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
 		}
 
-		// Create the user (ignore errors, since it might already be present)
-		$res = $this->link->query("CREATE USER IF NOT EXISTS '" . $database_user . "'@'" . $db_host . "'");
+		// CREATE USER IF NOT EXISTS is supported since MariaDB 10.1.3 and MySQL 5.7.8.
+		// Older versions keep the legacy ISPConfig behaviour: try CREATE USER and ignore an error if the account already exists.
+		$db_type = $this->getDatabaseType();
+		$db_version = $this->getDatabaseVersion();
+		$legacy_sql_server = ($db_type == 'mariadb' && version_compare($db_version, '10.1.3', '<')) || ($db_type == 'mysql' && version_compare($db_version, '5.7.8', '<'));
+
+		if($legacy_sql_server) {
+			$res = $this->link->query("CREATE USER '" . $database_user . "'@'" . $db_host . "'");
+		} else {
+			$res = $this->link->query("CREATE USER IF NOT EXISTS '" . $database_user . "'@'" . $db_host . "'");
+		}
+
 		$app->log("CREATE USER '" . $database_user . "'@'" . $db_host . "' success? " . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
 
 		// Set the password
