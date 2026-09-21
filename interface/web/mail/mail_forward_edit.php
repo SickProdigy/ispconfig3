@@ -76,13 +76,19 @@ class page_action extends tform_actions {
 
 		// Getting Domains of the user
 		//$sql = "SELECT domain FROM mail_domain WHERE ".$app->tform->getAuthSQL('r').' ORDER BY domain';
-		$sql = "SELECT domain FROM mail_domain WHERE (".$app->tform->getAuthSQL('r').") AND domain NOT IN (SELECT SUBSTR(source,2) FROM mail_forwarding WHERE type = 'aliasdomain') ORDER BY domain";
+		$sql = "SELECT domain_id, domain, server_id, (SELECT server_name FROM server WHERE server.server_id = mail_domain.server_id) AS server_name FROM mail_domain WHERE (".$app->tform->getAuthSQL('r').") AND domain NOT IN (SELECT SUBSTR(source,2) FROM mail_forwarding WHERE type = 'aliasdomain') ORDER BY domain, server_id";
 		$domains = $app->db->queryAllRecords($sql);
+		$domain_servers = array();
 		$domain_select = '';
 		foreach( $domains as $domain) {
+			$domain_servers[$domain['domain']][$domain['server_id']] = true;
+		}
+		foreach( $domains as $domain) {
+			$domain_ascii = $domain['domain'];
 			$domain['domain'] = $app->functions->idn_decode($domain['domain']);
-			$selected = (isset($email_parts[1]) && $domain["domain"] == $email_parts[1])?'SELECTED':'';
-			$domain_select .= "<option value='" . $app->functions->htmlentities($domain['domain']) . "' $selected>" . $app->functions->htmlentities($domain['domain']) . "</option>\r\n";
+			$selected = (isset($email_parts[1]) && $domain["domain"] == $email_parts[1] && $domain["server_id"] == @$this->dataRecord["server_id"])?'SELECTED':'';
+			$server_name = (count($domain_servers[$domain_ascii]) > 1 ? ' (' . $app->functions->htmlentities($domain['server_name']) . ')' : '');
+			$domain_select .= "<option value='" . $app->functions->intval($domain['domain_id']) . "' data-domain='" . $app->functions->htmlentities($domain['domain']) . "' data-domain-ascii='" . $app->functions->htmlentities($domain_ascii) . "' $selected>" . $app->functions->htmlentities($domain['domain']) . $server_name . "</option>\r\n";
 		}
 		$app->tpl->setVar("email_domain", $domain_select);
 
@@ -100,8 +106,8 @@ class page_action extends tform_actions {
 		global $app, $conf;
 
 		// Check if Domain belongs to user
-		$domain = $app->db->queryOneRecord("SELECT server_id, domain FROM mail_domain WHERE domain = ? AND ".$app->tform->getAuthSQL('r'), $app->functions->idn_encode($_POST["email_domain"]));
-		if($domain["domain"] != $app->functions->idn_encode($_POST["email_domain"])) $app->tform->errorMessage .= $app->tform->wordbook["no_domain_perm"];
+		$domain = $app->db->queryOneRecord("SELECT server_id, domain FROM mail_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('r'), $app->functions->intval($_POST["email_domain"]));
+		if(empty($domain["domain"])) $app->tform->errorMessage .= $app->tform->wordbook["no_domain_perm"];
 
 		// Check the client limits, if user is not the admin
 		if($_SESSION["s"]["user"]["typ"] != 'admin') { // if user is not admin
@@ -132,7 +138,7 @@ class page_action extends tform_actions {
 			$email_local_part = '';
 		}
 		
-		$this->dataRecord["source"] = strtolower($email_local_part."@".$app->functions->idn_encode($_POST["email_domain"]));
+		$this->dataRecord["source"] = strtolower($email_local_part."@".$domain["domain"]);
 		
 		// Additional validation: verify the complete email address is valid
 		if(!filter_var($this->dataRecord["source"], FILTER_VALIDATE_EMAIL)) {
@@ -169,7 +175,7 @@ class page_action extends tform_actions {
 	function onAfterInsert() {
 		global $app;
 
-		$domain = $app->db->queryOneRecord("SELECT sys_groupid FROM mail_domain WHERE domain = ? AND ".$app->tform->getAuthSQL('r'), $app->functions->idn_encode($_POST["email_domain"]));
+		$domain = $app->db->queryOneRecord("SELECT sys_groupid FROM mail_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('r'), $app->functions->intval($_POST["email_domain"]));
 		$app->db->query("update mail_forwarding SET sys_groupid = ? WHERE forwarding_id = ?", $domain['sys_groupid'], $this->id);
 
 	}
