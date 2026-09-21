@@ -927,10 +927,81 @@ class installer_base extends stdClass {
 					$this->warning('Unable to set rights of user in master database: '.$value['db']."\n Query: ".$query."\n Error: ".$this->dbmaster->errorMessage);
 				}
 
+				//* Rights that extensions declared for their master database tables
+				$this->grant_extension_master_rights($value['db'], $value['user'], $host, $verbose);
+
 			}
 
 		}
 
+	}
+
+	/**
+	 * Grant the master database rights that installed extensions declared for their own
+	 * tables (table sys_extension_grant, filled by the extension installer on the master
+	 * server from install/master_grants.list of the extension, see
+	 * docs/extensions/master_grants.md) to one server user. Called from
+	 * grant_master_database_rights() for every ispcsrv user after the core rights, so the
+	 * extension rights survive the REVOKE ALL done there.
+	 * @param string $db master database name
+	 * @param string $user
+	 * @param string $host
+	 * @param bool $verbose
+	 */
+	public function grant_extension_master_rights($db, $user, $host, $verbose = false) {
+		static $grants = null;
+
+		if($grants === null) {
+			$grants = array();
+			// the table is missing when a slave joins a master that has not been updated yet
+			$tmp = $this->dbmaster->queryOneRecord("SHOW TABLES LIKE 'sys_extension_grant'");
+			if(!empty($tmp)) {
+				$grants = $this->dbmaster->queryAllRecords("SELECT extension, table_name, privileges FROM sys_extension_grant ORDER BY extension, table_name");
+				if(!is_array($grants)) $grants = array();
+			}
+		}
+
+		foreach($grants as $grant) {
+			$privileges = $this->validate_extension_grant($grant['extension'], $grant['table_name'], $grant['privileges']);
+			if($privileges === false) {
+				$this->warning('Ignoring invalid extension grant: '.$grant['extension'].' '.$grant['table_name'].' '.$grant['privileges']);
+				continue;
+			}
+			$query = "GRANT ".$privileges." ON ?? TO ?@?";
+			if ($verbose){
+				echo $query ."\n";
+			}
+			if(!$this->dbmaster->query($query, $db . '.' . $grant['table_name'], $user, $host)) {
+				$this->warning('Unable to set rights of user in master database: '.$db."\n Query: ".$query."\n Error: ".$this->dbmaster->errorMessage);
+			}
+		}
+	}
+
+	/**
+	 * Validate one extension grant declaration: the table must belong to the extension
+	 * (prefix "<extension>_") and only SELECT, INSERT, UPDATE and DELETE may be granted.
+	 * Same rules as in the extension installer on the server.
+	 * @param string $extension
+	 * @param string $table
+	 * @param string $privileges comma separated
+	 * @return string|false normalized privilege list or false
+	 */
+	public function validate_extension_grant($extension, $table, $privileges) {
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/', $extension)) return false;
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/', $table)) return false;
+		if(strpos($table, $extension.'_') !== 0) return false;
+
+		$allowed = array('SELECT', 'INSERT', 'UPDATE', 'DELETE');
+		$result = array();
+		foreach(explode(',', $privileges) as $privilege) {
+			$privilege = strtoupper(trim($privilege));
+			if($privilege == '') continue;
+			if(!in_array($privilege, $allowed)) return false;
+			if(!in_array($privilege, $result)) $result[] = $privilege;
+		}
+		if(empty($result)) return false;
+
+		return implode(', ', $result);
 	}
 
 	//** writes postfix configuration files

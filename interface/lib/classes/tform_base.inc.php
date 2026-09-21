@@ -1522,7 +1522,7 @@ class tform_base {
 		global $app;
 
 		// If there are no data records on the tab, return empty sql string
-		if(count($this->formDef['tabs'][$tab]['fields']) == 0) return '';
+		if(empty($this->formDef['tabs'][$tab]['fields'])) return '';
 
 		// checking permissions
 		if($this->formDef['auth'] == 'yes' && $_SESSION["s"]["user"]["typ"] != 'admin') {
