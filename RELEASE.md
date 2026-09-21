@@ -1,3 +1,23 @@
+## ISPConfig 3.3.2p1 Released
+
+This is a patch release that fixes bugs discovered after the 3.3.2 release.
+
+## What's new in ISPConfig 3.3.2p1?
+
+### Bugfixes
+
+- Fixed rspamd not starting after an update to ISPConfig 3.3.2 with reconfiguration of services. The update renames the no longer used /etc/rspamd/local.d/users.conf, but the include directive for that file was only removed from /etc/rspamd/rspamd.conf when it ended with a line break. Older ISPConfig versions appended the directive without one, so on most servers it stayed in place and pointed to a file that no longer exists. The directive is now removed regardless of how it was written. Servers that are already affected are repaired by this update, a manually restored users.conf can be removed afterwards (#7054)
+- Fixed the hard disk quota monitoring reading the wrong column of the repquota output for a website whose disk soft limit is exceeded. repquota prints a grace time behind the block limits in that case, which shifts the number of files one column to the right. The monitoring stored the grace time instead of the number of files and, on servers with more than one quota enabled filesystem, aborted the whole ISPConfig cron run with "Unsupported operand types: string + string" on PHP 8 (#7053)
+- Fixed the ISPConfig update not adding the pid column to the sys_cron table on MySQL and on MariaDB versions older than 10.0.2, as the SQL statement used ADD COLUMN IF NOT EXISTS, which only MariaDB supports (#7055)
+- Fixed database users not being created on MariaDB older than 10.1.3 and MySQL older than 5.7.8, which do not support CREATE USER IF NOT EXISTS. These versions use the previous behaviour again. Changing the name or password of a database user is now only applied on the servers that host a database of that user (#7056)
+- Fixed mailboxes, email aliases, email forwards and catchalls being created on the wrong server when the same mail domain exists on more than one mail server. The forms now identify the selected mail domain by its ID instead of its name and show the server name for domains that exist on several servers (#7057)
+
+Please see changelog for a full list of features and bugfixes:
+
+https://git.ispconfig.org/ispconfig/ispconfig3/-/milestones/101
+
+---
+
 ## ISPConfig 3.3.2 Released
 
 This release adds support for Ubuntu 26.04, an option to enforce inbound DMARC rules, a separate sender address for system mails, an interface for extensions to add their own client and reseller limits, and fixes a number of bugs reported after the 3.3.1p1 release.
