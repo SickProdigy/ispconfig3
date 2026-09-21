@@ -74,7 +74,11 @@ class page_action extends tform_actions {
 		$rec = $app->tform->getDataRecord($this->id);
 		$email_parts = explode('@', $rec['email']);
 		$email_domain = $email_parts[1];
+		// Prefer the domain on the server of the mailbox, fall back to the first domain with a matching name
 		$domain = $app->db->queryOneRecord("SELECT sys_userid, sys_groupid, server_id FROM mail_domain WHERE domain = ? AND server_id = ?", $email_domain, $rec['server_id']);
+		if(!is_array($domain) || empty($domain['server_id'])) {
+			$domain = $app->db->queryOneRecord("SELECT sys_userid, sys_groupid, server_id FROM mail_domain WHERE domain = ? ORDER BY server_id", $email_domain);
+		}
 
 		// Spamfilter policy
 		$policy_id = $app->functions->intval($this->dataRecord["policy"]);
@@ -82,7 +86,7 @@ class page_action extends tform_actions {
 		if($tmp_user["id"] > 0) {
 			// There is already a record that we will update
 			$app->db->datalogUpdate('spamfilter_users', array("policy_id" => $policy_id), 'id', $tmp_user["id"]);
-		} else {
+		} elseif(is_array($domain) && !empty($domain['server_id'])) {
 			// We create a new record
 			$insert_data = array(
 				"sys_userid" => $domain["sys_userid"],
