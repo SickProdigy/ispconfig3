@@ -85,13 +85,21 @@ class page_action extends tform_actions {
 		$domain_servers = array();
 		$domain_select = '';
 		if(is_array($domains)) {
+			// Prefer the domain on the server of the record, fall back to the first domain with a matching name
+			$name_match_id = 0;
+			$server_match_id = 0;
 			foreach( $domains as $domain) {
 				$domain_servers[$domain['domain']][$domain['server_id']] = true;
+				if($app->functions->idn_decode($domain['domain']) == @$email_parts[1]) {
+					if($name_match_id == 0) $name_match_id = $domain['domain_id'];
+					if($server_match_id == 0 && $domain['server_id'] == @$this->dataRecord["server_id"]) $server_match_id = $domain['domain_id'];
+				}
 			}
+			$selected_domain_id = ($server_match_id > 0 ? $server_match_id : $name_match_id);
 			foreach( $domains as $domain) {
 				$domain_ascii = $domain['domain'];
 				$domain['domain'] = $app->functions->idn_decode($domain['domain']);
-				$selected = ($domain["domain"] == @$email_parts[1] && $domain["server_id"] == @$this->dataRecord["server_id"])?'SELECTED':'';
+				$selected = ($domain['domain_id'] == $selected_domain_id)?'SELECTED':'';
 				$server_name = (count($domain_servers[$domain_ascii]) > 1 ? ' (' . $app->functions->htmlentities($domain['server_name']) . ')' : '');
 				$domain_select .= "<option value='" . $app->functions->intval($domain['domain_id']) . "' data-domain='" . $app->functions->htmlentities($domain['domain']) . "' data-domain-ascii='" . $app->functions->htmlentities($domain_ascii) . "' $selected>" . $app->functions->htmlentities($domain['domain']) . $server_name .
 					($domain['active'] == 'n' ? ' (' . $app->lng('inactive') . ')': '') . "</option>\r\n";
