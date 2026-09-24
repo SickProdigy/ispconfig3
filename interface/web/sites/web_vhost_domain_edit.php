@@ -195,6 +195,10 @@ class page_action extends tform_actions {
 			} else {
 				$server_id = (isset($web_servers[0])) ? intval($web_servers[0]['server_id']) : 0;
 			}
+			// child domains always reside on the server of their parent domain
+			if($this->_vhostdomain_type != 'domain' && is_array($parent_domain) && intval($parent_domain['server_id']) > 0) {
+				$server_id = intval($parent_domain['server_id']);
+			}
 
 			if($app->functions->intval($this->dataRecord["server_id"]) > 0) {
 				// check if server is in client's servers or add it.
@@ -319,6 +323,10 @@ class page_action extends tform_actions {
 				$server_id = intval(@$this->dataRecord["server_id"]);
 			} else {
 				$server_id = (isset($web_servers[0])) ? intval($web_servers[0]['server_id']) : 0;
+			}
+			// child domains always reside on the server of their parent domain
+			if($this->_vhostdomain_type != 'domain' && is_array($parent_domain) && intval($parent_domain['server_id']) > 0) {
+				$server_id = intval($parent_domain['server_id']);
 			}
 
 			if ($settings['use_domain_module'] != 'y') {
@@ -506,8 +514,10 @@ class page_action extends tform_actions {
 				//* get global web config
 				$web_config = $app->getconf->get_server_config($server_id, 'web');
 			} else {
+				// child domains always reside on the server of their parent domain
+				$server_id = intval($parent_domain['server_id']);
 				//* get global web config
-				$web_config = $app->getconf->get_server_config($parent_domain['server_id'], 'web');
+				$web_config = $app->getconf->get_server_config($server_id, 'web');
 			}
 
 			//* Fill the IPv4 select field
