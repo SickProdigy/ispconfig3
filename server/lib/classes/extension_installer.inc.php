@@ -725,7 +725,7 @@ class extension_installer {
 			$this->set_schema_version($ext_dir, $version);
 		}
 
-		$app->log('Schema of extension '.$name.' migrated from version '.$current_version.' to '.$latest_version, LOGLEVEL_INFO);
+		$app->log('Schema of extension '.$name.' migrated from version '.$current_version.' to '.$latest_version, LOGLEVEL_DEBUG);
 
 		return true;
 	}
@@ -767,7 +767,7 @@ class extension_installer {
 			return false;
 		}
 
-		$app->log('Loaded '.basename($sql_file).' for extension '.$name, LOGLEVEL_INFO);
+		$app->log('Loaded '.basename($sql_file).' for extension '.$name, LOGLEVEL_DEBUG);
 		return true;
 	}
 
@@ -852,14 +852,43 @@ class extension_installer {
 	}
 
 	/**
-	 * Execute an SQL file in the local ISPConfig database. The credentials are
-	 * passed via a temporary defaults file instead of command line arguments,
-	 * so the password does not show up in the process list.
+	 * Read the MySQL root credentials of this server from mysql_clientdb.conf, the file
+	 * the installer writes on every server. The extension installer runs as root, so
+	 * the file (mode 0600) is readable for it.
+	 * @return array|false array('host' => ..., 'user' => ..., 'password' => ...) or false
+	 */
+	private function get_clientdb_credentials() {
+		$clientdb_host = '';
+		$clientdb_user = '';
+		$clientdb_password = '';
+		if(!is_readable(ISPC_LIB_PATH.'/mysql_clientdb.conf')) {
+			return false;
+		}
+		include ISPC_LIB_PATH.'/mysql_clientdb.conf';
+		if($clientdb_user == '') {
+			return false;
+		}
+		return array('host' => $clientdb_host, 'user' => $clientdb_user, 'password' => $clientdb_password);
+	}
+
+	/**
+	 * Execute an SQL file in the local ISPConfig database. The file runs with the MySQL
+	 * root credentials of mysql_clientdb.conf, like the SQL files of the ISPConfig updater,
+	 * as the ISPConfig database user has no CREATE, ALTER or DROP privilege. When those
+	 * credentials are not available the ISPConfig database user is used instead. The
+	 * credentials are passed via a temporary defaults file instead of command line
+	 * arguments, so the password does not show up in the process list.
 	 * @param string $sql_file
 	 * @return bool
 	 */
 	private function exec_sql_file($sql_file) {
-		global $conf;
+		global $app, $conf;
+
+		$clientdb = $this->get_clientdb_credentials();
+		if($clientdb === false) {
+			$app->log('No MySQL root credentials in '.ISPC_LIB_PATH.'/mysql_clientdb.conf, running '.basename($sql_file).' as '.$conf['db_user'].' which may lack the privileges for CREATE, ALTER or DROP', LOGLEVEL_WARN);
+			$clientdb = array('host' => $conf['db_host'], 'user' => $conf['db_user'], 'password' => $conf['db_password']);
+		}
 
 		$defaults_file = tempnam(sys_get_temp_dir(), 'ispcext');
 		if($defaults_file === false) {
@@ -871,9 +900,9 @@ class extension_installer {
 			return '"'.str_replace(array('\\', '"'), array('\\\\', '\\"'), $value).'"';
 		};
 		$options = "[client]\n";
-		$options .= 'user='.$quote($conf['db_user'])."\n";
-		$options .= 'password='.$quote($conf['db_password'])."\n";
-		if(!empty($conf['db_host'])) $options .= 'host='.$quote($conf['db_host'])."\n";
+		$options .= 'user='.$quote($clientdb['user'])."\n";
+		$options .= 'password='.$quote($clientdb['password'])."\n";
+		if(!empty($clientdb['host'])) $options .= 'host='.$quote($clientdb['host'])."\n";
 		if(!empty($conf['db_port'])) $options .= 'port='.intval($conf['db_port'])."\n";
 		if(!empty($conf['db_charset'])) $options .= 'default-character-set='.$quote($conf['db_charset'])."\n";
 		file_put_contents($defaults_file, $options);
@@ -985,7 +1014,7 @@ class extension_installer {
 		if(empty($grants)) {
 			return true;
 		}
-		$app->log('Registered '.count($grants).' master database grant(s) for extension '.$name, LOGLEVEL_INFO);
+		$app->log('Registered '.count($grants).' master database grant(s) for extension '.$name, LOGLEVEL_DEBUG);
 
 		return $this->apply_master_grants($name, $grants, 'GRANT');
 	}
@@ -1038,18 +1067,16 @@ class extension_installer {
 
 		$hint = 'Run install/setrights.php from the ISPConfig tarball on the master server or update ISPConfig to apply them.';
 
-		$clientdb_host = '';
-		$clientdb_user = '';
-		$clientdb_password = '';
-		if(!is_readable(ISPC_LIB_PATH.'/mysql_clientdb.conf') || !include(ISPC_LIB_PATH.'/mysql_clientdb.conf') || $clientdb_user == '') {
-			$app->log('No MySQL root credentials in '.ISPC_LIB_PATH.'/mysql_clientdb.conf, master database grants of extension '.$name.' not applied. '.$hint, LOGLEVEL_INFO);
+		$clientdb = $this->get_clientdb_credentials();
+		if($clientdb === false) {
+			$app->log('No MySQL root credentials in '.ISPC_LIB_PATH.'/mysql_clientdb.conf, master database grants of extension '.$name.' not applied. '.$hint, LOGLEVEL_WARN);
 			return true;
 		}
 
 		mysqli_report(MYSQLI_REPORT_OFF);
-		$link = new mysqli($clientdb_host, $clientdb_user, $clientdb_password);
+		$link = new mysqli($clientdb['host'], $clientdb['user'], $clientdb['password']);
 		if($link->connect_error) {
-			$app->log('Unable to connect to MySQL as '.$clientdb_user.' to apply the master database grants of extension '.$name.': '.$link->connect_error.' '.$hint, LOGLEVEL_WARN);
+			$app->log('Unable to connect to MySQL as '.$clientdb['user'].' to apply the master database grants of extension '.$name.': '.$link->connect_error.' '.$hint, LOGLEVEL_WARN);
 			$this->addError('Master database grants of extension '.$name.' not applied. '.$hint);
 			return false;
 		}
@@ -1084,7 +1111,7 @@ class extension_installer {
 		$link->close();
 
 		if($ok) {
-			$app->log(($mode == 'REVOKE' ? 'Revoked' : 'Applied').' master database grants of extension '.$name.' for '.count($users).' server user(s)', LOGLEVEL_INFO);
+			$app->log(($mode == 'REVOKE' ? 'Revoked' : 'Applied').' master database grants of extension '.$name.' for '.count($users).' server user(s)', LOGLEVEL_DEBUG);
 		} else {
 			$this->addError('Some master database grants of extension '.$name.' could not be '.($mode == 'REVOKE' ? 'revoked' : 'applied').'. '.$hint);
 		}
