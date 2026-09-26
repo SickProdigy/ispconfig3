@@ -298,6 +298,10 @@ if($install_mode == 'expert' && strtolower($inst->simple_query('Shall this serve
 			$finished = true;
 		} else {
 			swriteln($inst->lng('Unable to connect to mysql server').' '.mysqli_connect_error());
+			if(AUTOINSTALL) {
+				// in autoinstall mode the answers cannot change, so retrying would loop forever
+				exit(1);
+			}
 		}
 	} while ($finished == false);
 	unset($finished);
