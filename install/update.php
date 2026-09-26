@@ -183,6 +183,9 @@ if(isset($conf_old["dbmaster_port"])) $conf["mysql"]["master_port"] = $conf_old[
 if(isset($conf_old["dbmaster_database"])) $conf["mysql"]["master_database"] = $conf_old["dbmaster_database"];
 if(isset($conf_old["dbmaster_user"])) $conf["mysql"]["master_ispconfig_user"] = $conf_old["dbmaster_user"];
 if(isset($conf_old["dbmaster_password"])) $conf["mysql"]["master_ispconfig_password"] = $conf_old["dbmaster_password"];
+if(isset($conf_old['dbmaster_client_flags'])) {
+	$conf['mysql']['master_client_flags'] = intval($conf_old['dbmaster_client_flags']);
+}
 
 //* Check if this is a master / slave setup
 if($conf["mysql"]["master_host"] != '' && $conf["mysql"]["host"] != $conf["mysql"]["master_host"]) {
@@ -297,7 +300,9 @@ if($conf['mysql']['master_slave_setup'] == 'y') {
 		$tmp_mysql_server_database = $inst->free_query('MySQL master server database name', $conf['mysql']['master_database'],'mysql_master_database');
 
 		//* Initialize the MySQL server connection
-		if(@mysqli_connect($tmp_mysql_server_host, $tmp_mysql_server_admin_user, $tmp_mysql_server_admin_password, $tmp_mysql_server_database, (int)$tmp_mysql_server_port)) {
+		$tmp_link = mysqli_init();
+		if(@mysqli_real_connect($tmp_link, $tmp_mysql_server_host, $tmp_mysql_server_admin_user, $tmp_mysql_server_admin_password, $tmp_mysql_server_database, (int)$tmp_mysql_server_port, null, (isset($conf['mysql']['master_client_flags']) ? $conf['mysql']['master_client_flags'] : 0))) {
+			mysqli_close($tmp_link);
 			$conf['mysql']['master_host'] = $tmp_mysql_server_host;
 			$conf['mysql']['master_port'] = $tmp_mysql_server_port;
 			$conf['mysql']['master_admin_user'] = $tmp_mysql_server_admin_user;
@@ -318,6 +323,9 @@ if($conf['mysql']['master_slave_setup'] == 'y') {
 	$inst->dbmaster = new db();
 	if($inst->dbmaster->linkId) $inst->dbmaster->closeConn();
 	$inst->dbmaster->setDBData($conf['mysql']["master_host"], $conf['mysql']["master_admin_user"], $conf['mysql']["master_admin_password"], $conf['mysql']["master_port"]);
+	if(isset($conf['mysql']['master_client_flags'])) {
+		$inst->dbmaster->setDBClientFlags($conf['mysql']['master_client_flags']);
+	}
 	$inst->dbmaster->setDBName($conf['mysql']["master_database"]);
 } else {
 	$inst->dbmaster= new db();
