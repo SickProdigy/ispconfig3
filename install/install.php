@@ -244,6 +244,10 @@ do {
 		$finished = true;
 	} else {
 		swriteln($inst->lng('Unable to connect to the specified MySQL server').' '.mysqli_connect_error());
+		if(AUTOINSTALL) {
+			// in autoinstall mode the answers cannot change, so retrying would loop forever
+			exit(1);
+		}
 	}
 } while ($finished == false);
 unset($finished);
