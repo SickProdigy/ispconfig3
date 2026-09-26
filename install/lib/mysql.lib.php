@@ -245,6 +245,7 @@ class db
 						sleep(($try > 7 ? 5 : 1));
 					}
 				} else {
+					$this->_iConnId = $tmp_link;
 					$this->_setCharset();
 					$ok = true;
 				}

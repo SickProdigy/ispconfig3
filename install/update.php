@@ -186,6 +186,9 @@ if(isset($conf_old["dbmaster_password"])) $conf["mysql"]["master_ispconfig_passw
 if(isset($conf_old['dbmaster_client_flags'])) {
 	$conf['mysql']['master_client_flags'] = intval($conf_old['dbmaster_client_flags']);
 }
+if(isset($conf_old['db_client_flags'])) {
+	$conf['mysql']['client_flags'] = intval($conf_old['db_client_flags']);
+}
 
 //* Check if this is a master / slave setup
 if($conf["mysql"]["master_host"] != '' && $conf["mysql"]["host"] != $conf["mysql"]["master_host"]) {
@@ -256,6 +259,9 @@ $conf["mysql"]["admin_password"] = $clientdb_password;
 $clientdb_host   = '';
 $clientdb_user   = '';
 $clientdb_password  = '';
+
+// Report failed logins by return value instead of an exception (default since PHP 8.1), so the retry loops work
+mysqli_report(MYSQLI_REPORT_OFF);
 
 //** Test mysql root connection
 $finished = false;

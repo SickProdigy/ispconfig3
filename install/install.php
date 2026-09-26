@@ -216,6 +216,9 @@ do {
 // Check if the mysql functions are loaded in PHP
 if(!function_exists('mysqli_connect')) die('No PHP MySQLi functions available. Please ensure that the PHP MySQL module is loaded.');
 
+// Report failed logins by return value instead of an exception (default since PHP 8.1), so the retry loops work
+mysqli_report(MYSQLI_REPORT_OFF);
+
 //** Get MySQL root credentials
 $finished = false;
 do {
