@@ -1375,8 +1375,8 @@ class tform_base {
 								$record[$key] = $app->auth->crypt_password(stripslashes($record[$key]));
 								$sql_insert_val .= "'".$app->db->quote($record[$key])."', ";
 							} elseif(isset($field['encryption']) && $field['encryption'] == 'CRYPTMAIL') {
-								// The password for the mail system needs to be converted to latin1 before it is hashed.
-								$record[$key] = $app->auth->crypt_password(stripslashes($record[$key]),'ISO-8859-1');
+								// Hash the UTF-8 bytes as sent by the mail client, a conversion to latin1 breaks non-ASCII passwords
+								$record[$key] = $app->auth->crypt_password(stripslashes($record[$key]));
 								$sql_insert_val .= "'".$app->db->quote($record[$key])."', ";
 							} elseif (isset($field['encryption']) && $field['encryption'] == 'MYSQL') {
 								$record[$key] = $app->db->getPasswordHash($record[$key]);
@@ -1413,8 +1413,8 @@ class tform_base {
 								$record[$key] = $app->auth->crypt_password(stripslashes($record[$key]));
 								$sql_update .= "`$key` = '".$app->db->quote($record[$key])."', ";
 							} elseif(isset($field['encryption']) && $field['encryption'] == 'CRYPTMAIL') {
-								// The password for the mail system needs to be converted to latin1 before it is hashed.
-								$record[$key] = $app->auth->crypt_password(stripslashes($record[$key]),'ISO-8859-1');
+								// Hash the UTF-8 bytes as sent by the mail client, a conversion to latin1 breaks non-ASCII passwords
+								$record[$key] = $app->auth->crypt_password(stripslashes($record[$key]));
 								$sql_update .= "`$key` = '".$app->db->quote($record[$key])."', ";
 							} elseif (isset($field['encryption']) && $field['encryption'] == 'MYSQL') {
 								$record[$key] = $app->db->getPasswordHash($record[$key]);
