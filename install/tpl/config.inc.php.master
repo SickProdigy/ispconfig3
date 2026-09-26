@@ -91,7 +91,7 @@ $conf['dbmaster_database']		= '{mysql_master_server_database}';
 $conf['dbmaster_user']			= '{mysql_master_server_ispconfig_user}';
 $conf['dbmaster_password']		= '{mysql_master_server_ispconfig_password}';
 $conf['dbmaster_new_link'] 		= false;
-$conf['dbmaster_client_flags'] 	= 0;
+$conf['dbmaster_client_flags'] 	= {mysql_master_server_client_flags};
 
 
 //** Paths
