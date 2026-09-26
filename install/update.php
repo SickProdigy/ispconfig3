@@ -256,19 +256,21 @@ $clientdb_password  = '';
 
 //** Test mysql root connection
 $finished = false;
+$password_queried = false;
 do {
 	if(@mysqli_connect($conf["mysql"]["host"], $conf["mysql"]["admin_user"], $conf["mysql"]["admin_password"])) {
 		$finished = true;
 	} else {
 		swriteln($inst->lng('Unable to connect to mysql server').' '.mysqli_connect_error());
-		if(AUTOINSTALL) {
+		if(AUTOINSTALL && $password_queried) {
 			// in autoinstall mode the answers cannot change, so retrying would loop forever
 			exit(1);
 		}
 		$conf["mysql"]["admin_password"] = $inst->free_query('MySQL root password', $conf['mysql']['admin_password'],'mysql_root_password');
+		$password_queried = true;
 	}
 } while ($finished == false);
-unset($finished);
+unset($finished, $password_queried);
 
 /*
  *  Prepare the dump of the database
