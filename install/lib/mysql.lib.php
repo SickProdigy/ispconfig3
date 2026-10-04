@@ -107,9 +107,16 @@ class db
 		$this->dbPort = $port;
 	}
 
+	public function setDBClientFlags($flags) {
+		$this->dbClientFlags = intval($flags);
+	}
+
 	public function setDBName($name) {
 		$this->dbName = $name;
-		$this->_iConnId = mysqli_connect($this->dbHost, $this->dbUser, $this->dbPass, '', (int)$this->dbPort);
+		$this->_iConnId = mysqli_init();
+		if(!mysqli_real_connect($this->_iConnId, $this->dbHost, $this->dbUser, $this->dbPass, '', (int)$this->dbPort, null, intval($this->dbClientFlags))) {
+			$this->_iConnId = false;
+		}
 		if(!((bool)mysqli_query( $this->_iConnId, 'USE `' . $this->dbName . '`'))) {
 			$this->close();
 			$this->_sqlerror('Datenbank nicht gefunden / Database not found');
@@ -220,7 +227,8 @@ class db
 			}
 
 			if(!$ok) {
-				if(!mysqli_connect($this->dbHost, $this->dbUser, $this->dbPass, $this->dbName, (int)$this->dbPort)) {
+				$tmp_link = mysqli_init();
+				if(!mysqli_real_connect($tmp_link, $this->dbHost, $this->dbUser, $this->dbPass, $this->dbName, (int)$this->dbPort, null, intval($this->dbClientFlags))) {
 					if($this->errorNumber == '111') {
 						// server is not available
 						if($try > 9) {
@@ -237,6 +245,7 @@ class db
 						sleep(($try > 7 ? 5 : 1));
 					}
 				} else {
+					$this->_iConnId = $tmp_link;
 					$this->_setCharset();
 					$ok = true;
 				}

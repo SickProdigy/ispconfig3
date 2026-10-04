@@ -140,6 +140,7 @@ class installer_base extends stdClass {
 		global $autoinstall, $autoupdate;
 		$finished = false;
 		do {
+			$from_ini = true;
 			if($name != '' && isset($autoinstall[$name]) && $autoinstall[$name] != '') {
 				if($autoinstall[$name] == 'default') {
 					$input = $default;
@@ -153,6 +154,7 @@ class installer_base extends stdClass {
 					$input = $autoupdate[$name];
 				}
 			} else {
+				$from_ini = false;
 				$answers_str = implode(',', $answers);
 				swrite($this->lng($query).' ('.$answers_str.') ['.$default.']: ');
 				$input = sread();
@@ -174,6 +176,12 @@ class installer_base extends stdClass {
 			if(in_array($input, $answers)) {
 				$answer = $input;
 				$finished = true;
+			}
+
+			//* An invalid answer from the autoinstall / autoupdate file would be repeated forever
+			if($finished == false && $from_ini) {
+				swriteln($this->lng('Invalid value')." '".$input."' ".$this->lng('for').' '.$name.' ('.implode(',', $answers).')');
+				exit(1);
 			}
 
 		} while ($finished == false);
@@ -3840,6 +3848,8 @@ class installer_base extends stdClass {
 		$content = str_replace('{mysql_master_server_database}', $conf['mysql']['master_database'], $content);
 		$content = str_replace('{mysql_master_server_host}', $conf['mysql']['master_host'], $content);
 		$content = str_replace('{mysql_master_server_port}', $conf['mysql']['master_port'], $content);
+		$content = str_replace('{mysql_master_server_client_flags}', (isset($conf['mysql']['master_client_flags']) ? intval($conf['mysql']['master_client_flags']) : 0), $content);
+		$content = str_replace('{mysql_server_client_flags}', (isset($conf['mysql']['client_flags']) ? intval($conf['mysql']['client_flags']) : 0), $content);
 
 		$content = str_replace('{server_id}', $conf['server_id'], $content);
 		$content = str_replace('{ispconfig_log_priority}', $conf['ispconfig_log_priority'], $content);
@@ -3867,6 +3877,8 @@ class installer_base extends stdClass {
 		$content = str_replace('{mysql_master_server_database}', $conf['mysql']['master_database'], $content);
 		$content = str_replace('{mysql_master_server_host}', $conf['mysql']['master_host'], $content);
 		$content = str_replace('{mysql_master_server_port}', $conf['mysql']['master_port'], $content);
+		$content = str_replace('{mysql_master_server_client_flags}', (isset($conf['mysql']['master_client_flags']) ? intval($conf['mysql']['master_client_flags']) : 0), $content);
+		$content = str_replace('{mysql_server_client_flags}', (isset($conf['mysql']['client_flags']) ? intval($conf['mysql']['client_flags']) : 0), $content);
 
 		$content = str_replace('{server_id}', $conf['server_id'], $content);
 		$content = str_replace('{ispconfig_log_priority}', $conf['ispconfig_log_priority'], $content);
@@ -4325,9 +4337,9 @@ class installer_base extends stdClass {
 		}
 
 		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/mysql_clientdb.conf.master', 'tpl/mysql_clientdb.conf.master');
-		$content = str_replace('{hostname}', $conf['mysql']['host'], $content);
-		$content = str_replace('{username}', $conf['mysql']['admin_user'], $content);
-		$content = str_replace('{password}', addslashes($conf['mysql']['admin_password']), $content);
+		$content = str_replace('{hostname}', str_replace(['\\', "'"], ['\\\\', "\\'"], $conf['mysql']['host']), $content);
+		$content = str_replace('{username}', str_replace(['\\', "'"], ['\\\\', "\\'"], $conf['mysql']['admin_user']), $content);
+		$content = str_replace('{password}', str_replace(['\\', "'"], ['\\\\', "\\'"], $conf['mysql']['admin_password']), $content);
 		wf($install_dir.'/server/lib/mysql_clientdb.conf', $content);
 		chmod($install_dir.'/server/lib/mysql_clientdb.conf', 0600);
 		chown($install_dir.'/server/lib/mysql_clientdb.conf', 'root');

@@ -216,6 +216,9 @@ do {
 // Check if the mysql functions are loaded in PHP
 if(!function_exists('mysqli_connect')) die('No PHP MySQLi functions available. Please ensure that the PHP MySQL module is loaded.');
 
+// Report failed logins by return value instead of an exception (default since PHP 8.1), so the retry loops work
+mysqli_report(MYSQLI_REPORT_OFF);
+
 //** Get MySQL root credentials
 $finished = false;
 do {
@@ -244,6 +247,10 @@ do {
 		$finished = true;
 	} else {
 		swriteln($inst->lng('Unable to connect to the specified MySQL server').' '.mysqli_connect_error());
+		if(AUTOINSTALL) {
+			// in autoinstall mode the answers cannot change, so retrying would loop forever
+			exit(1);
+		}
 	}
 } while ($finished == false);
 unset($finished);
@@ -298,6 +305,10 @@ if($install_mode == 'expert' && strtolower($inst->simple_query('Shall this serve
 			$finished = true;
 		} else {
 			swriteln($inst->lng('Unable to connect to mysql server').' '.mysqli_connect_error());
+			if(AUTOINSTALL) {
+				// in autoinstall mode the answers cannot change, so retrying would loop forever
+				exit(1);
+			}
 		}
 	} while ($finished == false);
 	unset($finished);

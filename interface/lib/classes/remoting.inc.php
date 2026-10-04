@@ -97,64 +97,9 @@ class remoting {
 		}
 
 		if($client_login == true) {
-			$sql = "SELECT * FROM sys_user WHERE USERNAME = ?";
-			$user = $app->db->queryOneRecord($sql, (string)$username);
-			if($user) {
-				$saved_password = stripslashes($user['passwort']);
-
-				if(preg_match('/^\$[156]\$/', $saved_password)) {
-					//* The password is crypt-md5 encrypted
-					if(!hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
-						throw new SoapFault('client_login_failed', 'The login failed. Username or password wrong.');
-					}
-				} else {
-					//* The password is md5 encrypted
-					if(!hash_equals($saved_password, md5($password))) {
-						throw new SoapFault('client_login_failed', 'The login failed. Username or password wrong.');
-					}
-					$sql = 'UPDATE `sys_user` SET `passwort` = ? WHERE `username` = ?';
-					$app->db->query($sql, $app->auth->crypt_password($password), (string)$username);
-				}
-			} else {
-				if(!$alreadyfailed['times'] )
-				{
-					//* user login the first time wrong
-					$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-					$app->db->query($sql, $ip_md5);
-				} elseif($alreadyfailed['times'] >= 1) {
-					//* update times wrong
-					$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? ORDER BY `login_time` DESC LIMIT 1";
-					$app->db->query($sql, $ip_md5);
-				}
-				throw new SoapFault('client_login_failed', 'The login failed. Username or password wrong.');
-			}
-			if($user['active'] != 1) {
-				throw new SoapFault('client_login_failed', 'The login failed. User is blocked.');
-			}
-
-			// now we need the client data
-			$client = $app->db->queryOneRecord("SELECT client.can_use_api FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $user['default_group']);
-			if(!$client || $client['can_use_api'] != 'y') {
-				throw new SoapFault('client_login_failed', 'The login failed. Client may not use api.');
-				return false;
-			}
-
-			//* Create a remote user session
-			// session id must begin with a char, not digit, to avoid mysql type confusion abuse
-			$remote_session = substr(str_shuffle('abcdefghijklmnopqrstuvwxyz'),0,1).bin2hex(random_bytes(20));
-			$remote_userid = $user['userid'];
-			$remote_functions = '';
-			$tstamp = time() + $this->session_timeout;
-			$ip = $_SERVER['REMOTE_ADDR'];
-			$sql = 'INSERT INTO remote_session (remote_session,remote_userid,remote_functions,client_login,tstamp,remote_ip'
-				.') VALUES (?, ?, ?, 1, ?, ?)';
-			$app->db->query($sql, $remote_session,$remote_userid,$remote_functions,$tstamp,$ip);
-			
-			//* Delete login attempts after successful login
-			$sql = "DELETE FROM `attempts_login` WHERE `ip`=?";
-			$app->db->query($sql, $ip_md5);
-			
-			return $remote_session;
+			//* Client logins (sys_user accounts) are not supported, the remote API is an admin level API for remote users only.
+			throw new SoapFault('client_login_failed', 'The login failed. Client logins are not supported by the remote API.');
+			return false;
 		} else {
 			$sql = "SELECT * FROM remote_user WHERE remote_username = ?";
 			$remote_user = $app->db->queryOneRecord($sql, (string)$username);
@@ -558,14 +503,10 @@ class remoting {
 			return false;
 		}
 
-		$_SESSION['client_login'] = $session['client_login'];
+		//* Client login sessions are not supported
 		if($session['client_login'] == 1) {
-			// permissions are checked at an other place
-			$_SESSION['client_sys_userid'] = $session['remote_userid'];
-			$app->remoting_lib->loadUserProfile(); // load the profile - we ALWAYS need this on client logins!
-			return true;
-		} else {
-			$_SESSION['client_sys_userid'] = 0;
+			$app->log("REMOTE-LIB DENY: ".$session_id ." /". $function_name, LOGLEVEL_WARN);
+			return false;
 		}
 
 		$dobre= str_replace(';', ',', $session['remote_functions']);

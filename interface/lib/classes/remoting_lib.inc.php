@@ -123,17 +123,7 @@ class remoting_lib extends tform_base {
 	function loadUserProfile($client_id_param = 0) {
 		global $app, $conf;
 
-		$client_login = false;
-		if(isset($_SESSION['client_login']) && isset($_SESSION['client_sys_userid']) && $_SESSION['client_login'] == 1) {
-			$client_sys_userid = $app->functions->intval($_SESSION['client_sys_userid']);
-
-			$client = $app->db->queryOneRecord("SELECT client.client_id FROM sys_user, client WHERE sys_user.client_id = client.client_id and sys_user.userid = ?", $client_sys_userid);
-
-			$this->client_id = $client['client_id'];
-			$client_login = true;
-		} else {
-			$this->client_id = $app->functions->intval($client_id_param);
-		}
+		$this->client_id = $app->functions->intval($client_id_param);
 
 		if($this->client_id == 0) {
 			$this->sys_username         = 'admin';
@@ -152,7 +142,7 @@ class remoting_lib extends tform_base {
 			$this->sys_default_group     = $user['default_group'];
 			$this->sys_groups             = $user['groups'];
 			// we have to force admin privileges for the remoting API as some function calls might fail otherwise.
-			if($client_login == false) $_SESSION["s"]["user"]["typ"] = 'admin';
+			$_SESSION["s"]["user"]["typ"] = 'admin';
 		}
 
 		$_SESSION["s"]["user"]["username"] = $this->sys_username;

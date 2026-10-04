@@ -183,6 +183,12 @@ if(isset($conf_old["dbmaster_port"])) $conf["mysql"]["master_port"] = $conf_old[
 if(isset($conf_old["dbmaster_database"])) $conf["mysql"]["master_database"] = $conf_old["dbmaster_database"];
 if(isset($conf_old["dbmaster_user"])) $conf["mysql"]["master_ispconfig_user"] = $conf_old["dbmaster_user"];
 if(isset($conf_old["dbmaster_password"])) $conf["mysql"]["master_ispconfig_password"] = $conf_old["dbmaster_password"];
+if(isset($conf_old['dbmaster_client_flags'])) {
+	$conf['mysql']['master_client_flags'] = intval($conf_old['dbmaster_client_flags']);
+}
+if(isset($conf_old['db_client_flags'])) {
+	$conf['mysql']['client_flags'] = intval($conf_old['db_client_flags']);
+}
 
 //* Check if this is a master / slave setup
 if($conf["mysql"]["master_host"] != '' && $conf["mysql"]["host"] != $conf["mysql"]["master_host"]) {
@@ -254,17 +260,26 @@ $clientdb_host   = '';
 $clientdb_user   = '';
 $clientdb_password  = '';
 
+// Report failed logins by return value instead of an exception (default since PHP 8.1), so the retry loops work
+mysqli_report(MYSQLI_REPORT_OFF);
+
 //** Test mysql root connection
 $finished = false;
+$password_queried = false;
 do {
 	if(@mysqli_connect($conf["mysql"]["host"], $conf["mysql"]["admin_user"], $conf["mysql"]["admin_password"])) {
 		$finished = true;
 	} else {
 		swriteln($inst->lng('Unable to connect to mysql server').' '.mysqli_connect_error());
+		if(AUTOINSTALL && $password_queried) {
+			// in autoinstall mode the answers cannot change, so retrying would loop forever
+			exit(1);
+		}
 		$conf["mysql"]["admin_password"] = $inst->free_query('MySQL root password', $conf['mysql']['admin_password'],'mysql_root_password');
+		$password_queried = true;
 	}
 } while ($finished == false);
-unset($finished);
+unset($finished, $password_queried);
 
 /*
  *  Prepare the dump of the database
@@ -291,7 +306,9 @@ if($conf['mysql']['master_slave_setup'] == 'y') {
 		$tmp_mysql_server_database = $inst->free_query('MySQL master server database name', $conf['mysql']['master_database'],'mysql_master_database');
 
 		//* Initialize the MySQL server connection
-		if(@mysqli_connect($tmp_mysql_server_host, $tmp_mysql_server_admin_user, $tmp_mysql_server_admin_password, $tmp_mysql_server_database, (int)$tmp_mysql_server_port)) {
+		$tmp_link = mysqli_init();
+		if(@mysqli_real_connect($tmp_link, $tmp_mysql_server_host, $tmp_mysql_server_admin_user, $tmp_mysql_server_admin_password, $tmp_mysql_server_database, (int)$tmp_mysql_server_port, null, (isset($conf['mysql']['master_client_flags']) ? $conf['mysql']['master_client_flags'] : 0))) {
+			mysqli_close($tmp_link);
 			$conf['mysql']['master_host'] = $tmp_mysql_server_host;
 			$conf['mysql']['master_port'] = $tmp_mysql_server_port;
 			$conf['mysql']['master_admin_user'] = $tmp_mysql_server_admin_user;
@@ -300,6 +317,10 @@ if($conf['mysql']['master_slave_setup'] == 'y') {
 			$finished = true;
 		} else {
 			swriteln($inst->lng('Unable to connect to mysql server').' '.mysqli_connect_error());
+			if(AUTOINSTALL) {
+				// in autoinstall mode the answers cannot change, so retrying would loop forever
+				exit(1);
+			}
 		}
 	} while ($finished == false);
 	unset($finished);
@@ -308,6 +329,9 @@ if($conf['mysql']['master_slave_setup'] == 'y') {
 	$inst->dbmaster = new db();
 	if($inst->dbmaster->linkId) $inst->dbmaster->closeConn();
 	$inst->dbmaster->setDBData($conf['mysql']["master_host"], $conf['mysql']["master_admin_user"], $conf['mysql']["master_admin_password"], $conf['mysql']["master_port"]);
+	if(isset($conf['mysql']['master_client_flags'])) {
+		$inst->dbmaster->setDBClientFlags($conf['mysql']['master_client_flags']);
+	}
 	$inst->dbmaster->setDBName($conf['mysql']["master_database"]);
 } else {
 	$inst->dbmaster= new db();

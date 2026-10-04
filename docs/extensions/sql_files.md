@@ -31,11 +31,14 @@ A table that a server writes and the panel reads (for example scan results) is a
 rights the slave servers need for that are declared in
 `install/master_grants.list`, see [master_grants.md](master_grants.md).
 
-All SQL files run as the local ISPConfig database user (`$conf['db_user']`)
-through the `mysql` command line client against `$conf['db_database']`. That user
-has all privileges on the local ISPConfig database, so `CREATE TABLE`, `ALTER
-TABLE` and `DROP TABLE` work. Do not put `USE` or `CREATE DATABASE` statements
-into the files.
+All SQL files run through the `mysql` command line client against the local
+ISPConfig database (`$conf['db_database']`) with the MySQL root credentials from
+`/usr/local/ispconfig/server/lib/mysql_clientdb.conf`, like the SQL files of the
+ISPConfig updater, so `CREATE TABLE`, `ALTER TABLE` and `DROP TABLE` work. The
+ISPConfig database user itself has only SELECT, INSERT, UPDATE and DELETE on
+that database; it is used as a fallback (with a warning in the log) when the
+root credentials are not available. Do not put `USE` or `CREATE DATABASE`
+statements into the files.
 
 ## 2. File layout
 

@@ -65,8 +65,8 @@ users):
    removing a line from the file removes the stored declaration on the next
    update.
 2. If the MySQL root credentials in
-   `/usr/local/ispconfig/server/lib/mysql_clientdb.conf` are available (they
-   are on a master that also hosts client databases), the grants are applied
+   `/usr/local/ispconfig/server/lib/mysql_clientdb.conf` are available (the
+   installer writes that file on every server), the grants are applied
    right away for every existing `ispcsrv` user. Otherwise the installer logs a
    hint and the grants are applied by the next step.
 3. On uninstall, before the uninstall SQL drops the tables, the stored rights
