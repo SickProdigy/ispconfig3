@@ -84,9 +84,14 @@ class page_action extends tform_actions {
 			}
 		} // end if user is not admin
 
-		// Select and set the server_id so it matches the server_id of the spamfilter_users record
-		$tmp = $app->db->queryOneRecord("SELECT server_id FROM spamfilter_users WHERE id = ?", $this->dataRecord["rid"]);
-		$this->dataRecord["server_id"] = $tmp["server_id"];
+		// Check that the spamfilter user belongs to the current user and set the server_id
+		// so it matches the server_id of the spamfilter_users record
+		$tmp = $app->db->queryOneRecord("SELECT server_id FROM spamfilter_users WHERE id = ? AND ".$app->tform->getAuthSQL('r'), $app->functions->intval($this->dataRecord["rid"]));
+		if(is_array($tmp) && isset($tmp["server_id"])) {
+			$this->dataRecord["server_id"] = $tmp["server_id"];
+		} else {
+			$app->tform->errorMessage .= $app->tform->lng("no_spamfilter_user_perm")."<br>";
+		}
 		unset($tmp);
 
 		parent::onSubmit();

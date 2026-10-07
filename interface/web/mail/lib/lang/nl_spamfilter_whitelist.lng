@@ -9,4 +9,5 @@ $wb['limit_spamfilter_wblist_txt'] = 'Het max. aantal White- of Blacklist record
 $wb['10 - highest'] = '10 - highest';
 $wb['5 - medium'] = '5 - medium';
 $wb['1 - lowest'] = '1 - lowest';
+$wb['no_spamfilter_user_perm'] = 'You have no permission for this spamfilter user.';
 ?>

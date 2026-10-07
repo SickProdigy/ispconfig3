@@ -9,3 +9,4 @@ $wb['limit_spamfilter_wblist_txt'] = 'O limite de registros na lista de permissÃ
 $wb['10 - highest'] = '10 - alta';
 $wb['5 - medium'] = '5 - mÃ©dia';
 $wb['1 - lowest'] = '1 - baixa';
+$wb['no_spamfilter_user_perm'] = 'You have no permission for this spamfilter user.';
