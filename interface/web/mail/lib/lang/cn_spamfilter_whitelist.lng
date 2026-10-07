@@ -9,4 +9,5 @@ $wb['limit_spamfilter_wblist_txt'] = '您的帐户的白名单或黑名单记录
 $wb['10 - highest'] = '10 - 最高';
 $wb['5 - medium'] = '5 - 中等';
 $wb['1 - lowest'] = '1 - 最低';
+$wb['no_spamfilter_user_perm'] = 'You have no permission for this spamfilter user.';
 ?>

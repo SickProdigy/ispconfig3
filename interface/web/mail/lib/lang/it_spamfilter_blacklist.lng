@@ -9,4 +9,5 @@ $wb['limit_spamfilter_wblist_txt'] = 'E stato raggiunto il numero massimo di rec
 $wb['10 - highest'] = '10 - elevato';
 $wb['5 - medium'] = '5 - medio';
 $wb['1 - lowest'] = '1 - minimo';
+$wb['no_spamfilter_user_perm'] = 'You have no permission for this spamfilter user.';
 ?>
