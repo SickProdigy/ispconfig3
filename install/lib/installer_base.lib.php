@@ -915,9 +915,36 @@ class installer_base extends stdClass {
 
 	}
 
+	//** Check if the database server supports recursive common table expressions (WITH RECURSIVE)
+	public function db_supports_recursive_cte() {
+		$version = $this->db->getDatabaseVersion();
+		if($this->db->getDatabaseType() == 'mariadb') {
+			return version_compare($version, '10.2.2', '>=');
+		} else {
+			return version_compare($version, '8.0.1', '>=');
+		}
+	}
+
+	//** writes the postfix mysql-virtual_*.cf lookup tables
+	public function process_postfix_virtual_maps() {
+		foreach (glob('tpl/mysql-virtual_*.master') as $filename) {
+			$configfile = basename($filename, '.master');
+			if($configfile == 'mysql-virtual_sender_login_maps.cf' && !$this->db_supports_recursive_cte()) {
+				// Multi-level forwarding needs WITH RECURSIVE (MySQL 8.0.1+ / MariaDB 10.2.2+), fall back to single-level lookup
+				swriteln('Database server does not support recursive queries, multi-level forwarding is not used for sender login maps.');
+				$this->process_postfix_config($configfile, 'mysql-nocte-virtual_sender_login_maps.cf');
+			} else {
+				$this->process_postfix_config($configfile);
+			}
+		}
+	}
+
 	//** writes postfix configuration files
-	public function process_postfix_config($configfile) {
+	//** $template allows to use a different template from tpl/ than the default one named after $configfile
+	public function process_postfix_config($configfile, $template = '') {
 		global $conf;
+
+		if($template == '') $template = $configfile;
 
 		$config_dir = $conf['postfix']['config_dir'].'/';
 		$postfix_group = $conf['postfix']['group'];
@@ -944,7 +971,7 @@ class installer_base extends stdClass {
 		unset($out);
 
 		//* Replace variables in config file template
-		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$configfile.'.master', 'tpl/'.$configfile.'.master');
+		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$configfile.'.master', 'tpl/'.$template.'.master');
 		$content = str_replace('{mysql_server_ispconfig_user}', $conf['mysql']['ispconfig_user'], $content);
 		$content = str_replace('{mysql_server_ispconfig_password}', $conf['mysql']['ispconfig_password'], $content);
 		$content = str_replace('{mysql_server_database}', $conf['mysql']['database'], $content);
@@ -1274,9 +1301,7 @@ class installer_base extends stdClass {
 		$postfix_version = $this->get_postfix_version();
 
 		//* Install virtual mappings
-		foreach (glob('tpl/mysql-virtual_*.master') as $filename) {
-			$this->process_postfix_config( basename($filename, '.master') );
-		}
+		$this->process_postfix_virtual_maps();
 
 		// Cleanup deprecated option, replaced by smtpd_tls_security_level.
 		$command = 'postconf -X smtpd_use_tls';

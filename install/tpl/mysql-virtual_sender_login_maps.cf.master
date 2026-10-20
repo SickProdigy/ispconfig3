@@ -2,114 +2,30 @@ user = {mysql_server_ispconfig_user}
 password = {mysql_server_ispconfig_password}
 dbname = {mysql_server_database}
 hosts = {mysql_server_ip}
-query = WITH RECURSIVE forward_chain AS (
-          SELECT
-            source,
-            destination,
-            CONCAT(
-              SUBSTRING_INDEX(SUBSTRING_INDEX(destination, '@', 1), '+', 1),
-              '@',
-              SUBSTRING_INDEX(destination, '@', -1)
-            ) AS normalized_destination,
-            1 AS depth
-          FROM mail_forwarding
-          WHERE source = '%s'
-            AND active = 'y'
-            AND allow_send_as = 'y'
-            AND server_id = {server_id}
-
-          UNION ALL
-
-          SELECT
-            fc.source,
-            mf.destination,
-            CONCAT(
-              SUBSTRING_INDEX(SUBSTRING_INDEX(mf.destination, '@', 1), '+', 1),
-              '@',
-              SUBSTRING_INDEX(mf.destination, '@', -1)
-            ) AS normalized_destination,
-            fc.depth + 1
-          FROM forward_chain fc
-          JOIN mail_forwarding mf
-            ON mf.source = fc.destination
-               AND mf.active = 'y'
-               AND mf.allow_send_as = 'y'
-               AND mf.server_id = {server_id}
-          WHERE fc.depth < 10
+query = WITH RECURSIVE forward_chain (address) AS (
+          SELECT destination FROM mail_forwarding
+           WHERE source = '%s' AND active = 'y' AND allow_send_as = 'y' AND server_id = {server_id}
+          UNION
+          SELECT mf.destination FROM forward_chain fc
+            JOIN mail_forwarding mf ON mf.source = fc.address AND mf.active = 'y' AND mf.allow_send_as = 'y' AND mf.server_id = {server_id}
+        ),
+        sender_address (address) AS (
+          SELECT '%s'
+          UNION
+          SELECT address FROM forward_chain
+          UNION
+          SELECT CONCAT(SUBSTRING_INDEX(SUBSTRING_INDEX(address, '@', 1), '+', 1), '@', SUBSTRING_INDEX(address, '@', -1)) FROM forward_chain
+        ),
+        sender_user AS (
+          SELECT mu.email, mu.login FROM sender_address sa
+            JOIN mail_user mu ON mu.email = sa.address AND mu.disablesmtp = 'n' AND mu.server_id = {server_id}
+            JOIN mail_domain md ON md.domain = SUBSTRING_INDEX(mu.email, '@', -1) AND md.active = 'y' AND md.server_id = {server_id}
         )
-
-        SELECT mu.email
-        FROM forward_chain fc
-        JOIN mail_user mu
-          ON (mu.email = fc.destination OR mu.email = fc.normalized_destination)
-             AND mu.disablesmtp = 'n'
-             AND mu.server_id = {server_id}
-        WHERE EXISTS (
-          SELECT 1
-          FROM mail_domain md
-          WHERE md.domain = SUBSTRING_INDEX(mu.email, '@', -1)
-            AND md.active = 'y'
-            AND md.server_id = {server_id}
-        )
-
+        SELECT destination FROM mail_forwarding WHERE source = '%s' AND active = 'y' AND allow_send_as = 'y' AND server_id = {server_id}
         UNION
-
-        SELECT mu.login
-        FROM forward_chain fc
-        JOIN mail_user mu
-          ON (mu.email = fc.destination OR mu.email = fc.normalized_destination)
-             AND mu.disablesmtp = 'n'
-             AND mu.server_id = {server_id}
-        WHERE EXISTS (
-          SELECT 1
-          FROM mail_domain md
-          WHERE md.domain = SUBSTRING_INDEX(mu.email, '@', -1)
-            AND md.active = 'y'
-            AND md.server_id = {server_id}
-        )
-
+        SELECT email FROM sender_user
         UNION
-
-        SELECT email
-        FROM mail_user
-        WHERE email = '%s'
-          AND disablesmtp = 'n'
-          AND server_id = {server_id}
-          AND EXISTS (
-            SELECT 1
-            FROM mail_domain
-            WHERE domain = SUBSTRING_INDEX('%s', '@', -1)
-              AND active = 'y'
-              AND server_id = {server_id}
-          )
-
+        SELECT login FROM sender_user
         UNION
-
-        SELECT login
-        FROM mail_user
-        WHERE email = '%s'
-          AND disablesmtp = 'n'
-          AND server_id = {server_id}
-          AND EXISTS (
-            SELECT 1
-            FROM mail_domain
-            WHERE domain = SUBSTRING_INDEX(email, '@', -1)
-              AND active = 'y'
-              AND server_id = {server_id}
-          )
-
-        UNION
-
-        SELECT cc
-        FROM mail_user
-        WHERE email = '%s'
-          AND disablesmtp = 'n'
-          AND disabledeliver = 'y'
-          AND server_id = {server_id}
-          AND EXISTS (
-            SELECT 1
-            FROM mail_domain
-            WHERE domain = SUBSTRING_INDEX(email, '@', -1)
-              AND active = 'y'
-              AND server_id = {server_id}
-          )
+        SELECT cc FROM mail_user WHERE email = '%s' AND disablesmtp = 'n' AND disabledeliver = 'y' AND server_id = {server_id}
+           AND EXISTS (SELECT domain_id FROM mail_domain WHERE domain = SUBSTRING_INDEX(email, '@', -1) AND active = 'y' AND server_id = {server_id})

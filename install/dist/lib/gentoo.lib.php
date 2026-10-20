@@ -63,9 +63,7 @@ class installer extends installer_base
 		unset($out);
 
 		//* Install virtual mappings
-		foreach (glob('tpl/mysql-virtual_*.master') as $filename) {
-			$this->process_postfix_config( basename($filename, '.master') );
-		}
+		$this->process_postfix_virtual_maps();
 
 		//* mysql-verify_recipients.cf
 		$this->process_postfix_config('mysql-verify_recipients.cf');
