@@ -294,14 +294,18 @@ if($install_mode == 'expert' && strtolower($inst->simple_query('Shall this serve
 		$tmp_mysql_server_admin_user = $inst->free_query('MySQL master server root username', $conf['mysql']['master_admin_user'],'mysql_master_root_user');
 		$tmp_mysql_server_admin_password = $inst->free_query('MySQL master server root password', $conf['mysql']['master_admin_password'],'mysql_master_root_password');
 		$tmp_mysql_server_database = $inst->free_query('MySQL master server database name', $conf['mysql']['master_database'],'mysql_master_database');
+		$tmp_mysql_server_client_flags = (strtolower($inst->simple_query('Connect to the MySQL master server with SSL', array('y', 'n'), 'n','mysql_master_ssl')) == 'y') ? MYSQLI_CLIENT_SSL : 0;
 
 		//* Initialize the MySQL server connection
-		if(@mysqli_connect($tmp_mysql_server_host, $tmp_mysql_server_admin_user, $tmp_mysql_server_admin_password, $tmp_mysql_server_database, (int)$tmp_mysql_server_port)) {
+		$tmp_link = mysqli_init();
+		if(@mysqli_real_connect($tmp_link, $tmp_mysql_server_host, $tmp_mysql_server_admin_user, $tmp_mysql_server_admin_password, $tmp_mysql_server_database, (int)$tmp_mysql_server_port, null, $tmp_mysql_server_client_flags)) {
+			mysqli_close($tmp_link);
 			$conf['mysql']['master_host'] = $tmp_mysql_server_host;
 			$conf['mysql']['master_port'] = $tmp_mysql_server_port;
 			$conf['mysql']['master_admin_user'] = $tmp_mysql_server_admin_user;
 			$conf['mysql']['master_admin_password'] = $tmp_mysql_server_admin_password;
 			$conf['mysql']['master_database'] = $tmp_mysql_server_database;
+			$conf['mysql']['master_client_flags'] = $tmp_mysql_server_client_flags;
 			$finished = true;
 		} else {
 			swriteln($inst->lng('Unable to connect to mysql server').' '.mysqli_connect_error());
@@ -317,6 +321,7 @@ if($install_mode == 'expert' && strtolower($inst->simple_query('Shall this serve
 	$inst->dbmaster = new db();
 	if($inst->dbmaster->linkId) $inst->dbmaster->closeConn();
 	$inst->dbmaster->setDBData($conf['mysql']["master_host"], $conf['mysql']["master_admin_user"], $conf['mysql']["master_admin_password"], $conf['mysql']['master_port']);
+	$inst->dbmaster->setDBClientFlags($conf['mysql']['master_client_flags']);
 	$inst->dbmaster->setDBName($conf['mysql']["master_database"]);
 
 } else {
