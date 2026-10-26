@@ -229,14 +229,12 @@ class page_action extends tform_actions {
 	function onBeforeUpdate() {
 		global $app, $conf;
 
-		//* Check if the server has been changed
-		// We do this only for the admin or reseller users, as normal clients can not change the server ID anyway
-		if($_SESSION["s"]["user"]["typ"] == 'admin' || $app->auth->has_clients($_SESSION['s']['user']['userid'])) {
-			$rec = $app->db->queryOneRecord("SELECT server_id, domain from mail_mailinglist WHERE mailinglist_id = ?", $this->id);
-			$this->dataRecord["server_id"] = $rec['server_id'];
-			unset($rec);
-			//* If the user is neither admin nor reseller
-		} else {
+		//* The server can not be changed
+		$rec = $app->db->queryOneRecord("SELECT server_id from mail_mailinglist WHERE mailinglist_id = ?", $this->id);
+		$this->dataRecord["server_id"] = $rec['server_id'];
+		unset($rec);
+
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && !$app->auth->has_clients($_SESSION['s']['user']['userid'])) {
 			//* We do not allow users to change a domain which has been created by the admin
 			$rec = $app->db->queryOneRecord("SELECT domain from mail_mailinglist WHERE mailinglist_id = ?", $this->id);
 			if($rec['domain'] != $this->dataRecord["domain"] && $app->tform->checkPerm($this->id, 'u')) {

@@ -437,6 +437,9 @@ if ($global_config['mail']['mailbox_show_mail_filter_tab'] === 'y') {
 				'datatype' => 'VARCHAR',
 				'formtype' => 'SELECT',
 				'default' => 'y',
+				'filters'   => array( 0 => array( 'event' => 'SAVE',
+						'type' => 'TOLOWER')
+				),
 				'value' => array('y' => 'move_junk_y_txt', 'a' => 'move_junk_a_txt', 'n' => 'move_junk_n_txt'),
 			),
 			'purge_trash_days' => array (

@@ -62,10 +62,9 @@ $form["tabs"]['users'] = array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'SELECT',
 			'default' => '',
-			'datasource' => array (  'type' => 'SQL',
-				'querystring' => 'SELECT server_id,server_name FROM server WHERE mail_server = 1 AND mirror_server_id = 0 AND {AUTHSQL} ORDER BY server_name',
-				'keyfield'=> 'server_id',
-				'valuefield'=> 'server_name'
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class'=> 'custom_datasource',
+				'function'=> 'mail_spamfilter_user_servers'
 			),
 			'value'  => ''
 		),
@@ -84,7 +83,7 @@ $form["tabs"]['users'] = array (
 				'keyfield'=> 'id',
 				'valuefield'=> 'policy_name'
 			),
-			'value'  => ''
+			'value'  => array(0 => 'inherit_policy')
 		),
 		'email' => array (
 			'datatype' => 'VARCHAR',
@@ -129,6 +128,9 @@ $form["tabs"]['users'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'Y',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('Y' => 'Yes', 'N' => 'No')
 		),
 

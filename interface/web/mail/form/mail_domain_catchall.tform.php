@@ -123,7 +123,7 @@ $form["tabs"]['catchall'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => '',
-			'value'  => array('alias' => 'Alias', 'forward'=>'Forward', 'catchall'=>'Catchall')
+			'value'  => array('catchall' => 'Catchall')
 		),
 		'allow_send_as' => array (
 			'datatype' => 'VARCHAR',

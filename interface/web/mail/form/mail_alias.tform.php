@@ -116,7 +116,7 @@ $form["tabs"]['alias'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => '',
-			'value'  => array('alias' => 'Alias', 'forward'=>'Forward')
+			'value'  => array('alias' => 'Alias')
 		),
 		'active' => array (
 			'datatype' => 'VARCHAR',

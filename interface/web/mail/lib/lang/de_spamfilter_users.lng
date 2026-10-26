@@ -11,3 +11,4 @@ $wb['10 - highest'] = '10 - höchste';
 $wb['5 - medium'] = '5 - normal';
 $wb['1 - lowest'] = '1 - niedrigste';
 $wb['inherit_policy'] = '- Vererbung der Domäneneinstellung -';
+$wb['no_domain_perm'] = 'Sie haben keine Berechtigung für diese Domain.';

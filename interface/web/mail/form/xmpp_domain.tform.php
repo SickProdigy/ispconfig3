@@ -115,8 +115,8 @@ $form["tabs"]['domain'] = array (
 		'management_method' => array (
 			'datatype'      => 'VARCHAR',
 			'formtype'      => 'SELECT',
-			'default'       => '0',
-			'value'         => array(0 => 'Normal', 1 => 'By Mail Domain')
+			'default'       => 'normal',
+			'value'         => array('normal' => 'Normal', 'maildomain' => 'By Mail Domain')
 		),
         'public_registration' => array (
             'datatype' => 'VARCHAR',
@@ -209,8 +209,8 @@ if($vjud_available){
     $form['tabs']['features']['fields']['vjud_opt_mode'] = array (
         'datatype'      => 'VARCHAR',
         'formtype'      => 'SELECT',
-        'default'       => '0',
-        'value'         => array(0 => 'Opt-In', 1 => 'Opt-Out')
+        'default'       => 'in',
+        'value'         => array('in' => 'Opt-In', 'out' => 'Opt-Out')
     );
 }
 
@@ -253,8 +253,8 @@ if($muc_available)
             'muc_restrict_room_creation' => array (
                 'datatype'      => 'VARCHAR',
                 'formtype'      => 'SELECT',
-                'default'       => '1',
-                'value'         => array(0 => 'Everyone', 1 => 'Members', 2 => 'Admins')
+                'default'       => 'm',
+                'value'         => array('n' => 'Everyone', 'm' => 'Members', 'y' => 'Admins')
             ),
             'muc_admins' => array(
                 'datatype' => 'VARCHAR',

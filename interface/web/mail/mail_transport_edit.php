@@ -51,6 +51,9 @@ $app->load('tform_actions');
 
 class page_action extends tform_actions {
 
+	//* Transport types of the type select field
+	protected $transport_types = array('smtp' => 'smtp', 'uucp' => 'uucp', 'slow' => 'slow', 'error' => 'error', 'custom' => 'custom', '' => 'null');
+
 	function onShowNew() {
 		global $app, $conf;
 
@@ -71,7 +74,7 @@ class page_action extends tform_actions {
 		global $app, $conf;
 
 		$rec = array();
-		$types = array('smtp' => 'smtp', 'uucp' => 'uucp', 'slow' => 'slow', 'error' => 'error', 'custom' => 'custom', '' => 'null');
+		$types = $this->transport_types;
 		$tmp_parts = explode(":", $this->dataRecord["transport"]);
 		if(!empty($this->id) && !stristr($this->dataRecord["transport"], ':')) {
 			$rec["type"] = 'custom';
@@ -148,6 +151,11 @@ class page_action extends tform_actions {
 				unset($tmp);
 			}
 		} // end if user is not admin
+
+		//* The type must be one of the types of the select field
+		if(isset($this->dataRecord["type"]) && (!is_string($this->dataRecord["type"]) || !array_key_exists($this->dataRecord["type"], $this->transport_types))) {
+			$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->lng('type_txt'))."<br />";
+		}
 
 		//* Compose transport field
 		if($this->dataRecord["mx"] == 'y') {

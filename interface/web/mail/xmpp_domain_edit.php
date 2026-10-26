@@ -290,40 +290,8 @@ class page_action extends tform_actions {
 		//* make sure that the xmpp domain is lowercase
 		if(isset($this->dataRecord["domain"])) $this->dataRecord["domain"] = strtolower($this->dataRecord["domain"]);
 
-        // Read management method
-        if(isset($this->dataRecord["management_method"]))
-            // Set management method to 0 as long as the mailaccount hook is not implemented
-            $this->dataRecord["management_method"] = 0;
-            switch($this->dataRecord["management_method"]){
-                case 0:
-                    $this->dataRecord["management_method"] = 'normal';
-                    break;
-                case 1:
-                    $this->dataRecord["management_method"] = 'maildomain';
-                    // Check for corresponding mail domain
-                    $tmp = $app->db->queryOneRecord("SELECT count(domain_id) AS number FROM mail_domain WHERE domain = ? AND ".$app->tform->getAuthSQL('r')." ORDER BY domain", $this->dataRecord["domain"]);
-                    if($tmp['number']==0){
-                        $app->error($app->tform->wordbook["no_corresponding_maildomain_txt"]);
-                        break;
-                    }
-                    break;
-            }
-        // vjud opt mode
-        if(isset($this->dataRecord["vjud_opt_mode"]))
-            $this->dataRecord["vjud_opt_mode"] = $this->dataRecord["vjud_opt_mode"] == 0 ? 'in' : 'out';
-        if(isset($this->dataRecord["muc_restrict_room_creation"])){
-            switch($this->dataRecord["muc_restrict_room_creation"]){
-                case 0:
-                    $this->dataRecord["muc_restrict_room_creation"] = 'false';
-                    break;
-                case 1:
-                    $this->dataRecord["muc_restrict_room_creation"] = 'member';
-                    break;
-                case 2:
-                    $this->dataRecord["muc_restrict_room_creation"] = 'true';
-                    break;
-            }
-        }
+        // Set management method to normal as long as the mailaccount hook is not implemented
+        $this->dataRecord["management_method"] = 'normal';
 
         // Reset public registration to 'n', is not yet supported
         $this->dataRecord["public_registration"] = 'n';

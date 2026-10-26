@@ -79,12 +79,18 @@ $form["tabs"]['policy'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		'spam_lover' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		//#################################
@@ -106,30 +112,45 @@ $form["tabs"]['amavis'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		'bad_header_lover' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		'bypass_virus_checks' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		'bypass_banned_checks' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		'bypass_header_checks' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		'virus_quarantine_to' => array (
@@ -260,6 +281,9 @@ $form["tabs"]['amavis'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		'spam_subject_tag' => array (
@@ -350,18 +374,27 @@ $form["tabs"]['amavis'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		'warnbannedrecip' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		'warnbadhrecip' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'N',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('N' => 'No', 'Y' => 'Yes')
 		),
 		'newvirus_admin' => array (

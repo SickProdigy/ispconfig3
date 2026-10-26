@@ -11,3 +11,4 @@ $wb['10 - highest'] = '10 - 最高';
 $wb['5 - medium'] = '5 - 中等';
 $wb['1 - lowest'] = '1 - 最低';
 $wb['inherit_policy'] = '- 继承域设置 -';
+$wb['no_domain_perm'] = '您没有此域的权限。';

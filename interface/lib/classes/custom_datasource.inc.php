@@ -356,6 +356,47 @@ class custom_datasource {
 		return is_array($tmp) ? $tmp['value'] : null;
 	}
 
+	//* mail module
+
+	//* Spamfilter policies that the current user may use
+	function mail_spamfilter_policies($field, $record) {
+		global $app;
+
+		$records = $app->db->queryAllRecords("SELECT id, policy_name FROM spamfilter_policy WHERE ".$app->tform->getAuthSQL('r')." ORDER BY policy_name");
+		$records_new = array();
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				$records_new[$rec['id']] = $rec['policy_name'];
+			}
+		}
+		return $records_new;
+	}
+
+	//* Servers of a spamfilter user: all mail servers for the admin, the servers of the own mail domains for other users,
+	//* limited to the domain of the email field when it contains one
+	function mail_spamfilter_user_servers($field, $record) {
+		global $app;
+
+		if($_SESSION["s"]["user"]["typ"] == 'admin') {
+			$records = $app->db->queryAllRecords("SELECT server_id, server_name FROM server WHERE mail_server = 1 AND mirror_server_id = 0 ORDER BY server_name");
+		} else {
+			$sql = "SELECT DISTINCT server.server_id, server.server_name FROM server, mail_domain WHERE server.server_id = mail_domain.server_id AND server.mirror_server_id = 0 AND ".$app->tform->getAuthSQL('r', 'mail_domain');
+			$email = isset($record['email']) && !is_array($record['email']) ? strtolower($app->functions->idn_encode(trim($record['email']))) : '';
+			if(strpos($email, '@') !== false) {
+				$records = $app->db->queryAllRecords($sql." AND mail_domain.domain = ? ORDER BY server.server_name", substr(strrchr($email, '@'), 1));
+			} else {
+				$records = $app->db->queryAllRecords($sql." ORDER BY server.server_name");
+			}
+		}
+		$records_new = array();
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				$records_new[$rec['server_id']] = $rec['server_name'];
+			}
+		}
+		return $records_new;
+	}
+
 }
 
 ?>

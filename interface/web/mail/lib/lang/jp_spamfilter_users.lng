@@ -11,3 +11,4 @@ $wb['10 - highest'] = '10 - 最高';
 $wb['5 - medium'] = '5 - 中間';
 $wb['1 - lowest'] = '1 - 最低';
 $wb['inherit_policy'] = '- ドメイン設定を継承 -';
+$wb['no_domain_perm'] = 'You have no permission for this domain. / このドメインの権限がありません。';
