@@ -758,6 +758,15 @@ class tform_base {
 		return $new_record;
 	}
 
+	/* Checks the CSRF token of the submitted form, the token stays valid for further submits of the form (tabs) */
+	function csrf_token_valid() {
+		if(!isset($_POST['_csrf_id']) || !isset($_POST['_csrf_key'])) return false;
+		$_csrf_id = trim($_POST['_csrf_id']);
+		$_csrf_key = trim($_POST['_csrf_key']);
+		if(!isset($_SESSION['_csrf'][$_csrf_id]) || !isset($_SESSION['_csrf_timeout'][$_csrf_id])) return false;
+		return hash_equals($_SESSION['_csrf'][$_csrf_id], $_csrf_key) && $_SESSION['_csrf_timeout'][$_csrf_id] >= time();
+	}
+
 	/**
 	 * Rewrite the record data to be stored in the database
 	 * and check values with regular expressions.
@@ -773,15 +782,7 @@ class tform_base {
 			$fields = &$this->formDef['tabs'][$tab]['fields'];
 			/* CSRF PROTECTION */
 			if(isset($_POST) && is_array($_POST)) {
-				$_csrf_valid = false;
-				if(isset($_POST['_csrf_id']) && isset($_POST['_csrf_key'])) {
-					$_csrf_id = trim($_POST['_csrf_id']);
-					$_csrf_key = trim($_POST['_csrf_key']);
-					if(isset($_SESSION['_csrf']) && isset($_SESSION['_csrf'][$_csrf_id]) && isset($_SESSION['_csrf_timeout']) && isset($_SESSION['_csrf_timeout'][$_csrf_id])) {
-						if(hash_equals($_SESSION['_csrf'][$_csrf_id], $_csrf_key) && $_SESSION['_csrf_timeout'][$_csrf_id] >= time()) $_csrf_valid = true;
-					}
-				}
-				if($_csrf_valid !== true) {
+				if(!$this->csrf_token_valid()) {
 					$app->log('CSRF attempt blocked. Referer: ' . (isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'unknown'), LOGLEVEL_WARN);
 					$errmsg = 'err_csrf_attempt_blocked';
 					$this->errorMessage .= ($api == true ? $errmsg : $this->wordbook[$errmsg]."<br />") . "\r\n";

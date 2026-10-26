@@ -176,6 +176,10 @@ class page_action extends tform_actions {
 	function onSubmit() {
 		global $app, $conf;
 
+		// the hooks below write the database users before getSQL() checks the token and the permission
+		if(!$app->tform->csrf_token_valid()) $app->error($app->lng('err_csrf_attempt_blocked'));
+		if($this->id > 0 && $_SESSION['s']['user']['typ'] != 'admin' && !$app->tform->checkPerm($this->id, 'u')) $app->error('Update denied.');
+
 		$parent_domain = $app->db->queryOneRecord("select * FROM web_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('r'), @$this->dataRecord["parent_domain_id"]);
 		if(!$parent_domain || $parent_domain['domain_id'] != @$this->dataRecord['parent_domain_id']) $app->tform->errorMessage .= $app->tform->lng("no_domain_perm");
 
