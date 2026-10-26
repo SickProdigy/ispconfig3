@@ -38,8 +38,10 @@ ob_start('ob_gzhandler');
 //* Set timezone
 if(isset($conf['timezone']) && $conf['timezone'] != '') date_default_timezone_set($conf['timezone']);
 
-//* Set error reporting level when we are not on a developer system
-if(DEVSYSTEM !== true) {
+//* Set error reporting level when we are not on a developer system, config.inc.local.php may set $conf['error_reporting']
+if(isset($conf['error_reporting'])) {
+	@ini_set('error_reporting', $conf['error_reporting']);
+} elseif(DEVSYSTEM !== true) {
 	@ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED & ~E_WARNING);
 }
 
