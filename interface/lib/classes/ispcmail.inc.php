@@ -866,7 +866,7 @@ class ispcmail {
 
 		$this->smtp_helo = '';
 		$this->smtp_host = '';
-		$this->smtp_port = '';
+		$this->smtp_port = 25;
 		$this->smtp_user = '';
 		$this->smtp_pass = '';
 		$this->use_smtp = false;
