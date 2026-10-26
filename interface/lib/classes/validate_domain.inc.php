@@ -114,80 +114,50 @@ class validate_domain {
 
 	/* Check apache directives */
 	function web_apache_directives($field_name, $field_value, $validator) {
-		global $app;
-
-		if(trim($field_value) != '') {
-			$security_config = $app->getconf->get_security_config('ids');
-
-			if($security_config['apache_directives_scan_enabled'] == 'yes') {
-
-				// Get blacklist
-				$blacklist_path = '/usr/local/ispconfig/security/apache_directives.blacklist';
-				if(is_file('/usr/local/ispconfig/security/apache_directives.blacklist.custom')) $blacklist_path = '/usr/local/ispconfig/security/apache_directives.blacklist.custom';
-				if(!is_file($blacklist_path)) $blacklist_path = realpath(ISPC_ROOT_PATH.'/../security/apache_directives.blacklist');
-
-				$directives = explode("\n",$field_value);
-				$regex = explode("\n",file_get_contents($blacklist_path));
-				$blocked = false;
-				$blocked_line = '';
-
-				if(is_array($directives) && is_array($regex)) {
-					foreach($directives as $directive) {
-						$directive = trim($directive);
-						foreach($regex as $r) {
-							if(trim($r) == '') {
-								continue;
-							}
-							if(preg_match(trim($r),$directive)) {
-								$blocked = true;
-								$blocked_line .= $directive.'<br />';
-							};
-						}
-					}
-				}
-			}
-		}
-
-		if($blocked === true) {
-			return $this->get_error('apache_directive_blocked_error').' '.$blocked_line;
-		}
+		// a line ending with a backslash continues on the next line
+		return $this->_scan_directives('apache', preg_replace('/\\\\\r?\n/', '', $field_value), true);
 	}
 
 	/* Check nginx directives */
 	function web_nginx_directives($field_name, $field_value, $validator) {
+		// nginx does not care about line breaks, the patterns are matched against the whole text
+		return $this->_scan_directives('nginx', $field_value, false);
+	}
+
+	/* Matches the directives against security/<server>_directives.blacklist(.custom), refuses them when the list can not be used */
+	function _scan_directives($server, $field_value, $per_line) {
 		global $app;
 
-		if(trim($field_value) != '') {
-			$security_config = $app->getconf->get_security_config('ids');
+		if(trim($field_value) == '') return;
+		$security_config = $app->getconf->get_security_config('ids');
+		if($security_config[$server.'_directives_scan_enabled'] != 'yes') return;
 
-			if($security_config['nginx_directives_scan_enabled'] == 'yes') {
+		$blacklist_path = '/usr/local/ispconfig/security/'.$server.'_directives.blacklist';
+		if(is_file($blacklist_path.'.custom')) $blacklist_path .= '.custom';
+		if(!is_file($blacklist_path)) $blacklist_path = realpath(ISPC_ROOT_PATH.'/../security/'.$server.'_directives.blacklist');
+		$regex = ($blacklist_path ? @file($blacklist_path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : false);
+		if(!is_array($regex) || count($regex) == 0) {
+			$app->log('Directive blacklist '.$blacklist_path.' for '.$server.' can not be read or is empty, directives refused.', LOGLEVEL_ERROR);
+			return $this->get_error($server.'_directive_blocked_error');
+		}
 
-				// Get blacklist
-				$blacklist_path = '/usr/local/ispconfig/security/nginx_directives.blacklist';
-				if(is_file('/usr/local/ispconfig/security/nginx_directives.blacklist.custom')) $blacklist_path = '/usr/local/ispconfig/security/nginx_directives.blacklist.custom';
-				if(!is_file($blacklist_path)) $blacklist_path = realpath(ISPC_ROOT_PATH.'/../security/nginx_directives.blacklist');
-
-				$directives = explode("\n",$field_value);
-				$regex = explode("\n",file_get_contents($blacklist_path));
-				$blocked = false;
-				$blocked_line = '';
-
-				if(is_array($directives) && is_array($regex)) {
-					foreach($directives as $directive) {
-						$directive = trim($directive);
-						foreach($regex as $r) {
-							if(preg_match(trim($r),$directive)) {
-								$blocked = true;
-								$blocked_line .= $directive.'<br />';
-							};
-						}
-					}
+		$directives = ($per_line ? explode("\n", $field_value) : array($field_value));
+		$blocked_line = '';
+		foreach($directives as $directive) {
+			$directive = trim($directive);
+			foreach($regex as $r) {
+				if(trim($r) == '') continue;
+				$result = @preg_match(trim($r), $directive, $match);
+				if($result === false) {
+					$app->log('Invalid pattern '.$r.' in directive blacklist '.$blacklist_path.', directives refused.', LOGLEVEL_ERROR);
+					return $this->get_error($server.'_directive_blocked_error');
 				}
+				if($result) $blocked_line .= $app->functions->htmlentities(trim($per_line ? $directive : $match[0], " \t\r\n;{}")).'<br />';
 			}
 		}
 
-		if($blocked === true) {
-			return $this->get_error('nginx_directive_blocked_error').' '.$blocked_line;
+		if($blocked_line != '') {
+			return $this->get_error($server.'_directive_blocked_error').' '.$blocked_line;
 		}
 	}
 

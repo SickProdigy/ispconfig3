@@ -205,3 +205,5 @@ $wb['ssl_options_not_for_le_txt'] = 'Sie haben Let\'s Encrypt-Zertifikate für d
 $wb['disable_symlinknotowner_txt'] = 'Deaktiviere Symlinks-Restriktion des Webspace';
 $wb['tooltip_disable_symlinknotowner_txt'] = 'WARNUNG: Diese Funktion deaktiviert die Restriktion SymLinksIfOwnerMatch (Apache) und disable_symlinks if_not_owner (Nginx)';
 $wb['limit_traffic_quota_not_0_txt'] = 'Eine Transfervolumenbeschränkung von 0 ist nur bei deaktivierten Websites erlaubt. Verwenden Sie -1 für unbegrenztes Transfervolumen.';
+$wb['apache_directive_blocked_error'] = 'Die Apache-Direktive wurde durch die Sicherheitsrichtlinie blockiert:';
+$wb['nginx_directive_blocked_error'] = 'Nginx-Direktive wurde durch die Sicherheitsrichtlinie blockiert:';

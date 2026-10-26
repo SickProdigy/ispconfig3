@@ -1,1 +1,2 @@
-/^\s*(load_module)(\s+|[\\\\])/mi
+/(^|[;{}])\s*["']?(load_module|error_log|include)["']?(\s|;|$)/mi
+/(^|[;{}])\s*["']?access_log["']?(\s|;|$)(?!\s*["']?off["']?\s*;)/mi

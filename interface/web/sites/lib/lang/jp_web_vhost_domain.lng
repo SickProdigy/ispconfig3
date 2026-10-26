@@ -204,3 +204,5 @@ $wb['tooltip_delete_unused_jailkit_txt'] = 'Delete the jailkit chroot environmen
 $wb['ssl_options_not_for_le_txt'] = 'Let\'s Encrypt is enabled. / Let\'s Encrypt が有効です。このページのオプションは独自証明書のみに適用されます。';
 $wb['disable_symlinknotowner_txt'] = 'シンボリックリンクの所有者制限を解除';
 $wb['tooltip_disable_symlinknotowner_txt'] = 'WARNING: This function deactivates SymLinksIfOwnerMatch / 警告: この機能はセキュリティ制限（SymLinksIfOwnerMatch等）を解除します。';
+$wb['apache_directive_blocked_error'] = 'セキュリティ設定により Apache ディレクティブがブロックされました:';
+$wb['nginx_directive_blocked_error'] = 'セキュリティ設定により nginx ディレクティブがブロックされました:';

@@ -208,3 +208,5 @@ $wb['disable_symlinknotowner_txt'] = 'Deactivate symlinks restriction of the web
 $wb['tooltip_disable_symlinknotowner_txt'] = 'WARNING: This function deactivates the restriction SymLinksIfOwnerMatch (Apache) and disable_symlinks if_not_owner (Nginx).';
 
 $wb['limit_traffic_quota_not_0_txt'] = 'A traffic quota of 0 is only allowed for deactivated websites. Use -1 for unlimited traffic.';
+$wb['apache_directive_blocked_error'] = 'Apache yönergesi güvenlik ayarları tarafından engellenmiş:';
+$wb['nginx_directive_blocked_error'] = 'nginx yönergesi güvenlik ayarları tarafından engellendi:';

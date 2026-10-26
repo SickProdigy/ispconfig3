@@ -121,4 +121,5 @@ $wb['available_apache_directive_snippets_txt'] = 'Direttive Snippets Apache disp
 $wb['available_nginx_directive_snippets_txt'] = 'Direttive Snippets nginx disponibili:';
 $wb['Domain'] = 'Dominio Alias';
 $wb['ssl_letsencrypt_exclude_txt'] = 'Non fare aggiunte al certificato Let\'s Encrypt';
+$wb['nginx_directive_blocked_error'] = 'Direttive Nginx bloccate per impostazioni di sicurezza:';
 ?>

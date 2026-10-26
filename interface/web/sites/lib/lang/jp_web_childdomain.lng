@@ -121,3 +121,4 @@ $wb['available_apache_directive_snippets_txt'] = '利用可能な Apache スニ�
 $wb['available_nginx_directive_snippets_txt'] = '利用可能な nginx スニペット:';
 $wb['Domain'] = 'エイリアスドメイン';
 $wb['ssl_letsencrypt_exclude_txt'] = 'Let\'s Encrypt 証明書に含めない';
+$wb['nginx_directive_blocked_error'] = 'セキュリティ設定により nginx ディレクティブがブロックされました:';
