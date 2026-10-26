@@ -188,7 +188,173 @@ class custom_datasource {
 		return $records_new;
 	}
 
+	//* sites module
 
+	//* IPv4 addresses of a website: the wildcard and the IPs of its server that the client may use
+	function web_domain_ipv4($field, $record) {
+		return $this->web_domain_ips('IPv4', $record);
+	}
+
+	//* IPv6 addresses of a website: none and the IPs of its server that the client may use
+	function web_domain_ipv6($field, $record) {
+		return $this->web_domain_ips('IPv6', $record);
+	}
+
+	//* PHP versions of a website: the active versions of its server for its PHP mode that the client may use, 0 is the default PHP of the server
+	function web_domain_php_versions($field, $record) {
+		global $app;
+
+		$server_id = $this->web_domain_server_id($record);
+		$app->uses('getconf');
+		$web_config = $app->getconf->get_server_config($server_id, 'web');
+		$server_type = !empty($web_config['server_type']) ? $web_config['server_type'] : 'apache';
+		$php = isset($record['php']) ? $record['php'] : $this->web_domain_stored($record, 'php');
+		if($php === null) $php = $web_config['php_handler'];
+		if($server_type == 'nginx' && $php == 'fast-cgi') $php = 'php-fpm';
+
+		$default = array(0 => $web_config['php_default_name']);
+		if($php == 'php-fpm' || ($php == 'hhvm' && $server_type == 'nginx')) {
+			$sql = "php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != ''";
+		} elseif($php == 'fast-cgi') {
+			$sql = "php_fastcgi_binary != '' AND php_fastcgi_ini_dir != ''";
+		} else {
+			// the other PHP modes have no versions
+			return $default;
+		}
+		$records = $app->db->queryAllRecords("SELECT server_php_id, name, sortprio FROM server_php WHERE ".$sql." AND server_id = ? AND client_id IN ? AND active = 'y' ORDER BY sortprio, server_php_id DESC", $server_id, $this->web_domain_client_ids($record));
+
+		// the default PHP comes before the versions with a sort priority > 0, unless it is hidden
+		if(!empty($web_config['php_default_hide']) && $web_config['php_default_hide'] != 'n') $default = array();
+		$versions = array();
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				if($rec['sortprio'] > 0 && !empty($default)) {
+					$versions = $versions + $default;
+					$default = array();
+				}
+				$versions[$rec['server_php_id']] = $rec['name'];
+			}
+		}
+		return $versions + $default;
+	}
+
+	//* Directive snippets of a website (0 = none): the active snippets for the web server type of its server that clients may see
+	function web_domain_directive_snippets($field, $record) {
+		return $this->web_domain_snippets($record, false);
+	}
+
+	//* Directive snippets for folders of a website: like web_domain_directive_snippets, but only snippets with a {FOLDER} placeholder
+	function web_domain_folder_directive_snippets($field, $record) {
+		return $this->web_domain_snippets($record, true);
+	}
+
+	private function web_domain_snippets($record, $folder) {
+		global $app;
+
+		$app->uses('getconf');
+		$web_config = $app->getconf->get_server_config($this->web_domain_server_id($record), 'web');
+		$server_type = !empty($web_config['server_type']) ? $web_config['server_type'] : 'apache';
+		$records = $app->db->queryAllRecords("SELECT directive_snippets_id, name FROM directive_snippets WHERE customer_viewable = 'y' AND active = 'y'".($folder ? " AND snippet LIKE '%{FOLDER}%'" : '')." AND type = ? ORDER BY name ASC", $server_type);
+		$snippets = array(0 => '-');
+		if(is_array($records)) {
+			foreach($records as $rec) $snippets[$rec['directive_snippets_id']] = $rec['name'];
+		}
+		return $snippets;
+	}
+
+	private function web_domain_ips($ip_type, $record) {
+		global $app;
+
+		$server_id = $this->web_domain_server_id($record);
+		if($ip_type == 'IPv4') {
+			$app->uses('getconf');
+			$web_config = $app->getconf->get_server_config($server_id, 'web');
+			$ips = ($web_config['enable_ip_wildcard'] == 'y') ? array('*' => '*') : array();
+		} else {
+			$ips = array('' => '');
+		}
+
+		// the admin may use all IPs of the server
+		$sql = "SELECT ip_address FROM server_ip WHERE server_id = ? AND ip_type = ? AND virtualhost = 'y'";
+		if($_SESSION['s']['user']['typ'] == 'admin') {
+			$records = $app->db->queryAllRecords($sql, $server_id, $ip_type);
+		} else {
+			$records = $app->db->queryAllRecords($sql." AND client_id IN ?", $server_id, $ip_type, $this->web_domain_client_ids($record));
+		}
+		if(is_array($records)) {
+			foreach($records as $rec) $ips[$rec['ip_address']] = $rec['ip_address'];
+		}
+
+		// subdomains and alias domains of a website have the IP of the website
+		if(isset($record['type']) && ($record['type'] == 'vhostsubdomain' || $record['type'] == 'vhostalias') && isset($record['parent_domain_id'])) {
+			$parent = $app->db->queryOneRecord("SELECT ip_address, ipv6_address FROM web_domain WHERE domain_id = ?", $app->functions->intval($record['parent_domain_id']));
+			if(is_array($parent)) {
+				$ip = ($ip_type == 'IPv4') ? $parent['ip_address'] : $parent['ipv6_address'];
+				$ips[$ip] = $ip;
+			}
+		}
+		return $ips;
+	}
+
+	//* The server of a website: the submitted or stored one, the one of the parent website, for a new website the server that the form selects first
+	private function web_domain_server_id($record) {
+		global $app;
+
+		if(isset($record['server_id']) && $app->functions->intval($record['server_id']) > 0) return $app->functions->intval($record['server_id']);
+		$server_id = $this->web_domain_stored($record, 'server_id');
+		if($server_id !== null) return $app->functions->intval($server_id);
+		// a new subdomain or alias domain is on the server of its website
+		if(isset($record['parent_domain_id']) && $app->functions->intval($record['parent_domain_id']) > 0) {
+			$tmp = $app->db->queryOneRecord("SELECT server_id FROM web_domain WHERE domain_id = ?", $app->functions->intval($record['parent_domain_id']));
+			if(is_array($tmp)) return $app->functions->intval($tmp['server_id']);
+		}
+
+		if($_SESSION['s']['user']['typ'] != 'admin') {
+			$client = $app->db->queryOneRecord("SELECT client.web_servers FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.groupid = ?", $_SESSION['s']['user']['default_group']);
+			$tmp = $app->db->queryOneRecord("SELECT server_id FROM server WHERE server_id IN ? ORDER BY server_id", explode(',', $client['web_servers']));
+		} else {
+			$app->uses('getconf');
+			$settings = $app->getconf->get_global_config('sites');
+			if($app->functions->intval($settings['default_webserver']) > 0) return $app->functions->intval($settings['default_webserver']);
+			$tmp = $app->db->queryOneRecord("SELECT server_id FROM server WHERE web_server = 1 ORDER BY server_name LIMIT 0,1");
+		}
+		return is_array($tmp) ? $app->functions->intval($tmp['server_id']) : 0;
+	}
+
+	//* The clients whose IPs and PHP versions a website may use: 0 (all clients), the logged in client and the client of the website
+	private function web_domain_client_ids($record) {
+		global $app;
+
+		$client_ids = array(0);
+		if($_SESSION['s']['user']['typ'] != 'admin') $client_ids[] = $app->functions->intval($_SESSION['s']['user']['client_id']);
+
+		if(isset($record['client_group_id']) && $app->functions->intval($record['client_group_id']) > 0) {
+			$group_id = $record['client_group_id'];
+		} elseif(isset($record['sys_groupid']) && $app->functions->intval($record['sys_groupid']) > 0) {
+			$group_id = $record['sys_groupid'];
+		} else {
+			$group_id = $this->web_domain_stored($record, 'sys_groupid');
+			// a new subdomain or alias domain belongs to the client of its website
+			if($group_id === null && isset($record['parent_domain_id']) && $app->functions->intval($record['parent_domain_id']) > 0) {
+				$tmp = $app->db->queryOneRecord("SELECT sys_groupid FROM web_domain WHERE domain_id = ?", $app->functions->intval($record['parent_domain_id']));
+				if(is_array($tmp)) $group_id = $tmp['sys_groupid'];
+			}
+		}
+		if($group_id !== null && $app->auth->is_allowed_client_group_id($group_id)) {
+			$tmp = $app->db->queryOneRecord("SELECT client_id FROM sys_group WHERE groupid = ?", $app->functions->intval($group_id));
+			if(is_array($tmp)) $client_ids[] = $app->functions->intval($tmp['client_id']);
+		}
+		return array_unique($client_ids);
+	}
+
+	//* A column of the stored website, null for a new website
+	private function web_domain_stored($record, $column) {
+		global $app;
+
+		if(!isset($record['domain_id']) || $app->functions->intval($record['domain_id']) < 1) return null;
+		$tmp = $app->db->queryOneRecord("SELECT ?? AS value FROM web_domain WHERE domain_id = ?", $column, $app->functions->intval($record['domain_id']));
+		return is_array($tmp) ? $tmp['value'] : null;
+	}
 
 }
 

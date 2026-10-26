@@ -209,71 +209,6 @@ class page_action extends tform_actions {
 				}
 			}
 
-			//* Fill the IPv4 select field with the IP addresses that are allowed for this client on the current server
-			$sql = "SELECT ip_address FROM server_ip WHERE server_id = ? AND ip_type = 'IPv4' AND virtualhost = 'y' AND (client_id = 0 OR client_id=".$_SESSION['s']['user']['client_id'].")";
-			$ips = $app->db->queryAllRecords($sql, $server_id);
-			$ip_select = ($web_config[$server_id]['enable_ip_wildcard'] == 'y')?"<option value='*'>*</option>":"";
-			//if(!in_array($this->dataRecord["ip_address"], $ips)) $ip_select .= "<option value='".$this->dataRecord["ip_address"]."' SELECTED>".$this->dataRecord["ip_address"]."</option>\r\n";
-			//$ip_select = "";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ip_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ip_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
-			//* Fill the IPv6 select field with the IP addresses that are allowed for this client
-			$sql = "SELECT ip_address FROM server_ip WHERE server_id = ? AND ip_type = 'IPv6' AND virtualhost = 'y' AND (client_id = 0 OR client_id=?)";
-			$ips = $app->db->queryAllRecords($sql, $server_id, $_SESSION['s']['user']['client_id']);
-			//$ip_select = ($web_config[$server_id]['enable_ip_wildcard'] == 'y')?"<option value='*'>*</option>":"";
-			//$ip_select = "";
-			$ip_select = "<option value=''></option>";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ipv6_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ipv6_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
-			//PHP Version Selection (FastCGI)
-			$server_type = 'apache';
-			if(!empty($web_config[$server_id]['server_type'])) $server_type = $web_config[$server_id]['server_type'];
-			if($server_type == 'nginx' && $this->dataRecord['php'] == 'fast-cgi') $this->dataRecord['php'] = 'php-fpm';
-
-			if($this->_vhostdomain_type == 'domain') {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", ($this->id > 0 ? $this->dataRecord['server_id'] : $client['default_webserver']), $_SESSION['s']['user']['client_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi'){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", ($this->id > 0 ? $this->dataRecord['server_id'] : $client['default_webserver']), $_SESSION['s']['user']['client_id']);
-				}
-			} else {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id'], $_SESSION['s']['user']['client_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi'){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id'], $_SESSION['s']['user']['client_id']);
-				}
-			}
-			if (empty($web_config['php_default_hide']) || 'n' === $web_config['php_default_hide']) {
-				$php_select = "<option value='0'>".$app->functions->htmlentities($web_config['php_default_name'])."</option>";
-			}
-			if(is_array($php_records) && !empty($php_records)) {
-				foreach( $php_records as $php_record) {
-					$selected = ($php_record['server_php_id'] == $this->dataRecord["server_php_id"])?'SELECTED':'';
-					$php_select .= "<option value='" . $php_record['server_php_id'] . "' $selected>".$app->functions->htmlentities($php_record['name'])."</option>\r\n";
-				}
-			}
-
-			$app->tpl->setVar("server_php_id", $php_select);
-			unset($php_records);
-
 			// add limits to template to be able to hide settings
 			foreach($read_limits as $limit) $app->tpl->setVar($limit, $client[$limit]);
 
@@ -340,7 +275,6 @@ class page_action extends tform_actions {
 				if(is_array($records)) {
 					foreach($records as $rec) $client_group_ids[] = $rec['groupid'];
 				}
-				// $selected_client_group_id is also needed to get the list of PHP versions
 				$selected_client_group_id = $app->auth->get_selected_client_group_id($this->dataRecord, $client_group_ids, 'web_domain', 'domain_id', $this->id);
 				$selected = ($tmp['groupid'] == $selected_client_group_id)?'SELECTED':'';
 				$client_select = '<option value="'.$tmp['groupid'].'" '.$selected.'>'.$client['contactname'].'</option>';
@@ -362,70 +296,8 @@ class page_action extends tform_actions {
 				}
 			}
 
-			//* Fill the IPv4 select field with the IP addresses that are allowed for this client
-			$sql = "SELECT ip_address FROM server_ip WHERE server_id = ? AND ip_type = 'IPv4' AND virtualhost = 'y' AND (client_id = 0 OR client_id=?)";
-			$ips = $app->db->queryAllRecords($sql, $server_id, $_SESSION['s']['user']['client_id']);
-			$ip_select = ($web_config[$server_id]['enable_ip_wildcard'] == 'y')?"<option value='*'>*</option>":"";
-			//if(!in_array($this->dataRecord["ip_address"], $ips)) $ip_select .= "<option value='".$this->dataRecord["ip_address"]."' SELECTED>".$this->dataRecord["ip_address"]."</option>\r\n";
-			//$ip_select = "";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ip_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ip_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
-			//* Fill the IPv6 select field with the IP addresses that are allowed for this client
-			$sql = "SELECT ip_address FROM server_ip WHERE server_id = ? AND ip_type = 'IPv6' AND virtualhost = 'y' AND (client_id = 0 OR client_id=?)";
-			$ips = $app->db->queryAllRecords($sql, $server_id, $_SESSION['s']['user']['client_id']);
-			$ip_select = "<option value=''></option>";
-			//$ip_select = "";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ipv6_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ipv6_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
-			//PHP Version Selection (FastCGI)
 			$server_type = 'apache';
 			if(!empty($web_config[$server_id]['server_type'])) $server_type = $web_config[$server_id]['server_type'];
-			if($server_type == 'nginx' && $this->dataRecord['php'] == 'fast-cgi') $this->dataRecord['php'] = 'php-fpm';
-			$selected_client = $app->db->queryOneRecord("SELECT client_id FROM sys_group WHERE groupid = ?", $selected_client_group_id);
-			$sql_where = " AND (client_id = 0 OR client_id = ?) AND active = 'y' ORDER BY sortprio, server_php_id DESC";
-			if($this->_vhostdomain_type == 'domain') {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ?".$sql_where, ($this->id > 0 ? $this->dataRecord['server_id'] : $client['default_webserver']), $selected_client['client_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi') {
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ?".$sql_where, ($this->id > 0 ? $this->dataRecord['server_id'] : $client['default_webserver']), $selected_client['client_id']);
-				}
-			} else {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id'], $_SESSION['s']['user']['client_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi') {
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id'], $_SESSION['s']['user']['client_id']);
-				}
-			}
-			if (empty($web_config['php_default_hide']) || 'n' === $web_config['php_default_hide']) {
-				$php_select = "<option value='0'>".$app->functions->htmlentities($web_config['php_default_name'])."</option>";
-			}
-			if(is_array($php_records) && !empty($php_records)) {
-				foreach( $php_records as $php_record) {
-					$selected = ($php_record['server_php_id'] == $this->dataRecord["server_php_id"])?'SELECTED':'';
-					$php_select .= "<option value='" . $php_record['server_php_id'] . "' $selected>".$app->functions->htmlentities($php_record['name'])."</option>\r\n";
-				}
-			}
-
-			$app->tpl->setVar("server_php_id", $php_select);
-			unset($php_records);
 
 			// add limits to template to be able to hide settings
 			foreach($read_limits as $limit) $app->tpl->setVar($limit, $client[$limit]);
@@ -520,36 +392,6 @@ class page_action extends tform_actions {
 				$web_config = $app->getconf->get_server_config($server_id, 'web');
 			}
 
-			//* Fill the IPv4 select field
-			$sql = "SELECT ip_address FROM server_ip WHERE ip_type = 'IPv4' AND virtualhost = 'y' AND server_id = ?";
-			$ips = $app->db->queryAllRecords($sql, $server_id);
-			$ip_select = ($web_config['enable_ip_wildcard'] == 'y')?"<option value='*'>*</option>":"";
-			//$ip_select = "";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ip_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ip_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
-			//* Fill the IPv6 select field
-			$sql = "SELECT ip_address FROM server_ip WHERE ip_type = 'IPv6' AND virtualhost = 'y' AND server_id = ?";
-			$ips = $app->db->queryAllRecords($sql, $server_id);
-			$ip_select = "<option value=''></option>";
-			//$ip_select = "";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ipv6_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ipv6_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
 			if ($settings['use_domain_module'] != 'y') {
 				// Fill the client select field
 				$sql = "SELECT sys_group.groupid, sys_group.name, CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.client_id > 0 ORDER BY client.company_name, client.contact_name, sys_group.name";
@@ -559,7 +401,6 @@ class page_action extends tform_actions {
 				if(is_array($clients)) {
 					foreach($clients as $client) $client_group_ids[] = $client['groupid'];
 				}
-				// $selected_client_group_id is also needed to get the list of PHP versions
 				$selected_client_group_id = $app->auth->get_selected_client_group_id($this->dataRecord, $client_group_ids, 'web_domain', 'domain_id', $this->id);
 				$client_select = "<option value='0'></option>";
 				if(is_array($clients)) {
@@ -571,39 +412,8 @@ class page_action extends tform_actions {
 				$app->tpl->setVar("client_group_id", $client_select);
 			}
 
-			//PHP Version Selection (FastCGI)
 			$server_type = 'apache';
 			if(!empty($web_config['server_type'])) $server_type = $web_config['server_type'];
-			if($server_type == 'nginx' && $this->dataRecord['php'] == 'fast-cgi') $this->dataRecord['php'] = 'php-fpm';
-			$selected_client = $app->db->queryOneRecord("SELECT client_id FROM sys_group WHERE groupid = ?", $selected_client_group_id);
-			$sql_where = " AND (client_id = 0 OR client_id = ?) AND active = 'y' ORDER BY sortprio, server_php_id DESC";
-			if($this->_vhostdomain_type == 'domain') {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ?".$sql_where, $server_id, $selected_client['client_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi') {
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ?".$sql_where, $server_id, $selected_client['client_id']);
-				}
-			} else {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ? AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi') {
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ? AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id']);
-				}
-			}
-			if (empty($web_config['php_default_hide']) || 'n' === $web_config['php_default_hide']) {
-				$php_select = "<option value='0'>".$app->functions->htmlentities($web_config['php_default_name'])."</option>";
-			}
-			if(is_array($php_records) && !empty($php_records)) {
-				foreach( $php_records as $php_record) {
-					$selected = ($php_record['server_php_id'] == $this->dataRecord["server_php_id"])?'SELECTED':'';
-					$php_select .= "<option value='" . $php_record['server_php_id'] . "' $selected>".$app->functions->htmlentities($php_record['name'])."</option>\r\n";
-				}
-			}
-
-			$app->tpl->setVar("server_php_id", $php_select);
-			unset($php_records);
 
 			foreach($read_limits as $limit) $app->tpl->setVar($limit, ($limit == 'force_suexec' ? 'n' : 'y'));
 
@@ -813,24 +623,10 @@ class page_action extends tform_actions {
 			$app->tpl->setVar('use_combobox', 'y');
 		}
 
-		$directive_snippets_id_select = '<option value="0"'.($this->dataRecord['directive_snippets_id'] == 0? ' selected="selected"' : '').'>-</option>';
-		$server_type = $app->getconf->get_server_config($server_id, 'web');
-		$server_type = $server_type['server_type'];
-
-		// it does not make sense to display those for admins as they are NOT applied to vhosts anyway!
-		/*if($is_admin) {
-			$directive_snippets = $app->db->queryAllRecords("SELECT directive_snippets_id, name FROM directive_snippets WHERE active = 'y' AND type = ? ORDER BY name ASC", $server_type);
-		} else {*/
-			$directive_snippets = $app->db->queryAllRecords("SELECT directive_snippets_id, name FROM directive_snippets WHERE customer_viewable = 'y' AND active = 'y' AND type = ? ORDER BY name ASC", $server_type);
-		//}
-		if(is_array($directive_snippets) && !empty($directive_snippets)){
-			$directive_snippets_id_select .= '<optgroup label="'.$app->tform->wordbook["select_directive_snippet_txt"].'">';
-			foreach($directive_snippets as $directive_snippet){
-				$directive_snippets_id_select .= '<option value="'.$directive_snippet['directive_snippets_id'].'"'.($this->dataRecord['directive_snippets_id'] == $directive_snippet['directive_snippets_id']? ' selected="selected"' : '').'>'.$app->functions->htmlentities($directive_snippet['name']).'</option>';
-			}
-			$directive_snippets_id_select .= '</optgroup>';
-		}
-		$app->tpl->setVar("directive_snippets_id", $directive_snippets_id_select);
+		// the snippets that clients may see, also for admins as the others are not applied to vhosts
+		$app->uses('custom_datasource');
+		$directive_snippets = $app->custom_datasource->web_domain_directive_snippets(null, array('server_id' => $server_id));
+		$app->tpl->setVar("directive_snippets_id", $this->directive_snippets_options($directive_snippets, $this->dataRecord['directive_snippets_id']));
 
 		// folder_directive_snippets
 		if(isset($_POST['folder_directive_snippets']) && !isset($this->dataRecord['folder_directive_snippets'])){
@@ -843,7 +639,7 @@ class page_action extends tform_actions {
 			$this->dataRecord['folder_directive_snippets'] = trim($this->dataRecord['folder_directive_snippets']);
 		}
 
-		$c_directive_snippets = $app->db->queryAllRecords("SELECT directive_snippets_id, name FROM directive_snippets WHERE customer_viewable = 'y' AND active = 'y' AND snippet LIKE '%{FOLDER}%' AND type = ? ORDER BY name ASC", $server_type);
+		$c_directive_snippets = $app->custom_datasource->web_domain_folder_directive_snippets(null, array('server_id' => $server_id));
 
 		$folder_directive_snippets = array();
 		$this->dataRecord['folder_directive_snippets'] = str_replace("\r\n", "\n", $this->dataRecord['folder_directive_snippets']);
@@ -859,24 +655,10 @@ class page_action extends tform_actions {
 			}
 			if(trim($folder_directive_snippets_lines[$i]) != ''){
 				list($folder_directive_snippets[$i]['folder_directive_snippets_folder'], $selected_snippet) = explode(':', trim($folder_directive_snippets_lines[$i]));
-				$folder_directive_snippets[$i]['folder_directive_snippets_id'] = '<option value="0">-</option>';
-				if(is_array($c_directive_snippets) && !empty($c_directive_snippets)){
-					$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '<optgroup label="'.$app->tform->wordbook["select_directive_snippet_txt"].'">';
-					foreach($c_directive_snippets as $c_directive_snippet){
-						$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '<option value="'.$c_directive_snippet['directive_snippets_id'].'"'.($c_directive_snippet['directive_snippets_id'] == $selected_snippet? ' selected="selected"' : '').'>'.$c_directive_snippet['name'].'</option>';
-					}
-					$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '</optgroup>';
-				}
+				$folder_directive_snippets[$i]['folder_directive_snippets_id'] = $this->directive_snippets_options($c_directive_snippets, $selected_snippet);
 			} else {
 				$folder_directive_snippets[$i]['folder_directive_snippets_folder'] = '';
-				$folder_directive_snippets[$i]['folder_directive_snippets_id'] = '<option value="0">-</option>';
-				if(is_array($c_directive_snippets) && !empty($c_directive_snippets)){
-					$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '<optgroup label="'.$app->tform->wordbook["select_directive_snippet_txt"].'">';
-					foreach($c_directive_snippets as $c_directive_snippet){
-						$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '<option value="'.$c_directive_snippet['directive_snippets_id'].'">'.$c_directive_snippet['name'].'</option>';
-					}
-					$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '</optgroup>';
-				}
+				$folder_directive_snippets[$i]['folder_directive_snippets_id'] = $this->directive_snippets_options($c_directive_snippets, 0);
 			}
 		}
 		$app->tpl->setLoop('folder_directive_snippets', $folder_directive_snippets);
@@ -896,6 +678,19 @@ class page_action extends tform_actions {
 		$app->tpl->setVar('app_module', 'sites');
 
 		parent::onShowEnd();
+	}
+
+	//* Options of a directive snippet select: none and the snippets in an option group
+	function directive_snippets_options($snippets, $selected) {
+		global $app;
+
+		$html = '';
+		foreach($snippets as $snippet_id => $snippet_name) {
+			if($snippet_id == 0) continue;
+			$html .= '<option value="'.$snippet_id.'"'.($selected == $snippet_id ? ' selected="selected"' : '').'>'.$app->functions->htmlentities($snippet_name).'</option>';
+		}
+		if($html != '') $html = '<optgroup label="'.$app->tform->wordbook["select_directive_snippet_txt"].'">'.$html.'</optgroup>';
+		return '<option value="0"'.($selected == 0 ? ' selected="selected"' : '').'>-</option>'.$html;
 	}
 
 	function onShowEdit() {
@@ -1328,6 +1123,28 @@ class page_action extends tform_actions {
 				$this->dataRecord['server_php_id'] = 0;
 			}
 		}
+
+		//* The directive snippets must be offered for the server of the website, the stored snippets stay valid
+		$app->uses('custom_datasource');
+		$stored = ($this->id > 0) ? $app->db->queryOneRecord("SELECT directive_snippets_id, folder_directive_snippets FROM web_domain WHERE domain_id = ?", $this->id) : null;
+		$snippet_ids = array();
+		if(isset($this->dataRecord['directive_snippets_id'])) {
+			$snippets = $app->custom_datasource->web_domain_directive_snippets(null, $this->dataRecord + array('domain_id' => $this->id));
+			$snippet_id = $app->functions->intval($this->dataRecord['directive_snippets_id']);
+			if(!isset($snippets[$snippet_id]) && (!is_array($stored) || $snippet_id != $stored['directive_snippets_id'])) $snippet_ids[] = $snippet_id;
+		}
+		if(isset($_POST['folder_directive_snippets']) && $this->dataRecord['folder_directive_snippets'] != '') {
+			$snippets = $app->custom_datasource->web_domain_folder_directive_snippets(null, $this->dataRecord + array('domain_id' => $this->id));
+			$stored_ids = array();
+			if(is_array($stored)) {
+				foreach(explode("\n", $stored['folder_directive_snippets']) as $line) $stored_ids[] = $app->functions->intval(substr($line, strrpos($line, ':') + 1));
+			}
+			foreach(explode("\n", $this->dataRecord['folder_directive_snippets']) as $line) {
+				$snippet_id = $app->functions->intval(substr($line, strrpos($line, ':') + 1));
+				if(!isset($snippets[$snippet_id]) && !in_array($snippet_id, $stored_ids)) $snippet_ids[] = $snippet_id;
+			}
+		}
+		if(!empty($snippet_ids)) $app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['directive_snippets_id_txt']).'<br />';
 
 		$this->validateDefaultFastcgiPhpVersion();
 

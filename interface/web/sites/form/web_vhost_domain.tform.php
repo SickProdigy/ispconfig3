@@ -124,11 +124,10 @@ $form["tabs"]['domain'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => '',
-			/*'datasource'	=> array ( 	'type'	=> 'SQL',
-										'querystring' => "SELECT ip_address,ip_address FROM server_ip WHERE ip_type = 'IPv4' AND {AUTHSQL} ORDER BY ip_address",
-										'keyfield'=> 'ip_address',
-										'valuefield'=> 'ip_address'
-									 ),*/
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class' => 'custom_datasource',
+				'function' => 'web_domain_ipv4'
+			),
 			'value'  => '',
 			'searchable' => 2
 		),
@@ -136,11 +135,10 @@ $form["tabs"]['domain'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => '',
-			/*'datasource'	=> array ( 	'type'	=> 'SQL',
-										'querystring' => "SELECT ip_address,ip_address FROM server_ip WHERE ip_type = 'IPv6' AND {AUTHSQL} ORDER BY ip_address",
-										'keyfield'=> 'ip_address',
-										'valuefield'=> 'ip_address'
-									 ),*/
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class' => 'custom_datasource',
+				'function' => 'web_domain_ipv6'
+			),
 			'value'  => '',
 			'searchable' => 2
 		),
@@ -259,11 +257,10 @@ $form["tabs"]['domain'] = array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'SELECT',
 			'default' => '0',
-			/*'datasource'	=> array ( 	'type'	=> 'SQL',
-										'querystring' => "SELECT ip_address,ip_address FROM server_ip WHERE ip_type = 'IPv4' AND {AUTHSQL} ORDER BY ip_address",
-										'keyfield'=> 'ip_address',
-										'valuefield'=> 'ip_address'
-									 ),*/
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class' => 'custom_datasource',
+				'function' => 'web_domain_php_versions'
+			),
 			'value'  => ''
 		),
 		'perl' => array (
@@ -319,6 +316,8 @@ if($vhostdomain_type == 'domain') {
 			'errmsg'=> 'no_server_error'
 		),
 	);
+	// websites have no parent domain (0)
+	$form['tabs']['domain']['fields']['parent_domain_id']['value'] = array(0 => '-');
 	$form['tabs']['domain']['fields']['parent_domain_id']['datasource'] = array (
 		'type' => 'SQL',
 		'querystring' => "SELECT web_domain.domain_id,web_domain.domain FROM web_domain WHERE type = 'vhost' AND {AUTHSQL} ORDER BY domain",
