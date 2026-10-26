@@ -33,6 +33,7 @@ require_once '../../lib/app.inc.php';
 
 //* Check permissions for module
 $app->auth->check_module_permissions('monitor');
+if(!$app->auth->is_admin()) die('Allowed for administrators only.');
 
 $app->load('finediff');
 
@@ -130,7 +131,7 @@ switch ($record['action']) {
 		foreach ($data['new'] as $key=>$value) {
 			$inserts[] = array(
 				'key' => $key,
-				'value' => nl2br($app->functions->htmlentities($value)),
+				'value' => nl2br($app->functions->htmlentities(hide_secret($key, $value))),
 			);
 		}
 		$app->tpl->setLoop('inserts', $inserts);
@@ -139,8 +140,8 @@ switch ($record['action']) {
 		$updates = array();
 		foreach ($data['new'] as $key=>$value) {
 			if ($value != $data['old'][$key]) {
-				$old = $data['old'][$key];
-				$new = $value;
+				$old = hide_secret($key, $data['old'][$key]);
+				$new = hide_secret($key, $value);
 				$changes = show_diff_if_needed($old, $new);
 				$updates[] = array(
 					'key' => $key,
@@ -162,7 +163,7 @@ switch ($record['action']) {
 		foreach ($data['old'] as $key=>$value) {
 			$deletes[] = array(
 				'key' => $key,
-				'value' => nl2br($app->functions->htmlentities($value)),
+				'value' => nl2br($app->functions->htmlentities(hide_secret($key, $value))),
 			);
 		}
 		$app->tpl->setLoop('deletes', $deletes);
@@ -171,9 +172,18 @@ switch ($record['action']) {
 
 $app->tpl->setVar($out);
 $app->tpl->setVar('can_undo', ($out['action_char'] === 'u' || $out['action_char'] === 'd'));
+$app->tpl->setVar($app->auth->csrf_token_get('dataloghistory_undo'));
 
 $app->tpl_defaults();
 $app->tpl->pparse();
+
+//* Passwords and keys are not shown, also not in the settings of config fields (lines "name=value")
+function hide_secret($key, $value) {
+	$secret = '/pass(word|wort)|_pass$|secret|private|^ssl_key$/i';
+	if(preg_match($secret, $key)) return ($value == '' ? '' : '********');
+	if($key == 'config') return preg_replace('/^(\w*(?:pass(?:word|wort)|_pass|secret|private)\w*)=.+$/mi', '$1=********', $value);
+	return $value;
+}
 
 function show_diff_if_needed($old, $new) {
 	global $app;

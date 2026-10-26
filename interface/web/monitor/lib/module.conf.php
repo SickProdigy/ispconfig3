@@ -27,10 +27,12 @@ $items[] = array( 'title'  => 'Jobqueue',
 	'link' => 'monitor/datalog_list.php',
 	'html_id' => 'jobqueue');
 
-$items[] = array( 'title'  => 'Data Log History',
-	'target'  => 'content',
-	'link' => 'monitor/dataloghistory_list.php',
-	'html_id' => 'dataloghistory');
+if($app->auth->is_admin()) {
+	$items[] = array( 'title'  => 'Data Log History',
+		'target'  => 'content',
+		'link' => 'monitor/dataloghistory_list.php',
+		'html_id' => 'dataloghistory');
+}
 
 $module["nav"][] = array( 'title' => 'System State (All Servers)',
 	'open'  => 1,
