@@ -233,6 +233,22 @@ test('datalog entries of a panel session share one log ID', function (TestContex
 	$t->assertTrue($log_ids['first'][0] != $log_ids['second'][0], 'another log ID for another login');
 });
 
+test('admin undoes a client change in the data log history', function (TestContext $t) {
+	$client = $t->createClient();
+	$panel = $t->panel();
+	foreach(array('Before undo', 'After undo') as $name) {
+		$r = $panel->submitForm('client/client_edit.php', $client['client_id'], array('contact_name' => $name), 'address');
+		$t->assertEquals(302, $r->status, 'client saved: '.$r->formErrors());
+	}
+	$id = $t->sqlValue("SELECT datalog_id FROM sys_datalog WHERE dbtable = 'client' AND dbidx = ? ORDER BY datalog_id DESC LIMIT 1", 'client_id:'.$client['client_id']);
+	$view = $panel->get('monitor/dataloghistory_view.php', array('id' => $id));
+	$t->assertContains('After undo', $view->body, 'change shown in the history');
+	$t->assertTrue((bool)preg_match("/monitor\/dataloghistory_undo\.php\?([^']+)'/", $view->body, $m), 'undo link');
+	parse_str(html_entity_decode($m[1]), $query);
+	$t->assertContains('Undo successful', $panel->get('monitor/dataloghistory_undo.php', $query)->body, 'undo done');
+	$t->assertEquals('Before undo', $t->sqlValue('SELECT contact_name FROM client WHERE client_id = ?', $client['client_id']), 'old value restored');
+});
+
 test('logout ends the session', function (TestContext $t) {
 	$panel = $t->panel();
 	$t->assertEquals(test_config('ISPC_ADMIN_USER'), panel_user($panel), 'logged in');
