@@ -295,6 +295,16 @@ function onSubmit() {
 				$app->error($app->tform->wordbook['error_not_allowed_server_id']);
 			}
 
+			//* DNSSEC is not offered when a DNS server of the client has a mirror server (see onShowEnd), a stored value is kept
+			if(isset($this->dataRecord['dnssec_wanted']) && is_string($this->dataRecord['dnssec_wanted']) && strtoupper($this->dataRecord['dnssec_wanted']) == 'Y') {
+				$tmp = $app->db->queryOneRecord("SELECT count(*) AS count FROM server WHERE mirror_server_id IN ?", $client['dns_servers_ids']);
+				$stored = ($this->id > 0) ? $app->db->queryOneRecord("SELECT dnssec_wanted FROM dns_soa WHERE id = ?", $this->id) : null;
+				if($tmp['count'] > 0 && !(is_array($stored) && $stored['dnssec_wanted'] == 'Y')) {
+					$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['dnssec_wanted_txt']).'<br />';
+				}
+				unset($tmp, $stored);
+			}
+
 			// When the record is updated
 			if($this->id > 0) {
 				// restore the server ID if the user is not admin and record is edited

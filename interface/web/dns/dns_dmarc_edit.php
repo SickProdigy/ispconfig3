@@ -48,6 +48,30 @@ $app->uses('tpl,tform,tform_actions,validate_dns');
 $app->load('tform_actions');
 
 class page_action extends tform_actions {
+
+	//* Options of the select fields: value => lang key
+	private $dmarc_options = array(
+		'dmarc_policy' => array(
+			'none' => 'dmarc_policy_none_txt',
+			'quarantine' => 'dmarc_policy_quarantine_txt',
+			'reject' => 'dmarc_policy_reject_txt',
+		),
+		'dmarc_adkim' => array(
+			'r' => 'dmarc_adkim_r_txt',
+			's' => 'dmarc_adkim_s_txt',
+		),
+		'dmarc_aspf' => array(
+			'r' => 'dmarc_aspf_r_txt',
+			's' => 'dmarc_aspf_s_txt',
+		),
+		'dmarc_sp' => array(
+			'same' => 'dmarc_sp_same_txt',
+			'none' => 'dmarc_sp_none_txt',
+			'quarantine' => 'dmarc_sp_quarantine_txt',
+			'reject' => 'dmarc_sp_reject_txt',
+		),
+	);
+
 	function onShowNew() {
 		global $app, $conf;
 		// we will check only users, not admins
@@ -126,13 +150,8 @@ class page_action extends tform_actions {
 		$app->tpl->setVar('domain', $domain_name, true);
 
 		//create dmarc-policy-list
-		$dmarc_policy_value = array(
-			'none' => 'dmarc_policy_none_txt',
-			'quarantine' => 'dmarc_policy_quarantine_txt',
-			'reject' => 'dmarc_policy_reject_txt',
-		);
 		$dmarc_policy_list='';
-		foreach($dmarc_policy_value as $value => $txt) {
+		foreach($this->dmarc_options['dmarc_policy'] as $value => $txt) {
 			$selected = @($dmarc_policy == $value)?' selected':'';
 			$dmarc_policy_list .= "<option value='$value'$selected>".$app->tform->wordbook[$txt]."</option>\r\n";
 		}
@@ -152,24 +171,16 @@ class page_action extends tform_actions {
 		unset($temp);
 
 		//create dmarc-adkim-list
-		$dmarc_adkim_value = array(
-			'r' => 'dmarc_adkim_r_txt',
-			's' => 'dmarc_adkim_s_txt',
-		);
 		$dmarc_adkim_list='';
-		foreach($dmarc_adkim_value as $value => $txt) {
+		foreach($this->dmarc_options['dmarc_adkim'] as $value => $txt) {
 			$selected = @($dmarc_adkim == $value)?' selected':'';
 			$dmarc_adkim_list .= "<option value='$value'$selected>".$app->tform->wordbook[$txt]."</option>\r\n";
 		}
 		$app->tpl->setVar('dmarc_adkim', $dmarc_adkim_list);
 
 		//create dmarc-aspf-list
-		$dmarc_aspf_value = array(
-			'r' => 'dmarc_aspf_r_txt',
-			's' => 'dmarc_aspf_s_txt',
-		);
 		$dmarc_aspf_list='';
-		foreach($dmarc_aspf_value as $value => $txt) {
+		foreach($this->dmarc_options['dmarc_aspf'] as $value => $txt) {
 			$selected = @($dmarc_aspf == $value)?' selected':'';
 			$dmarc_aspf_list .= "<option value='$value'$selected>".$app->tform->wordbook[$txt]."</option>\r\n";
 		}
@@ -183,14 +194,8 @@ class page_action extends tform_actions {
 		$app->tpl->setVar("dmarc_ri", $dmarc_ri, true);
 
 		//create dmarc-sp-list
-		$dmarc_sp_value = array(
-			'same' => 'dmarc_sp_same_txt',
-			'none' => 'dmarc_sp_none_txt',
-			'quarantine' => 'dmarc_sp_quarantine_txt',
-			'reject' => 'dmarc_sp_reject_txt',
-		);
 		$dmarc_sp_list='';
-		foreach($dmarc_sp_value as $value => $txt) {
+		foreach($this->dmarc_options['dmarc_sp'] as $value => $txt) {
 			$selected = @($dmarc_sp == $value)?' selected':'';
 			$dmarc_sp_list .= "<option value='$value'$selected>".$app->tform->wordbook[$txt]."</option>\r\n";
 		}
@@ -250,6 +255,13 @@ class page_action extends tform_actions {
 			$app->tform->errorMessage .= $app->tform->wordbook['dmarc_no_spf_txt'];
 		}
 		unset($temp);
+
+		//* the select fields accept only their options
+		foreach($this->dmarc_options as $key => $options) {
+			if(!isset($this->dataRecord[$key]) || !is_string($this->dataRecord[$key]) || !isset($options[$this->dataRecord[$key]])) {
+				$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook[$key.'_txt']).'<br />';
+			}
+		}
 
 		//validate dmarc_pct
 		$this->dataRecord['dmarc_pct'] = $app->functions->intval($this->dataRecord['dmarc_pct']);

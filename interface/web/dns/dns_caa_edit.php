@@ -127,8 +127,15 @@ class page_action extends tform_actions {
 			}
 		} // end if user is not admin
 
-		// Check CA
-		if($this->dataRecord['ca_issue'] == '') $this->error('ca_error_txt');
+		// Check CA, it must be one of the CAs of the list; issuer and flag are taken from the CA
+		$ca = $app->db->queryOneRecord("SELECT ca_issue, ca_critical FROM dns_ssl_ca WHERE id = ? AND active = 'Y' AND ca_issue != ''", $app->functions->intval($this->dataRecord['ca_list']));
+		if(!is_array($ca)) {
+			$this->error('ca_error_txt');
+		} else {
+			$this->dataRecord['ca_issue'] = $ca['ca_issue'];
+			$this->dataRecord['ca_critical'] = $ca['ca_critical'];
+		}
+		unset($ca);
 
 		// Get the parent soa record of the domain
 		$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('r'), $_POST['zone']);

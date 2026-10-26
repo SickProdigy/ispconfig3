@@ -50,6 +50,14 @@ $app->load('tform_actions');
 
 class page_action extends tform_actions {
 
+	//* Options of the mechanism select field: value => lang key
+	private $spf_mechanisms = array(
+		'+' => 'spf_mechanism_pass_txt',
+		'-' => 'spf_mechanism_fail_txt',
+		'~' => 'spf_mechanism_softfail_txt',
+		'?' => 'spf_mechanism_neutral_txt'
+	);
+
 	function onShowNew() {
 		global $app, $conf;
 		// we will check only users, not admins
@@ -115,14 +123,8 @@ class page_action extends tform_actions {
 		$app->tpl->setVar("spf_hostname", $spf_hostname, true);
 		$app->tpl->setVar("spf_domain", $spf_domain, true);
 		//create spf-mechanism-list
-		$spf_mechanism_value = array( 
-			'+' => 'spf_mechanism_pass_txt',
-			'-' => 'spf_mechanism_fail_txt',
-			'~' => 'spf_mechanism_softfail_txt',
-			'?' => 'spf_mechanism_neutral_txt'
-		);
 		$spf_mechanism_list='';
-		foreach($spf_mechanism_value as $value => $txt) {
+		foreach($this->spf_mechanisms as $value => $txt) {
 			$selected = @($spf_mechanism == $value)?' selected':'';
 			$spf_mechanism_list .= "<option value='$value'$selected>".$app->tform->wordbook[$txt]."</option>\r\n";
 		}
@@ -184,6 +186,11 @@ class page_action extends tform_actions {
 
 				$app->error($existing_record_error_txt);
 			}
+		}
+
+		//* the mechanism must be one of the options of the select field
+		if(!isset($this->dataRecord['spf_mechanism']) || !is_string($this->dataRecord['spf_mechanism']) || !isset($this->spf_mechanisms[$this->dataRecord['spf_mechanism']])) {
+			$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['spf_mechanism_txt']).'<br />';
 		}
 
 		// Create spf-record
