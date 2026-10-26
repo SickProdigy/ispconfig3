@@ -138,7 +138,8 @@ class app extends stdClass {
 			session_start();
 
 			//* Initialize session variables
-			if(!isset($_SESSION['s']['id']) ) $_SESSION['s']['id'] = session_id();
+			//* Random ID of the session for logs and the datalog, never the session ID itself
+			if(!isset($_SESSION['s']['log_id'])) $_SESSION['s']['log_id'] = bin2hex(random_bytes(16));
 			if(empty($_SESSION['s']['theme'])) $_SESSION['s']['theme'] = $this->_conf['theme'];
 			if(empty($_SESSION['s']['language'])) $_SESSION['s']['language'] = $this->_conf['language'];
 		}
@@ -315,8 +316,6 @@ class app extends stdClass {
 		}
 		*/
 		$this->tpl->setVar('app_logo', $this->_conf['logo']);
-
-		$this->tpl->setVar('phpsessid', session_id());
 
 		$this->tpl->setVar('theme', $_SESSION['s']['theme'], true);
 		$this->tpl->setVar('html_content_encoding', $this->_conf['html_content_encoding']);

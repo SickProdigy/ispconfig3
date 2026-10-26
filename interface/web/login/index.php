@@ -103,6 +103,7 @@ function process_login_request(app $app, &$error, $conf, $module)
 		}
 		$_SESSION = array();
 		if ($loginAs) $_SESSION['s_old'] = $oldSession; // keep the way back!
+		$_SESSION['s']['log_id'] = bin2hex(random_bytes(16));
 		$_SESSION['s']['user'] = $user;
 		$_SESSION['s']['user']['theme'] = isset($user['app_theme']) ? $user['app_theme'] : 'default';
 		$_SESSION['s']['language'] = $app->functions->check_language($user['language']);
@@ -132,7 +133,7 @@ function process_login_request(app $app, &$error, $conf, $module)
 		if ($loginAs) {
 			echo 'LOGIN_REDIRECT:'.$_SESSION['s']['module']['startpage'];
 			$app->plugin->raiseEvent('login', $username);
-			$app->auth_log('Successful login for user \''. $username .'\' ' . $msg . ' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session ID ' .session_id());
+			$app->auth_log('Successful login for user \''. $username .'\' ' . $msg . ' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
 			exit;
 		} else {
 
@@ -159,7 +160,7 @@ function process_login_request(app $app, &$error, $conf, $module)
 				}
 				
 				$app->plugin->raiseEvent('login', $username);
-				$app->auth_log('Successful login for user \''. $username .'\' ' . $msg . ' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session ID ' .session_id());
+				$app->auth_log('Successful login for user \''. $username .'\' ' . $msg . ' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
 				header('Location: ../index.php');
 				die();
 			}

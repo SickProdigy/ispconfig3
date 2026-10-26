@@ -60,7 +60,7 @@ function finish_password_change_success() {
 	unset($_SESSION['s_pending']);
 	unset($_SESSION['force_password_change']);
 	$username = $_SESSION['s']['user']['username'];
-	$app->auth_log('Successful login for user \''. $username .'\' after forced password change from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session ID ' .session_id());
+	$app->auth_log('Successful login for user \''. $username .'\' after forced password change from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
 	session_write_close();
 	header('Location: ../index.php');
 	die();
