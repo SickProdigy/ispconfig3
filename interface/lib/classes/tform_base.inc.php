@@ -336,6 +336,26 @@ class tform_base {
 		return $this->_getDatasourceData($field, $record, false);
 	}
 
+	/**
+	 * Get the options of a field as the form shows them: the values of the field definition, the datasource and the value limit.
+	 * With $raw the keys of the datasource are not passed through the SHOW filters (the stored values).
+	 *
+	 * @return key => value array, 'on' / 'off' for a CHECKBOX with a forced value limit, or the value of the field definition if there are no options
+	 */
+	function getFieldOptions($field, $record, $current_value, $raw = false) {
+		global $app;
+
+		$values = isset($field['value']) ? $field['value'] : '';
+		if(isset($field['datasource']) && is_array($field['datasource'])) {
+			$data = $raw ? $this->_getDatasourceData($field, $record, true) : $this->getDatasourceData($field, $record);
+			$values = is_array($values) ? $app->functions->array_merge($values, $data) : $data;
+		}
+		if(isset($field['valuelimit']) && is_array($values)) {
+			$values = $this->applyValueLimit($field['formtype'], $field['valuelimit'], $values, $current_value);
+		}
+		return $values;
+	}
+
 	//* If the parameter 'valuelimit' is set
 	function applyValueLimit($formtype, $limit, $values, $current_value = '') {
 
@@ -481,20 +501,7 @@ class tform_base {
 						$val = $field['default'];
 					}
 
-					// If Datasource is set, get the data from there
-					if(isset($field['datasource']) && is_array($field['datasource'])) {
-						if(is_array($field["value"])) {
-							//$field["value"] = array_merge($field["value"],$this->getDatasourceData($field, $record));
-							$field["value"] = $app->functions->array_merge($field["value"], $this->getDatasourceData($field, $record));
-						} else {
-							$field["value"] = $this->getDatasourceData($field, $record);
-						}
-					}
-
-					// If a limitation for the values is set
-					if(isset($field['valuelimit']) && is_array($field["value"])) {
-						$field["value"] = $this->applyValueLimit($field['formtype'], $field['valuelimit'], $field["value"], $val);
-					}
+					$field['value'] = $this->getFieldOptions($field, $record, $val);
 
 					switch ($field['formtype']) {
 					case 'SELECT':
@@ -629,19 +636,7 @@ class tform_base {
 			// Action: NEW
 			foreach($this->formDef['tabs'][$tab]['fields'] as $key => $field) {
 
-				// If Datasource is set, get the data from there
-				if(@is_array($field['datasource'])) {
-					if(is_array($field["value"])) {
-						$field["value"] = $app->functions->array_merge($field["value"], $this->getDatasourceData($field, $record));
-					} else {
-						$field["value"] = $this->getDatasourceData($field, $record);
-					}
-				}
-
-				// If a limitation for the values is set
-				if(isset($field['valuelimit']) && is_array($field["value"])) {
-					$field["value"] = $this->applyValueLimit($field['formtype'], $field['valuelimit'], $field["value"], $field['default']);
-				}
+				$field['value'] = $this->getFieldOptions($field, $record, $field['default']);
 
 				switch ($field['formtype']) {
 				case 'SELECT':
@@ -1331,6 +1326,67 @@ class tform_base {
 	}
 
 	/**
+	 * Check that the submitted values of SELECT, MULTIPLE, RADIO, CHECKBOX and CHECKBOXARRAY fields are options of the field.
+	 * Fields that are not submitted or have no options are skipped, a value that is already stored in the record is accepted.
+	 */
+	protected function checkFieldOptions($record, $fields, $action, $primary_id, $api) {
+		global $app, $conf;
+
+		if($api == true && isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return;
+		if(!is_array($record) || !is_array($fields)) return;
+		if($primary_id > 0) $record[$this->formDef['db_table_idx']] = $primary_id;
+		$stored = null;
+
+		foreach($fields as $key => $field) {
+			if(!isset($record[$key]) || !in_array($field['formtype'], array('SELECT', 'MULTIPLE', 'RADIO', 'CHECKBOX', 'CHECKBOXARRAY'))) continue;
+			$multiple = ($field['formtype'] == 'MULTIPLE' || $field['formtype'] == 'CHECKBOXARRAY');
+			$separator = isset($field['separator']) && $field['separator'] != '' ? $field['separator'] : ',';
+
+			$options = $this->getFieldOptions($field, $record, '', true);
+			if($field['formtype'] == 'CHECKBOX') {
+				// a value limit forces the checkbox on or off
+				if($options === 'on') $allowed = array($field['value'][1]);
+				elseif($options === 'off') $allowed = array($field['value'][0]);
+				else $allowed = is_array($options) ? array_values($options) : null;
+			} else {
+				$allowed = is_array($options) ? array_keys($options) : null;
+			}
+			if($allowed === null) continue;
+			$allowed = array_map('strval', $allowed);
+			// checkbox columns are enums, the database ignores the case of the value
+			if($field['formtype'] == 'CHECKBOX') $allowed = array_map('strtolower', $allowed);
+
+			$values = $record[$key];
+			if(!is_array($values)) $values = $multiple ? explode($separator, $values) : array($values);
+			foreach($values as $value) {
+				// a nested array is never an option
+				if(!is_array($value)) {
+					if(isset($field['filters']) && is_array($field['filters'])) $value = $this->filterField($key, $value, $field['filters'], 'SAVE');
+					if($multiple) {
+						$value = trim($value);
+						if($value === '') continue;
+					}
+					if($field['datatype'] == 'INTEGER') $value = $app->functions->intval($value);
+					if($field['formtype'] == 'CHECKBOX') $value = strtolower($value);
+					if(in_array((string)$value, $allowed, true)) continue;
+
+					if($action == 'UPDATE' && $primary_id > 0) {
+						if($stored === null) $stored = $this->getDataRecord($primary_id);
+						if(is_array($stored) && isset($stored[$key])) {
+							$stored_values = $multiple ? array_map('trim', explode($separator, $stored[$key])) : array($stored[$key]);
+							if(in_array((string)$value, array_map('strval', $stored_values), true)) continue;
+						}
+					}
+				}
+
+				$label = ($api == false && isset($this->wordbook[$key.'_txt'])) ? $this->wordbook[$key.'_txt'] : $key;
+				$this->errorMessage .= sprintf($app->lng('err_invalid_option'), $label).($api == true ? '' : '<br />')."\r\n";
+				break;
+			}
+		}
+	}
+
+	/**
 	 * Create SQL statement
 	 *
 	 * @param record = Datensatz als Array
@@ -1350,6 +1406,7 @@ class tform_base {
 		$sql_insert_val = '';
 		$sql_update = '';
 
+		$this->checkFieldOptions($record, ($api == true) ? $this->formDef['fields'] : $this->formDef['tabs'][$tab]['fields'], $action, $primary_id, $api);
 		$record = $this->encode($record, $tab, true);
 
 		if(($this->primary_id_override > 0)) {
