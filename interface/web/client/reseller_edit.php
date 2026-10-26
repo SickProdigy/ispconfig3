@@ -158,6 +158,11 @@ class page_action extends tform_actions {
 		$this->_template_additional = explode('/', $this->dataRecord['template_additional']);
 		$this->dataRecord['template_additional'] = '';
 
+		$app->uses('client_templates');
+		if(!$app->client_templates->check_additional_templates($this->id, $this->_template_additional)) {
+			$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['template_additional_txt']).'<br />';
+		}
+
 		parent::onSubmit();
 	}
 
@@ -166,14 +171,11 @@ class page_action extends tform_actions {
 
 		global $app;
 
-		$sql = "SELECT template_id,template_name FROM client_template WHERE template_type = 'a' ORDER BY template_name ASC";
-		$tpls = $app->db->queryAllRecords($sql);
+		$app->uses('custom_datasource');
+		$tpl = $app->functions->htmlentities($app->custom_datasource->client_additional_templates(array(), $this->dataRecord));
 		$option = '';
-		$tpl = array();
-		$tpls = $app->functions->htmlentities($tpls);
-		foreach($tpls as $item){
-			$option .= '<option value="' . $item['template_id'] . '|' .  $item['template_name'] . '">' . $item['template_name'] . '</option>';
-			$tpl[$item['template_id']] = $item['template_name'];
+		foreach($tpl as $template_id => $template_name){
+			$option .= '<option value="' . $template_id . '|' .  $template_name . '">' . $template_name . '</option>';
 		}
 		$app->tpl->setVar('tpl_add_select', $option);
 

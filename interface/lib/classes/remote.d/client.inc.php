@@ -180,6 +180,8 @@ class remoting_client extends remoting {
 			}
 		}
 
+		if(isset($params['template_additional'])) $this->_check_template_additional(0, $params['template_additional']);
+
 		$affected_rows = $this->klientadd('../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php', $reseller_id, $params);
 
 		return $affected_rows;
@@ -233,6 +235,7 @@ class remoting_client extends remoting {
 			unset($tpls);
 		}
 		if(isset($params['template_additional'])) {
+			$this->_check_template_additional($client_id, $params['template_additional']);
 			$app->uses('client_templates');
 			$templates = explode('/', $params['template_additional']);
 			$params['template_additional'] = '';
@@ -255,6 +258,19 @@ class remoting_client extends remoting {
 		}
 
 		return $affected_rows;
+	}
+
+	//* The additional templates (format of template_additional) must be additional templates or already assigned to the client
+	private function _check_template_additional($client_id, $template_additional) {
+		global $app, $conf;
+
+		if(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return;
+		// the templates are read as admin
+		$app->remoting_lib->loadUserProfile(0);
+		$app->uses('client_templates');
+		if(!$app->client_templates->check_additional_templates($app->functions->intval($client_id), explode('/', (string)$template_additional))) {
+			throw new SoapFault('data_processing_error', sprintf($app->lng('err_invalid_option'), 'template_additional'));
+		}
 	}
 
 	public function client_template_additional_get($session_id, $client_id) {
@@ -316,6 +332,7 @@ class remoting_client extends remoting {
 				throw new SoapFault('Invalid template');
 				return false;
 			}
+			$this->_check_template_additional($client_id, $template_id);
 
 			// for the update event we have to cheat a bit
 			$this->_set_client_formdata($client_id);

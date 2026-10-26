@@ -97,6 +97,36 @@ class client_templates {
 		return true;
 	}
 
+	/**
+	 *  - check the templates for update_client_templates(): each one must be an additional template
+	 *    the user may read or already be assigned to the client
+	 */
+	function check_additional_templates($clientId, $templates = array()) {
+		global $app;
+
+		if(!is_array($templates)) return true;
+		$app->uses('custom_datasource');
+		$allowed = array_keys($app->custom_datasource->client_additional_templates(array(), array()));
+		if($clientId > 0) {
+			$assigned = $app->db->queryAllRecords('SELECT `client_template_id` FROM `client_template_assigned` WHERE `client_id` = ?', $clientId);
+			if(is_array($assigned)) {
+				foreach($assigned as $item) $allowed[] = $item['client_template_id'];
+			}
+			// old-style list of template ids
+			$client = $app->db->queryOneRecord('SELECT `template_additional` FROM `client` WHERE `client_id` = ?', $clientId);
+			if(is_array($client) && $client['template_additional'] != '') $allowed = array_merge($allowed, array_map('trim', explode('/', $client['template_additional'])));
+		}
+		$allowed = array_map('strval', $allowed);
+
+		foreach($templates as $item) {
+			$item = trim($item);
+			if($item == '') continue;
+			$tpl_id = (strpos($item, ':') === false) ? $item : substr($item, strpos($item, ':') + 1);
+			if(!in_array($tpl_id, $allowed, true)) return false;
+		}
+		return true;
+	}
+
 	function apply_client_templates($clientId) {
 		global $app;
 

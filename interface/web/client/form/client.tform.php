@@ -341,7 +341,10 @@ $form["tabs"]['address'] = array (
 				'keyfield'      => 'iso',
 				'valuefield'    => 'printable_name'
 			),
-			'value'  => ''
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
+			'value'  => array('' => '')
 		),
 		'telephone' => array (
 			'datatype' => 'VARCHAR',

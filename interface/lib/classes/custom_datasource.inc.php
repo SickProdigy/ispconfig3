@@ -150,6 +150,12 @@ class custom_datasource {
 		case 'db_servers':
 			$field = 'db_server';
 			break;
+		case 'default_xmppserver':
+			$field = 'xmpp_server';
+			break;
+		case 'xmpp_servers':
+			$field = 'xmpp_server';
+			break;
 		default:
 			$field = 'web_server';
 			break;
@@ -392,6 +398,36 @@ class custom_datasource {
 		if(is_array($records)) {
 			foreach($records as $rec) {
 				$records_new[$rec['server_id']] = $rec['server_name'];
+			}
+		}
+		return $records_new;
+	}
+
+	//* client module
+
+	//* Additional client templates the user may read
+	function client_additional_templates($field, $record) {
+		global $app;
+
+		$records = $app->db->queryAllRecords("SELECT template_id,template_name FROM client_template WHERE template_type = 'a' AND ".$app->tform->getAuthSQL('r')." ORDER BY template_name ASC");
+		$records_new = array();
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				$records_new[$rec['template_id']] = $rec['template_name'];
+			}
+		}
+		return $records_new;
+	}
+
+	//* Resellers the admin can assign a client to, 0 = no reseller
+	function client_resellers($field, $record) {
+		global $app;
+
+		$records = $app->db->queryAllRecords("SELECT client.client_id, CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.client_id > 0 AND client.limit_client != 0 ORDER BY client.company_name, client.contact_name, sys_group.name");
+		$records_new = array(0 => '- '.$app->tform->lng('none_txt').' -');
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				$records_new[$rec['client_id']] = $rec['contactname'];
 			}
 		}
 		return $records_new;
