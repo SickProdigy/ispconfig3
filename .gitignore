@@ -67,3 +67,5 @@ Temporary Items
 /install/existing_db.sql
 
 sync_config.jsonc
+# security sensitive internal files, never commit
+/internal/
