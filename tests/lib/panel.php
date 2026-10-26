@@ -129,6 +129,16 @@ class PanelClient {
 		$this->get('login/logout.php');
 	}
 
+	/* The panel session ID of this client (cookie ISPCSESS), null without a session */
+	public function sessionId() {
+		// Netscape cookie file: domain, flag, path, secure, expiry, name, value; HttpOnly lines start with #HttpOnly_
+		foreach(file($this->cookie_file, FILE_IGNORE_NEW_LINES) as $line) {
+			$f = explode("\t", $line);
+			if(count($f) == 7 && $f[5] == 'ISPCSESS') return $f[6];
+		}
+		return null;
+	}
+
 	/* "Login as" a client (admin, or the reseller of the client): the "Yes" button of login/login_as.php */
 	public function loginAs($client_id) {
 		$this->submitLoginAs($this->get('login/login_as.php', array('cid' => (int)$client_id)));
@@ -200,6 +210,11 @@ class PanelClient {
 		if($page->status != 200) throw new PanelError("$path: HTTP {$page->status}");
 		$form = self::formFields($page->body);
 		if(!isset($form['_csrf_id'])) throw new PanelError("$path: no form with a CSRF token: ".substr(strip_tags($page->body), 0, 300));
+		// a field that is not in the form (e.g. another tab) would be ignored by the panel, the save still answers 302
+		// unchecked checkboxes are not in $form, so take the names from the HTML
+		preg_match_all('/\sname=["\']([^"\'\[]+)/', $page->body, $m);
+		$missing = array_diff(array_keys($fields), $m[1]);
+		if($missing) throw new PanelError("$path".($tab !== null ? " tab $tab" : '').': fields not in the form: '.implode(', ', $missing));
 		$form = array_merge($form, $fields);
 		// as the "Save" button of the panel: no next tab
 		$form['next_tab'] = '';

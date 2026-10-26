@@ -216,6 +216,23 @@ test('client sees only its own websites', function (TestContext $t) {
 	$t->assertNotContains($web_b['domain'], $r->body, 'website of the other client not listed');
 });
 
+test('datalog entries of a panel session share one log ID', function (TestContext $t) {
+	$client = $t->createClient();
+	$log_ids = array();
+	foreach(array('first', 'second') as $login) {
+		$panel = $t->panel();
+		foreach(array('A', 'B') as $change) {
+			$r = $panel->submitForm('client/client_edit.php', $client['client_id'], array('contact_name' => "Test $login $change"), 'address');
+			$t->assertEquals(302, $r->status, 'client saved: '.$r->formErrors());
+			$log_ids[$login][] = $t->sqlValue("SELECT session_id FROM sys_datalog WHERE dbtable = 'client' AND dbidx = ? ORDER BY datalog_id DESC LIMIT 1", 'client_id:'.$client['client_id']);
+		}
+	}
+	$t->assertTrue(strlen((string)$log_ids['first'][0]) == 32, 'log ID in the datalog');
+	$t->assertEquals($log_ids['first'][0], $log_ids['first'][1], 'same log ID within one session');
+	$t->assertEquals($log_ids['second'][0], $log_ids['second'][1], 'same log ID within the second session');
+	$t->assertTrue($log_ids['first'][0] != $log_ids['second'][0], 'another log ID for another login');
+});
+
 test('logout ends the session', function (TestContext $t) {
 	$panel = $t->panel();
 	$t->assertEquals(test_config('ISPC_ADMIN_USER'), panel_user($panel), 'logged in');
