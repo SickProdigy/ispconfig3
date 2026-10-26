@@ -283,8 +283,10 @@ class page_action extends tform_actions {
 					unset($tmp);
 				}
 			}
-		} else {
-			// check if client of database parent domain is client of db user!
+		}
+
+		// check if client of database parent domain is client of db user!
+		if($this->dataRecord['parent_domain_id']) {
 			$web_group = $app->db->queryOneRecord("SELECT sys_groupid FROM web_domain WHERE domain_id = ?", $this->dataRecord['parent_domain_id']);
 			if($this->dataRecord['database_user_id']) {
 				$group = $app->db->queryOneRecord("SELECT sys_groupid FROM web_database_user WHERE database_user_id = ?", $this->dataRecord['database_user_id']);
@@ -299,7 +301,6 @@ class page_action extends tform_actions {
 				}
 			}
 		}
-
 
 		parent::onSubmit();
 	}
