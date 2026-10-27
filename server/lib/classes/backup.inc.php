@@ -1448,10 +1448,9 @@ class backup
     protected static function getBorgCommand($command, $password, $is_new = false)
     {
         if ($password) {
-            if ($is_new) {
-                return "BORG_NEW_PASSPHRASE='" . escapeshellarg($password) . "' " . $command;
-            }
-            return "BORG_PASSPHRASE='" . escapeshellarg($password) . "' " . $command;
+            // base64 has no characters that the shell or exec_safe() placeholders interpret
+            $passphrase = '"$(echo ' . base64_encode($password) . ' | base64 -d)"';
+            return ($is_new ? 'BORG_NEW_PASSPHRASE=' : 'BORG_PASSPHRASE=') . $passphrase . ' ' . $command;
         }
         return $command;
     }
