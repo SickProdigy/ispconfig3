@@ -661,11 +661,11 @@ class backup
                         //* Exclude system directories that are not part of the backup but managed by ISPConfig
                         //* Also exclude chroot jail directories (bin, dev, etc, lib, usr, var, etc.)
                         $rsync_excludes = '--exclude=/backup --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run';
-                        $app->system->exec_safe('rsync -a --safe-links ' . $rsync_excludes . ' ?/ ?/', $tmp_mount_dir, $web_root);
+                        $app->system->exec_safe('rsync -a --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_mount_dir, $web_root);
                         $rsync_retval = $app->system->last_exec_retcode();
                         if ($rsync_retval == 0) {
                             //* First pass succeeded, now run with --delete to remove old files
-                            $app->system->exec_safe('rsync -a --delete --safe-links ' . $rsync_excludes . ' ?/ ?/', $tmp_mount_dir, $web_root);
+                            $app->system->exec_safe('rsync -a --delete --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_mount_dir, $web_root);
                             $rsync_retval = $app->system->last_exec_retcode();
                             if ($rsync_retval == 0) {
                                 $app->log('Restored web backup ' . $full_archive_path . ' via secure rsync', LOGLEVEL_DEBUG);
@@ -853,11 +853,11 @@ class backup
                             //* Exclude system directories that are not part of the backup but managed by ISPConfig
                             //* Also exclude chroot jail directories (bin, dev, etc, lib, usr, var, etc.)
                             $rsync_excludes = '--exclude=/backup --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run';
-                            $app->system->exec_safe('rsync -a --safe-links ' . $rsync_excludes . ' ?/ ?/', $tmp_restore_dir, $web_root);
+                            $app->system->exec_safe('rsync -a --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_restore_dir, $web_root);
                             $rsync_retval = $app->system->last_exec_retcode();
                             if ($rsync_retval == 0) {
                                 //* First pass succeeded, now run with --delete to remove old files
-                                $app->system->exec_safe('rsync -a --delete --safe-links ' . $rsync_excludes . ' ?/ ?/', $tmp_restore_dir, $web_root);
+                                $app->system->exec_safe('rsync -a --delete --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_restore_dir, $web_root);
                                 $rsync_retval = $app->system->last_exec_retcode();
                                 if ($rsync_retval == 0) {
                                     $app->log('Restored web backup ' . $full_filename . ' via secure rsync', LOGLEVEL_DEBUG);
@@ -2700,11 +2700,7 @@ class backup
         $server_config = $app->getconf->get_server_config($server_id, 'server');
         $global_config = $app->getconf->get_global_config('sites');
 
-        if (isset($server_config['backup_dir_ftpread']) && $server_config['backup_dir_ftpread'] == 'y') {
-            $backup_dir_permissions = 0755;
-        } else {
-            $backup_dir_permissions = 0750;
-        }
+        $backup_dir_permissions = 0750;
 
         $backup_dir = $server_config['backup_dir'];
 
