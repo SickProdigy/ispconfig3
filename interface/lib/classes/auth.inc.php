@@ -309,7 +309,7 @@ class auth {
 		$key = $this->login_attempt_key($address);
 		$minutes = intval($minutes);
 		$app->db->query("DELETE FROM `attempts_login` WHERE `login_time` < (NOW() - INTERVAL 1 HOUR)");
-		$app->db->query("UPDATE `attempts_login` SET `times` = `times` + 1, `login_time` = NOW() WHERE `ip` = ? AND `login_time` > (NOW() - INTERVAL $minutes MINUTE)", $key);
+		$app->db->query("UPDATE `attempts_login` SET `times` = `times` + 1, `login_time` = `login_time` WHERE `ip` = ? AND `login_time` > (NOW() - INTERVAL $minutes MINUTE) ORDER BY `login_time` DESC LIMIT 1", $key);
 		if($app->db->affectedRows() == 0) {
 			$app->db->query("INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())", $key);
 		}
@@ -322,7 +322,7 @@ class auth {
 	 */
 	public function login_attempt_success($address = null) {
 		global $app;
-		$app->db->query("UPDATE `attempts_login` SET `times` = `times` - 1 WHERE `ip` = ? AND `times` > 0 ORDER BY `login_time` DESC LIMIT 1", $this->login_attempt_key($address));
+		$app->db->query("UPDATE `attempts_login` SET `times` = `times` - 1, `login_time` = `login_time` WHERE `ip` = ? AND `times` > 0 ORDER BY `login_time` DESC LIMIT 1", $this->login_attempt_key($address));
 	}
 
 	/**

@@ -512,7 +512,7 @@ class remoting {
 		}
 		
 		$ip_md5 = $app->auth->login_attempt_key();
-		$sql = "SELECT * FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 5 MINUTE) LIMIT 1";
+		$sql = "SELECT SUM(`times`) AS `times` FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 5 MINUTE)";
 		$alreadyfailed = $app->db->queryOneRecord($sql, $ip_md5);
 
 		if($alreadyfailed['times'] >= 10) {
@@ -524,17 +524,7 @@ class remoting {
 		$session = $app->db->queryOneRecord($sql, (string)$session_id);
 		
 		if(!is_array($session)) {
-			if(!$alreadyfailed['times'] )
-				{
-					//* user login the first time wrong
-					$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-					$app->db->query($sql, $ip_md5);
-				} elseif($alreadyfailed['times'] >= 1) {
-					//* update times wrong
-					$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? ORDER BY `login_time` DESC LIMIT 1";
-					$app->db->query($sql, $ip_md5);
-				}
-			
+			$app->auth->login_attempt(10, 5);
 			throw new SoapFault('session_does_not_exist', 'The Session is expired or does not exist.');
 			return false;
 		}
@@ -548,18 +538,7 @@ class remoting {
 		if($session['remote_userid'] > 0) {
 			return $session;
 		} else {
-			
-			if(!$alreadyfailed['times'] )
-				{
-					//* user login the first time wrong
-					$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-					$app->db->query($sql, $ip_md5);
-				} elseif($alreadyfailed['times'] >= 1) {
-					//* update times wrong
-					$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? AND `login_time` < NOW() ORDER BY `login_time` DESC LIMIT 1";
-					$app->db->query($sql, $ip_md5);
-				}
-			
+			$app->auth->login_attempt(10, 5);
 			throw new SoapFault('session_does_not_exist', 'The Session is expired or does not exist.');
 			return false;
 		}
