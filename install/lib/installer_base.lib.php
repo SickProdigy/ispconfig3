@@ -2495,7 +2495,8 @@ class installer_base extends stdClass {
 
 		if(is_file('/etc/default/pure-ftpd-common')) {
 			replaceLine('/etc/default/pure-ftpd-common', 'STANDALONE_OR_INETD=inetd', 'STANDALONE_OR_INETD=standalone', 1, 0);
-			replaceLine('/etc/default/pure-ftpd-common', 'VIRTUALCHROOT=false', 'VIRTUALCHROOT=true', 1, 0);
+			//* real chroot, the log folder of a website is a bind mount
+			replaceLine('/etc/default/pure-ftpd-common', 'VIRTUALCHROOT=true', 'VIRTUALCHROOT=false', 1, 0);
 		}
 
 		if(is_file('/etc/inetd.conf')) {
