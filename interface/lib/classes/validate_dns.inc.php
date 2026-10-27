@@ -293,11 +293,14 @@ class validate_dns {
 		return sprintf($app->lng('err_invalid_option'), $label)."<br />\r\n";
 	}
 
-	/* Clients and resellers can not use the name of a primary or secondary zone of another owner, or a name below or above it */
+	/* Without the domain module, clients and resellers can not use the name of a primary or secondary zone of another owner, or a name below or above it */
 	function zone_of_other_owner($origin) {
 		global $app;
 
 		if($_SESSION['s']['user']['typ'] == 'admin') return false;
+		$app->uses('ini_parser,getconf');
+		$settings = $app->getconf->get_global_config('domains');
+		if($settings['use_domain_module'] == 'y') return false;
 		$origin = strtolower(rtrim((string)$origin, '.')).'.';
 		$groups = array_map('intval', explode(',', $_SESSION['s']['user']['groups']));
 		foreach(array('dns_soa', 'dns_slave') as $table) {
