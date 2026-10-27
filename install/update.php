@@ -450,6 +450,11 @@ else {
 	$inst->install_ispconfig_interface = false;
 }
 
+//* Remote users are not replicated to a slave without the interface
+if($conf['mysql']['master_slave_setup'] == 'y' && $conf['server_id'] != 1 && !$inst->install_ispconfig_interface) {
+	$inst->db->query('DELETE FROM ??', $conf['mysql']['database'].'.remote_user');
+}
+
 //* Check and install rsync (required for secure backup restoration)
 swriteln('Checking for rsync...');
 $inst->check_and_install_rsync();

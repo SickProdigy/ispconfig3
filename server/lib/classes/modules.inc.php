@@ -33,6 +33,7 @@ class modules {
 	var $notification_hooks = array();
 	var $current_datalog_id = 0;
 	var $debug = false;
+	var $interface_installed = null;
 
 	/*
 	 This function is called to load the modules from the mods-enabled or the mods-core folder
@@ -145,8 +146,21 @@ class modules {
 					}
 				}
 
+				//* A slave without the ISPConfig interface gets no logins and bank data of clients and no remote users
+				$replicate_record = true;
+				if(($d['dbtable'] == 'client' || $d['dbtable'] == 'remote_user') && $conf['server_id'] != 1 && !$this->interface_installed()) {
+					if($d['dbtable'] == 'remote_user') {
+						$replicate_record = false;
+					} else {
+						foreach(array('password', 'id_rsa', 'bank_account_owner', 'bank_account_number', 'bank_code', 'bank_name', 'bank_account_iban', 'bank_account_swift', 'paypal_email') as $column) {
+							if(is_array($data['new'])) unset($data['new'][$column]);
+							if(is_array($data['old'])) unset($data['old'][$column]);
+						}
+					}
+				}
+
 				if(count($data['new']) > 0) {
-					if($d['action'] == 'i' || $d['action'] == 'u') {
+					if(($d['action'] == 'i' || $d['action'] == 'u') && $replicate_record) {
 						$idx = explode(':', $d['dbidx']);
 						$tmp_sql1 = '';
 						$tmp_sql2 = '';
@@ -240,6 +254,21 @@ class modules {
 				$app->log('Processed datalog_id '.$d['datalog_id'], LOGLEVEL_DEBUG);
 			}
 		}
+	}
+
+	//* The ISPConfig interface runs on this server (it uses the local database)
+	private function interface_installed() {
+		global $app, $conf;
+
+		if($this->interface_installed === null) {
+			$app->uses('getconf');
+			$web_config = $app->getconf->get_server_config($conf['server_id'], 'web');
+			$this->interface_installed = false;
+			foreach(array('vhost_conf_dir', 'nginx_vhost_conf_dir') as $key) {
+				if(!empty($web_config[$key]) && is_file($web_config[$key].'/ispconfig.vhost')) $this->interface_installed = true;
+			}
+		}
+		return $this->interface_installed;
 	}
 
 	function processActions() {
