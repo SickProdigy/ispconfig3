@@ -168,7 +168,7 @@ class shelluser_base_plugin {
 
 				//* Create .bash_history file
 				$app->system->touch($homedir.'/.bash_history');
-				$app->system->chmod($homedir.'/.bash_history', 0750);
+				$app->system->chmod($homedir.'/.bash_history', 0600);
 				$app->system->chown($homedir.'/.bash_history', $data['new']['username']);
 				$app->system->chgrp($homedir.'/.bash_history', $data['new']['pgroup']);
 
@@ -331,10 +331,10 @@ fi
 					$this->_setup_ssh_rsa();
 
 					//* Create .bash_history file
-					if(!is_file($data['new']['dir']).'/.bash_history') {
+					if(!is_file($homedir.'/.bash_history')) {
 						$app->system->touch($homedir.'/.bash_history');
-						$app->system->chmod($homedir.'/.bash_history', 0750);
-						$app->system->chown($homedir.'/.bash_history', $data['new']['puser']);
+						$app->system->chmod($homedir.'/.bash_history', 0600);
+						$app->system->chown($homedir.'/.bash_history', $data['new']['username']);
 						$app->system->chgrp($homedir.'/.bash_history', $data['new']['pgroup']);
 					}
 
