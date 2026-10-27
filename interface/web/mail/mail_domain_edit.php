@@ -772,6 +772,8 @@ class page_action extends tform_actions {
 			$soa = $app->db->queryOneRecord("SELECT `id` AS `zone`, `sys_userid`, `sys_groupid`, `sys_perm_user`, `sys_perm_group`, `sys_perm_other`, `server_id`, `ttl`, `serial` FROM `dns_soa` WHERE `active` = 'Y' AND `origin` = ?", $soaDomain);
 			$soaDomain = preg_replace("/^[^\.]+\./","",$soaDomain);
 		}
+		// only a zone that the user may change gets the DKIM record
+		if($soa && !$app->db->queryOneRecord("SELECT id FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('u'), $soa['zone'])) $soa = null;
 		return $soa;
 	}
 
