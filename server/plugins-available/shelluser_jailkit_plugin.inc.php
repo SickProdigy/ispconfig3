@@ -534,10 +534,10 @@ class shelluser_jailkit_plugin {
 			$tpl = new tpl();
 			$tpl->newTemplate("user_my.cnf.master");
 
-			file_put_contents($mycnf, $tpl->grab());
+			$app->system->file_put_contents($mycnf, $tpl->grab());
 			$app->system->chown($mycnf, $this->data['new']['username']);
 			$app->system->chgrp($mycnf, $this->data['new']['pgroup']);
-			$app->system->exec_safe("chmod 600 ?", $this->data['new']['dir'].$jailkit_chroot_userhome . '/.my.cnf');
+			$app->system->chmod($mycnf, 0600);
 			$app->log("Added user .my.cnf: ".$this->data['new']['dir'].$jailkit_chroot_userhome . '/.my.cnf', LOGLEVEL_DEBUG);
 		}
 
@@ -586,6 +586,10 @@ class shelluser_jailkit_plugin {
 		$usrdir = $this->data['new']['dir'].'/'.$this->_get_home_dir($this->data['new']['username']);
 		$sshdir = $usrdir.'/.ssh';
 		$sshkeys= $usrdir.'/.ssh/authorized_keys';
+		if(!$app->system->checkpath($sshkeys)) {
+			$app->log('Action aborted, symlink or invalid characters in the path: '.$sshkeys, LOGLEVEL_WARN);
+			return;
+		}
 
 		$app->uses('file');
 		$sshrsa = $app->file->unix_nl($sshrsa);
@@ -667,7 +671,7 @@ class shelluser_jailkit_plugin {
 
 		// set proper file permissions
 		$app->system->exec_safe("chown -R ?:? ?", $this->data['new']['puser'], $this->data['new']['pgroup'], $sshdir);
-		$app->system->exec_safe("chmod 600 ?", $sshkeys);
+		$app->system->chmod($sshkeys, 0600);
 
 	}
 

@@ -527,6 +527,10 @@ fi
 		}
 		$sshdir = $usrdir.'/.ssh';
 		$sshkeys= $usrdir.'/.ssh/authorized_keys';
+		if(!$app->system->checkpath($sshkeys)) {
+			$app->log('Action aborted, symlink or invalid characters in the path: '.$sshkeys, LOGLEVEL_WARN);
+			return;
+		}
 
 		$app->uses('file');
 		$sshrsa = $app->file->unix_nl($sshrsa);
@@ -608,7 +612,7 @@ fi
 
 		// set proper file permissions
 		$app->system->exec_safe("chown -R ?:? ?", $this->data['new']['puser'], $this->data['new']['pgroup'], $sshdir);
-		$app->system->exec_safe("chmod 600 ?", $sshkeys);
+		$app->system->chmod($sshkeys, 0600);
 
 	}
 
