@@ -98,7 +98,7 @@ function process_login_request(app $app, &$error, $conf, $module)
 		// this problem.
 		$app->uses('getconf');
 		$security_config = $app->getconf->get_security_config('permissions');
-		if (!$loginAs && (!isset($security_config['session_regenerate_id']) || $security_config['session_regenerate_id'] != 'no')) {
+		if (!isset($security_config['session_regenerate_id']) || $security_config['session_regenerate_id'] != 'no') {
 			session_regenerate_id(true);
 		}
 		$_SESSION = array();

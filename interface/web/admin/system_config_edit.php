@@ -237,7 +237,7 @@ class page_action extends tform_actions {
 
 		// Maintenance mode
 		if($server_config_array['misc']['maintenance_mode'] == 'y'){
-			$app->db->query("DELETE FROM sys_session WHERE session_id != ?", session_id());
+			$app->db->query("DELETE FROM sys_session WHERE session_id != ?", $app->session->hash_id(session_id()));
 		}
 	}
 }

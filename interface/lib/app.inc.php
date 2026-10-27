@@ -130,8 +130,11 @@ class app extends stdClass {
 				array($this->session, 'read'),
 				array($this->session, 'write'),
 				array($this->session, 'destroy'),
-				array($this->session, 'gc'));
+				array($this->session, 'gc'),
+				array($this->session, 'create_sid'),
+				array($this->session, 'validate_sid'));
 
+			ini_set('session.use_strict_mode', true);
 			ini_set('session.cookie_httponly', true);
 			@ini_set('session.cookie_samesite', 'Lax');
 
