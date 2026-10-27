@@ -87,11 +87,7 @@ class remoting {
 		$app->db->query($sql);
 		
 		//* Check for max. login attempts
-		$ip_md5 = md5($_SERVER['REMOTE_ADDR']);
-		$sql = "SELECT * FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 5 MINUTE) LIMIT 1";
-		$alreadyfailed = $app->db->queryOneRecord($sql, $ip_md5);
-
-		if($alreadyfailed['times'] >= 10) {
+		if(!$app->auth->login_attempt(10, 5)) {
 			throw new SoapFault('login_failure_limit', 'The login failure limit has been reached.');
 			return false;
 		}
@@ -166,24 +162,11 @@ class remoting {
 					.') VALUES (?, ?, ?, ?, ?)';
 				$app->db->query($sql, $remote_session,$remote_userid,$remote_functions,$tstamp, $ip);
 				
-				//* Delete login attempts after successful login
-				$sql = "DELETE FROM `attempts_login` WHERE `ip`=?";
-				$app->db->query($sql, $ip_md5);
+				//* A successful login does not count as attempt
+				$app->auth->login_attempt_success();
 				
 				return $remote_session;
 			} else {
-				
-				if(!$alreadyfailed['times'] )
-				{
-					//* user login the first time wrong
-					$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-					$app->db->query($sql, $ip_md5);
-				} elseif($alreadyfailed['times'] >= 1) {
-					//* update times wrong
-					$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? ORDER BY `login_time` DESC LIMIT 1";
-					$app->db->query($sql, $ip_md5);
-				}
-				
 				throw new SoapFault('login_failed', 'The login failed. Username or password wrong.');
 				return false;
 			}
@@ -532,7 +515,7 @@ class remoting {
 			return false;
 		}
 		
-		$ip_md5 = md5($_SERVER['REMOTE_ADDR']);
+		$ip_md5 = $app->auth->login_attempt_key();
 		$sql = "SELECT * FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 5 MINUTE) LIMIT 1";
 		$alreadyfailed = $app->db->queryOneRecord($sql, $ip_md5);
 

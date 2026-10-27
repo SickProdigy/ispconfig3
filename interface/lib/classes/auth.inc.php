@@ -289,6 +289,43 @@ class auth {
 	}
 
 	/**
+	 * Key of a client address in attempts_login, an IPv6 address counts for its /64 network.
+	 */
+	public function login_attempt_key($address = null) {
+		if($address === null) $address = $_SERVER['REMOTE_ADDR'];
+		$bin = @inet_pton($address);
+		if($bin !== false && strlen($bin) == 16 && substr($bin, 0, 12) !== "\0\0\0\0\0\0\0\0\0\0\xff\xff") {
+			$address = bin2hex(substr($bin, 0, 8)).'::/64';
+		}
+		return md5($address);
+	}
+
+	/**
+	 * Counts a login attempt of the client address before the password is checked.
+	 * Returns false when there were more than $limit attempts within $minutes.
+	 */
+	public function login_attempt($limit, $minutes, $address = null) {
+		global $app;
+		$key = $this->login_attempt_key($address);
+		$minutes = intval($minutes);
+		$app->db->query("DELETE FROM `attempts_login` WHERE `login_time` < (NOW() - INTERVAL 1 HOUR)");
+		$app->db->query("UPDATE `attempts_login` SET `times` = `times` + 1, `login_time` = NOW() WHERE `ip` = ? AND `login_time` > (NOW() - INTERVAL $minutes MINUTE)", $key);
+		if($app->db->affectedRows() == 0) {
+			$app->db->query("INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())", $key);
+		}
+		$attempts = $app->db->queryOneRecord("SELECT SUM(`times`) AS `times` FROM `attempts_login` WHERE `ip` = ? AND `login_time` > (NOW() - INTERVAL $minutes MINUTE)", $key);
+		return $attempts['times'] <= $limit;
+	}
+
+	/**
+	 * A successful login does not count as an attempt.
+	 */
+	public function login_attempt_success($address = null) {
+		global $app;
+		$app->db->query("UPDATE `attempts_login` SET `times` = `times` - 1 WHERE `ip` = ? AND `times` > 0 ORDER BY `login_time` DESC LIMIT 1", $this->login_attempt_key($address));
+	}
+
+	/**
 	 * Get the minimum password length.
 	 */
 	public function get_min_password_length() {

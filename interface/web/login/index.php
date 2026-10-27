@@ -42,7 +42,6 @@ function process_login_request(app $app, &$error, $conf, $module)
 	if (!preg_match("/^.{1,256}$/i", $_POST['password'])) $error = $app->lng('pw_error_length');
 
 	//** importing variables
-	$ip = md5($_SERVER['REMOTE_ADDR']);
 	$username = $_POST['username'];
 	$password = $_POST['password'];
 	$loginAs = false;
@@ -57,12 +56,8 @@ function process_login_request(app $app, &$error, $conf, $module)
 
 	$loginAs = is_login_as($app, $username, $password);
 
-	//* Check if there are already wrong logins
-	$sql = "SELECT * FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 1 MINUTE) LIMIT 1";
-	$alreadyfailed = $app->db->queryOneRecord($sql, $ip);
-
-	//* too many failed logins
-	if ($alreadyfailed['times'] > 5) {
+	//* too many logins
+	if (!$app->auth->login_attempt(6, 1)) {
 		$error = $app->lng('error_user_too_many_logins');
 		return;
 	}
@@ -86,9 +81,8 @@ function process_login_request(app $app, &$error, $conf, $module)
 			return;
 		}
 
-		// User login right, so attempts can be deleted
-		$sql = "DELETE FROM `attempts_login` WHERE `ip`=?";
-		$app->db->query($sql, $ip);
+		// User login right, so it does not count as attempt
+		$app->auth->login_attempt_success();
 		$user = $app->db->toLower($user);
 
 		if ($loginAs) $oldSession = $_SESSION['s'];
@@ -166,15 +160,6 @@ function process_login_request(app $app, &$error, $conf, $module)
 			}
 		}
 	} else {
-		if (!$alreadyfailed['times']) {
-			//* user login the first time wrong
-			$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-			$app->db->query($sql, $ip);
-		} elseif ($alreadyfailed['times'] >= 1) {
-			//* update times wrong
-			$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? AND `login_time` < NOW() ORDER BY `login_time` DESC LIMIT 1";
-			$app->db->query($sql, $ip);
-		}
 		//* Incorrect login - Username and password incorrect
 		$error = $app->lng('error_user_password_incorrect');
 		if ($app->db->errorMessage != '') $error .= '<br />'.$app->db->errorMessage != '';

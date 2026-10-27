@@ -611,19 +611,15 @@ class remoting_client extends remoting {
 			return false;
 		}
 
-		//* Check failed logins
-		$sql = "SELECT * FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 1 MINUTE) LIMIT 1";
-		$alreadyfailed = $app->db->queryOneRecord($sql, $remote_ip);
-
-		//* too many failedlogins
-		if($alreadyfailed['times'] > 5) {
+		//* too many logins
+		if(!$app->auth->login_attempt(6, 1, $remote_ip)) {
 			throw new SoapFault('error_user_too_many_logins', 'Too many failed logins.');
 			return false;
 		}
 
 
 		//*Set variables
-		$returnval == false;
+		$returnval = false;
 
 		if(strstr($username,'@')) {
 			// Check against client table
@@ -691,18 +687,8 @@ class remoting_client extends remoting {
 			}
 		}
 
-		//* Log failed login attempts
-		if($user === false) {
-			if(!$alreadyfailed['times'] ) {
-				//* user login the first time wrong
-				$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-				$app->db->query($sql, $remote_ip);
-			} elseif($alreadyfailed['times'] >= 1) {
-				//* update times wrong
-				$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? AND `login_time` > (NOW() - INTERVAL 1 MINUTE) ORDER BY `login_time` DESC LIMIT 1";
-				$app->db->query($sql, $remote_ip);
-			}
-		}
+		//* A successful login does not count as attempt
+		if(is_array($returnval)) $app->auth->login_attempt_success($remote_ip);
 
 		return $returnval;
 	}
