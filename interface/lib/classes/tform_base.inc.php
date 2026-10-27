@@ -1689,8 +1689,11 @@ class tform_base {
 	}
 
        function getAuthSQL($perm, $table = '', $userid = NULL, $groups  = NULL) {
-               if(($_SESSION["s"]["user"]["typ"] == 'admin' || $_SESSION['s']['user']['mailuser_id'] > 0 ) && $userid == NULL && $groups == NULL) {
+               if($_SESSION["s"]["user"]["typ"] == 'admin' && $userid == NULL && $groups == NULL) {
 			return '1';
+		} elseif(isset($_SESSION['s']['user']['mailuser_id']) && $_SESSION['s']['user']['mailuser_id'] > 0 && $userid == NULL && $groups == NULL) {
+			// a mailbox user only has access to the records of the own mailbox
+			return ($table != '' ? $table.'.' : '').'mailuser_id = '.intval($_SESSION['s']['user']['mailuser_id']);
 		} else {
 			if ($table != ''){
 				$table = ' ' . $table . '.';
