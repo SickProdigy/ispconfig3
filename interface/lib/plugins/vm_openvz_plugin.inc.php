@@ -41,11 +41,11 @@ class vm_openvz_plugin {
 		// also make sure that the user can not delete domain created by a admin
 		if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE openvz_vm SET sys_groupid = ? WHERE vm_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE openvz_vm SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ? WHERE vm_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE openvz_vm SET sys_groupid = ? WHERE vm_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE openvz_vm SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ? WHERE vm_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 
 		// Set the VEID
@@ -90,11 +90,11 @@ class vm_openvz_plugin {
 		// also make sure that the user can not delete domain created by a admin
 		if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE openvz_vm SET sys_groupid = ? WHERE vm_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE openvz_vm SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ? WHERE vm_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE openvz_vm SET sys_groupid = ? WHERE vm_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE openvz_vm SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ? WHERE vm_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 
 		if(isset($this->dataRecord["ostemplate_id"]) && $this->oldDataRecord["ostemplate_id"] != $this->dataRecord["ostemplate_id"]) {
