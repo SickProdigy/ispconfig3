@@ -35,7 +35,7 @@ $app->auth->check_module_permissions('dashboard');
 
 //* Hide modules
 if(isset($_GET['hide'])) {
-	if($_GET['hide'] == 'donate') {
+	if($_GET['hide'] == 'donate' && $app->auth->is_admin()) {
 		$timeout = time()+31536000;
 		$tmp = $app->db->queryOneRecord("SELECT `value` FROM `sys_config` WHERE `group` = 'interface' AND `name` = 'hide_donation_dashlet'");
 		if(is_array($tmp)) {

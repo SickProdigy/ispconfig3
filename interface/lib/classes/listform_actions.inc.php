@@ -154,6 +154,9 @@ class listform_actions {
 				$records_new[$key]['csrf_key'] = $_csrf_key;
 			}
 		}
+		//* the token for links outside the records
+		$app->tpl->setVar('csrf_id', $_csrf_id);
+		$app->tpl->setVar('csrf_key', $_csrf_key);
 
 		if(!empty($_SESSION['search'][$_SESSION['s']['module']['name'].$app->listform->listDef["name"].$app->listform->listDef['table']]['order']) && $_SESSION['search'][$_SESSION['s']['module']['name'].$app->listform->listDef["name"].$app->listform->listDef['table']]['order_in_php']) {
 			$order_by = $_SESSION['search'][$_SESSION['s']['module']['name'].$app->listform->listDef["name"].$app->listform->listDef['table']]['order'];
