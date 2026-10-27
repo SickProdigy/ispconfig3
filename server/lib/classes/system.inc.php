@@ -3187,6 +3187,30 @@ class system{
 		}
 	}
 
+	/**
+	 * Writes the connection data for the mysql tools to a new temporary option file (mode 0600)
+	 * that is passed with --defaults-extra-file instead of options on the command line.
+	 * The caller removes the file after the command.
+	 * @return string|false path of the file
+	 */
+	public function create_mysql_option_file($host, $user, $password, $port = null) {
+		$file = tempnam(sys_get_temp_dir(), 'ispconfig-mysql-');
+		if($file === false) return false;
+		chmod($file, 0600);
+		// quotes inside the value would end the quoted string and let a # start a comment, so they get a backslash too
+		$quote = function($value) {
+			return '"' . str_replace(array("\\", '"', "'", "\n", "\r"), array("\\\\", '\\"', "\\'", "\\n", "\\r"), $value) . '"';
+		};
+		$content = "[client]\nhost=" . $quote($host) . "\nuser=" . $quote($user) . "\n";
+		if($port) $content .= 'port=' . intval($port) . "\n";
+		if($password != '') $content .= 'password=' . $quote($password) . "\n";
+		if(file_put_contents($file, $content) === false) {
+			unlink($file);
+			return false;
+		}
+		return $file;
+	}
+
 	private function get_sudo_command($cmd, $run_as_user) {
 		return 'sudo -u ' . escapeshellarg($run_as_user) . ' sh -c ' . escapeshellarg($cmd);
 	}

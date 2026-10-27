@@ -452,6 +452,10 @@ class backup
 
         //* Load sql dump into db
         include 'lib/mysql_clientdb.conf';
+        /** @var string $clientdb_host */
+        /** @var string $clientdb_user */
+        /** @var string $clientdb_password */
+        $mysql_option_file = $app->system->create_mysql_option_file($clientdb_host, $clientdb_user, $clientdb_password);
         if (self::backupModeIsRepos($backup_mode)) {
 
             $backup_archive = $filename;
@@ -476,7 +480,7 @@ class backup
                     switch ($backup_mode) {
                         case "borg":
                             $command = self::getBorgCommand('borg extract --nobsdflags', $password);
-                            $command .= " --stdout ? stdin | mysql -h ? -u ? -p? ?";
+                            $command .= " --stdout ? stdin | mysql --defaults-extra-file=? ?";
                             break;
                     }
                 } else {
@@ -485,10 +489,7 @@ class backup
                 }
             }
             if (!empty($command)) {
-                /** @var string $clientdb_host */
-                /** @var string $clientdb_user */
-                /** @var string $clientdb_password */
-                $app->system->exec_safe($command, $full_archive_path, $clientdb_host, $clientdb_user, $clientdb_password, $db_name);
+                $app->system->exec_safe($command, $full_archive_path, $mysql_option_file, $db_name);
                 $retval = $app->system->last_exec_retcode();
                 if ($retval == 0) {
                     $app->log('Restored database backup ' . $full_archive_path, LOGLEVEL_DEBUG);
@@ -530,17 +531,17 @@ class backup
             if ($file_check) {
                 switch ($backup_format) {
                     case "gzip":
-                        $command = "gunzip --stdout ? | mysql -h ? -u ? -p? ?";
+                        $command = "gunzip --stdout ? | mysql --defaults-extra-file=? ?";
                         break;
                     case "zip":
                     case "zip_bzip2":
-                        $command = "unzip -qq -p -P " . escapeshellarg($password) . " ? | mysql -h ? -u ? -p? ?";
+                        $command = "unzip -qq -p -P " . escapeshellarg($password) . " ? | mysql --defaults-extra-file=? ?";
                         break;
                     case "bzip2":
-                        $command = "bunzip2 -q -c ? | mysql -h ? -u ? -p? ?";
+                        $command = "bunzip2 -q -c ? | mysql --defaults-extra-file=? ?";
                         break;
                     case "xz":
-                        $command = "unxz -q -q -c ? | mysql -h ? -u ? -p? ?";
+                        $command = "unxz -q -q -c ? | mysql --defaults-extra-file=? ?";
                         break;
                     case "rar":
                         //First, test that the archive is correct and we have a correct password
@@ -548,7 +549,7 @@ class backup
                         $app->system->exec_safe("rar t " . $options . " ?", $full_filename);
                         if ($app->system->last_exec_retcode() == 0) {
                             $app->log('Archive test passed for ' . $full_filename, LOGLEVEL_DEBUG);
-                            $command = "rar x " . $options. " ? | mysql -h ? -u ? -p? ?";
+                            $command = "rar x " . $options. " ? | mysql --defaults-extra-file=? ?";
                         }
                         break;
                 }
@@ -558,16 +559,13 @@ class backup
                     $app->system->exec_safe("7z t " . $options . " ?", $full_filename);
                     if ($app->system->last_exec_retcode() == 0) {
                         $app->log('Archive test passed for ' . $full_filename, LOGLEVEL_DEBUG);
-                        $command = "7z x " . $options . " -so ? | mysql -h ? -u ? -p? ?";
+                        $command = "7z x " . $options . " -so ? | mysql --defaults-extra-file=? ?";
                     } else
                         $command = null;
                 }
             }
             if (!empty($command)) {
-                /** @var string $clientdb_host */
-                /** @var string $clientdb_user */
-                /** @var string $clientdb_password */
-                $app->system->exec_safe($command, $full_filename, $clientdb_host, $clientdb_user, $clientdb_password, $db_name);
+                $app->system->exec_safe($command, $full_filename, $mysql_option_file, $db_name);
                 $retval = $app->system->last_exec_retcode();
                 if ($retval == 0) {
                     $app->log('Restored MySQL backup ' . $full_filename, LOGLEVEL_DEBUG);
@@ -577,6 +575,7 @@ class backup
                 }
             }
         }
+        if ($mysql_option_file) unlink($mysql_option_file);
         unset($clientdb_host);
         unset($clientdb_user);
         unset($clientdb_password);
@@ -2193,13 +2192,11 @@ class backup
      * @param string $mode value of the backup_mysqldump_single_transaction server setting.
      *                     'auto' uses --single-transaction if every table of the database uses a
      *                     transactional storage engine, 'y' always uses it, 'n' never uses it.
-     * @param string $db_host hostname of the database server
-     * @param string $db_user username of the database server
-     * @param string $db_password password of the database server
+     * @param string $mysql_option_file option file with the connection data, see system::create_mysql_option_file()
      * @param string $db_name name of the database that is dumped
      * @return string the mysqldump option to add to the command, or an empty string
      */
-    protected static function getMysqldumpTransactionOption($mode, $db_host, $db_user, $db_password, $db_name)
+    protected static function getMysqldumpTransactionOption($mode, $mysql_option_file, $db_name)
     {
         global $app;
 
@@ -2212,7 +2209,7 @@ class backup
         //* Automatic mode: a dump that is made without table locks is only consistent if every
         //* table of the database uses a transactional storage engine.
         $sql = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND engine IS NOT NULL AND engine NOT IN ('InnoDB', 'NDB', 'NDBCLUSTER', 'ROCKSDB')";
-        $count = $app->system->exec_safe('mysql -h ? -u ? -p? -N -B -e ? ?', $db_host, $db_user, $db_password, $sql, $db_name);
+        $count = $app->system->exec_safe('mysql --defaults-extra-file=? -N -B -e ? ?', $mysql_option_file, $sql, $db_name);
         if ($app->system->last_exec_retcode() != 0) {
             $app->log('Could not read the storage engines of database ' . $db_name . ', dumping it with table locks.', LOGLEVEL_WARN);
             return '';
@@ -2262,6 +2259,10 @@ class backup
         self::prepare_backup_dir($server_id, $web_domain);
 
         include '/usr/local/ispconfig/server/lib/mysql_clientdb.conf';
+        /** @var string $clientdb_host */
+        /** @var string $clientdb_user */
+        /** @var string $clientdb_password */
+        $mysql_option_file = $app->system->create_mysql_option_file($clientdb_host, $clientdb_user, $clientdb_password);
 
         //* Check mysqldump capabilities
         exec('mysqldump --help', $tmp);
@@ -2271,10 +2272,7 @@ class backup
         $single_transaction_mode = isset($server_config['backup_mysqldump_single_transaction']) ? $server_config['backup_mysqldump_single_transaction'] : 'auto';
 
         foreach ($records as $rec) {
-            /** @var string $clientdb_host */
-            /** @var string $clientdb_user */
-            /** @var string $clientdb_password */
-            $mysqldump_transaction = self::getMysqldumpTransactionOption($single_transaction_mode, $clientdb_host, $clientdb_user, $clientdb_password, $rec['database_name']);
+            $mysqldump_transaction = self::getMysqldumpTransactionOption($single_transaction_mode, $mysql_option_file, $rec['database_name']);
 
             if (self::backupModeIsRepos($backup_mode)) {
                 //@todo get $password from server config
@@ -2288,17 +2286,14 @@ class backup
                 if (self::prepareRepos($backup_mode, $backup_repos_path, $repos_password)) {
                     $db_backup_archive = ($backup_job == 'manual' ? 'manual-' : '') . 'db_' . $db_name . '_' . date('Y-m-d_H-i');
                     $full_archive_path = $backup_repos_path . '::' . $db_backup_archive;
-                    $dump_command = "mysqldump -h ? -u ? -p? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_transaction . " " . $mysqldump_routines . " ?";
+                    $dump_command = "mysqldump --defaults-extra-file=? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_transaction . " " . $mysqldump_routines . " ?";
                     switch ($backup_mode) {
                         case 'borg':
                             $borg_cmd = self::getBorgCommand('borg create', $repos_password);
                             $borg_options = self::getBorgCreateOptions($compression);
                             $command = $dump_command . ' | ' . $borg_cmd . ' ' . $borg_options . ' ? -';
-                            /** @var string $clientdb_host */
-                            /** @var string $clientdb_user */
-                            /** @var string $clientdb_password */
                             $app->system->exec_safe($command,
-                                $clientdb_host, $clientdb_user, $clientdb_password, $db_name, #mysqldump command part
+                                $mysql_option_file, $db_name, #mysqldump command part
                                 $full_archive_path #borg command part
                             );
                             $exit_code = $app->system->last_exec_retcode();
@@ -2317,6 +2312,7 @@ class backup
                             $success = true;
                         } else {
                             $app->log('Failed to obtain backup size of ' . $full_archive_path . ' for database ' . $rec['database_name'], LOGLEVEL_ERROR);
+                            if ($mysql_option_file) unlink($mysql_option_file);
                             return false;
                         }
                     } else {
@@ -2340,11 +2336,8 @@ class backup
                     $db_file_prefix = 'db_' . $db_name . '_' . date('Y-m-d_H-i');
                     $db_backup_file = $db_file_prefix . '.sql';
                     $db_compressed_file = ($backup_job == 'manual' ? 'manual-' : '') . $db_file_prefix . $backup_extension_db;
-                    $command = "mysqldump -h ? -u ? -p? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_transaction . " " . $mysqldump_routines . " --result-file=? ?";
-                    /** @var string $clientdb_host */
-                    /** @var string $clientdb_user */
-                    /** @var string $clientdb_password */
-                    $app->system->exec_safe($command, $clientdb_host, $clientdb_user, $clientdb_password, $db_backup_dir . '/' . $db_backup_file, $db_name);
+                    $command = "mysqldump --defaults-extra-file=? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_transaction . " " . $mysqldump_routines . " --result-file=? ?";
+                    $app->system->exec_safe($command, $mysql_option_file, $db_backup_dir . '/' . $db_backup_file, $db_name);
                     $exit_code = $app->system->last_exec_retcode();
 
                     //* Compress the backup
@@ -2390,6 +2383,7 @@ class backup
             self::clearBackups($server_id, $domain_id, intval($rec['backup_copies']), $db_backup_dir, $prefix_list);
         }
 
+        if ($mysql_option_file) unlink($mysql_option_file);
         unset($clientdb_host);
         unset($clientdb_user);
         unset($clientdb_password);
