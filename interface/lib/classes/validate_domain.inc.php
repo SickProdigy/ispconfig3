@@ -51,6 +51,7 @@ class validate_domain {
 
 		$result = $this->_check_unique($field_value);
 		if(!$result) return $this->get_error('domain_error_unique');
+		if($this->_below_other_owner($field_value)) return $this->get_error('domain_error_unique');
 
 		$pattern = '/\.acme\.invalid$/';
 		if(preg_match($pattern, $field_value)) return $this->get_error('domain_error_acme_invalid');
@@ -68,6 +69,7 @@ class validate_domain {
 
 		$result = $this->_check_unique($field_value);
 		if(!$result) return $this->get_error('domain_error_unique');
+		if($this->_below_other_owner($field_value)) return $this->get_error('domain_error_unique');
 
 		$pattern = '/\.acme\.invalid$/';
 		if(preg_match($pattern, $field_value)) return $this->get_error('domain_error_acme_invalid');
@@ -83,6 +85,7 @@ class validate_domain {
 
 		$result = $this->_check_unique($field_value);
 		if(!$result) return $this->get_error('domain_error_unique');
+		if($this->_below_other_owner($field_value)) return $this->get_error('domain_error_unique');
 
 		$pattern = '/\.acme\.invalid$/';
 		if(preg_match($pattern, $field_value)) return $this->get_error('domain_error_acme_invalid');
@@ -231,6 +234,26 @@ class validate_domain {
 		}
 
 		return true;
+	}
+
+	/* without the domain module, clients and resellers can not use the name of a website or child domain of another owner or a name below it */
+	function _below_other_owner($domain_name) {
+		global $app;
+
+		if($_SESSION['s']['user']['typ'] == 'admin') return false;
+		$app->uses('ini_parser,getconf');
+		$settings = $app->getconf->get_global_config('domains');
+		if($settings['use_domain_module'] == 'y') return false;
+
+		if($app->tform->primary_id > 0) {
+			//* a domain that already has this name keeps it
+			$rec = $app->db->queryOneRecord("SELECT domain FROM web_domain WHERE domain_id = ?", $app->tform->primary_id);
+			if(is_array($rec) && strtolower($rec['domain']) == strtolower($domain_name)) return false;
+		}
+		$name = strtolower(preg_replace('/^\*\./', '', $domain_name));
+		$groups = array_map('intval', explode(',', $_SESSION['s']['user']['groups']));
+		$rec = $app->db->queryOneRecord("SELECT domain_id FROM web_domain WHERE sys_groupid NOT IN ? AND (TRIM(LEADING '*.' FROM domain) = ? OR RIGHT(?, CHAR_LENGTH(TRIM(LEADING '*.' FROM domain)) + 1) = CONCAT('.', TRIM(LEADING '*.' FROM domain)))", $groups, $name, $name);
+		return is_array($rec);
 	}
 
 	/* check if the client may add wildcard domains */
