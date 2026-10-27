@@ -167,9 +167,6 @@ class cron_plugin {
 			}
 		}
 
-		// make temp directory writable for the apache and website users
-		$app->system->chmod($parent_domain["document_root"].'/tmp', 0777);
-
 		/** TODO READ CRON MASTER **/
 
 
