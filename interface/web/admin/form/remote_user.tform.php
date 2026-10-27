@@ -70,17 +70,6 @@ $form["tabs"]['remote_user'] = array (
 		//#################################
 		// Begin Datatable fields
 		//#################################
-		'remote_userid' => array (
-			'datatype' => 'INTEGER',
-			'formtype' => 'SELECT',
-			'default' => '',
-			'datasource' => array (  'type' => 'SQL',
-				'querystring' => 'SELECT remote_userid,remote_username FROM remote_user WHERE {AUTHSQL} ORDER BY remote_username',
-				'keyfield'=> 'remote_userid',
-				'valuefield'=> 'remote_username'
-			),
-			'value'  => ''
-		),
 
 		'remote_username' => array (
 			'datatype' => 'VARCHAR',

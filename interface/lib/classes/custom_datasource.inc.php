@@ -433,6 +433,51 @@ class custom_datasource {
 		return $records_new;
 	}
 
+	//* admin module
+
+	//* Servers that the server of the record can mirror: all other servers that are not a mirror of it
+	function admin_mirror_servers($field, $record) {
+		global $app;
+
+		$server_id = isset($record['server_id']) ? $app->functions->intval($record['server_id']) : 0;
+		$records = $app->db->queryAllRecords("SELECT server_id, server_name FROM server WHERE server_id != ? AND mirror_server_id != ? ORDER BY server_name", $server_id, $server_id);
+		$records_new = array();
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				$records_new[$rec['server_id']] = $rec['server_name'];
+			}
+		}
+		return $records_new;
+	}
+
+	//* Mirror servers for an IP mapping
+	function admin_ip_map_servers($field, $record) {
+		global $app;
+
+		$records = $app->db->queryAllRecords("SELECT server_id, server_name FROM server WHERE mirror_server_id > 0 ORDER BY server_name");
+		$records_new = array();
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				$records_new[$rec['server_id']] = $rec['server_name'];
+			}
+		}
+		return $records_new;
+	}
+
+	//* Source IPs for an IP mapping: the IPv4 virtual host addresses of the web servers that are not a mirror
+	function admin_ip_map_source_ips($field, $record) {
+		global $app;
+
+		$records = $app->db->queryAllRecords("SELECT server_ip.ip_address, CONCAT(server_ip.ip_address,' :: [', server.server_name, ']') AS source FROM server_ip, server WHERE (server_ip.server_id = server.server_id AND server.web_server =1 AND mirror_server_id = 0 AND virtualhost = 'y' AND IP_TYPE = 'IPv4')");
+		$records_new = array();
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				$records_new[$rec['ip_address']] = $rec['source'];
+			}
+		}
+		return $records_new;
+	}
+
 }
 
 ?>

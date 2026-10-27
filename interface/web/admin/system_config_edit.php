@@ -133,6 +133,15 @@ class page_action extends tform_actions {
 			}
 		}
 
+		//* The checkboxes of the CA form save Y or N
+		if($section == 'dns_ca' && isset($_GET['action']) && $_GET['action'] == 'save') {
+			foreach(array('ca_wildcard', 'active') as $key) {
+				if(isset($_POST[$key]) && (!is_string($_POST[$key]) || !in_array(strtoupper($_POST[$key]), array('Y', 'N'), true))) {
+					$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->lng($key.'_txt'))."<br />";
+				}
+			}
+		}
+
 		parent::onSubmit();
 	}
 
