@@ -10,4 +10,5 @@ $wb['rid_txt'] = 'Usuario';
 $wb['server_id_txt'] = 'Servidor';
 $wb['wb_txt'] = 'wb';
 $wb['no_spamfilter_user_perm'] = 'You have no permission for this spamfilter user.';
+$wb['email_error_invalid'] = 'Invalid email address.';
 ?>

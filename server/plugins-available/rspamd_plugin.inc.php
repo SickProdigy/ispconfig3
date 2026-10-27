@@ -65,16 +65,13 @@ class rspamd_plugin {
 			return false; // first or last sign is dot
 		} elseif(strpos($local, '..') !== false) {
 			return false; // two dots not allowed
-		} elseif(!preg_match('/^[A-Za-z0-9\\-\\.]+$/', $domain)) {
+		} elseif(!preg_match('/^[A-Za-z0-9\\-\\.]+$/D', $domain)) {
 			return false; // invalid character
 		} elseif(strpos($domain, '..') !== false) {
 			return false; // two dots not allowed
-		} elseif($local && !preg_match('/^(\\\\.|[A-Za-z0-9!#%&`_=\\/$\'*+?^{}|~.-])+$/', str_replace("\\\\", "", $local))) {
-			// character not valid in local part unless
-			// local part is quoted
-			if(!preg_match('/^"(\\\\"|[^"])+"$/', str_replace("\\\\", "", $local))) {
-				return false;
-			}
+		} elseif($local && !preg_match('/^[A-Za-z0-9!#%&`_=\\/$\'*+?^{}|~.-]+$/D', $local)) {
+			// the address is written into a quoted string of the Rspamd configuration, so no quoted local part and no backslash
+			return false;
 		}
 
 		$domain_array = explode('.', $domain);
@@ -423,7 +420,7 @@ class rspamd_plugin {
 					'from' => ($data['new']['type'] === 'sender' ? $app->functions->idn_encode($data['new']['source']) : ''),
 					'rcpt' => ($data['new']['type'] === 'recipient' ? $app->functions->idn_encode($data['new']['source']) : ''),
 					'ip' => ($data['new']['type'] === 'client' && $this->_is_valid_ip_address($data['new']['source']) ? $data['new']['source'] : ''),
-					'hostname' => ($data['new']['type'] === 'client' && !$this->_is_valid_ip_address($data['new']['source']) ? $data['new']['source'] : '')
+					'hostname' => ($data['new']['type'] === 'client' && !$this->_is_valid_ip_address($data['new']['source']) && preg_match('/^[A-Za-z0-9._-]+$/D', $data['new']['source']) ? $data['new']['source'] : '')
 				);
 			} else {
 				$record_id = intval($data['new']['wblist_id']);

@@ -10,4 +10,5 @@ $wb['10 - highest'] = '10 - сильный';
 $wb['5 - medium'] = '5 - средний';
 $wb['1 - lowest'] = '1 - слабый';
 $wb['no_spamfilter_user_perm'] = 'You have no permission for this spamfilter user.';
+$wb['email_error_invalid'] = 'Invalid email address.';
 ?>
