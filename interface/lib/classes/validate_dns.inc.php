@@ -293,6 +293,34 @@ class validate_dns {
 		return sprintf($app->lng('err_invalid_option'), $label)."<br />\r\n";
 	}
 
+	/* Clients and resellers can not use the name of a primary or secondary zone of another owner, or a name below or above it */
+	function zone_of_other_owner($origin) {
+		global $app;
+
+		if($_SESSION['s']['user']['typ'] == 'admin') return false;
+		$origin = strtolower(rtrim((string)$origin, '.')).'.';
+		$groups = array_map('intval', explode(',', $_SESSION['s']['user']['groups']));
+		foreach(array('dns_soa', 'dns_slave') as $table) {
+			$rec = $app->db->queryOneRecord("SELECT id FROM ?? WHERE sys_groupid NOT IN ? AND (origin = ? OR RIGHT(?, CHAR_LENGTH(origin) + 1) = CONCAT('.', origin) OR RIGHT(origin, ?) = ?)",
+				$table, $groups, $origin, $origin, strlen($origin) + 1, '.'.$origin);
+			if(is_array($rec)) return true;
+		}
+		return false;
+	}
+
+	/* Validator for the name of a primary or secondary zone, see zone_of_other_owner() */
+	function validate_zone_owner($field_name, $field_value, $validator) {
+		global $app;
+
+		if(!$this->zone_of_other_owner($field_value)) return '';
+		if($app->tform->primary_id > 0) {
+			//* a zone that already has this name keeps it
+			$rec = $app->db->queryOneRecord("SELECT ?? FROM ?? WHERE ?? = ?", $field_name, $app->tform->formDef['db_table'], $app->tform->formDef['db_table_idx'], $app->tform->primary_id);
+			if(is_array($rec) && strtolower(rtrim($rec[$field_name], '.')) == strtolower(rtrim($field_value, '.'))) return '';
+		}
+		return sprintf($app->lng('err_invalid_option'), $app->tform->wordbook[$field_name.'_txt'])."<br />\r\n";
+	}
+
 	function validate_ip($field_name, $field_value, $validator) {
 		global $app;
 

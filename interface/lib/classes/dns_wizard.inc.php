@@ -234,6 +234,9 @@ class dns_wizard
         if($vars['minimum'] == '') $error .= $app->lng('error_minimum_empty').'<br />';
         if($vars['ttl'] == '') $error .= $app->lng('error_ttl_empty').'<br />';
 
+        $app->uses('validate_dns');
+        if($vars['origin'] != '' && $app->validate_dns->zone_of_other_owner($vars['origin'])) $error .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['origin_txt']).'<br />';
+
         if($error == '') {
             // Insert the soa record
             $sys_userid = $_SESSION['s']['user']['userid'];

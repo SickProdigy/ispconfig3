@@ -700,6 +700,8 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 	$records = $app->db->queryAllRecords("SELECT id FROM dns_soa WHERE origin = ?", $soa['name']);
 	if (count($records) > 0) {
 		$error[] = $wb['zone_already_exists'];
+	} elseif ($app->validate_dns->zone_of_other_owner($soa['name'])) {
+		$error[] = $wb['zone_not_allowed'];
 	} elseif ($valid_zone_file) {
 		$insert_data = array(
 			"sys_userid" => $sys_userid,
