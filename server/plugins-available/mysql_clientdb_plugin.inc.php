@@ -156,6 +156,8 @@ class mysql_clientdb_plugin {
 		// get all lists of hosts we need upfront
 		$host_list = $this->getHostList($data['new']);
 		$old_host_list = $this->getHostList($data['old']);
+		//* older versions granted every host for some lists, so a grant for every host is removed whenever the new list does not contain it
+		if(!in_array('%', $host_list) && !in_array('%', $old_host_list)) $old_host_list[] = '%';
 		$combined_host_list = array_values(array_unique(array_merge($host_list, $old_host_list)));
 		$other_host_lists = [];
 		foreach([$data['old']['database_user_id'], $data['old']['database_ro_user_id'], $data['new']['database_user_id'], $data['new']['database_ro_user_id']] as $user_id) {
@@ -249,6 +251,8 @@ class mysql_clientdb_plugin {
 		}
 
 		$old_host_list = $this->getHostList($data['old']);
+		//* older versions granted every host for some lists
+		if(!in_array('%', $old_host_list)) $old_host_list[] = '%';
 
 		$did_something = false;
 		if($data['old']['database_user_id']) {
@@ -319,6 +323,10 @@ class mysql_clientdb_plugin {
 				$this->setPassword( $data['new'], $db_host);
 				$did_something = true;
 			}
+		}
+		//* a grant for every host left by older versions keeps the user name, so the next update of the database removes it
+		if($data['new']['database_user'] != $data['old']['database_user'] && !in_array('%', $host_list)) {
+			$this->link->query("RENAME USER '" . $this->link->escape_string($data['old']['database_user']) . "'@'%' TO '" . $this->link->escape_string($data['new']['database_user']) . "'@'%'");
 		}
 
 		if($did_something) {
@@ -499,13 +507,20 @@ class mysql_clientdb_plugin {
 	 * @return array
 	 */
 	private function getHostList($db_record) {
+		global $app;
+
 		$host_list = [];
 		if($db_record['remote_access'] == 'y') {
-			$host_list = array_filter(array_map(function($ip) {
-				return filter_var(trim($ip), FILTER_VALIDATE_IP);
-			}, explode(',', $db_record['remote_ips'] ?: '')));
-			if(empty($host_list)) {
+			//* IP addresses and host names as in the form, an empty list allows every host
+			$remote_ips = trim((string)$db_record['remote_ips']);
+			$host_list = array_filter(array_map(function($host) {
+				$host = trim($host);
+				return (filter_var($host, FILTER_VALIDATE_IP) || filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) ? $host : false;
+			}, explode(',', $remote_ips)));
+			if($remote_ips == '') {
 				$host_list[] = '%';
+			} elseif(empty($host_list)) {
+				$app->log('No valid host in the remote access list of database ' . $db_record['database_name'] . ', remote access is not granted.', LOGLEVEL_WARN);
 			}
 		}
 		$host_list[] = 'localhost';
