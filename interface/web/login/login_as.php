@@ -76,7 +76,11 @@ if(isset($_GET['id'])) {
  * Get the data to login as user x
  */
 $dbData = $app->db->queryOneRecord(
-	"SELECT username, passwort FROM sys_user WHERE userid = ?", $userId);
+	"SELECT username FROM sys_user WHERE userid = ?", $userId);
+
+//* the login form sends this single-use token instead of a password
+$token = bin2hex(random_bytes(32));
+$_SESSION['s']['login_as'] = array('userid' => $userId, 'token' => $token, 'expires' => time() + 300);
 
 /*
  * Now generate the login-Form
@@ -91,7 +95,7 @@ echo '
 	'.$wb['login_1_txt'].' ' .  $dbData['username'] . '?<br />
 	'.$wb['login_2_txt'].'<br />
 	<input type="hidden" name="username" value="' . $dbData['username'] . '" />
-	<input type="hidden" name="password" value="' . $dbData['passwort'] .'" />
+	<input type="hidden" name="password" value="' . $token .'" />
 	<input type="hidden" name="s_mod" value="dashboard" />
 	<input type="hidden" name="s_pg" value="dashboard" />
 	<input type="hidden" name="login_as" value="1" />

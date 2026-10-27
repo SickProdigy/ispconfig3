@@ -277,10 +277,7 @@ function in_addr_to_bitstring($in_addr)
  */
 function validate_and_fetch_user(app $app, $username, $password, $loginAs, $conf)
 {
-	if ($loginAs) {
-		$sql = "SELECT * FROM sys_user WHERE USERNAME = ? and PASSWORT = ?";
-		return $app->db->queryOneRecord($sql, (string)$username, (string)$password);
-	}
+	if ($loginAs) return get_login_as_user($app, $username, $password);
 
 	if (stristr($username, '@')) {
 		//* mailuser login
@@ -356,6 +353,29 @@ function build_fake_user(app $app, $username, $password, array $mailuser, $conf)
 }
 
 /**
+ * The user of a "login as" or switch back: the user that login_as.php or logout.php stored in the session with the
+ * token. The token is used once and expires after 5 minutes.
+ * @param app $app
+ * @param $username
+ * @param $token
+ * @return array | bool
+ */
+function get_login_as_user(app $app, $username, $token)
+{
+	static $user = null;
+	if ($user === null) {
+		$login_as = isset($_SESSION['s']['login_as']) ? $_SESSION['s']['login_as'] : array();
+		unset($_SESSION['s']['login_as']);
+		$user = false;
+		if (isset($login_as['token']) && $login_as['expires'] >= time() && hash_equals($login_as['token'], (string)$token)) {
+			$tmp = $app->db->queryOneRecord("SELECT * FROM sys_user WHERE userid = ?", $login_as['userid']);
+			if ($tmp && $tmp['username'] === (string)$username) $user = $tmp;
+		}
+	}
+	return $user;
+}
+
+/**
  * Checks if there is a "login as" instead of a "normal" login
  * @param app $app
  * @param $username
@@ -387,8 +407,7 @@ function is_login_as(app $app, $username, $password)
 					$old_client = $app->db->queryOneRecord("SELECT client.client_id, client.parent_client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $old_client_group_id);
 
 					/* this is the reseller, that shall be re-logged in */
-					$sql = "SELECT * FROM sys_user WHERE USERNAME = ? and PASSWORT = ?";
-					$tmp = $app->db->queryOneRecord($sql, (string)$username, (string)$password);
+					$tmp = get_login_as_user($app, $username, $password);
 					$client_group_id = $app->functions->intval($tmp['default_group']);
 					$tmp_client = $app->db->queryOneRecord("SELECT client.client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
 
@@ -408,8 +427,7 @@ function is_login_as(app $app, $username, $password)
 			$res_client = $app->db->queryOneRecord("SELECT client.client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $res_client_group_id);
 
 			/* this is the user the reseller wants to 'login as' */
-			$sql = "SELECT * FROM sys_user WHERE USERNAME = ? and PASSWORT = ?";
-			$tmp = $app->db->queryOneRecord($sql, (string)$username, (string)$password);
+			$tmp = get_login_as_user($app, $username, $password);
 			$tmp_client = $app->db->queryOneRecord("SELECT client.client_id, client.parent_client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $tmp["default_group"]);
 
 			if (!$tmp || $tmp_client["parent_client_id"] != $res_client["client_id"]) {

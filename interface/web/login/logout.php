@@ -45,11 +45,14 @@ if ((isset($_SESSION['s_old']) && ($_SESSION['s_old']['user']['typ'] == 'admin' 
 	$utype = ($_SESSION['s_old']['user']['typ'] == 'admin' ? 'admin' : 'reseller');
 	$lng_file = 'lib/lang/'.$app->functions->check_language($_SESSION['s']['language']).'_login_as.lng';
 	include $lng_file;
+	//* the login form sends this single-use token instead of a password
+	$token = bin2hex(random_bytes(32));
+	$_SESSION['s']['login_as'] = array('userid' => $_SESSION['s_old']['user']['userid'], 'token' => $token, 'expires' => time() + 300);
 	echo '
 		<br /> <br />	<br /> <br />
 		'.str_replace('{UTYPE}', $utype, $wb['login_as_or_logout_txt']).'<br />
 		<input type="hidden" name="username" value="' . $_SESSION['s_old']['user']['username'] . '" />
-		<input type="hidden" name="password" value="' . $_SESSION['s_old']['user']['passwort'] .'" />
+		<input type="hidden" name="password" value="' . $token .'" />
 		<input type="hidden" name="s_mod" value="login" />
 		<input type="hidden" name="s_pg" value="index" />
 		<input type="hidden" name="login_as" value="1" />
