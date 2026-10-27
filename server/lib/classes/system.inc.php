@@ -2575,6 +2575,8 @@ class system{
 
 		// Check if USERHOMEDIR already exists
 		if(!is_dir($home_dir . '/.' . $user_home_dir)) {
+			//* the parent directories belong to root, only the home directory to the user
+			$this->mkdirpath(dirname($home_dir . '/.' . $user_home_dir), 0755);
 			$this->mkdirpath($home_dir . '/.' . $user_home_dir, 0755, $username);
 		}
 
