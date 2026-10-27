@@ -99,9 +99,9 @@ class page_action extends tform_actions {
 		chdir('../client');
 
 		$tmp = $app->db->queryOneRecord("SELECT company_name, contact_firstname, contact_name, email FROM client WHERE client_id = ?", $current_client_id);
-		$app->tpl->setVar('company_name', $tmp['company_name']);
-		$app->tpl->setVar('contact_name', $tmp['contact_name']);
-		$app->tpl->setVar('email', $tmp['email']);
+		$app->tpl->setVar('company_name', $tmp['company_name'], true);
+		$app->tpl->setVar('contact_name', $tmp['contact_name'], true);
+		$app->tpl->setVar('email', $tmp['email'], true);
 
 		$app->uses('getconf,system');
 		$web_config = $app->getconf->get_global_config('sites');

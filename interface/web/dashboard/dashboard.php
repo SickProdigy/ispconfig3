@@ -158,9 +158,9 @@ $app->uses('message');
 $messages = $app->message->get_current_messages();
 if(!empty($messages)) {
 	foreach($messages as $message) {
-		if($message['message_state'] == 'info') $info[] = array('info_msg' => '<p>'.$message['message'].'</p>');
-		if($message['message_state'] == 'warning') $warning[] = array('warning_msg' => '<p>'.$message['message'].'</p>');
-		if($message['message_state'] == 'error') $error[] = array('error_msg' => '<p>'.$message['message'].'</p>');
+		if($message['message_state'] == 'info') $info[] = array('info_msg' => '<p>'.$app->functions->htmlentities($message['message']).'</p>');
+		if($message['message_state'] == 'warning') $warning[] = array('warning_msg' => '<p>'.$app->functions->htmlentities($message['message']).'</p>');
+		if($message['message_state'] == 'error') $error[] = array('error_msg' => '<p>'.$app->functions->htmlentities($message['message']).'</p>');
 	}
 }
 

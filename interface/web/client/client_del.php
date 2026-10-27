@@ -114,7 +114,7 @@ class page_action extends tform_actions {
 
 				$client = $app->db->queryOneRecord("SELECT CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), IF(client.contact_firstname != '', CONCAT(client.contact_firstname, ' '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
 
-				$app->tpl->setVar('contactname', $client['contactname']);
+				$app->tpl->setVar('contactname', $client['contactname'], true);
 
 				foreach($this->tables as $table => $field) {
 					if($table != '') {
@@ -123,7 +123,7 @@ class page_action extends tform_actions {
 							$data = array();
 							$number = count($records);
 							foreach($records as $rec) {
-								if($field != '' && $field !== false) $data['data'] .= '<li>'.$rec[$field].'</li>';
+								if($field != '' && $field !== false) $data['data'] .= '<li>'.$app->functions->htmlentities($rec[$field]).'</li>';
 							}
 							$data['count'] = $number;
 							$data['table'] =  $table;

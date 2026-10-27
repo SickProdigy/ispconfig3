@@ -101,6 +101,7 @@ class page_action extends tform_actions {
 			$rec["mx"] = '';
 			$rec["destination"] = @$dest;
 		}
+		$rec["destination"] = $app->functions->htmlentities($rec["destination"]);
 
 		$type_select = '';
 		if(is_array($types)) {

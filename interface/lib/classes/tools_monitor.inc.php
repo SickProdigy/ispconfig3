@@ -106,7 +106,7 @@ class tools_monitor {
 			foreach($data as $line) {
 				$html .= '<tr>';
 				foreach ($line as $item) {
-					$html .= '<td>' . $item . '</td>';
+					$html .= '<td>' . htmlspecialchars($item) . '</td>';
 				}
 				$html .= '</tr>';
 			}
@@ -153,7 +153,7 @@ class tools_monitor {
 				unset($line['sys_groupid']);
 
 				foreach ($line as $item) {
-					$html .= '<td>' . $item . '</td>';
+					$html .= '<td>' . htmlspecialchars($item) . '</td>';
 				}
 				$html .= '</tr>';
 			}
@@ -367,7 +367,7 @@ class tools_monitor {
 			}
 			else {
 				$data = unserialize($record['data'], ['allowed_classes' => false]);
-				$html .= nl2br(html_entity_decode($data['output']));
+				$html .= nl2br(htmlspecialchars(html_entity_decode($data['output'])));
 			}
 			$html .= '</div></div>';
 		} else {
@@ -397,7 +397,7 @@ class tools_monitor {
 				$html .= '<p>'.$app->lng("monitor_beancounter_nosupport_txt").'</p>';
 			}
 			else {
-				$html .= '<pre>' . nl2br($data) . '</pre>';
+				$html .= '<pre>' . htmlspecialchars($data) . '</pre>';
 			}
 			$html .= '</div></div>';
 		} else {
@@ -429,7 +429,7 @@ class tools_monitor {
 				$data = unserialize($record['data'], ['allowed_classes' => false]);
 				// improve view @Author <info@typoworx.de>
 				//-- $html .= nl2br($data['output']);
-				$html .= '<xmp>' . $data['output'] . '</xmp>';
+				$html .= '<pre>' . htmlspecialchars($data['output']) . '</pre>';
 			}
 			$html .= '</div></div>';
 
@@ -460,7 +460,7 @@ class tools_monitor {
 				$html .= '<p>'.$app->lng("monitor_norkhunter_txt").'</p>';
 			}
 			else {
-				$html .= nl2br($data['output']);
+				$html .= nl2br(htmlspecialchars($data['output']));
 			}
 			$html .= '</div></div>';
 
@@ -494,7 +494,7 @@ class tools_monitor {
 					'</p>';
 			}
 			else {
-				$html .= nl2br($data);
+				$html .= nl2br(htmlspecialchars($data));
 			}
 			$html .= '</div></div>';
 
@@ -527,7 +527,7 @@ class tools_monitor {
 					'</p>';
 			}
 			else {
-				$html .= nl2br($data);
+				$html .= nl2br(htmlspecialchars($data));
 			}
 			$html .= '</div></div>';
 
@@ -550,7 +550,7 @@ class tools_monitor {
 				$html .= '<p>Problem, there are no rules listed for the server</p>';
 			}
 			else {
-				$html .= nl2br($data['output']);
+				$html .= nl2br(htmlspecialchars($data['output']));
 			}
 			$html .= '</div></div>';
 		} else {

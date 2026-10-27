@@ -582,7 +582,7 @@ class page_action extends tform_actions {
 			if(!empty($messages)) {
 				foreach($messages as $tmp) {
 					if($tmp['message_state'] == 'warning' || $tmp['message_state'] == 'error') {
-						$config_error_msg[] = $tmp['message'];
+						$config_error_msg[] = nl2br($app->functions->htmlentities($tmp['message']));
 						$config_error_tstamp = strtotime($tmp['message_date']);
 					}
 				}
@@ -591,7 +591,7 @@ class page_action extends tform_actions {
 			$datalog = $app->db->queryOneRecord("SELECT sys_datalog.error, sys_log.tstamp FROM sys_datalog, sys_log WHERE sys_datalog.dbtable = 'web_domain' AND sys_datalog.dbidx = ? AND sys_datalog.datalog_id = sys_log.datalog_id AND sys_log.message = CONCAT('Processed datalog_id ',sys_log.datalog_id) ORDER BY sys_datalog.tstamp DESC", 'domain_id:' . $this->id);
 			if(is_array($datalog) && !empty($datalog)){
 				if(trim($datalog['error']) != ''){
-					$config_error_msg[] = $datalog['error'];
+					$config_error_msg[] = nl2br($app->functions->htmlentities($datalog['error']));
 					$config_error_tstamp = strtotime($datalog['tstamp']);
 				}
 			}

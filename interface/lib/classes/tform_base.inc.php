@@ -511,7 +511,7 @@ class tform_base {
 								$selected = ($k == $val)?' SELECTED':'';
 								if(isset($this->wordbook[$v])) $v = $this->wordbook[$v];
 								else $v = $app->functions->htmlentities($v);
-								$out .= "<option value='$k'$selected>".$this->lng($v)."</option>\r\n";
+								$out .= "<option value='".$app->functions->htmlentities($k)."'$selected>".$this->lng($v)."</option>\r\n";
 							}
 						}
 						$new_record[$key] = $out;
@@ -531,7 +531,7 @@ class tform_base {
 									if(trim($tvl) == trim($k)) $selected = ' SELECTED';
 								}
 								$v = $app->functions->htmlentities($v);
-								$out .= "<option value='$k'$selected>$v</option>\r\n";
+								$out .= "<option value='".$app->functions->htmlentities($k)."'$selected>$v</option>\r\n";
 							}
 						}
 						$new_record[$key] = $out;
@@ -572,7 +572,8 @@ class tform_base {
 									$datacheckfields = " data-check-fields=\"{$field['data-check-fields']}\"";
 								}
 								// $out .= "<label for=\"".$key."[]\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key."[]\" value=\"$k\" type=\"checkbox\" $checked /> $v</label>\r\n";
-								$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"$datacheckfields><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"$k\" type=\"checkbox\" $checked /> $v</label>";
+								$v = isset($this->wordbook[$v]) ? $this->wordbook[$v] : $app->functions->htmlentities($v);
+								$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"$datacheckfields><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"".$app->functions->htmlentities($k)."\" type=\"checkbox\" $checked /> $v</label>";
 								if (isset($field['render_inline']) && $field['render_inline'] == 'n') {
 									$out .= "<br/>\r\n";
 								}
@@ -594,7 +595,8 @@ class tform_base {
 							foreach($field['value'] as $k => $v) {
 								$checked = ($k == $val)?' CHECKED':'';
 								//$out .= "<label for=\"".$key."[]\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key."[]\" value=\"$k\" type=\"radio\" $checked/> $v</label>\r\n";
-								$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"$k\" type=\"radio\" $checked/> $v </label>\r\n";
+								$v = isset($this->wordbook[$v]) ? $this->wordbook[$v] : $app->functions->htmlentities($v);
+								$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"".$app->functions->htmlentities($k)."\" type=\"radio\" $checked/> $v </label>\r\n";
 								$elementNo++;
 							}
 						}
@@ -645,7 +647,7 @@ class tform_base {
 						foreach($field['value'] as $k => $v) {
 							$selected = ($k == $field["default"])?' SELECTED':'';
 							$v = $app->functions->htmlentities($this->lng($v));
-							$out .= "<option value='$k'$selected>".$v."</option>\r\n";
+							$out .= "<option value='".$app->functions->htmlentities($k)."'$selected>".$v."</option>\r\n";
 						}
 					}
 					if(isset($out)) $new_record[$key] = $out;
@@ -660,7 +662,7 @@ class tform_base {
 						$out = '';
 						foreach($field['value'] as $k => $v) {
 							$v = $app->functions->htmlentities($v);
-							$out .= "<option value='$k'>$v</option>\r\n";
+							$out .= "<option value='".$app->functions->htmlentities($k)."'>$v</option>\r\n";
 						}
 					}
 					$new_record[$key] = $out;
@@ -699,7 +701,8 @@ class tform_base {
 								if(trim($tvl) == trim($k)) $checked = ' CHECKED';
 							}
 							// $out .= "<label for=\"".$key."[]\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key."[]\" value=\"$k\" type=\"checkbox\" $checked /> $v</label>\r\n";
-							$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"$k\" type=\"checkbox\" $checked /> $v</label>";
+							$v = isset($this->wordbook[$v]) ? $this->wordbook[$v] : $app->functions->htmlentities($v);
+							$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"".$app->functions->htmlentities($k)."\" type=\"checkbox\" $checked /> $v</label>";
 							if (isset($field['render_inline']) && $field['render_inline'] == 'n') {
 								$out .= "<br/>\r\n";
 							}
@@ -721,7 +724,8 @@ class tform_base {
 						foreach($field['value'] as $k => $v) {
 							$checked = ($k == $field["default"])?' CHECKED':'';
 							//$out .= "<label for=\"".$key."[]\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key."[]\" value=\"$k\" type=\"radio\" $checked/> $v</label>\r\n";
-							$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"$k\" type=\"radio\" $checked/> $v</label>\r\n";
+							$v = isset($this->wordbook[$v]) ? $this->wordbook[$v] : $app->functions->htmlentities($v);
+							$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"".$app->functions->htmlentities($k)."\" type=\"radio\" $checked/> $v</label>\r\n";
 							$elementNo++;
 						}
 					}

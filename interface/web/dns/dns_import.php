@@ -655,7 +655,6 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 	) {
 		$valid_zone_file = false;
 		$error[] = $wb['zone_file_soa_parser'];
-$error[] = print_r( $soa, true );
 	}
 
   $tmp_soa_name = trim($soa['name'], ".");
