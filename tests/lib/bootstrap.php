@@ -200,6 +200,24 @@ class TestContext {
 		if($rows) $this->fail('datalog errors: '.json_encode($rows));
 	}
 
+	/* Sets keys of the server settings of this server (array(section => array(key => value))), the old settings are restored afterwards */
+	public function serverConfig($values) {
+		$server_id = (int)$this->sqlValue('SELECT server_id FROM server ORDER BY server_id LIMIT 1');
+		$old = $this->sqlValue('SELECT config FROM server WHERE server_id = ?', $server_id);
+		$this->cleanup(function () use ($server_id, $old) {
+			$this->sql('UPDATE server SET config = ? WHERE server_id = ?', $old, $server_id);
+		});
+		$config = $old;
+		foreach($values as $section => $keys) {
+			foreach($keys as $key => $value) {
+				$pattern = '/(\['.preg_quote($section, '/').'\][^\[]*?)^'.preg_quote($key, '/').'=.*$/m';
+				if(preg_match($pattern, $config)) $config = preg_replace($pattern, '${1}'.$key.'='.$value, $config);
+				else $config = str_replace('['.$section."]\n", '['.$section."]\n".$key.'='.$value."\n", $config);
+			}
+		}
+		$this->sql('UPDATE server SET config = ? WHERE server_id = ?', $config, $server_id);
+	}
+
 	// ---- panel and remote API clients ---------------------------------------------------------
 
 	/* A panel session; without arguments logged in as admin */
@@ -285,6 +303,7 @@ class TestContext {
 			'backup_copies' => 1, 'active' => 'y', 'traffic_quota_lock' => 'n', 'http_port' => '80', 'https_port' => '443',
 			'server_php_id' => 0, 'document_root' => '', 'system_user' => '', 'system_group' => '', 'log_retention' => 10,
 			'pm_max_children' => 10, 'pm_start_servers' => 2, 'pm_min_spare_servers' => 1, 'pm_max_spare_servers' => 5,
+			'php_fpm_use_socket' => 'y',
 		), $params);
 		$id = (int)$this->api()->call('sites_web_domain_add', array('client_id' => $client['client_id'], 'params' => $params));
 		return $this->sqlRow('SELECT * FROM web_domain WHERE domain_id = ?', $id);
