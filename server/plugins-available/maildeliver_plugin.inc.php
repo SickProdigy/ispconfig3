@@ -154,14 +154,9 @@ class maildeliver_plugin {
 				// Autoresponder
 				$tpl->setVar('autoresponder', $data["new"]["autoresponder"]);
 
-				// Autoresponder Subject
-				$data["new"]["autoresponder_subject"] = str_replace("\"", "'", $data["new"]["autoresponder_subject"]);
-				$tpl->setVar('autoresponder_subject', $data["new"]["autoresponder_subject"]);
-
-				// Autoresponder Text
-				if(is_null($data["new"]["autoresponder_text"])) $data["new"]["autoresponder_text"] = '';
-				$data["new"]["autoresponder_text"] = str_replace("\"", "'", $data["new"]["autoresponder_text"]);
-				$tpl->setVar('autoresponder_text', $data["new"]["autoresponder_text"]);
+				// Autoresponder Subject and Text are written into Sieve strings, the subject is one header line
+				$tpl->setVar('autoresponder_subject', str_replace(array('\\', '"', "\r", "\n"), array('\\\\', '\\"', ' ', ' '), (string)$data["new"]["autoresponder_subject"]));
+				$tpl->setVar('autoresponder_text', str_replace(array('\\', '"'), array('\\\\', '\\"'), (string)$data["new"]["autoresponder_text"]));
 
 				if (!isset($address_str)) {
 					//* Set alias addresses for autoresponder
