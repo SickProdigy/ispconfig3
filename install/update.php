@@ -747,6 +747,15 @@ if ($conf['courier']['installed'] == true) {
 	swriteln('WARNING: You are running Courier. We are removing support for Courier from ISPConfig. Migrate your system to Dovecot as soon as possible. See https://www.howtoforge.com/community/threads/migrate-from-courier-to-dovecot-on-your-ispconfig-managed-mailserver.88523/ for more information.');
 }
 
+//* Panel and remote users with a password hash that is not encrypted with crypt can not log in
+if($conf['mysql']['master_slave_setup'] != 'y') {
+	$tmp = $inst->db->queryAllRecords("SELECT username AS name FROM sys_user WHERE passwort NOT LIKE '\$%' AND passwort != '' UNION SELECT remote_username AS name FROM remote_user WHERE remote_password NOT LIKE '\$%' AND remote_password != ''");
+	if(is_array($tmp) && !empty($tmp)) {
+		swriteln('WARNING: These panel or remote users have an old password hash and can not log in until they get a new password (panel users: ispc user set-password <username>): '.implode(', ', array_column($tmp, 'name')));
+	}
+	unset($tmp);
+}
+
 echo "Update finished.\n";
 
 ?>

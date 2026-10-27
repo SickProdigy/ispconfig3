@@ -100,17 +100,13 @@ class remoting {
 			$sql = "SELECT * FROM remote_user WHERE remote_username = ?";
 			$remote_user = $app->db->queryOneRecord($sql, (string)$username);
 			if($remote_user) {
-				if(substr($remote_user['remote_password'], 0, 1) === '$') {
-					if(!hash_equals($remote_user['remote_password'], crypt(stripslashes($password), $remote_user['remote_password']))) {
-						$remote_user = null;
-					}
-				} elseif(hash_equals($remote_user['remote_password'], md5($password))) {
-					// update hash algo
-					$sql = 'UPDATE `remote_user` SET `remote_password` = ? WHERE `remote_username` = ?';
-					$app->db->query($sql, $app->auth->crypt_password($password), (string)$username);
-				} else {
+				//* Only passwords encrypted with crypt are accepted
+				if(substr($remote_user['remote_password'], 0, 1) !== '$' || !hash_equals($remote_user['remote_password'], crypt(stripslashes($password), $remote_user['remote_password']))) {
 					$remote_user = null;
 				}
+			} else {
+				// same time as the password check of a known user
+				$app->auth->crypt_password($password);
 			}
 			if($remote_user && $remote_user['remote_userid'] > 0) {
 				if (trim($remote_user['remote_ips']) != '') {

@@ -269,32 +269,28 @@ function validate_and_fetch_user(app $app, $username, $password, $loginAs, $conf
 		$sql = "SELECT * FROM mail_user WHERE login = ? or email = ?";
 		$mailuser = $app->db->queryOneRecord($sql, (string)$username, $app->functions->idn_encode($username));
 
-		return $mailuser
-			? build_fake_user($app, $username, $password, $mailuser, $conf)
-			: false;
+		if (!$mailuser) {
+			// same time as the password check of a known user
+			$app->auth->crypt_password($password);
+			return false;
+		}
+		return build_fake_user($app, $username, $password, $mailuser, $conf);
 	}
 
 	//* normal cp user login
 	$sql = "SELECT * FROM sys_user WHERE USERNAME = ?";
 	$user = $app->db->queryOneRecord($sql, (string)$username);
-	if (!$user) return false;
-
-	$saved_password = stripslashes($user['passwort']);
-	if (substr($saved_password, 0, 1) == '$') {
-		//* The password is encrypted with crypt
-		return hash_equals($saved_password, crypt(stripslashes($password), $saved_password))
-			? $user
-			: false;
+	if (!$user) {
+		// same time as the password check of a known user
+		$app->auth->crypt_password($password);
+		return false;
 	}
 
-	//* The password is md5 encrypted
-	if (!hash_equals($saved_password, md5($password))) return false;
-
-	// update password with secure algo
-	$sql = 'UPDATE `sys_user` SET `passwort` = ? WHERE `username` = ?';
-	$app->db->query($sql, $app->auth->crypt_password($password), (string)$username);
-
-	return $user;
+	//* Only passwords encrypted with crypt are accepted
+	$saved_password = stripslashes($user['passwort']);
+	return (substr($saved_password, 0, 1) == '$' && hash_equals($saved_password, crypt(stripslashes($password), $saved_password)))
+		? $user
+		: false;
 }
 
 /**

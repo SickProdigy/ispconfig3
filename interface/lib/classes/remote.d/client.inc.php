@@ -627,20 +627,14 @@ class remoting_client extends remoting {
 			$user = $app->db->queryOneRecord($sql, $username);
 
 			if($user) {
+				//* Only passwords encrypted with crypt are accepted
 				$saved_password = stripslashes($user['password']);
-
-				if(preg_match('/^\$[156]\$/', $saved_password)) {
-					//* The password is crypt encrypted
-					if(!hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
-						$user = false;
-					}
-				} else {
-
-					//* The password is md5 encrypted
-					if(!hash_equals($saved_password, md5($password))) {
-						$user = false;
-					}
+				if(!preg_match('/^\$[156]\$/', $saved_password) || !hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
+					$user = false;
 				}
+			} else {
+				// same time as the password check of a known user
+				$app->auth->crypt_password($password);
 			}
 
 			if(is_array($user)) {
@@ -657,23 +651,14 @@ class remoting_client extends remoting {
 			$user = $app->db->queryOneRecord($sql, $username);
 
 			if($user) {
+				//* Only passwords encrypted with crypt are accepted
 				$saved_password = stripslashes($user['passwort']);
-
-				if(preg_match('/^\$[156]\$/', $saved_password)) {
-					//* The password is crypt-md5 encrypted
-					if(!hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
-						$user = false;
-					}
-				} else {
-
-					//* The password is md5 encrypted
-					if(!hash_equals($saved_password, md5($password))) {
-						$user = false;
-					} else {
-						$sql = 'UPDATE `sys_user` SET `passwort` = ? WHERE `username` = ?';
-						$app->db->query($sql, $app->auth->crypt_password($password), $username);
-					}
+				if(!preg_match('/^\$[156]\$/', $saved_password) || !hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
+					$user = false;
 				}
+			} else {
+				// same time as the password check of a known user
+				$app->auth->crypt_password($password);
 			}
 
 			if(is_array($user)) {
