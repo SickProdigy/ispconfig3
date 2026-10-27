@@ -163,4 +163,7 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 	$form["tabs"]['dns']['fields']['data']['validators'][0]['errmsg'] = 'data_error_empty';
 	$form["tabs"]['dns']['fields']['data']['maxlength'] = 512;
 }
+
+//* name and data are written into one line of the zone file
+foreach(array('name', 'data') as $key) $form['tabs']['dns']['fields'][$key]['validators'][] = array('type' => 'CUSTOM', 'class' => 'validate_dns', 'function' => 'validate_no_line_break');
 ?>

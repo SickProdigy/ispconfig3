@@ -165,6 +165,6 @@ $form["tabs"]['dns'] = array (
 	)
 );
 
-
-
+//* name and data are written into one line of the zone file
+foreach(array('name', 'data') as $key) $form['tabs']['dns']['fields'][$key]['validators'][] = array('type' => 'CUSTOM', 'class' => 'validate_dns', 'function' => 'validate_no_line_break');
 ?>

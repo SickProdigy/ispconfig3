@@ -284,6 +284,15 @@ class validate_dns {
 		return $new_serial;
 	}
 
+	/* A value of a zone file line may not contain a line break */
+	function validate_no_line_break($field_name, $field_value, $validator) {
+		global $app;
+
+		if(strpbrk((string)$field_value, "\r\n") === false) return '';
+		$label = (isset($app->tform) && isset($app->tform->wordbook[$field_name.'_txt'])) ? $app->tform->wordbook[$field_name.'_txt'] : $field_name;
+		return sprintf($app->lng('err_invalid_option'), $label)."<br />\r\n";
+	}
+
 	function validate_ip($field_name, $field_value, $validator) {
 		global $app;
 
