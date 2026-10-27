@@ -44,6 +44,9 @@ $list_def_file = "list/mail_relay_domain.list.php";
 //* Check permissions for module
 $app->auth->check_module_permissions('mail');
 
+//* Only administrators allowed
+if(! $app->auth->is_admin()) { die( $app->lng("non_admin_error") ); }
+
 $app->uses('listform_actions');
 
 $app->listform_actions->onLoad();
