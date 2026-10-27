@@ -183,6 +183,85 @@ class tools_sites {
 		return $domain['domain'];
 	}
 	
+	//* Deletes the records that belong to a website (vhost) or to a vhost subdomain / alias domain, before the record itself is deleted
+	function delete_web_domain_children($domain_id) {
+		global $app;
+
+		$web = $app->db->queryOneRecord("SELECT domain_id, domain, type FROM web_domain WHERE domain_id = ?", $app->functions->intval($domain_id));
+		if(!is_array($web)) return;
+		$domain_id = $web['domain_id'];
+
+		if($web['type'] == 'vhost') {
+
+			//* Delete all records that belong to this web.
+			$records = $app->db->queryAllRecords("SELECT domain_id FROM web_domain WHERE parent_domain_id = ? AND type != 'vhost'", $domain_id);
+			foreach($records as $rec) {
+				$this->delete_web_domain_children($rec['domain_id']);
+				$app->db->datalogDelete('web_domain', 'domain_id', $rec['domain_id']);
+			}
+
+			//* Delete all records that belong to this web.
+			$records = $app->db->queryAllRecords("SELECT ftp_user_id FROM ftp_user WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogDelete('ftp_user', 'ftp_user_id', $rec['ftp_user_id']);
+			}
+
+			//* Delete all records that belong to this web.
+			$records = $app->db->queryAllRecords("SELECT shell_user_id FROM shell_user WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogDelete('shell_user', 'shell_user_id', $rec['shell_user_id']);
+			}
+
+			//* Delete all records that belong to this web.
+			$records = $app->db->queryAllRecords("SELECT id FROM cron WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogDelete('cron', 'id', $rec['id']);
+			}
+
+			//* Delete all records that belong to this web
+			$records = $app->db->queryAllRecords("SELECT webdav_user_id FROM webdav_user WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogDelete('webdav_user', 'webdav_user_id', $rec['webdav_user_id']);
+			}
+
+			//* Delete all records that belong to this web
+			$records = $app->db->queryAllRecords("SELECT backup_id FROM web_backup WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogDelete('web_backup', 'backup_id', $rec['backup_id']);
+			}
+
+			//* Delete all records that belog to this web.
+			if($web['domain'] != ''){
+				$aps_instances = $app->db->queryAllRecords("SELECT instance_id FROM aps_instances_settings WHERE name = 'main_domain' AND value = ?", $web['domain']);
+				if(is_array($aps_instances) && !empty($aps_instances)){
+					foreach($aps_instances as $aps_instance){
+						if($aps_instance['instance_id'] > 0){
+							$app->db->datalogDelete('aps_instances_settings', 'instance_id', $aps_instance['instance_id']);
+							$app->db->datalogDelete('aps_instances', 'id', $aps_instance['instance_id']);
+						}
+					}
+				}
+			}
+			
+			//* Remove parent_domain_id from databases
+			$records = $app->db->queryAllRecords("SELECT database_id FROM web_database WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogUpdate('web_database', array('parent_domain_id' => 0), 'database_id', $rec['database_id']);
+			}
+		}
+		
+		//* Delete all web folders
+		$records = $app->db->queryAllRecords("SELECT web_folder_id FROM web_folder WHERE parent_domain_id = ?", $domain_id);
+		foreach($records as $rec) {
+			//* Delete all web folder users
+			$records2 = $app->db->queryAllRecords("SELECT web_folder_user_id FROM web_folder_user WHERE web_folder_id = ?", $rec['web_folder_id']);
+			foreach($records2 as $rec2) {
+				$app->db->datalogDelete('web_folder_user', 'web_folder_user_id', $rec2['web_folder_user_id']);
+			}
+			$app->db->datalogDelete('web_folder', 'web_folder_id', $rec['web_folder_id']);
+		}
+	}
+
 	/* TODO: rewrite SQL */
 	function getClientIdForDomain($domain_id) {
 		global $app;

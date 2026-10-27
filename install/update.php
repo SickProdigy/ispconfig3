@@ -756,6 +756,17 @@ if($conf['mysql']['master_slave_setup'] != 'y') {
 	unset($tmp);
 }
 
+//* Subdomains, alias domains, shell and FTP users of websites that no longer exist
+if($conf['mysql']['master_slave_setup'] != 'y') {
+	$tmp = $inst->db->queryAllRecords("SELECT CONCAT('domain ', c.domain) AS name FROM web_domain c LEFT JOIN web_domain p ON p.domain_id = c.parent_domain_id WHERE c.type != 'vhost' AND p.domain_id IS NULL
+		UNION SELECT CONCAT('shell user ', s.username) FROM shell_user s LEFT JOIN web_domain p ON p.domain_id = s.parent_domain_id WHERE p.domain_id IS NULL
+		UNION SELECT CONCAT('FTP user ', f.username) FROM ftp_user f LEFT JOIN web_domain p ON p.domain_id = f.parent_domain_id WHERE p.domain_id IS NULL");
+	if(is_array($tmp) && !empty($tmp)) {
+		swriteln('WARNING: These records belong to a website that no longer exists, delete them in the panel under Sites: '.implode(', ', array_column($tmp, 'name')));
+	}
+	unset($tmp);
+}
+
 echo "Update finished.\n";
 
 ?>

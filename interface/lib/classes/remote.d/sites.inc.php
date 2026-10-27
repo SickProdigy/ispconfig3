@@ -470,10 +470,14 @@ class remoting_sites extends remoting {
 	//* Delete a record
 	public function sites_web_domain_delete($session_id, $primary_id)
 	{
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'sites_web_domain_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$app->uses('tools_sites');
+		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
 		return $affected_rows;
 	}
@@ -542,10 +546,14 @@ class remoting_sites extends remoting {
 	//* Delete a record
 	public function sites_web_vhost_aliasdomain_delete($session_id, $primary_id)
 	{
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'sites_web_aliasdomain_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$app->uses('tools_sites');
+		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
 		return $affected_rows;
 	}
@@ -614,10 +622,14 @@ class remoting_sites extends remoting {
 	//* Delete a record
 	public function sites_web_vhost_subdomain_delete($session_id, $primary_id)
 	{
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'sites_web_subdomain_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$app->uses('tools_sites');
+		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
 		return $affected_rows;
 	}
