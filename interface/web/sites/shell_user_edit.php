@@ -128,11 +128,11 @@ class page_action extends tform_actions {
 
 		$system_config = $app->getconf->get_global_config();
 
-		if($system_config['misc']['ssh_authentication'] == 'password') {
+		if($system_config['sites']['ssh_authentication'] == 'password') {
 			$this->dataRecord['ssh_rsa'] = null;
 		}
 
-		if($system_config['misc']['ssh_authentication'] == 'key') {
+		if($system_config['sites']['ssh_authentication'] == 'key') {
 			$this->dataRecord['password'] = null;
 			$this->dataRecord['repeat_password'] = null;
 		}
