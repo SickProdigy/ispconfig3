@@ -87,6 +87,7 @@ NameVirtualHost *:<tmpl_var name="vhost_port">
   # ErrorLog /var/log/apache2/error.log
   # CustomLog /var/log/apache2/access.log combined
   ServerSignature Off
+  LimitRequestBody 20971520
 
   <IfModule mod_security2.c>
     SecRuleEngine Off
@@ -114,10 +115,11 @@ NameVirtualHost *:<tmpl_var name="vhost_port">
 
   <IfModule mod_headers.c>
     # ISPConfig 3.1 currently requires unsafe-line for both scripts and styles, as well as unsafe-eval
-    Header set Content-Security-Policy "default-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data:; object-src 'none'"
-    <tmpl_var name="ssl_comment">Header set Content-Security-Policy "default-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data:; object-src 'none'; upgrade-insecure-requests"
-    Header set X-Content-Type-Options: nosniff
-    Header set X-Frame-Options: SAMEORIGIN
+    Header always set Content-Security-Policy "default-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data:; object-src 'none'; frame-ancestors 'self'"
+    <tmpl_var name="ssl_comment">Header always set Content-Security-Policy "default-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data:; object-src 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+    Header always set X-Content-Type-Options: nosniff
+    Header always set X-Frame-Options: SAMEORIGIN
+    Header always set Referrer-Policy: same-origin
     Header set X-XSS-Protection: "1; mode=block"
     Header always edit Set-Cookie (.*) "$1; HTTPOnly"
     <tmpl_var name="ssl_comment">Header always edit Set-Cookie (.*) "$1; Secure"
