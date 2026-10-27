@@ -98,7 +98,9 @@ class PanelClient {
 			}));
 		if($post !== null) {
 			curl_setopt($ch, CURLOPT_POST, true);
-			curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
+			// a CURLFile value (file upload) needs multipart/form-data, the other fields must then be strings
+			$upload = array_filter($post, function ($v) { return $v instanceof CURLFile; });
+			curl_setopt($ch, CURLOPT_POSTFIELDS, $upload ? $post : http_build_query($post));
 		}
 		$body = curl_exec($ch);
 		if($body === false) throw new PanelError("$url: ".curl_error($ch));
