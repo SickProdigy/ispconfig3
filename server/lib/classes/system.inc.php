@@ -892,6 +892,7 @@ class system{
 			$app->log("Action aborted, file is a symlink: $filename", LOGLEVEL_WARN);
 			return false;
 		}
+		if($allow_symlink == false && $this->check_target_path($new_filename) == false) return false;
 		return rename($filename, $new_filename);
 	}
 
@@ -931,8 +932,9 @@ class system{
 		}
 	}
 
-	function copy($file1, $file2) {
+	function copy($file1, $file2, $allow_symlink = false) {
         if(!empty($file1) && !empty($file2)) {
+            if($allow_symlink == false && $this->check_target_path($file2) == false) return false;
             return copy($file1, $file2);
         } else {
             return false;
@@ -976,9 +978,7 @@ class system{
 
 	function touch($file, $allow_symlink = false){
 		global $app;
-		if($allow_symlink == false && @file_exists($file) && $this->checkpath($file) == false) {
-			$this->unlink($file);
-		}
+		if($allow_symlink == false && $this->check_target_path($file) == false) return false;
 		if(@touch($file)) {
 			return true;
 		} else {
@@ -1100,6 +1100,17 @@ class system{
 				unlink ($path);
 			}
 		}
+	}
+
+	//* A path that root writes to: a symlink at the path is removed (also a dangling one), a symlinked directory or other characters are refused
+	private function check_target_path($path) {
+		global $app;
+		if(is_link($path) && $this->checkpath(dirname($path))) $this->unlink($path);
+		if($this->checkpath($path) == false) {
+			$app->log("Action aborted, symlink or invalid characters in the path: $path", LOGLEVEL_WARN);
+			return false;
+		}
+		return true;
 	}
 
 	function checkpath($path) {
