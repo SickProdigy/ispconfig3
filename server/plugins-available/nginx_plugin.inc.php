@@ -2423,13 +2423,16 @@ class nginx_plugin {
 					if( $server_config['backup_dir_is_mount'] == 'y' && !$app->system->mount_backup_dir($backup_dir) ) $mount_backup = false;
 
 					if($mount_backup){
-						$web_backup_dir = $backup_dir.'/web'.$data_old['domain_id'];
+						$web_backup_dir = $backup_dir.'/web'.$data['old']['domain_id'];
 						//** do not use rm -rf $web_backup_dir because database(s) may exits
-						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/web'.$data_old['domain_id'].'_');
+						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/web'.$data['old']['domain_id'].'_');
+						if(is_dir($web_backup_dir.'/borg_web') && !is_link($web_backup_dir.'/borg_web')) $app->system->exec_safe('rm -rf ?', $web_backup_dir.'/borg_web');
+						//* remove the directory when no database backup is left in it
+						@rmdir($web_backup_dir);
 						//* cleanup database
-						$sql = "DELETE FROM web_backup WHERE server_id = ? AND parent_domain_id = ? AND filename LIKE ?";
-						$app->db->query($sql, $conf['server_id'], $data_old['domain_id'], "web".$data_old['domain_id']."_%");
-						if($app->running_on_slaveserver()) $app->dbmaster->query($sql, $conf['server_id'], $data_old['domain_id'], "web".$data_old['domain_id']."_%");
+						$sql = "DELETE FROM web_backup WHERE server_id = ? AND parent_domain_id = ? AND backup_type = 'web'";
+						$app->db->query($sql, $conf['server_id'], $data['old']['domain_id']);
+						if($app->running_on_slaveserver()) $app->dbmaster->query($sql, $conf['server_id'], $data['old']['domain_id']);
 
 						$app->log('Deleted the web backup files', LOGLEVEL_DEBUG);
 					}

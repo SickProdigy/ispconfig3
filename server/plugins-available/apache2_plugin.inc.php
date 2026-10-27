@@ -232,6 +232,8 @@ class apache2_plugin {
 
 			$php_ini_content .= str_replace("\r", '', trim($web_data['custom_php_ini']));
 			$app->system->file_put_contents($custom_php_ini_dir.'/php.ini', $php_ini_content);
+			$app->system->chgrp($custom_php_ini_dir.'/php.ini', $web_data['system_group']);
+			$app->system->chmod($custom_php_ini_dir.'/php.ini', 0640);
 			$app->log('Info: rewrote custom php.ini for web ' . $web_data['domain_id'] . ' (' . $web_data['domain'] . ').', LOGLEVEL_DEBUG);
 		}
 
@@ -1241,6 +1243,8 @@ class apache2_plugin {
 			}
 
 			$app->system->file_put_contents($custom_php_ini_dir.'/php.ini', $php_ini_content);
+			$app->system->chgrp($custom_php_ini_dir.'/php.ini', $data['new']['system_group']);
+			$app->system->chmod($custom_php_ini_dir.'/php.ini', 0640);
 		} else {
 			$has_custom_php_ini = false;
 			if(is_file($custom_php_ini_dir.'/php.ini')) $app->system->unlink($custom_php_ini_dir.'/php.ini');
@@ -2155,6 +2159,14 @@ class apache2_plugin {
 
 		if($data['old']['type'] == 'vhost' || $data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias') $app->system->web_folder_protection($data['old']['document_root'], false);
 
+		//* Remove the custom php.ini of the website
+		if(($data['old']['type'] == 'vhost' || $data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias') && $data['old']['system_user'] != '') {
+			$custom_php_ini_dir = $web_config['website_basedir'].'/conf/'.$data['old']['system_user'];
+			if($data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias') $custom_php_ini_dir .= '_' . $data['old']['web_folder'];
+			if(is_file($custom_php_ini_dir.'/php.ini')) $app->system->unlink($custom_php_ini_dir.'/php.ini');
+			@rmdir($custom_php_ini_dir);
+		}
+
 		//* Check if this is a chrooted setup
 		if($web_config['website_basedir'] != '' && @is_file($web_config['website_basedir'].'/etc/passwd')) {
 			$apache_chrooted = true;
@@ -2454,13 +2466,16 @@ class apache2_plugin {
 					if( $server_config['backup_dir_is_mount'] == 'y' && !$app->system->mount_backup_dir($backup_dir) ) $mount_backup = false;
 
 					if($mount_backup){
-						$web_backup_dir = $backup_dir.'/web'.$data_old['domain_id'];
+						$web_backup_dir = $backup_dir.'/web'.$data['old']['domain_id'];
 						//** do not use rm -rf $web_backup_dir because database(s) may exits
-						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/web'.$data_old['domain_id'].'_');
+						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/web'.$data['old']['domain_id'].'_');
+						if(is_dir($web_backup_dir.'/borg_web') && !is_link($web_backup_dir.'/borg_web')) $app->system->exec_safe('rm -rf ?', $web_backup_dir.'/borg_web');
+						//* remove the directory when no database backup is left in it
+						@rmdir($web_backup_dir);
 						//* cleanup database
-						$sql = "DELETE FROM web_backup WHERE server_id = ? AND parent_domain_id = ? AND filename LIKE ?";
-						$app->db->query($sql, $conf['server_id'], $data_old['domain_id'], "web".$data_old['domain_id']."_%");
-						if($app->running_on_slaveserver()) $app->dbmaster->query($sql, $conf['server_id'], $data_old['domain_id'], "web".$data_old['domain_id']."_%");
+						$sql = "DELETE FROM web_backup WHERE server_id = ? AND parent_domain_id = ? AND backup_type = 'web'";
+						$app->db->query($sql, $conf['server_id'], $data['old']['domain_id']);
+						if($app->running_on_slaveserver()) $app->dbmaster->query($sql, $conf['server_id'], $data['old']['domain_id']);
 
 						$app->log('Deleted the web backup files', LOGLEVEL_DEBUG);
 					}

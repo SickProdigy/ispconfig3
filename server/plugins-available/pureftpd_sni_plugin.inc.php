@@ -17,6 +17,7 @@ class pureftpd_sni_plugin {
 
 		$app->plugins->registerEvent('web_domain_insert', $this->plugin_name, 'ssl');
 		$app->plugins->registerEvent('web_domain_update', $this->plugin_name, 'ssl');
+		$app->plugins->registerEvent('web_domain_delete', $this->plugin_name, 'delete');
 	}
 
 	/**
@@ -38,6 +39,8 @@ class pureftpd_sni_plugin {
 	 */
 	function ssl($event_name, $data) {
 		global $app, $conf;
+
+		if(isset($data['old']['domain']) && $data['old']['domain'] != $data['new']['domain']) $this->remove_pem($data['old']['domain']);
 
 		if(!isset($data['new']['ssl']) || $data['new']['ssl'] != 'y' || empty($data['new']['domain'])) {
 			return;
@@ -62,6 +65,15 @@ class pureftpd_sni_plugin {
 				$app->log("Pure-FTPd SNI PEM created and service restart queued for $domain", LOGLEVEL_DEBUG);
 			}
 		}
+	}
+
+	function delete($event_name, $data) {
+		$this->remove_pem($data['old']['domain']);
+	}
+
+	private function remove_pem($domain) {
+		$pem_file = '/etc/ssl/private/'.$domain.'.pem';
+		if($domain != '' && strpos($domain, '/') === false && substr($domain, 0, 1) != '.' && is_file($pem_file) && !is_link($pem_file)) unlink($pem_file);
 	}
 }
 ?>
