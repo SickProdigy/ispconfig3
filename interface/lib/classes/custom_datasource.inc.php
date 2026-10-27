@@ -478,6 +478,92 @@ class custom_datasource {
 		return $records_new;
 	}
 
+	//* help, tools, vm and mailuser modules
+
+	//* Sender of a support message: the logged in user
+	function help_support_message_senders($field, $record) {
+		return array($_SESSION['s']['user']['userid'] => $_SESSION['s']['user']['username']);
+	}
+
+	//* OpenVZ templates of a virtual server: all templates for the admin, the template of the client limit for other users (0 = all)
+	function vm_openvz_templates($field, $record) {
+		global $app;
+
+		$template_id = 0;
+		if($_SESSION['s']['user']['typ'] != 'admin') {
+			$client = $app->db->queryOneRecord("SELECT client.limit_openvz_vm_template_id FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.groupid = ?", $app->functions->intval($_SESSION['s']['user']['default_group']));
+			if(is_array($client)) $template_id = $app->functions->intval($client['limit_openvz_vm_template_id']);
+		}
+		if($template_id == 0) {
+			$records = $app->db->queryAllRecords("SELECT template_id, template_name FROM openvz_template ORDER BY template_name");
+		} else {
+			$records = $app->db->queryAllRecords("SELECT template_id, template_name FROM openvz_template WHERE template_id = ? ORDER BY template_name", $template_id);
+		}
+		$records_new = array();
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				$records_new[$rec['template_id']] = $rec['template_name'];
+			}
+		}
+		return $records_new;
+	}
+
+	//* IP addresses of a virtual server: the not reserved IPs of its server that are free or used by the virtual server
+	function vm_openvz_vm_ips($field, $record) {
+		return $this->vm_openvz_ips($record, "(vm_id = 0 OR vm_id = ?)");
+	}
+
+	//* Additional IP addresses of a virtual server: the not reserved IPs of its server that are free or additional IPs of the virtual server
+	function vm_openvz_vm_additional_ips($field, $record) {
+		return $this->vm_openvz_ips($record, "(vm_id = 0 OR (vm_id = ? AND additional = 'y'))");
+	}
+
+	private function vm_openvz_ips($record, $vm_sql) {
+		global $app;
+
+		$vm_id = isset($record['vm_id']) ? $app->functions->intval($record['vm_id']) : 0;
+		$server_id = isset($record['server_id']) && !is_array($record['server_id']) ? $app->functions->intval($record['server_id']) : 0;
+		// the server of the stored virtual server, for a new one the server that the form selects first
+		if($server_id < 1 && $vm_id > 0) {
+			$tmp = $app->db->queryOneRecord("SELECT server_id FROM openvz_vm WHERE vm_id = ?", $vm_id);
+		} elseif($server_id < 1) {
+			$tmp = $app->db->queryOneRecord("SELECT server_id FROM server WHERE vserver_server = 1 AND mirror_server_id = 0 ORDER BY server_name LIMIT 0,1");
+		}
+		if($server_id < 1) $server_id = is_array($tmp) ? $app->functions->intval($tmp['server_id']) : 0;
+
+		$records = $app->db->queryAllRecords("SELECT ip_address FROM openvz_ip WHERE reserved = 'n' AND ".$vm_sql." AND server_id = ? ORDER BY ip_address", $vm_id, $server_id);
+		$ips = array();
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				$ips[$rec['ip_address']] = $rec['ip_address'];
+			}
+		}
+		return $ips;
+	}
+
+	//* Spamfilter policies that a mailbox user may use: the policies that the owner of the mailbox may read
+	function mailuser_spamfilter_policies($field, $record) {
+		global $app;
+
+		$mailuser = $app->db->queryOneRecord("SELECT sys_groupid FROM mail_user WHERE mailuser_id = ?", $app->functions->intval($_SESSION['s']['user']['mailuser_id']));
+		$user = is_array($mailuser) ? $app->db->queryOneRecord("SELECT userid, typ, `groups` FROM sys_user WHERE default_group = ?", $mailuser['sys_groupid']) : null;
+		if(is_array($user) && $user['typ'] == 'admin') {
+			$auth_sql = '1';
+		} elseif(is_array($user) && $user['userid'] > 0 && $user['groups'] != '') {
+			$auth_sql = $app->tform->getAuthSQL('r', '', $user['userid'], $user['groups']);
+		} else {
+			$auth_sql = "sys_perm_other LIKE '%r%'";
+		}
+		$records = $app->db->queryAllRecords("SELECT id, policy_name FROM spamfilter_policy WHERE ".$auth_sql." ORDER BY policy_name");
+		$records_new = array();
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				$records_new[$rec['id']] = $rec['policy_name'];
+			}
+		}
+		return $records_new;
+	}
+
 }
 
 ?>

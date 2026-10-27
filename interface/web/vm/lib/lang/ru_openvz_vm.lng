@@ -42,4 +42,5 @@ $wb['iptables_txt'] = 'Таблицы IP';
 $wb['custom_txt'] = 'Пользовательские настройки';
 $wb['bootorder_txt'] = 'Приоритетный порядок загрузки';
 $wb['bootorder_error_notpositive'] = 'Допустимы только положительные числа для приоритета порядка загрузки.';
+$wb['additional_ip_txt'] = 'Additional IP';
 ?>

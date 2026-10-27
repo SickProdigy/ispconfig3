@@ -89,13 +89,10 @@ $form["tabs"]['main'] = array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'SELECT',
 			'default' => '',
-			/*
-			'datasource'	=> array ( 	'type'	=> 'SQL',
-										'querystring' => 'SELECT template_id,template_name FROM openvz_template WHERE 1 ORDER BY template_name',
-										'keyfield'=> 'template_id',
-										'valuefield'=> 'template_name'
-									 ),
-			*/
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class'=> 'custom_datasource',
+				'function'=> 'vm_openvz_templates'
+			),
 			'value'  => ''
 		),
 		'ip_address' => array (
@@ -105,13 +102,10 @@ $form["tabs"]['main'] = array (
 					'errmsg'=> 'ip_address_error_empty'),
 			),
 			'default' => '',
-			/*
-			'datasource'	=> array ( 	'type'	=> 'SQL',
-										'querystring' => "SELECT ip_address FROM openvz_ip WHERE reserved = 'n' AND (vm_id = 0 or vm_id = '{RECORDID}') ORDER BY ip_address",
-										'keyfield'=> 'ip_address',
-										'valuefield'=> 'ip_address'
-									 ),
-			*/
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class'=> 'custom_datasource',
+				'function'=> 'vm_openvz_vm_ips'
+			),
 			'value'  => ''
 		),
 		'hostname' => array (

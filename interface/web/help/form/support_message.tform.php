@@ -84,10 +84,9 @@ $form["tabs"]['message'] = array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'SELECT',
 			'default' => '',
-			'datasource' => array (  'type'   => 'SQL',
-				'querystring'  => 'SELECT userid,username FROM sys_user WHERE {AUTHSQL} ORDER BY username',
-				'keyfield'  => 'userid',
-				'valuefield' => 'username'
+			'datasource' => array (  'type'   => 'CUSTOM',
+				'class'  => 'custom_datasource',
+				'function' => 'help_support_message_senders'
 			),
 			'validators' => array (  0 => array ( 'type' => 'ISINT',
 					'errmsg'=> 'recipient_id_is_not_integer'),

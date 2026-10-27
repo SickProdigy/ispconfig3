@@ -42,4 +42,5 @@ $wb['iptables_txt'] = 'IP Tables';
 $wb['custom_txt'] = 'Özel Ayarlar';
 $wb['bootorder_txt'] = 'Başlatma Önceliği';
 $wb['bootorder_error_notpositive'] = 'Başlatma önceliği değeri yalnız pozitif bir tamsayı olabilir';
+$wb['additional_ip_txt'] = 'Additional IP';
 ?>

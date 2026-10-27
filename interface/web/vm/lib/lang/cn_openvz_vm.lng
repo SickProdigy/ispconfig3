@@ -42,4 +42,5 @@ $wb['iptables_txt'] = 'IP Tables';
 $wb['custom_txt'] = '自定义设置';
 $wb['bootorder_txt'] = '启动顺序优先级';
 $wb['bootorder_error_notpositive'] = '启动顺序优先级只能是正整数。';
+$wb['additional_ip_txt'] = 'Additional IP';
 ?>
