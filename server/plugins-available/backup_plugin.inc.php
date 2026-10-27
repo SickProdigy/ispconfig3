@@ -94,7 +94,7 @@ class backup_plugin {
 
 				//* Restore a MongoDB backup
 				if($action_name == 'backup_restore' && $backup['backup_type'] == 'mongodb') {
-					if(file_exists($backup_dir.'/'.$backup['filename'])) {
+					if(file_exists($backup_dir.'/'.$backup['filename']) && !is_link($backup_dir.'/'.$backup['filename'])) {
 						//$parts = explode('_',$backup['filename']);
 						//$db_name = $parts[1];
 						preg_match('@^db_(.+)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.tar\.gz$@', $backup['filename'], $matches);
@@ -225,7 +225,7 @@ class backup_plugin {
 				}
 			
 				if ($action_name == 'backup_restore_mail') {
-					if(file_exists($mail_backup_file) && $record['homedir'] != '' && $record['homedir'] != '/' && !stristr($mail_backup_file,'..') && !stristr($mail_backup_file,'etc') && $mail_config['homedir_path'] == $record['homedir'] && is_dir($domain_dir) && is_dir($record['maildir'])) {
+					if(file_exists($mail_backup_file) && !is_link($mail_backup_file) && $record['homedir'] != '' && $record['homedir'] != '/' && !stristr($mail_backup_file,'..') && !stristr($mail_backup_file,'etc') && $mail_config['homedir_path'] == $record['homedir'] && is_dir($domain_dir) && is_dir($record['maildir'])) {
 						if ($record['maildir_format'] == 'mdbox') {
 							$retval = -1;
 							// First unzip backupfile to local backup-folder

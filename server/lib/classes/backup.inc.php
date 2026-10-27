@@ -521,7 +521,7 @@ class backup
             }
 
             if ( ! empty($db_name)) {
-                $file_check = file_exists($full_filename) && !empty($extension);
+                $file_check = file_exists($full_filename) && !is_link($full_filename) && !empty($extension);
                 if ( ! $file_check) {
                     $app->log('Archive test failed for ' . $full_filename, LOGLEVEL_WARN);
                 }
@@ -700,7 +700,7 @@ class backup
 
             $user_mode = $backup_mode == 'userzip';
 
-            if (file_exists($full_filename) && $web_root != '' && $web_root != '/' && !stristr($full_filename, '..') && !stristr($full_filename, 'etc')) {
+            if (file_exists($full_filename) && !is_link($full_filename) && $web_root != '' && $web_root != '/' && !stristr($full_filename, '..') && !stristr($full_filename, 'etc')) {
                 $success = false;
                 $retval = 0;
 
@@ -1091,7 +1091,7 @@ class backup
             }
         }
         //* Copy the backup file to the backup folder of the website
-        elseif(file_exists($backup_dir.'/'.$filename) && file_exists($web_backup_dir) && !stristr($backup_dir.'/'.$filename, '..') && !stristr($backup_dir.'/'.$filename, 'etc')) {
+        elseif(file_exists($backup_dir.'/'.$filename) && !is_link($backup_dir.'/'.$filename) && file_exists($web_backup_dir) && !stristr($backup_dir.'/'.$filename, '..') && !stristr($backup_dir.'/'.$filename, 'etc')) {
             //* Security: Remove any existing file or symlink before copying to prevent symlink attacks
             $target_file = $web_backup_dir . '/' . $filename;
             self::safeRemoveBackupFile($target_file);
