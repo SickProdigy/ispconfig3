@@ -130,7 +130,7 @@ class postgresql_clientdb_plugin {
 			// Terminate connections
 			$sql = 'SELECT pg_terminate_backend(pg_stat_activity.pid)
 			FROM pg_stat_activity
-			WHERE pg_stat_activity.datname = '.$this->pg_escape_string($data['old']['database_name']).'
+			WHERE pg_stat_activity.datname = '.$this->pg_escape_string(strtolower($data['old']['database_name'])).'
 			AND pid <> pg_backend_pid();';
 			if($this->pg_query($sql)) {
 				$app->log('PostgreSQL terminate connections: ' . $sql, LOGLEVEL_DEBUG);
@@ -139,7 +139,7 @@ class postgresql_clientdb_plugin {
 			}
 
 			// Rename database
-			$sql = 'ALTER DATABASE '.$data['old']['database_name'].' RENAME TO '.$data['new']['database_name'].';';
+			$sql = 'ALTER DATABASE '.$this->pg_ident($data['old']['database_name']).' RENAME TO '.$this->pg_ident($data['new']['database_name']).';';
 			if($this->pg_query($sql)) {
 				$app->log('PostgreSQL rename DB: ' . $sql, LOGLEVEL_DEBUG);
 			} else {
@@ -171,7 +171,7 @@ class postgresql_clientdb_plugin {
 			$this->createDBUser($data['new']['database_name'],$db_user,$host_list,'rw');
 
 			// Assign content of old user to new user
-			$sql = 'REASSIGN OWNED BY '.$old_db_user['database_user'].' TO '.$db_user['database_user'].';';
+			$sql = 'REASSIGN OWNED BY '.$this->pg_ident($old_db_user['database_user']).' TO '.$this->pg_ident($db_user['database_user']).';';
 			if($this->pg_query($sql)) {
 				$app->log('PostgreSQL reassigning data: ' . $sql, LOGLEVEL_DEBUG);
 			} else {
@@ -285,7 +285,7 @@ class postgresql_clientdb_plugin {
 
 		// Update the password
 		if($data['old']['database_password'] != $data['new']['database_password']) {
-			$sql = 'ALTER ROLE '.$data['old']['database_user'].' WITH ENCRYPTED PASSWORD '.$this->pg_escape_string($data['new']['database_password_postgres']).';';
+			$sql = 'ALTER ROLE '.$this->pg_ident($data['old']['database_user']).' WITH ENCRYPTED PASSWORD '.$this->pg_escape_string($data['new']['database_password_postgres']).';';
 			if($this->pg_query($sql)) {
 				$app->log('PostgreSQL user password changed: ' . $data['old']['database_user'], LOGLEVEL_DEBUG);
 			} else {
@@ -295,7 +295,7 @@ class postgresql_clientdb_plugin {
 
 		// update the username
 		if($data['old']['database_user'] != $data['new']['database_user']) {
-			$sql = 'ALTER ROLE '.$data['old']['database_user'].' RENAME TO '.$data['new']['database_user'].';';
+			$sql = 'ALTER ROLE '.$this->pg_ident($data['old']['database_user']).' RENAME TO '.$this->pg_ident($data['new']['database_user']).';';
 			if($this->pg_query($sql)) {
 				$app->log('PostgreSQL username changed: ' . $sql, LOGLEVEL_DEBUG);
 			} else {
@@ -350,7 +350,7 @@ class postgresql_clientdb_plugin {
 		*/
 
 		//* Create the new database
-		$sql = 'CREATE DATABASE ' . $record['database_name'] . '' . $query_charset_table.';';
+		$sql = 'CREATE DATABASE ' . $this->pg_ident($record['database_name']) . $query_charset_table.';';
 		if($this->pg_query($sql)) {
 			$app->log('Created PostgreSQL database: ' . $sql, LOGLEVEL_DEBUG);
 			return true;
@@ -374,7 +374,7 @@ class postgresql_clientdb_plugin {
 			return false;
 		}
 
-		$sql = 'DROP DATABASE IF EXISTS ' . $record['database_name'] . ' WITH (FORCE);';
+		$sql = 'DROP DATABASE IF EXISTS ' . $this->pg_ident($record['database_name']) . ' WITH (FORCE);';
 		if($this->pg_query($sql)) {
 			$app->log('Dropping PostgreSQL database: ' . $sql, LOGLEVEL_DEBUG);
 			return true;
@@ -398,13 +398,13 @@ class postgresql_clientdb_plugin {
 
 		// Create the user, if it does not exist
 		if(!$this->pg_connect()) return false;
-		$result = pg_query_params($this->link, 'SELECT 1 FROM pg_roles WHERE rolname = $1', array($username));
+		$result = pg_query_params($this->link, 'SELECT 1 FROM pg_roles WHERE rolname = $1', array(strtolower($username)));
 		if($result === false) {
 			$app->log('Unable to look up PostgreSQL user: ' . $username . ' --- ' . pg_last_error($this->link), LOGLEVEL_WARN);
 			return false;
 		}
 		if(pg_num_rows($result) == 0) {
-			if($this->pg_query('CREATE ROLE '.$username.' WITH LOGIN ENCRYPTED PASSWORD '.$this->pg_escape_string($password))) {
+			if($this->pg_query('CREATE ROLE '.$this->pg_ident($username).' WITH LOGIN ENCRYPTED PASSWORD '.$this->pg_escape_string($password))) {
 				$app->log('Created PostgreSQL user: ' . $username, LOGLEVEL_DEBUG);
 			} else {
 				$app->log('Unable to create PostgreSQL user: ' . $username . ' --- ' . pg_last_error($this->link), LOGLEVEL_WARN);
@@ -413,7 +413,7 @@ class postgresql_clientdb_plugin {
 		}
 
 		// Grant permissions
-		$sql = 'GRANT CONNECT ON DATABASE '.$database.' TO '.$username.';';
+		$sql = 'GRANT CONNECT ON DATABASE '.$this->pg_ident($database).' TO '.$this->pg_ident($username).';';
 		if($this->pg_query($sql)) {
 			$app->log('Created PostgreSQL user: ' . $sql, LOGLEVEL_DEBUG);
 		} else {
@@ -422,7 +422,7 @@ class postgresql_clientdb_plugin {
 		}
 
 		if($mode == 'r') {
-			$sql = 'GRANT pg_read_all_data TO '.$username.';';
+			$sql = 'GRANT pg_read_all_data TO '.$this->pg_ident($username).';';
 			if($this->pg_query($sql)) {
 				$app->log('Created PostgreSQL user: ' . $sql, LOGLEVEL_DEBUG);
 			} else {
@@ -430,7 +430,7 @@ class postgresql_clientdb_plugin {
 				return false;
 			}
 		} else {
-			$sql = 'ALTER DATABASE '.$database.' OWNER TO '.$username.';';
+			$sql = 'ALTER DATABASE '.$this->pg_ident($database).' OWNER TO '.$this->pg_ident($username).';';
 			if($this->pg_query($sql)) {
 				$app->log('Created PostgreSQL user: ' . $sql, LOGLEVEL_DEBUG);
 			} else {
@@ -467,7 +467,7 @@ class postgresql_clientdb_plugin {
 		$sql = "SELECT * FROM `web_database` WHERE (`database_user_id` = ? OR `database_ro_user_id` = ?) AND `type` = 'postgresql' AND `database_id` != ?";
 		$tmp = $app->db->queryAllRecords($sql,$db_user['database_user_id'],$db_user['database_user_id'],$db_rec['database_id']);
 		if(empty($tmp)) {
-			$sql = 'DROP USER IF EXISTS '.$username.';';
+			$sql = 'DROP USER IF EXISTS '.$this->pg_ident($username).';';
 			if($this->pg_query($sql)) {
 				$app->log('Drop PostgreSQL user: ' . $sql, LOGLEVEL_DEBUG);
 			} else {
@@ -642,6 +642,12 @@ $clientdb_password              = \''.$clientdb_password.'\';
 		return pg_escape_literal($this->link,$string);
 	}
 
+	// Quotes a database or role name in lower case, as PostgreSQL stores unquoted names
+	private function pg_ident($name) {
+		if(!$this->pg_connect()) return false;
+		return pg_escape_identifier($this->link, strtolower((string)$name));
+	}
+
 	private function pg_query($sql) {
 		if(!$this->pg_connect()) return false;
 		return pg_query($this->link,$sql);
@@ -726,16 +732,18 @@ $clientdb_password              = \''.$clientdb_password.'\';
 					if(preg_match($regex,$line,$match)) {
 						list($full_match, $m_connection_type, $m_database, $m_username, $m_host, $m_auth_method) = $match;
 						$m_connection_type = trim($m_connection_type);
-						$m_database = trim($m_database);
-						$m_username = trim($m_username);
+						$m_database = trim($m_database, " \t\"");
+						$m_username = trim($m_username, " \t\"");
 						$m_host = trim($m_host);
 						$m_auth_method = trim($m_auth_method);
+						$user_match = in_array($m_username, array($username, strtolower($username)), true);
+						$database_match = in_array($m_database, array($database, strtolower($database)), true);
 						if($database == '' && $host == '') {
-							if($m_username == $username) continue;
+							if($user_match) continue;
 						} elseif ($database != '' && $host == '') {
-							if($m_username == $username && $m_database == $database) continue;
+							if($user_match && $database_match) continue;
 						} else {
-							if($m_username == $username && $m_database == $database && $m_host == $host) continue;
+							if($user_match && $database_match && $m_host == $host) continue;
 						}
 					}
 				}
@@ -746,13 +754,21 @@ $clientdb_password              = \''.$clientdb_password.'\';
 	}
 
 	private function pg_hba_user_add ($username,$database,$host) {
+		global $app;
+
+		$username = strtolower($username);
+		$database = strtolower($database);
+		if(!preg_match('/^[a-z0-9_-]+$/', $username) || !preg_match('/^[a-z0-9_-]+$/', $database)) {
+			$app->log('PostgreSQL: invalid user or database name, not added to pg_hba.conf: '.$username.' / '.$database, LOGLEVEL_WARN);
+			return;
+		}
 		$file_path = $this->get_pg_hba_path();
 		if(!empty($file_path)) {
 			
 			if($host == 'local') {
-				$config = "local    $database             $username                   scram-sha-256";
+				$config = "local    \"$database\"             \"$username\"                   scram-sha-256";
 			} else {
-				$config = "host    $database             $username          $host         scram-sha-256";
+				$config = "host    \"$database\"             \"$username\"          $host         scram-sha-256";
 			}
 			$lines = explode("\n",file_get_contents($file_path));
 			$lines[] = $config;
