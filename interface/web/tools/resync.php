@@ -450,6 +450,7 @@ class page_action extends tform_actions {
 	private function query_server($db_table, $server_id, $server_type, $active=true, $opt='') {
 		global $app;
 
+		$server_id = $app->functions->intval($server_id);
 		$server_name = array();
 		if ( $server_id == 0 ) { //* resync multiple server
 			$temp = $app->db->queryAllRecords("SELECT server_id, server_name FROM server WHERE ?? = 1 AND active = 1 AND mirror_server_id = 0", $server_type."_server");
