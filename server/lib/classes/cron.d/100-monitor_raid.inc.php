@@ -176,8 +176,11 @@ class cronjob_monitor_raid extends cronjob {
 		if($app->system->is_installed('tw_cli')) {
 
 			// TYPOWORX FIX | Determine Controler-ID
-			$availableControlers = shell_exec('tw_cli info | grep -Eo "c[0-9]+"');
-			$data['output'] = shell_exec('tw_cli info ' . $availableControlers);
+			preg_match_all('/c[0-9]+/', (string)shell_exec('tw_cli info'), $availableControlers);
+			$data['output'] = '';
+			foreach(array_unique($availableControlers[0]) as $controler) {
+				$data['output'] .= $app->system->system_safe('tw_cli info ?', $controler)."\n";
+			}
 
 			$state = 'ok';
 			if(is_array($data['output'])) {
