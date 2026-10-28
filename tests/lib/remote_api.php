@@ -16,7 +16,7 @@ class RemoteApiClient {
 	public function raw($method, $params) {
 		$ch = curl_init($this->url.'?'.$method);
 		curl_setopt_array($ch, array(CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($params),
-			CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0, CURLOPT_TIMEOUT => 120));
+			CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0, CURLOPT_TIMEOUT => 30));
 		$body = curl_exec($ch);
 		if($body === false) throw new RemoteApiError("$method: ".curl_error($ch));
 		$answer = json_decode($body, true);

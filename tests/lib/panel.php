@@ -90,7 +90,7 @@ class PanelClient {
 		$headers = array();
 		$ch = curl_init($url);
 		curl_setopt_array($ch, array(CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0,
-			CURLOPT_COOKIEFILE => $this->cookie_file, CURLOPT_COOKIEJAR => $this->cookie_file, CURLOPT_TIMEOUT => 120,
+			CURLOPT_COOKIEFILE => $this->cookie_file, CURLOPT_COOKIEJAR => $this->cookie_file, CURLOPT_TIMEOUT => 30,
 			CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$headers) {
 				$parts = explode(':', $line, 2);
 				if(count($parts) == 2) $headers[strtolower(trim($parts[0]))] = trim($parts[1]);

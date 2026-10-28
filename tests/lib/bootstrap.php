@@ -187,12 +187,40 @@ class TestContext {
 				// server.sh changed files, is_file() and friends must not answer from the stat cache
 				clearstatcache();
 				$this->assertNoDatalogErrors();
+				$this->ensurePanelAnswers();
 				return;
 			}
 			// another server.sh run (cron) holds the lock
 			sleep(2);
 		} while(time() < $end);
 		$this->fail("datalog not processed within {$timeout}s (updated $done, newest $last)");
+	}
+
+	/* The web server can hang or die in the graceful reload that server.sh triggers (rare, seen with Apache):
+	   restart it when the panel does not answer, so the following tests do not fail or wait for timeouts */
+	private function ensurePanelAnswers() {
+		$answers = function ($seconds) {
+			$ch = curl_init(test_config('ISPC_URL').'/login/');
+			curl_setopt_array($ch, array(CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0, CURLOPT_TIMEOUT => $seconds));
+			curl_exec($ch);
+			$code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+			curl_close($ch);
+			return $code > 0;
+		};
+		// a reload may still be running, give it a moment
+		for($i = 0; $i < 3; $i++) {
+			if($answers(5)) return;
+			sleep(2);
+		}
+		list($code) = $this->sh('systemctl cat apache2');
+		$service = $code == 0 ? 'apache2' : 'nginx';
+		fwrite(STDERR, "note: the panel did not answer after server.sh, restarting $service\n");
+		$this->sh('systemctl restart '.$service);
+		for($i = 0; $i < 10; $i++) {
+			if($answers(5)) return;
+			sleep(2);
+		}
+		$this->fail("the panel does not answer after a restart of $service");
 	}
 
 	public function assertNoDatalogErrors() {
