@@ -387,6 +387,11 @@ class nginx_plugin {
 		$log_folder = 'log';
 		$old_web_folder = 'web';
 		$old_log_folder = 'log';
+		//* the folder becomes part of the root directive
+		if($data['new']['web_folder'] != '' && !preg_match('@^[\w.\-/]+$@', $data['new']['web_folder'])) {
+			$app->log('Vhost ' . $data['new']['domain'] . ' is using an invalid web folder: ' . $data['new']['web_folder'], LOGLEVEL_ERROR);
+			return 0;
+		}
 		if($data['new']['type'] == 'vhost'){
 			if($data['new']['web_folder'] != ''){
 				if(substr($data['new']['web_folder'],0,1) == '/') $data['new']['web_folder'] = substr($data['new']['web_folder'],1);
@@ -1301,7 +1306,7 @@ class nginx_plugin {
 					$folder_directive_snippets_folder = trim($folder_directive_snippets_folder);
 					$folder_directive_snippets_snippets_id = trim($folder_directive_snippets_snippets_id);
 
-					if($folder_directive_snippets_folder  != '' && intval($folder_directive_snippets_snippets_id) > 0 && preg_match('@^((?!(.*\.\.)|(.*\./)|(.*//))[^/][\w/_\.\-]{1,100})?$@', $folder_directive_snippets_folder)){
+					if($folder_directive_snippets_folder  != '' && intval($folder_directive_snippets_snippets_id) > 0 && preg_match('@^((?!(.*\.\.)|(.*\./)|(.*//))[\w\.\-][\w/_\.\-]{1,100})?$@', $folder_directive_snippets_folder)){
 						if(substr($folder_directive_snippets_folder, -1) != '/') $folder_directive_snippets_folder .= '/';
 						if(substr($folder_directive_snippets_folder, 0, 1) == '/') $folder_directive_snippets_folder = substr($folder_directive_snippets_folder, 1);
 
