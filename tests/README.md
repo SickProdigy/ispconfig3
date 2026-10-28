@@ -24,6 +24,11 @@ With the Docker test system (from `tests/docker/`):
 
 `test` copies the current `tests/` directory into the container, so changed tests do not need an `update`.
 
+While the tests run, `test` takes the `server.sh` and `cron.sh` lines out of the root crontab of the container
+and puts them back afterwards, so `processDatalog()` does not wait for a cron run that holds the lock.
+`./ispc3-docker.sh sync ispc3-test ../..` installs only the changed files of `interface/` and `server/` (see
+[docker/README.md](docker/README.md)).
+
 On any other ISPConfig test server, as root:
 
 ```bash

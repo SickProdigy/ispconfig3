@@ -6,6 +6,8 @@
 #   ./ispc3-docker.sh system  <os> <apache|nginx> [opts]    autoinstaller without ISPConfig -> ispc3-<os>:system-<web>
 #   ./ispc3-docker.sh start   <name> <fqdn> <image> [docker run options...]
 #   ./ispc3-docker.sh update  <name> <ispconfig3 git dir>   install the working tree with update.php
+#   ./ispc3-docker.sh sync    <name> <ispconfig3 git dir>   copy only the files changed since the last update/sync
+#                                                           (interface/ and server/ only, else use update)
 #   ./ispc3-docker.sh join    <slave> <master> [<ispconfig3 git dir>]
 #                                                           install ISPConfig 3 on <slave> (started from a
 #                                                           system-* image) as a slave of <master>
@@ -239,14 +241,20 @@ EOF
 
 # copy_src <name> <git dir>: the working tree (tracked and untracked, not ignored files, LF as
 # in the repository) to /root/ispconfig3_src; a temporary index leaves the real one alone
+# src_tree <git dir>: the working tree incl. local changes and untracked files as a git tree object
+src_tree() {
+	(cd "$1" && idx="$(git rev-parse --git-dir)/ispc3-docker.index" && cp "$(git rev-parse --git-dir)/index" "$idx" \
+		&& GIT_INDEX_FILE="$idx" git add -A && GIT_INDEX_FILE="$idx" git write-tree; rm -f "$idx") || die "can not read the working tree of $1"
+}
+
 copy_src() {
 	local name="$1" src="$2" tree
-	tree="$(cd "$src" && idx="$(git rev-parse --git-dir)/ispc3-docker.index" && cp "$(git rev-parse --git-dir)/index" "$idx" \
-		&& GIT_INDEX_FILE="$idx" git add -A && GIT_INDEX_FILE="$idx" git write-tree; rm -f "$idx")" || die "can not read the working tree of $src"
+	tree="$(src_tree "$src")"
 	log "Copying $src (tree $tree, $(git -C "$src" rev-parse --short HEAD) plus local changes) to $name:/root/ispconfig3_src"
 	docker exec "$name" sh -c 'rm -rf /root/ispconfig3_src && mkdir -p /root/ispconfig3_src'
 	git -C "$src" -c core.autocrlf=false -c core.eol=lf archive --format=tar "$tree" | docker exec -i "$name" tar -x -C /root/ispconfig3_src
 	docker exec "$name" test -f /root/ispconfig3_src/install/update.php || die "copy to $name failed"
+	echo "$tree" | docker exec -i "$name" sh -c 'cat > /root/ispconfig3_src/.ispc3-tree'
 }
 
 update() {
@@ -259,10 +267,51 @@ update() {
 	docker exec "$name" sh -c 'cd /root/ispconfig3_src/install && php -q update.php --autoinstall=/root/ispc3-auto.ini' </dev/null >"$logf" 2>&1 || true
 	# update.php ends with "Update finished." and exits with 0 also when it stops with die()
 	grep -q '^Update finished\.' "$logf" || { tail -n 30 "$logf"; die "update.php did not finish, see $logf"; }
+	# the installed tree, the base of the next sync
+	docker exec "$name" cp /root/ispconfig3_src/.ispc3-tree /root/.ispc3-installed-tree
 	# test system: log all PHP messages of panel and server (display_errors stays off); an own local config is kept
 	docker exec "$name" sh -c 'for d in interface server; do f=/usr/local/ispconfig/$d/lib/config.inc.local.php
 		[ -e "$f" ] || { printf "<?php\n\$conf[\"error_reporting\"] = E_ALL;\n" > "$f"; chmod 600 "$f"; [ $d = server ] || chown ispconfig:ispconfig "$f"; }; done'
 	log "ISPConfig $(docker exec "$name" sed -n "s/^define('ISPC_APP_VERSION', '\([^']*\)');.*/\1/p" /usr/local/ispconfig/server/lib/config.inc.php) updated from $src"
+}
+
+# sync <name> <git dir>: copies the files of interface/ and server/ that changed since the last update or sync
+# into /usr/local/ispconfig (a changed file keeps its owner and mode, a new one gets those of its directory and
+# 0750), deletes removed files. Changes anywhere else (install/, SQL, templates of the installer) need update.
+sync_src() {
+	local name="$1" src="$2" old new changed other files
+	old="$(docker exec "$name" cat /root/.ispc3-installed-tree 2>/dev/null)" || die "$name: no installed tree, run update first"
+	new="$(src_tree "$src")"
+	if [ "$old" = "$new" ]; then log "$name: nothing to sync"; return 0; fi
+	git -C "$src" cat-file -e "$old^{tree}" 2>/dev/null || die "$name: tree $old of the last update is not in $src, run update"
+	changed="$(git -C "$src" diff-tree -r --no-renames --name-status "$old" "$new")"
+	# tests/ is copied by "test", interface/lib/config.inc.php is written by the installer
+	other="$(printf '%s\n' "$changed" | cut -f2 | grep -v -E '^(interface|server)/|^tests/|\.md$' || true)"
+	other="$other$(printf '%s\n' "$changed" | cut -f2 | grep -x -E 'interface/lib/config\.inc\.php|server/scripts/run-getmail\.sh' || true)"
+	[ -z "$other" ] || die "changes that need update: $(echo $other)"
+	changed="$(printf '%s\n' "$changed" | grep -E $'^[A-Z]\t(interface|server)/' || true)"
+	log "Syncing $(printf '%s\n' "$changed" | grep -c . || true) files of $src (tree $new) to $name"
+	docker exec "$name" sh -c 'rm -rf /root/ispc3-sync && mkdir -p /root/ispc3-sync'
+	mapfile -t files < <(printf '%s\n' "$changed" | grep -v $'^D\t' | cut -f2)
+	if [ "${#files[@]}" -gt 0 ]; then
+		git -C "$src" -c core.autocrlf=false -c core.eol=lf archive --format=tar "$new" -- "${files[@]}" | docker exec -i "$name" tar -x -C /root/ispc3-sync
+	fi
+	printf '%s\n' "$changed" | docker exec -i "$name" sh -c '
+		set -e
+		while IFS="$(printf "\t")" read -r st f; do
+			[ -n "$f" ] || continue
+			dst="/usr/local/ispconfig/$f"
+			if [ "$st" = D ]; then rm -f "$dst"; rmdir -p --ignore-fail-on-non-empty "$(dirname "$dst")"; continue; fi
+			dir="$(dirname "$dst")"
+			if [ ! -d "$dir" ]; then p="$dir"; while [ ! -d "$p" ]; do p="$(dirname "$p")"; done
+				o="$(stat -c %U:%G "$p")"; mkdir -p "$dir"; q="$dir"
+				while [ "$q" != "$p" ]; do chown "$o" "$q"; chmod 750 "$q"; q="$(dirname "$q")"; done; fi
+			if [ -e "$dst" ]; then own="$(stat -c %U:%G "$dst")"; mode="$(stat -c %a "$dst")"
+			else own="$(stat -c %U:%G "$dir")"; mode=750; fi
+			cp "/root/ispc3-sync/$f" "$dst"; chown "$own" "$dst"; chmod "$mode" "$dst"
+		done
+		rm -rf /root/ispc3-sync'
+	echo "$new" | docker exec -i "$name" sh -c 'cat > /root/.ispc3-installed-tree'
 }
 
 join() {
@@ -356,6 +405,15 @@ run_tests() {
 	done
 	# the functional tests run first, also when other directories are given
 	[ "$i" -eq 0 ] || args=("$d/tests/functional" "${args[@]}")
+	# no server.sh/cron.sh from cron while the tests run: processDatalog() does not wait for its lock
+	# (a parallel run that paused cron first restores it; the backup of a killed run is restored first)
+	docker exec "$name" sh -c '[ -e /root/.ispc3-crontab ] && ! pgrep -f "tests/ru[n].php" >/dev/null \
+		&& crontab /root/.ispc3-crontab && rm -f /root/.ispc3-crontab' || true
+	if docker exec "$name" sh -c '[ ! -e /root/.ispc3-crontab ] && crontab -l > /root/.ispc3-crontab.new 2>/dev/null \
+		&& mv /root/.ispc3-crontab.new /root/.ispc3-crontab \
+		&& grep -v "/usr/local/ispconfig/server/\(server\|cron\)\.sh" /root/.ispc3-crontab | crontab -'; then
+		trap "docker exec '$name' sh -c 'crontab /root/.ispc3-crontab && rm -f /root/.ispc3-crontab'" EXIT
+	fi
 	docker exec -e ISPC_ADMIN_PASSWORD="$ADMIN_PW" -e ISPC_TEST_VERBOSE "$name" php "$d/tests/run.php" "${args[@]}" || rc=$?
 	docker exec "$name" rm -rf "$d"
 	return "$rc"
@@ -372,6 +430,7 @@ case "$cmd" in
 	system) [ $# -ge 2 ] || die "usage: $0 system <os> <web> [opts]"; build system "$@" ;;
 	start) [ $# -ge 3 ] || die "usage: $0 start <name> <fqdn> <image> [docker options]"; start "$@" ;;
 	update) [ $# -eq 2 ] || die "usage: $0 update <name> <git dir>"; update "$@" ;;
+	sync) [ $# -eq 2 ] || die "usage: $0 sync <name> <git dir>"; sync_src "$@" ;;
 	join) [ $# -ge 2 ] || die "usage: $0 join <slave> <master> [<git dir>]"; join "$@" ;;
 	server) [ $# -eq 1 ] || die "usage: $0 server <name>"; server "$1" ;;
 	api-user) [ $# -eq 3 ] || die "usage: $0 api-user <name> <user> <password>"; api_user "$@" ;;

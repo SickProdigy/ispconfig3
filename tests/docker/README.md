@@ -56,7 +56,8 @@ docker stop -t 120 ispc3-build && docker commit ispc3-build ispc3-debian12:apach
 
 The panel is then at `https://127.0.0.1:8080/` (user `admin`, password `ispc3admin`); MariaDB root
 has the password `ispc3root`. After each change in the working tree:
-`./ispc3-docker.sh update ispc3-test ../..`.
+`./ispc3-docker.sh update ispc3-test ../..`, or `./ispc3-docker.sh sync ispc3-test ../..` when only
+files below `interface/` and `server/` changed since the last update (see the loop in section 3).
 
 `start` creates the network `ispc3-net` and the container with a `/var/www` volume, and waits for
 systemd (see [Snapshots and reset](#6-snapshots-and-reset)). The image and the snapshot can also be
@@ -257,11 +258,16 @@ docker exec ispc3-test grep ISPC_APP_VERSION /usr/local/ispconfig/server/lib/con
 - After the update the server side lives in `/usr/local/ispconfig/server/`, the panel in
   `/usr/local/ispconfig/interface/`. For a quick look at a change in a single PHP file you can also
   copy that file there, but only `update.php` is a real test of a change.
+- `sync` copies only the files of `interface/` and `server/` that changed since the last `update` or
+  `sync` (a few seconds): a changed file keeps its owner and mode, a new file gets the owner of its
+  directory and mode 0750, a deleted file is removed. It refuses changes anywhere else (`install/`,
+  the SQL schema, the installer templates, `interface/lib/config.inc.php`), they need `update`.
 
 **Loop after each change:**
 
 ```bash
 ./ispc3-docker.sh update ispc3-test ../..     # copy the working tree + update.php (about 40 to 60 seconds)
+./ispc3-docker.sh sync ispc3-test ../..       # or: only the changed files of interface/ and server/ (seconds)
 ./ispc3-docker.sh server ispc3-test           # process the datalog
 # reproduce: panel/API action, then check configs and logs (section 5)
 ```
