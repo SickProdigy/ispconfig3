@@ -649,6 +649,8 @@ class ispcmail {
 
 		fputs($this->_smtp_conn, 'QUIT' . $this->_crlf);
 		$response = @fgets($this->_smtp_conn, 515);
+		fclose($this->_smtp_conn);
+		$this->_smtp_conn = null;
 		return true;
 	}
 

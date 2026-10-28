@@ -65,10 +65,11 @@ class functions {
 				$to = preg_split('/\s*,\s*/', $to);
 		}
 
-		$app->ispcmail->send($to);
+		$result = $app->ispcmail->send($to);
 		$app->ispcmail->finish();
+		if(!$result) $app->log('Sending mail to '.(is_array($to) ? implode(', ', $to) : $to).' failed.', LOGLEVEL_ERROR);
 
-		return true;
+		return $result;
 	}
 
 	public function array_merge($array1, $array2) {

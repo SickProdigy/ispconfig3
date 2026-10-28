@@ -59,8 +59,9 @@ class functions {
 		if($bcc != '') $app->ispcmail->setHeader('Bcc', $bcc);
 		if($reply_to != '') $app->ispcmail->setHeader('Reply-To', $reply_to);
 
-		$app->ispcmail->send($to);
+		$result = $app->ispcmail->send($to);
 		$app->ispcmail->finish();
+		if(!$result) $app->log('Sending mail to '.(is_array($to) ? implode(', ', $to) : $to).' failed.', LOGLEVEL_ERROR);
 
 		/* left in here just for the case...
 		if($filepath != '') {
@@ -108,7 +109,7 @@ class functions {
 			mail($to, $subject, $text, $header);
 		}
 		*/
-		return true;
+		return $result;
 	}
 
 	public function array_merge($array1, $array2) {
