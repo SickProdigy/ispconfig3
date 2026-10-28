@@ -456,6 +456,8 @@ class backup
         /** @var string $clientdb_user */
         /** @var string $clientdb_password */
         $mysql_option_file = $app->system->create_mysql_option_file($clientdb_host, $clientdb_user, $clientdb_password);
+        //* the dump is loaded as SQL only, without client commands and local files
+        $mysql_load = 'mysql --defaults-extra-file=? --binary-mode --local-infile=0 ?';
         if (self::backupModeIsRepos($backup_mode)) {
 
             $backup_archive = $filename;
@@ -480,7 +482,7 @@ class backup
                     switch ($backup_mode) {
                         case "borg":
                             $command = self::getBorgCommand('borg extract --nobsdflags', $password);
-                            $command .= " --stdout ? stdin | mysql --defaults-extra-file=? ?";
+                            $command .= " --stdout ? stdin | " . $mysql_load;
                             break;
                     }
                 } else {
@@ -531,17 +533,17 @@ class backup
             if ($file_check) {
                 switch ($backup_format) {
                     case "gzip":
-                        $command = "gunzip --stdout ? | mysql --defaults-extra-file=? ?";
+                        $command = "gunzip --stdout ? | " . $mysql_load;
                         break;
                     case "zip":
                     case "zip_bzip2":
-                        $command = "unzip -qq -p -P " . escapeshellarg($password) . " ? | mysql --defaults-extra-file=? ?";
+                        $command = "unzip -qq -p -P " . escapeshellarg($password) . " ? | " . $mysql_load;
                         break;
                     case "bzip2":
-                        $command = "bunzip2 -q -c ? | mysql --defaults-extra-file=? ?";
+                        $command = "bunzip2 -q -c ? | " . $mysql_load;
                         break;
                     case "xz":
-                        $command = "unxz -q -q -c ? | mysql --defaults-extra-file=? ?";
+                        $command = "unxz -q -q -c ? | " . $mysql_load;
                         break;
                     case "rar":
                         //First, test that the archive is correct and we have a correct password
@@ -549,7 +551,7 @@ class backup
                         $app->system->exec_safe("rar t " . $options . " ?", $full_filename);
                         if ($app->system->last_exec_retcode() == 0) {
                             $app->log('Archive test passed for ' . $full_filename, LOGLEVEL_DEBUG);
-                            $command = "rar x " . $options. " ? | mysql --defaults-extra-file=? ?";
+                            $command = "rar x " . $options. " ? | " . $mysql_load;
                         }
                         break;
                 }
@@ -559,7 +561,7 @@ class backup
                     $app->system->exec_safe("7z t " . $options . " ?", $full_filename);
                     if ($app->system->last_exec_retcode() == 0) {
                         $app->log('Archive test passed for ' . $full_filename, LOGLEVEL_DEBUG);
-                        $command = "7z x " . $options . " -so ? | mysql --defaults-extra-file=? ?";
+                        $command = "7z x " . $options . " -so ? | " . $mysql_load;
                     } else
                         $command = null;
                 }
