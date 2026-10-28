@@ -49,3 +49,4 @@ $wb['password_match_txt'] = 'Hesla se shodují.';
 $wb['remote_access_txt'] = 'Remote Access';
 $wb['remote_ips_txt'] = 'Remote Access IPs / Hostnames (separate by , and leave blank for <i>any</i>)';
 $wb['remote_user_error_ips'] = 'At least one of the entered ip addresses or hostnames is invalid.';
+$wb['remote_api_notice_txt'] = 'The remote API is an administrator API. Remote users have the same permissions as the administrator (superuser) for the functions enabled for them. Do not give remote API logins to clients or resellers.';

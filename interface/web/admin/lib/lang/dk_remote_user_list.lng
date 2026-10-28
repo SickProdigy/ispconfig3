@@ -4,4 +4,5 @@ $wb['list_desc_txt'] = '?';
 $wb['add_new_record_txt'] = 'Tilføj ny bruger';
 $wb['parent_remote_userid_txt'] = 'Bruger ID';
 $wb['username_txt'] = 'Brugernavn';
+$wb['remote_api_notice_txt'] = 'The remote API is an administrator API. Remote users have the same permissions as the administrator (superuser) for the functions enabled for them. Do not give remote API logins to clients or resellers.';
 ?>
