@@ -551,7 +551,7 @@ class backup
                         $app->system->exec_safe("rar t " . $options . " ?", $full_filename);
                         if ($app->system->last_exec_retcode() == 0) {
                             $app->log('Archive test passed for ' . $full_filename, LOGLEVEL_DEBUG);
-                            $command = "rar x " . $options. " ? | " . $mysql_load;
+                            $command = "rar p " . $options . " ? | " . $mysql_load;
                         }
                         break;
                 }
