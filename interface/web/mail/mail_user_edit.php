@@ -210,6 +210,11 @@ class page_action extends tform_actions {
 			$this->dataRecord["quota"] = $app->functions->intval($this->dataRecord["quota"]);
 		}
 
+		//* The mailbox tab always takes the address from the local part and a mail domain of the user
+		if($app->tform->getCurrentTab() == 'mailuser' && (!isset($_POST["email_local_part"]) || !isset($_POST["email_domain"]))) {
+			$app->tform->errorMessage .= $app->tform->lng("email_error_isemail")."<br>";
+		}
+
 		//* Check if Domain belongs to user
 		if(isset($_POST["email_domain"])) {
 			$domain = $app->db->queryOneRecord("SELECT server_id, domain FROM mail_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('r'), $app->functions->intval($_POST["email_domain"]));
