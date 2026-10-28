@@ -292,7 +292,7 @@ sync_src() {
 	changed="$(printf '%s\n' "$changed" | grep -E $'^[A-Z]\t(interface|server)/' || true)"
 	log "Syncing $(printf '%s\n' "$changed" | grep -c . || true) files of $src (tree $new) to $name"
 	docker exec "$name" sh -c 'rm -rf /root/ispc3-sync && mkdir -p /root/ispc3-sync'
-	mapfile -t files < <(printf '%s\n' "$changed" | grep -v $'^D\t' | cut -f2)
+	mapfile -t files < <(printf '%s\n' "$changed" | grep -v -E $'^(D\t|$)' | cut -f2)
 	if [ "${#files[@]}" -gt 0 ]; then
 		git -C "$src" -c core.autocrlf=false -c core.eol=lf archive --format=tar "$new" -- "${files[@]}" | docker exec -i "$name" tar -x -C /root/ispc3-sync
 	fi
