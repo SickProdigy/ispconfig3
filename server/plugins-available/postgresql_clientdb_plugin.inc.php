@@ -287,7 +287,7 @@ class postgresql_clientdb_plugin {
 		if($data['old']['database_password'] != $data['new']['database_password']) {
 			$sql = 'ALTER ROLE '.$data['old']['database_user'].' WITH ENCRYPTED PASSWORD '.$this->pg_escape_string($data['new']['database_password_postgres']).';';
 			if($this->pg_query($sql)) {
-				$app->log('PostgreSQL user password changed: ' . $sql, LOGLEVEL_DEBUG);
+				$app->log('PostgreSQL user password changed: ' . $data['old']['database_user'], LOGLEVEL_DEBUG);
 			} else {
 				$app->log('PostgreSQL user password changed ' . $this->psql_error, LOGLEVEL_WARN);
 			}
@@ -396,19 +396,20 @@ class postgresql_clientdb_plugin {
 		$username = $db_user['database_user'];
 		$password = !empty($db_user['database_password_postgres']) ? $db_user['database_password_postgres'] : '';
 
-		// Create the user
-		$sql = 'DO $$
-BEGIN
-   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '.$this->pg_escape_string($username).') THEN
-      CREATE ROLE '.$username.' WITH LOGIN ENCRYPTED PASSWORD '.$this->pg_escape_string($password).';
-   END IF;
-END $$;';
-
-		if($this->pg_query($sql)) {
-			$app->log('Created PostgreSQL user: ' . $sql, LOGLEVEL_DEBUG);
-		} else {
-			$app->log('Unable to create PostgreSQL user: '.$sql. ' --- ' . $this->psql_error, LOGLEVEL_WARN);
+		// Create the user, if it does not exist
+		if(!$this->pg_connect()) return false;
+		$result = pg_query_params($this->link, 'SELECT 1 FROM pg_roles WHERE rolname = $1', array($username));
+		if($result === false) {
+			$app->log('Unable to look up PostgreSQL user: ' . $username . ' --- ' . pg_last_error($this->link), LOGLEVEL_WARN);
 			return false;
+		}
+		if(pg_num_rows($result) == 0) {
+			if($this->pg_query('CREATE ROLE '.$username.' WITH LOGIN ENCRYPTED PASSWORD '.$this->pg_escape_string($password))) {
+				$app->log('Created PostgreSQL user: ' . $username, LOGLEVEL_DEBUG);
+			} else {
+				$app->log('Unable to create PostgreSQL user: ' . $username . ' --- ' . pg_last_error($this->link), LOGLEVEL_WARN);
+				return false;
+			}
 		}
 
 		// Grant permissions
