@@ -5,11 +5,10 @@ class dashlet_metrics {
 	function show() {
 		global $app;
 		
-        /*
-		if ($_SESSION["s"]["user"]["typ"] != 'admin') {
+		//* the host metrics are shown to the users of the monitor module
+		if ($_SESSION["s"]["user"]["typ"] != 'admin' && !$app->auth->verify_module_permissions('monitor')) {
 			return '';
 		}
-        */
 
 		//* Loading Template
 		$app->uses('tpl');
