@@ -131,17 +131,17 @@ class mail_plugin {
 		}
 
 		if ($data['new']['maildir_format'] == 'mdbox') {
-			$app->system->exec_safe("su -c 'doveadm mailbox create -u ? INBOX'", $data["new"]["email"]);
-			$app->system->exec_safe("su -c 'doveadm mailbox create -u ? Sent'", $data["new"]["email"]);
-			$app->system->exec_safe("su -c 'doveadm mailbox create -u ? Trash'", $data["new"]["email"]);
-			$app->system->exec_safe("su -c 'doveadm mailbox create -u ? Junk'", $data["new"]["email"]);
-			$app->system->exec_safe("su -c 'doveadm mailbox create -u ? Drafts'", $data["new"]["email"]);
+			$app->system->exec_safe('doveadm mailbox create -u ? INBOX', $data["new"]["email"]);
+			$app->system->exec_safe('doveadm mailbox create -u ? Sent', $data["new"]["email"]);
+			$app->system->exec_safe('doveadm mailbox create -u ? Trash', $data["new"]["email"]);
+			$app->system->exec_safe('doveadm mailbox create -u ? Junk', $data["new"]["email"]);
+			$app->system->exec_safe('doveadm mailbox create -u ? Drafts', $data["new"]["email"]);
 
-			$app->system->exec_safe("su -c 'doveadm mailbox subscribe -u ? INBOX'", $data["new"]["email"]);
-			$app->system->exec_safe("su -c 'doveadm mailbox subscribe -u ? Sent'", $data["new"]["email"]);
-			$app->system->exec_safe("su -c 'doveadm mailbox subscribe -u ? Trash'", $data["new"]["email"]);
-			$app->system->exec_safe("su -c 'doveadm mailbox subscribe -u ? Junk'", $data["new"]["email"]);
-			$app->system->exec_safe("su -c 'doveadm mailbox subscribe -u ? Drafts'", $data["new"]["email"]);
+			$app->system->exec_safe('doveadm mailbox subscribe -u ? INBOX', $data["new"]["email"]);
+			$app->system->exec_safe('doveadm mailbox subscribe -u ? Sent', $data["new"]["email"]);
+			$app->system->exec_safe('doveadm mailbox subscribe -u ? Trash', $data["new"]["email"]);
+			$app->system->exec_safe('doveadm mailbox subscribe -u ? Junk', $data["new"]["email"]);
+			$app->system->exec_safe('doveadm mailbox subscribe -u ? Drafts', $data["new"]["email"]);
 		}
 		else {
 			// Dovecot uses a different mail layout with a separate 'Maildir' subdirectory.
@@ -154,7 +154,7 @@ class mail_plugin {
 			//* When the mail user dir exists but it is not a valid maildir, move it to corrupted maildir folder
 			if(!empty($maildomain_path) && is_dir($maildomain_path) && !is_dir($maildomain_path.'/new') && !is_dir($maildomain_path.'/cur')) {
 				if(!is_dir($mail_config['homedir_path'].'/corrupted/'.$data['new']['mailuser_id'])) $app->system->mkdirpath($mail_config['homedir_path'].'/corrupted/'.$data['new']['mailuser_id'], 0700, $mail_config['mailuser_name'], $mail_config['mailuser_group']);
-				$app->system->exec_safe("su -c ? vmail", "mv -f " . $data['new']['maildir']." ".$mail_config['homedir_path'].'/corrupted/'.$data['new']['mailuser_id']);
+				$app->system->exec_safe('sudo -u ? mv -f -- ? ?', 'vmail', $data['new']['maildir'], $mail_config['homedir_path'].'/corrupted/'.$data['new']['mailuser_id']);
 				$app->log('Moved invalid maildir to corrupted Maildirs folder: '.$data['new']['maildir'], LOGLEVEL_WARN);
 			}
 
@@ -165,8 +165,8 @@ class mail_plugin {
 
 				//* This is to fix the maildrop quota not being rebuilt after the quota is changed.
 				if($mail_config['pop3_imap_daemon'] != 'dovecot') {
-					if(is_dir($maildomain_path)) $app->system->exec_safe("su -c ? ?", "maildirmake -q ".$data['new']['quota']."S ".$maildomain_path, $user); // Avoid maildirmake quota bug, see debian bug #214911
-					$app->log('Created Maildir: '."su -c 'maildirmake -q ".$data['new']['quota']."S ".$maildomain_path."' ".$user, LOGLEVEL_DEBUG);
+					if(is_dir($maildomain_path)) $app->system->exec_safe('sudo -u ? maildirmake -q ? ?', $user, $data['new']['quota'].'S', $maildomain_path); // Avoid maildirmake quota bug, see debian bug #214911
+					$app->log('Created Maildir: maildirmake -q '.$data['new']['quota'].'S '.$maildomain_path.' as '.$user, LOGLEVEL_DEBUG);
 				}
 			}
 
@@ -190,8 +190,8 @@ class mail_plugin {
 			//* Set the maildir quota
 			if(is_dir($data['new']['maildir'].'/new') && $mail_config['pop3_imap_daemon'] != 'dovecot') {
 				if($data['new']['quota'] > 0) {
-					if(is_dir($data['new']['maildir'])) $app->system->exec_safe("su -c ? ? ", "maildirmake -q ".$data['new']['quota']."S ". $data['new']['maildir'], $user);
-					$app->log('Set Maildir quota: '."su -c 'maildirmake -q ".$data['new']['quota']."S ".$data['new']['maildir']."' ".$user, LOGLEVEL_DEBUG);
+					if(is_dir($data['new']['maildir'])) $app->system->exec_safe('sudo -u ? maildirmake -q ? ?', $user, $data['new']['quota'].'S', $data['new']['maildir']);
+					$app->log('Set Maildir quota: maildirmake -q '.$data['new']['quota'].'S '.$data['new']['maildir'].' as '.$user, LOGLEVEL_DEBUG);
 				}
 			}
 		}
@@ -336,17 +336,17 @@ class mail_plugin {
 
 			//* Create the maildir, if it doesn not exist, set permissions, set quota.
 			if(!is_dir($data['new']['maildir'].'/mdbox')) {
-				$app->system->exec_safe("su -c 'doveadm mailbox create -u ? INBOX'", $data["new"]["email"]);
-				$app->system->exec_safe("su -c 'doveadm mailbox create -u ? Sent'", $data["new"]["email"]);
-				$app->system->exec_safe("su -c 'doveadm mailbox create -u ? Trash'", $data["new"]["email"]);
-				$app->system->exec_safe("su -c 'doveadm mailbox create -u ? Junk'", $data["new"]["email"]);
-				$app->system->exec_safe("su -c 'doveadm mailbox create -u ? Drafts'", $data["new"]["email"]);
+				$app->system->exec_safe('doveadm mailbox create -u ? INBOX', $data["new"]["email"]);
+				$app->system->exec_safe('doveadm mailbox create -u ? Sent', $data["new"]["email"]);
+				$app->system->exec_safe('doveadm mailbox create -u ? Trash', $data["new"]["email"]);
+				$app->system->exec_safe('doveadm mailbox create -u ? Junk', $data["new"]["email"]);
+				$app->system->exec_safe('doveadm mailbox create -u ? Drafts', $data["new"]["email"]);
 
-				$app->system->exec_safe("su -c 'doveadm mailbox subscribe -u ? INBOX'", $data["new"]["email"]);
-				$app->system->exec_safe("su -c 'doveadm mailbox subscribe -u ? Sent'", $data["new"]["email"]);
-				$app->system->exec_safe("su -c 'doveadm mailbox subscribe -u ? Trash'", $data["new"]["email"]);
-				$app->system->exec_safe("su -c 'doveadm mailbox subscribe -u ? Junk'", $data["new"]["email"]);
-				$app->system->exec_safe("su -c 'doveadm mailbox subscribe -u ? Drafts'", $data["new"]["email"]);
+				$app->system->exec_safe('doveadm mailbox subscribe -u ? INBOX', $data["new"]["email"]);
+				$app->system->exec_safe('doveadm mailbox subscribe -u ? Sent', $data["new"]["email"]);
+				$app->system->exec_safe('doveadm mailbox subscribe -u ? Trash', $data["new"]["email"]);
+				$app->system->exec_safe('doveadm mailbox subscribe -u ? Junk', $data["new"]["email"]);
+				$app->system->exec_safe('doveadm mailbox subscribe -u ? Drafts', $data["new"]["email"]);
 			}
 		}
 		else {
@@ -360,7 +360,7 @@ class mail_plugin {
 			//* When the mail user dir exists but it is not a valid maildir, move it to corrupted maildir folder
 			if(!empty($maildomain_path) && is_dir($maildomain_path) && !is_dir($maildomain_path.'/new') && !is_dir($maildomain_path.'/cur')) {
 				if(!is_dir($mail_config['homedir_path'].'/corrupted/'.$data['new']['mailuser_id'])) $app->system->mkdirpath($mail_config['homedir_path'].'/corrupted/'.$data['new']['mailuser_id'], 0700, $mail_config['mailuser_name'], $mail_config['mailuser_group']);
-				$app->system->exec_safe("su -c ? ?", "mv -f ".$data['new']['maildir']." ".$mail_config['homedir_path'].'/corrupted/'.$data['new']['mailuser_id'], 'vmail');
+				$app->system->exec_safe('sudo -u ? mv -f -- ? ?', 'vmail', $data['new']['maildir'], $mail_config['homedir_path'].'/corrupted/'.$data['new']['mailuser_id']);
 				$app->log('Moved invalid maildir to corrupted Maildirs folder: '.$data['new']['maildir'], LOGLEVEL_WARN);
 			}
 
@@ -371,8 +371,8 @@ class mail_plugin {
 				//* This is to fix the maildrop quota not being rebuilt after the quota is changed.
 				if($mail_config['pop3_imap_daemon'] != 'dovecot') {
 					if($data['new']['quota'] > 0) {
-						if(is_dir($maildomain_path)) $app->system->exec_safe("su -c ? ?", "maildirmake -q ".$data['new']['quota']."S ".$maildomain_path, $user); // Avoid maildirmake quota bug, see debian bug #214911
-						$app->log('Updated Maildir quota: '."su -c 'maildirmake -q ".$data['new']['quota']."S ".$maildomain_path."' ".$user, LOGLEVEL_DEBUG);
+						if(is_dir($maildomain_path)) $app->system->exec_safe('sudo -u ? maildirmake -q ? ?', $user, $data['new']['quota'].'S', $maildomain_path); // Avoid maildirmake quota bug, see debian bug #214911
+						$app->log('Updated Maildir quota: maildirmake -q '.$data['new']['quota'].'S '.$maildomain_path.' as '.$user, LOGLEVEL_DEBUG);
 					} else {
 						if(file_exists($data['new']['maildir'].'/maildirsize')) unlink($data['new']['maildir'].'/maildirsize');
 						$app->log('Set Maildir quota to unlimited.', LOGLEVEL_DEBUG);
@@ -409,8 +409,8 @@ class mail_plugin {
 			// Courier Layout
 			if(is_dir($data['new']['maildir'].'/new') && $mail_config['pop3_imap_daemon'] != 'dovecot') {
 				if($data['new']['quota'] > 0) {
-					if(is_dir($data['new']['maildir'])) $app->system->exec_safe("su -c ? ?", "maildirmake -q ".$data['new']['quota']."S ".$data['new']['maildir'], $user);
-					$app->log('Updated Maildir quota: '."su -c 'maildirmake -q ".$data['new']['quota']."S ".$data['new']['maildir']."' ".$user, LOGLEVEL_DEBUG);
+					if(is_dir($data['new']['maildir'])) $app->system->exec_safe('sudo -u ? maildirmake -q ? ?', $user, $data['new']['quota'].'S', $data['new']['maildir']);
+					$app->log('Updated Maildir quota: maildirmake -q '.$data['new']['quota'].'S '.$data['new']['maildir'].' as '.$user, LOGLEVEL_DEBUG);
 				} else {
 					if(file_exists($data['new']['maildir'].'/maildirsize')) unlink($data['new']['maildir'].'/maildirsize');
 					$app->log('Set Maildir quota to unlimited.', LOGLEVEL_DEBUG);

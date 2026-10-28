@@ -154,7 +154,7 @@ class cronjob_clean_mailboxes extends cronjob {
 
 		if(is_array($records)) {
 			foreach($records as $rec) {
-				$app->system->exec_safe("su -c ?", 'doveadm purge -u "' . $rec["email"] . '"');
+				$app->system->exec_safe('doveadm purge -u ?', $rec["email"]);
 			}
 		}
 	}
