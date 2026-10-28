@@ -34,7 +34,6 @@ class cronjob_backup_mail extends cronjob {
 
 	// this job may run for a long time, so its lock is only released when the cron run that started it has died
 	protected $_max_runtime = 0;
-	private $tmp_backup_dir = '';
 
 	/**
 	 * The maximum number of backups that ISPConfig can store.
@@ -127,29 +126,31 @@ class cronjob_backup_mail extends cronjob {
 
 						// in case of mdbox -> create backup with doveadm before zipping
 						if ($rec['maildir_format'] == 'mdbox') {
-							if (empty($this->tmp_backup_dir)) $this->tmp_backup_dir = $rec['maildir'];
-							// Create temporary backup-mailbox
-							$app->system->exec_safe("su -c ?", 'dsync -o plugin/acl= -o plugin/quota= backup -u "'.$rec["email"].'" mdbox:' . $this->tmp_backup_dir . '/backup');
+							// Create temporary backup-mailbox, exit code 2 means the copy was made but some changes could not be synced
+							$app->system->exec_safe('doveadm -o plugin/acl= -o plugin/quota= backup -u ? ?', $rec['email'], 'mdbox:'.$rec['maildir'].'/backup');
+							$retval = $app->system->last_exec_retcode();
 
-							if($backup_mode == 'userzip') {
+							if($retval != 0 && $retval != 2) {
+								$retval = -1;
+							} elseif($backup_mode == 'userzip') {
 								$mail_backup_file.='.zip';
-								$app->system->exec_safe('cd ? && zip ? -b ? -r backup > /dev/null && rm -rf backup', $this->tmp_backup_dir, $mail_backup_dir.'/'.$mail_backup_file, $backup_tmp);
+								$app->system->exec_safe('cd ? && zip ? -b ? -r backup > /dev/null && rm -rf backup', $rec['maildir'], $mail_backup_dir.'/'.$mail_backup_file, $backup_tmp);
 								$retval = $app->system->last_exec_retcode();
 							} else {
 								$mail_backup_file.='.tar.gz';
 								if ($use_pigz) {
-									$app->system->exec_safe('tar pcf - --directory ? backup | pigz > ? && rm -rf ?', $this->tmp_backup_dir, $mail_backup_dir.'/'.$mail_backup_file, $this->tmp_backup_dir.'/backup');
+									$app->system->exec_safe('tar pcf - --directory ? backup | pigz > ? && rm -rf ?', $rec['maildir'], $mail_backup_dir.'/'.$mail_backup_file, $rec['maildir'].'/backup');
 									$retval = $app->system->last_exec_retcode();
 								} else {
-									$app->system->exec_safe('tar pczf ? --directory ? backup && rm -rf ?', $mail_backup_dir.'/'.$mail_backup_file, $this->tmp_backup_dir, $this->tmp_backup_dir.'/backup');
+									$app->system->exec_safe('tar pczf ? --directory ? backup && rm -rf ?', $mail_backup_dir.'/'.$mail_backup_file, $rec['maildir'], $rec['maildir'].'/backup');
 									$retval = $app->system->last_exec_retcode();
 								}
 							}
 
 							if ($retval != 0) {
 								// Cleanup
-								if(file_exists($this->tmp_backup_dir . '/backup')) {
-									$app->system->exec_safe('rm -rf ?', $this->tmp_backup_dir . '/backup');
+								if(file_exists($rec['maildir'] . '/backup')) {
+									$app->system->exec_safe('rm -rf ?', $rec['maildir'] . '/backup');
 								}
 							}
 						}
