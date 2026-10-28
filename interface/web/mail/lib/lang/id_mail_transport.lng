@@ -9,3 +9,4 @@ $wb['active_txt'] = 'Aktif';
 $wb['limit_mailrouting_txt'] = 'Jumlah maks rute untuk akun Anda telah tercapai.';
 $wb['transport_txt'] = 'Transport';
 $wb['domain_error_unique'] = 'A mail transport for this Domain already exists on this server.';
+$wb['domain_error_owner'] = 'The domain must be one of your domains or a subdomain of it.';

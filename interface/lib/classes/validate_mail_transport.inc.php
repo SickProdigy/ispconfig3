@@ -97,4 +97,41 @@ class validate_mail_transport {
 		if($domain_check) return $this->get_error('domain_error_unique');
 	}
 
+	/* Validator function for checking that the 'domain' of a mail transport is a domain of the user or a subdomain of it */
+	function validate_own_domain($field_name, $field_value, $validator) {
+		global $app;
+
+		// admins and the remote API may route any domain
+		if($_SESSION['s']['user']['typ'] == 'admin') return;
+
+		$domain = strtolower($field_value);
+		if(strpos($domain, '*') !== false) return $this->get_error('domain_error_owner');
+		if(strpos($domain, '@') !== false) $domain = substr($domain, strrpos($domain, '@') + 1);
+		$domain = ltrim($domain, '.');
+		if($domain == '') return $this->get_error('domain_error_owner');
+
+		//* the domain itself and all parent domains
+		$names = array();
+		$parts = explode('.', $domain);
+		while(!empty($parts)) {
+			$names[] = implode('.', $parts);
+			array_shift($parts);
+		}
+		$groups = array_map('intval', explode(',', $_SESSION['s']['user']['groups']));
+
+		$queries = array(
+			"SELECT domain_id FROM mail_domain WHERE sys_groupid IN ? AND domain IN ?",
+			"SELECT domain_id FROM web_domain WHERE sys_groupid IN ? AND type IN ('vhost','alias','subdomain','vhostsubdomain','vhostalias') AND TRIM(LEADING '*.' FROM domain) IN ?",
+			"SELECT id FROM dns_soa WHERE sys_groupid IN ? AND TRIM(TRAILING '.' FROM origin) IN ?"
+		);
+		$app->uses('ini_parser,getconf');
+		$settings = $app->getconf->get_global_config('domains');
+		if($settings['use_domain_module'] == 'y') $queries[] = "SELECT domain_id FROM domain WHERE sys_groupid IN ? AND domain IN ?";
+
+		foreach($queries as $sql) {
+			if(is_array($app->db->queryOneRecord($sql, $groups, $names))) return;
+		}
+		return $this->get_error('domain_error_owner');
+	}
+
 }
