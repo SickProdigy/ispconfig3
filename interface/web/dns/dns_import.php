@@ -58,7 +58,8 @@ if($_SESSION["s"]["user"]["typ"] == 'user') {
 
 // import variables
 $template_id = (isset($_POST['template_id']))?$app->functions->intval($_POST['template_id']):0;
-if (isset($_POST['client_group_id'])) {
+//* clients import for their own group, resellers also for the groups of their clients
+if (isset($_POST['client_group_id']) && ($_SESSION["s"]["user"]["typ"] == 'admin' || $app->auth->is_allowed_client_group_id($_POST['client_group_id']))) {
 	$sys_groupid = $app->functions->intval($_POST['client_group_id']);
 } else {
 	$sys_groupid = $_SESSION["s"]["user"]["default_group"];
@@ -702,6 +703,8 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 		$error[] = $wb['zone_already_exists'];
 	} elseif ($app->validate_dns->zone_of_other_owner($soa['name'])) {
 		$error[] = $wb['zone_not_allowed'];
+	} elseif ($_SESSION["s"]["user"]["typ"] != 'admin' && !in_array($server_id, $client_dns['dns_servers_ids'])) {
+		$error[] = $wb['error_not_allowed_server_id'];
 	} elseif ($valid_zone_file) {
 		$insert_data = array(
 			"sys_userid" => $sys_userid,
