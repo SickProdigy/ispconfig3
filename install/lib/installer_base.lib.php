@@ -1012,6 +1012,88 @@ class installer_base extends stdClass {
 		return implode(', ', $result);
 	}
 
+	/**
+	 * Database level grants on the client databases of this server name the database exactly.
+	 * Grants that older versions made on names with "_" or "%" (wildcards in grants) are granted
+	 * again on the escaped name and then revoked. All other grants stay as they are.
+	 */
+	public function migrate_db_grant_names() {
+		global $conf;
+
+		$link = mysqli_init();
+		if(!@mysqli_real_connect($link, $conf['mysql']['host'], $conf['mysql']['admin_user'], $conf['mysql']['admin_password'], '', (int)$conf['mysql']['port'])) {
+			$this->warning('Unable to check the grants of the client databases: '.mysqli_connect_error());
+			return;
+		}
+		//* MySQL with partial_revokes reads "_" and "%" in grants literally
+		if(stripos(mysqli_get_server_info($link), 'mariadb') === false) {
+			$res = mysqli_query($link, 'SELECT @@GLOBAL.partial_revokes AS partial_revokes');
+			$row = $res ? mysqli_fetch_assoc($res) : null;
+			if(!empty($row['partial_revokes'])) {
+				mysqli_close($link);
+				return;
+			}
+		}
+
+		$master_database = $conf['mysql']['master_slave_setup'] == 'y' ? $conf['mysql']['master_database'] : $conf['mysql']['database'];
+		//* a mirror server has the databases of the server it mirrors
+		$server = $this->dbmaster->queryOneRecord('SELECT mirror_server_id FROM ?? WHERE server_id = ?', $master_database.'.server', $conf['server_id']);
+		$databases = $this->dbmaster->queryAllRecords("SELECT d.database_name, u.database_user, r.database_user AS database_ro_user FROM ?? d LEFT JOIN ?? u ON u.database_user_id = d.database_user_id LEFT JOIN ?? r ON r.database_user_id = d.database_ro_user_id WHERE d.server_id IN (?, ?) AND d.type = 'mysql'",
+			$master_database.'.web_database', $master_database.'.web_database_user', $master_database.'.web_database_user', $conf['server_id'], is_array($server) ? (int)$server['mirror_server_id'] : 0);
+		$quote = function($name) { return '`'.str_replace('`', '``', $name).'`'; };
+		$migrated = 0;
+		foreach(is_array($databases) ? $databases : array() as $database) {
+			$name = $database['database_name'];
+			$escaped = str_replace(array('\\', '_', '%'), array('\\\\', '\\_', '\\%'), $name);
+			if($escaped == $name) continue;
+			$users = array_unique(array_filter(array($database['database_user'], $database['database_ro_user'])));
+			if(empty($users)) continue;
+			$res = mysqli_query($link, "SELECT * FROM mysql.db WHERE Db = '".mysqli_real_escape_string($link, $name)."' AND User IN ('".implode("','", array_map(function($user) use ($link) { return mysqli_real_escape_string($link, $user); }, $users))."')");
+			$rows = $res ? mysqli_fetch_all($res, MYSQLI_ASSOC) : array();
+			if(empty($rows)) continue;
+			if(strlen($escaped) > 64) {
+				$this->warning('The grants on the database '.$name.' keep their wildcards, the name is too long for a grant without them.');
+				continue;
+			}
+			$res = mysqli_query($link, "SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE '".mysqli_real_escape_string($link, $name)."' AND schema_name <> '".mysqli_real_escape_string($link, $name)."'");
+			$covered = $res ? array_column(mysqli_fetch_all($res, MYSQLI_ASSOC), 'schema_name') : array();
+			if(!empty($covered)) {
+				$this->warning('The grants on the database '.$name.' also covered the databases '.implode(', ', $covered).'.');
+			}
+			foreach($rows as $row) {
+				//* the privilege sets of the client database plugin
+				$privileges = array_keys(array_filter($row, function($value, $column) { return substr($column, -5) == '_priv' && $value == 'Y'; }, ARRAY_FILTER_USE_BOTH));
+				$all = array_diff(array_keys(array_filter($row, function($column) { return substr($column, -5) == '_priv'; }, ARRAY_FILTER_USE_KEY)), array('Grant_priv'));
+				sort($privileges);
+				sort($all);
+				if($privileges == $all) {
+					$grants = 'ALL PRIVILEGES';
+				} elseif($privileges == array('Select_priv')) {
+					$grants = 'SELECT';
+				} elseif($privileges == array('Alter_priv', 'Delete_priv', 'Drop_priv', 'Select_priv')) {
+					$grants = 'SELECT, DELETE, ALTER, DROP';
+				} else {
+					$this->warning('The grant of '.$row['User'].'@'.$row['Host'].' on the database '.$name.' was changed by hand and is not migrated.');
+					continue;
+				}
+				$account = "'".mysqli_real_escape_string($link, $row['User'])."'@'".mysqli_real_escape_string($link, $row['Host'])."'";
+				if(!mysqli_query($link, 'GRANT '.$grants.' ON '.$quote($escaped).'.* TO '.$account)) {
+					$this->warning('Unable to grant '.$row['User'].'@'.$row['Host'].' on the database '.$name.': '.mysqli_error($link));
+					continue;
+				}
+				if(!mysqli_query($link, 'REVOKE ALL PRIVILEGES ON '.$quote($name).'.* FROM '.$account)) {
+					$this->warning('Unable to revoke the old grant of '.$row['User'].'@'.$row['Host'].' on the database '.$name.': '.mysqli_error($link));
+					continue;
+				}
+				$migrated++;
+			}
+		}
+		mysqli_close($link);
+		if($migrated > 0) {
+			swriteln('Grants of client databases without wildcards: '.$migrated.' updated.');
+		}
+	}
+
 	//** writes postfix configuration files
 	public function process_postfix_config($configfile) {
 		global $conf;

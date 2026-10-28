@@ -666,6 +666,10 @@ $inst->update_acme();
 
 $inst->install_ispconfig();
 
+if($conf['services']['db']) {
+	$inst->migrate_db_grant_names();
+}
+
 // Cleanup
 $inst->cleanup_ispconfig();
 

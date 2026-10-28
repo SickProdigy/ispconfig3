@@ -167,8 +167,16 @@ class mysql_clientdb_plugin {
 		}
 
 		//* rename database
-		if($data['new']['database_name'] != $data['old']['database_name']) {
-			$this->renameDatabase($data);
+		if($data['new']['database_name'] != $data['old']['database_name'] && $this->renameDatabase($data)) {
+			//* the grants on the old name are not moved by the rename
+			foreach($old_host_list as $host) {
+				if($old_db_user) {
+					$this->revokeAndDrop($data['old']['database_name'], $old_db_user['database_user'], $host, false);
+				}
+				if($old_db_ro_user && $data['old']['database_user_id'] != $data['old']['database_ro_user_id']) {
+					$this->revokeAndDrop($data['old']['database_name'], $old_db_ro_user['database_user'], $host, false);
+				}
+			}
 		}
 
 		// revoke database user, if database just became inactive ($data['old']['active'] is 'y') at this point
@@ -428,9 +436,38 @@ class mysql_clientdb_plugin {
 		return in_array(strtolower($name), $protected, true);
 	}
 
+	/* System databases and the databases of ISPConfig itself are never changed by this plugin */
+	private function isProtectedDatabase($name) {
+		global $conf;
+
+		$protected = array_merge($this->denylist_database, array_map('strtolower', array_filter(array($conf['db_database'], isset($conf['dbmaster_database']) ? $conf['dbmaster_database'] : ''))));
+		return in_array(strtolower($name), $protected, true);
+	}
+
 	/* Database, table and trigger names as quoted identifiers */
 	private function quoteIdent($name) {
 		return '`' . str_replace('`', '``', $name) . '`';
+	}
+
+	/* Database name for database level grants, where "_" and "%" are wildcards unless escaped (MySQL with partial_revokes reads them literally) */
+	private function grantDbName($name) {
+		global $app;
+		static $partial_revokes = null;
+
+		if(is_null($partial_revokes)) {
+			$res = $this->getDatabaseType() == 'mysql' ? $this->link->query('SELECT @@GLOBAL.partial_revokes AS partial_revokes') : false;
+			$row = $res ? $res->fetch_assoc() : null;
+			$partial_revokes = !empty($row['partial_revokes']);
+		}
+		$escaped = str_replace(['\\', '_', '%'], ['\\\\', '\\_', '\\%'], $name);
+		if($partial_revokes || $escaped == $name) {
+			return $this->quoteIdent($name);
+		}
+		if(strlen($escaped) > 64) {
+			$app->log('Database name ' . $name . ' is too long for a grant without wildcards, the grant keeps them', LOGLEVEL_WARN);
+			return $this->quoteIdent($name);
+		}
+		return $this->quoteIdent($escaped);
 	}
 
 	private function disconnect() {
@@ -581,7 +618,7 @@ class mysql_clientdb_plugin {
 	private function createDatabase($record) {
 		global $app;
 
-		if(in_array(strtolower($record['database_name']), $this->denylist_database)) {
+		if($this->isProtectedDatabase($record['database_name'])) {
 			$app->log('Refuse to create database ' . $record['database_name'], LOGLEVEL_WARN);
 			return false;
 		}
@@ -617,7 +654,7 @@ class mysql_clientdb_plugin {
 	private function deleteDatabase($record) {
 		global $app;
 
-		if(in_array(strtolower($record['database_name']), $this->denylist_database)) {
+		if($this->isProtectedDatabase($record['database_name'])) {
 			$app->log('Refuse to delete database ' . $record['database_name'], LOGLEVEL_WARN);
 			return false;
 		}
@@ -640,8 +677,7 @@ class mysql_clientdb_plugin {
 	private function renameDatabase($data) {
 		global $app, $conf;
 
-		if(in_array(strtolower($data['old']['database_name']), $this->denylist_database)
-			|| in_array(strtolower($data['new']['database_name']), $this->denylist_database)) {
+		if($this->isProtectedDatabase($data['old']['database_name']) || $this->isProtectedDatabase($data['new']['database_name'])) {
 			$app->log('Refuse to rename database ' . $data['old']['database_name'] . ' to ' . $data['new']['database_name'], LOGLEVEL_WARN);
 			return false;
 		}
@@ -853,9 +889,20 @@ class mysql_clientdb_plugin {
 			return false;
 		}
 
+		if($this->isProtectedDatabase($database_name)) {
+			$app->log('Refuse to grant on database ' . $database_name, LOGLEVEL_WARN);
+			return false;
+		}
+
 		$database_user = $this->link->escape_string($db_user['database_user']);
-		$database_name = $this->quoteIdent($database_name);
+		$legacy_database_name = $this->quoteIdent($database_name);
+		$database_name = $this->grantDbName($database_name);
 		$db_host = $this->link->escape_string($db_host_);
+
+		// older versions granted on the name with wildcards (ignore errors)
+		if($legacy_database_name != $database_name) {
+			$this->link->query('REVOKE ALL PRIVILEGES ON ' . $legacy_database_name . ".* FROM '" . $database_user . "'@'" . $db_host . "'");
+		}
 
 		// revoke all privileges for read only user before granting restrictive permissions (ignore errors)
 		if($user_access_mode == 'r' || $user_access_mode == 'rd') {
@@ -916,9 +963,14 @@ class mysql_clientdb_plugin {
 			return false;
 		}
 		$database_user = $this->link->escape_string($database_user);
-		$database_name = $this->quoteIdent($database_name);
+		$legacy_database_name = $this->quoteIdent($database_name);
+		$database_name = $this->grantDbName($database_name);
 		$host = $this->link->escape_string($host);
 		$res = $this->link->query('REVOKE ALL PRIVILEGES ON ' . $database_name . ".* FROM '" . $database_user . "'@'" . $host . "'");
+		// older versions granted on the name with wildcards
+		if($legacy_database_name != $database_name) {
+			$res = $this->link->query('REVOKE ALL PRIVILEGES ON ' . $legacy_database_name . ".* FROM '" . $database_user . "'@'" . $host . "'") || $res;
+		}
 		$app->log('REVOKE ALL PRIVILEGES ON ' . $database_name . ".* FROM '" . $database_user . "'@'" . $host . "' success? " . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
 		if($drop) {
 			$res = $this->link->query("DROP USER '" . $database_user . "'@'" . $host . "'");

@@ -353,7 +353,8 @@ class page_action extends tform_actions {
 		}
 		unset($old_record);
 
-		if(strlen($dbname_prefix . $this->dataRecord['database_name']) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
+		//* MySQL grants escape each _ of the name, the escaped name has the 64 character limit
+		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
 
 		//* Check database name and user against blacklist
 		$dbname_blacklist = array($conf['db_database'], 'mysql');
@@ -472,7 +473,8 @@ class page_action extends tform_actions {
 		$dbname_prefix = $app->tools_sites->replacePrefix($global_config['dbname_prefix'], $this->dataRecord);
 		$this->dataRecord['database_name_prefix'] = $dbname_prefix;
 
-		if(strlen($dbname_prefix . $this->dataRecord['database_name']) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
+		//* MySQL grants escape each _ of the name, the escaped name has the 64 character limit
+		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
 
 		//* Check database name and user against blacklist
 		$dbname_blacklist = array($conf['db_database'], 'mysql');
