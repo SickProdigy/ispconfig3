@@ -358,20 +358,19 @@ class validate_dns {
 					}
 				} else $this->errorMessage .= "function filter_var missing <br />\r\n";
 				// Check if the range is valid
-				if ($subnet !== '') {
-					if (!is_numeric($subnet)) {
+				if ($subnet !== '' && filter_var($ip, FILTER_VALIDATE_IP)) {
+					$max = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 128 : 32;
+					//* BIND takes no networks in also-notify and only network addresses (no host bits) in address match lists
+					if ($field_name == 'also_notify' || !ctype_digit($subnet) || $subnet < 1 || $subnet > $max) {
 						$errmsg = $validator['errmsg'];
 						$errorMessage .= $app->tform->lng($errmsg)."<br />\r\n";
-					}
-					elseif (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-						if ($subnet < 1 || $subnet > 128) {
+					} else {
+						$bits = '';
+						foreach(str_split(inet_pton($ip)) as $byte) $bits .= str_pad(decbin(ord($byte)), 8, '0', STR_PAD_LEFT);
+						if(strpos(substr($bits, (int)$subnet), '1') !== false) {
 							$errmsg = $validator['errmsg'];
 							$errorMessage .= $app->tform->lng($errmsg)."<br />\r\n";
 						}
-					}
-					elseif ($subnet < 1 || $subnet > 32) {
-						$errmsg = $validator['errmsg'];
-						$errorMessage .= $app->tform->lng($errmsg)."<br />\r\n";
 					}
 				}
 			}

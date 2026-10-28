@@ -589,9 +589,10 @@ class bind_plugin {
 
 			$options = '';
 			if($tmp['xfer'] != null && trim($tmp['xfer']) != '') {
-				$options .= "        allow-transfer {".str_replace(',', ';', $tmp['xfer']).";};\n";
+				$options .= "        allow-transfer {".$this->address_list($tmp['xfer'], true, $tmp['origin'], 'none').";};\n";
 			}
-			if($tmp['also_notify'] != null && trim($tmp['also_notify']) != '') $options .= '        also-notify {'.str_replace(',', ';', $tmp['also_notify']).";};\n";
+			$also_notify = $this->address_list($tmp['also_notify'], false, $tmp['origin']);
+			if($also_notify != '') $options .= '        also-notify {'.$also_notify.";};\n";
 			if($tmp['update_acl'] != null && trim($tmp['update_acl']) != '') $options .= "        allow-update {".str_replace(',', ';', $tmp['update_acl']).";};\n";
 
 			if(file_exists($zone_file)) {
@@ -614,12 +615,10 @@ class bind_plugin {
 
 			// When you have more than one master, the serial number is used to determine which Master has the most current version of the zone by the
 			// slaves.  The slaves actually ask for the SOA record from each Master when refreshing.
-			$options = "        masters {".str_replace(',', ';', $tmp['ns']).";};\n";
-			if(trim($tmp['xfer']) != '') {
-				$options .= "        allow-transfer {".str_replace(',', ';', $tmp['xfer']).";};\n";
-			} else {
-				$options .= "        allow-transfer {none;};\n";
-			}
+			$masters = $this->address_list($tmp['ns'], false, $tmp['origin']);
+			if($masters == '') continue;
+			$options = "        masters {".$masters.";};\n";
+			$options .= "        allow-transfer {".$this->address_list($tmp['xfer'], true, $tmp['origin'], 'none').";};\n";
 
 
 			$zones_sec[] = array( 'zone' => substr($tmp['origin'], 0, -1),
@@ -632,8 +631,19 @@ class bind_plugin {
 		$tpl_sec->newTemplate("bind_named.conf.local.slave");
 		$tpl_sec->setLoop('zones', $zones_sec);
 
+		$old_named_conf_local = @file_get_contents($dns_config['named_conf_local_path']);
 		file_put_contents($dns_config['named_conf_local_path'], $tpl->grab()."\n".$tpl_sec->grab());
 		$app->log("Writing BIND named.conf.local file: ".$dns_config['named_conf_local_path'], LOGLEVEL_DEBUG);
+
+		//* keep the previous file when named can not load the new one
+		if($old_named_conf_local !== false && $dns_config['named_conf_path'] != '' && $app->system->is_installed('named-checkconf')) {
+			$app->system->exec_safe('named-checkconf ? 2>&1', $dns_config['named_conf_path']);
+			if($app->system->last_exec_retcode() != 0) {
+				file_put_contents($dns_config['named_conf_local_path'], $old_named_conf_local);
+				$app->log("named-checkconf failed, the previous ".$dns_config['named_conf_local_path']." was restored: ".implode(' ', $app->system->last_exec_out()), LOGLEVEL_ERROR);
+				$app->dbmaster->datalogError(implode("\n", $app->system->last_exec_out()));
+			}
+		}
 
 		unset($tpl_sec);
 		unset($zones_sec);
@@ -642,6 +652,30 @@ class bind_plugin {
 		unset($zones);
 		unset($tmps);
 
+	}
+
+	//* Returns the valid addresses of a comma separated list for named.conf, $networks allows networks, any and none
+	private function address_list($list, $networks, $origin, $empty = '') {
+		global $app;
+
+		$valid = array();
+		foreach(explode(',', (string)$list) as $entry) {
+			$entry = trim($entry);
+			if($entry == '') continue;
+			$parts = explode('/', $entry, 2);
+			$ok = filter_var($parts[0], FILTER_VALIDATE_IP) !== false;
+			if($ok && isset($parts[1])) {
+				$bits = '';
+				foreach(str_split(inet_pton($parts[0])) as $byte) $bits .= str_pad(decbin(ord($byte)), 8, '0', STR_PAD_LEFT);
+				//* a network without host bits
+				$ok = $networks && ctype_digit($parts[1]) && $parts[1] <= strlen($bits) && strpos(substr($bits, (int)$parts[1]), '1') === false;
+			} elseif(!$ok) {
+				$ok = $networks && ($entry == 'any' || $entry == 'none');
+			}
+			if($ok) $valid[] = $entry;
+			else $app->log('Invalid address '.$entry.' of the zone '.$origin.' left out of named.conf.local', LOGLEVEL_WARN);
+		}
+		return empty($valid) ? $empty : implode(';', $valid);
 	}
 } // end class
 
