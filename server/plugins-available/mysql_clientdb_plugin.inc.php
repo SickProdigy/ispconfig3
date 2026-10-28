@@ -135,7 +135,7 @@ class mysql_clientdb_plugin {
 
 		// check if the database exists
 		if($data['new']['database_name'] == $data['old']['database_name']) {
-			$result = $this->link->query("SHOW DATABASES LIKE '" . $this->link->escape_string($data['new']['database_name']) . "'");
+			$result = $this->link->query("SELECT 1 FROM information_schema.schemata WHERE schema_name = '" . $this->link->escape_string($data['new']['database_name']) . "'");
 			if(!$result) {
 				$app->log('Error getting info for database ' . $data['new']['database_name'] . ': ' . $this->link->error, LOGLEVEL_ERROR);
 				$this->disconnect();
@@ -320,7 +320,8 @@ class mysql_clientdb_plugin {
 		$did_something = false;
 		foreach($host_list as $db_host) {
 			if($data['new']['database_user'] != $data['old']['database_user']) {
-				$this->link->query("RENAME USER '" . $this->link->escape_string($data['old']['database_user']) . "'@'$db_host' TO '" . $this->link->escape_string($data['new']['database_user']) . "'@'$db_host'");
+				$_db_host = $this->link->escape_string($db_host);
+				$this->link->query("RENAME USER '" . $this->link->escape_string($data['old']['database_user']) . "'@'$_db_host' TO '" . $this->link->escape_string($data['new']['database_user']) . "'@'$_db_host'");
 				$app->log('Renaming MySQL user: ' . $data['old']['database_user'] . ' to ' . $data['new']['database_user'], LOGLEVEL_DEBUG);
 			}
 
@@ -365,7 +366,7 @@ class mysql_clientdb_plugin {
 
 		$did_something = false;
 		foreach($host_list as $db_host) {
-			if($this->link->query("DROP USER '" . $this->link->escape_string($data['old']['database_user']) . "'@'$db_host';")) {
+			if($this->link->query("DROP USER '" . $this->link->escape_string($data['old']['database_user']) . "'@'" . $this->link->escape_string($db_host) . "'")) {
 				$app->log('Dropping MySQL user: ' . $data['old']['database_user'], LOGLEVEL_DEBUG);
 				$did_something = true;
 			}
@@ -425,6 +426,11 @@ class mysql_clientdb_plugin {
 		$protected = array_merge($this->denylist_user, array('mysql.sys', 'mysql.session', 'mariadb.sys'),
 			array_map('strtolower', array_filter(array($conf['db_user'], isset($conf['dbmaster_user']) ? $conf['dbmaster_user'] : '', $this->clientdb_user))));
 		return in_array(strtolower($name), $protected, true);
+	}
+
+	/* Database, table and trigger names as quoted identifiers */
+	private function quoteIdent($name) {
+		return '`' . str_replace('`', '``', $name) . '`';
 	}
 
 	private function disconnect() {
@@ -500,7 +506,7 @@ class mysql_clientdb_plugin {
 		global $app;
 
 		$triggers = [];
-		$query = $this->link->query('SHOW TRIGGERS FROM ' . $from);
+		$query = $this->link->query('SHOW TRIGGERS FROM ' . $this->quoteIdent($from));
 		if($query) {
 			while($row = $query->fetch_assoc()) {
 				$triggers[] = $row['Trigger'];
@@ -580,6 +586,11 @@ class mysql_clientdb_plugin {
 			return false;
 		}
 
+		if($record['database_charset'] != '' && !preg_match('/^[A-Za-z0-9_]+$/', $record['database_charset'])) {
+			$app->log('Refuse to create database ' . $record['database_name'] . ' with character set ' . $record['database_charset'], LOGLEVEL_WARN);
+			return false;
+		}
+
 		// Charset for the new table
 		if($record['database_charset'] != '') {
 			$query_charset_table = ' DEFAULT CHARACTER SET ' . $record['database_charset'];
@@ -588,7 +599,7 @@ class mysql_clientdb_plugin {
 		}
 
 		//* Create the new database
-		if($this->link->query('CREATE DATABASE `' . $this->link->escape_string($record['database_name']) . '`' . $query_charset_table)) {
+		if($this->link->query('CREATE DATABASE ' . $this->quoteIdent($record['database_name']) . $query_charset_table)) {
 			$app->log('Created MySQL database: ' . $record['database_name'], LOGLEVEL_DEBUG);
 			return true;
 		} else {
@@ -611,7 +622,7 @@ class mysql_clientdb_plugin {
 			return false;
 		}
 
-		if($this->link->query('DROP DATABASE `' . $this->link->escape_string($record['database_name'] . '`'))) {
+		if($this->link->query('DROP DATABASE ' . $this->quoteIdent($record['database_name']))) {
 			$app->log('Dropping MySQL database: ' . $record['database_name'], LOGLEVEL_DEBUG);
 			return true;
 		} else {
@@ -640,12 +651,12 @@ class mysql_clientdb_plugin {
 			return false;
 		}
 
-		$old_name = $this->link->escape_string($data['old']['database_name']);
-		$new_name = $this->link->escape_string($data['new']['database_name']);
+		$old_name = $data['old']['database_name'];
+		$new_name = $data['new']['database_name'];
 		$dump_prefix = $conf['temppath'] . $conf['fs_div'] . time().$old_name;
 
-		$tables = $this->getTableList("table_schema='" . $old_name . "' AND TABLE_TYPE='BASE TABLE'");
-		$views = $this->getTableList( "table_schema='" . $old_name . "' AND TABLE_TYPE='VIEW'");
+		$tables = $this->getTableList("table_schema='" . $this->link->escape_string($old_name) . "' AND TABLE_TYPE='BASE TABLE'");
+		$views = $this->getTableList("table_schema='" . $this->link->escape_string($old_name) . "' AND TABLE_TYPE='VIEW'");
 		$triggers = $this->getTriggerList($old_name);
 		if($tables === false || $views === false || $triggers === false) {
 			$app->log('Unable to rename database ' . $old_name . ' to ' . $new_name, LOGLEVEL_ERROR);
@@ -689,7 +700,7 @@ class mysql_clientdb_plugin {
 		//* create new database
 		$this->createDatabase($data['new']);
 
-		$res = $this->link->query("show databases like '" . $new_name . "'");
+		$res = $this->link->query("SELECT 1 FROM information_schema.schemata WHERE schema_name = '" . $this->link->escape_string($new_name) . "'");
 		if(!$res || $res->num_rows == 0) {
 			$app->log('Connection to new database ' . $new_name . ' failed', LOGLEVEL_ERROR);
 			if(!empty($triggers)) {
@@ -705,8 +716,7 @@ class mysql_clientdb_plugin {
 		//* drop old triggers (be before rename tables otherwise the table rename would fail)
 		if(!empty($triggers)) {
 			foreach($triggers as $trigger) {
-				$_trigger = $this->link->escape_string($trigger);
-				$sql = 'DROP TRIGGER ' . $old_name . '.' . $_trigger;
+				$sql = 'DROP TRIGGER ' . $this->quoteIdent($old_name) . '.' . $this->quoteIdent($trigger);
 				$res = $this->link->query($sql);
 				$app->log($sql . ' success? ' . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
 			}
@@ -714,8 +724,7 @@ class mysql_clientdb_plugin {
 
 		//* rename tables
 		foreach($tables as $table) {
-			$table = $this->link->escape_string($table);
-			$sql = 'RENAME TABLE ' . $old_name . '.' . $table . ' TO ' . $new_name . '.' . $table;
+			$sql = 'RENAME TABLE ' . $this->quoteIdent($old_name) . '.' . $this->quoteIdent($table) . ' TO ' . $this->quoteIdent($new_name) . '.' . $this->quoteIdent($table);
 			$res = $this->link->query($sql);
 			$app->log($sql, LOGLEVEL_DEBUG);
 			if(!$res) {
@@ -845,13 +854,13 @@ class mysql_clientdb_plugin {
 		}
 
 		$database_user = $this->link->escape_string($db_user['database_user']);
-		$database_name = $this->link->escape_string($database_name);
+		$database_name = $this->quoteIdent($database_name);
 		$db_host = $this->link->escape_string($db_host_);
 
 		// revoke all privileges for read only user before granting restrictive permissions (ignore errors)
 		if($user_access_mode == 'r' || $user_access_mode == 'rd') {
-			$res = $this->link->query('REVOKE ALL PRIVILEGES ON `' . $database_name . "`.* FROM '" . $database_user . "'@'" . $db_host . "'");
-			$app->log('REVOKE ALL PRIVILEGES ON `' . $database_name . "`.* FROM '" . $database_user . "'@'" . $db_host . "' success? " . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
+			$res = $this->link->query('REVOKE ALL PRIVILEGES ON ' . $database_name . ".* FROM '" . $database_user . "'@'" . $db_host . "'");
+			$app->log('REVOKE ALL PRIVILEGES ON ' . $database_name . ".* FROM '" . $database_user . "'@'" . $db_host . "' success? " . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
 		}
 
 		// CREATE USER IF NOT EXISTS is supported since MariaDB 10.1.3 and MySQL 5.7.8.
@@ -881,12 +890,12 @@ class mysql_clientdb_plugin {
 			$grants = 'SELECT, DELETE, ALTER, DROP';
 		}
 
-		$res = $this->link->query('GRANT ' . $grants . ' ON `' . $database_name . "`.* TO '" . $database_user . "'@'" . $db_host . "'");
+		$res = $this->link->query('GRANT ' . $grants . ' ON ' . $database_name . ".* TO '" . $database_user . "'@'" . $db_host . "'");
 		if($res) {
-			$app->log('Grant ' . $grants . ' on `' . $database_name . "`.* to '" . $database_user . "'@'" . $db_host , LOGLEVEL_DEBUG);
+			$app->log('Grant ' . $grants . ' on ' . $database_name . ".* to '" . $database_user . "'@'" . $db_host , LOGLEVEL_DEBUG);
 			return true;
 		} else {
-			$app->log('Error granting ' . $grants . ' on `' . $database_name . "`.* to '" . $database_user . "'@'" . $db_host . ': ' . $this->link->error, LOGLEVEL_WARN);
+			$app->log('Error granting ' . $grants . ' on ' . $database_name . ".* to '" . $database_user . "'@'" . $db_host . ': ' . $this->link->error, LOGLEVEL_WARN);
 			return false;
 		}
 	}
@@ -907,10 +916,10 @@ class mysql_clientdb_plugin {
 			return false;
 		}
 		$database_user = $this->link->escape_string($database_user);
-		$database_name = $this->link->escape_string($database_name);
+		$database_name = $this->quoteIdent($database_name);
 		$host = $this->link->escape_string($host);
-		$res = $this->link->query('REVOKE ALL PRIVILEGES ON `' . $database_name . "`.* FROM '" . $database_user . "'@'" . $host . "'");
-		$app->log('REVOKE ALL PRIVILEGES ON `' . $database_name . "`.* FROM '" . $database_user . "'@'" . $host . "' success? " . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
+		$res = $this->link->query('REVOKE ALL PRIVILEGES ON ' . $database_name . ".* FROM '" . $database_user . "'@'" . $host . "'");
+		$app->log('REVOKE ALL PRIVILEGES ON ' . $database_name . ".* FROM '" . $database_user . "'@'" . $host . "' success? " . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
 		if($drop) {
 			$res = $this->link->query("DROP USER '" . $database_user . "'@'" . $host . "'");
 			$app->log("DROP USER '" . $database_user . "'@'" . $host . "' success? " . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
