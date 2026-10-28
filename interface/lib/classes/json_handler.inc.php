@@ -76,7 +76,7 @@ class ISPConfigJSONHandler extends ISPConfigRemotingHandlerBase {
 		}
 		
 		try {
-			$this->_return_json('ok', '', call_user_func_array(array($this->classes[$class_name], $method), $params));
+			$this->_return_json('ok', '', $this->hide_secrets(call_user_func_array(array($this->classes[$class_name], $method), $params)));
 		} catch(SoapFault $e) {
 			$this->_return_json('remote_fault', $e->getMessage());
 		}

@@ -55,6 +55,14 @@ class ISPConfigRemotingHandlerBase
 		$this->classes['remoting'] = new remoting(array_keys($this->methods));
 	}
 
+	protected function hide_secrets($result)
+	{
+		global $app;
+
+		$app->uses('remoting_lib');
+		return $app->remoting_lib->hide_secrets($result);
+	}
+
 	private function load_remoting_classes($glob_pattern)
 	{
 		$files = glob($glob_pattern);

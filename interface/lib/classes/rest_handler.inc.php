@@ -134,7 +134,7 @@ class ISPConfigRESTHandler extends ISPConfigRemotingHandlerBase {
 		}
 		
 		try {
-			$this->_return_json($return_code, call_user_func_array(array($this->classes[$class_name], $method), $params));
+			$this->_return_json($return_code, $this->hide_secrets(call_user_func_array(array($this->classes[$class_name], $method), $params)));
 		} catch(SoapFault $e) {
 			$this->_return_error(500, 'REQUEST ERROR', $e->getMessage());
 		}

@@ -611,8 +611,8 @@ class remoting_client extends remoting {
 			return false;
 		}
 
-		//* too many logins
-		if(!$app->auth->login_attempt(6, 1, $remote_ip)) {
+		//* too many logins, from the address the caller passes and for the user name
+		if(!$app->auth->login_attempt(6, 1, $remote_ip) || !$app->auth->login_attempt(10, 5, 'user:'.strtolower($username))) {
 			throw new SoapFault('error_user_too_many_logins', 'Too many failed logins.');
 			return false;
 		}
@@ -673,7 +673,10 @@ class remoting_client extends remoting {
 		}
 
 		//* A successful login does not count as attempt
-		if(is_array($returnval)) $app->auth->login_attempt_success($remote_ip);
+		if(is_array($returnval)) {
+			$app->auth->login_attempt_success($remote_ip);
+			$app->auth->login_attempt_success('user:'.strtolower($username));
+		}
 
 		return $returnval;
 	}

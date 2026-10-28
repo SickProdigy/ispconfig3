@@ -65,6 +65,12 @@ Setting:     remote_api_allowed
 Options:     yes/no
 Description: Disables the remote API
 
+Setting:     remote_api_password_hashes
+Options:     yes/no
+Description: Return password hashes, the TOTP and password reset data of panel users and the
+             private SSH key of clients in the results of the remote API (for example for migrations).
+             With no, these fields are left out and can not be used as filter.
+
 Setting:     password_reset_allowed
 Options:     yes/no
 Description: Disables the password reset function.
