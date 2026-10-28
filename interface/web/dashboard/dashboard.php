@@ -145,10 +145,10 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 
 	$this_fullversion = str_pad($this_version[0], 2, '0', STR_PAD_LEFT).str_pad($this_version[1], 2, '0', STR_PAD_LEFT).@str_pad($this_version[2], 2, '0', STR_PAD_LEFT).@str_pad($this_version[3], 2, '0', STR_PAD_LEFT);
 	$new_fullversion = str_pad($new_version[0], 2, '0', STR_PAD_LEFT).str_pad($new_version[1], 2, '0', STR_PAD_LEFT).@str_pad($new_version[2], 2, '0', STR_PAD_LEFT).@str_pad($new_version[3], 2, '0', STR_PAD_LEFT);
-	if($new_fullversion > $this_fullversion) {
+	if($new_fullversion > $this_fullversion && preg_match('/^[0-9]+(\.[0-9]+)*[a-z0-9]*$/i', $v2)) {
 		$info[] = array('info_msg' => '<p>There is a new Version of ISPConfig 3 available!</p>' .
 			'<p>This Version: <b>' . $v1 . '</b></p>' .
-			'<p>New Version : <b>' . $v2 .  '</b></p>' .
+			'<p>New Version : <b>' . $app->functions->htmlentities($v2) .  '</b></p>' .
 			'<p><a href="https://www.ispconfig.org/ispconfig-3/download" target="ISPC">See more...</a></p>');
 	}
 }
