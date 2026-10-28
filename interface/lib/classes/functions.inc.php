@@ -721,7 +721,8 @@ class functions {
     function clientid_to_groups_list($client_id) {
       global $app;
 
-      if ($client_id != null) {
+      $client_id = $this->intval($client_id);
+      if ($client_id > 0) {
         // Get the clients groupid, and in case it's a reseller the groupid's of its clients.
         $group = $app->db->queryOneRecord("SELECT GROUP_CONCAT(groupid) AS `groups` FROM `sys_group` WHERE client_id IN (SELECT client_id FROM `client` WHERE client_id=? OR parent_client_id=?)", $client_id, $client_id);
         return $group['groups'];
