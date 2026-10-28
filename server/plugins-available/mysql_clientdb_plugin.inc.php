@@ -660,7 +660,7 @@ class mysql_clientdb_plugin {
 		//* save triggers, routines and events
 		if(!empty($triggers)) {
 			$app->log('Dumping triggers from ' . $old_name, LOGLEVEL_DEBUG);
-			$command = 'mysqldump -h ? -u ? -p? ? -d -t -R -E > ?';
+			$command = 'mysqldump -h ? -u ? -p? -d -t -R -E -- ? > ?';
 			$app->system->exec_safe($command, $this->clientdb_host, $this->clientdb_user, $this->clientdb_password, $old_name, $dump_prefix . '.triggers');
 			$ret = $app->system->last_exec_retcode();
 			$app->system->chmod($dump_prefix . '.triggers', 0600);
@@ -674,7 +674,7 @@ class mysql_clientdb_plugin {
 		//* save views
 		if(!empty($views)) {
 			$app->log('Dumping views from ' . $old_name, LOGLEVEL_DEBUG);
-			$command = 'mysqldump -h ? -u ? -p? ? ' . str_repeat("? ", count($views)) . " > ?";
+			$command = 'mysqldump -h ? -u ? -p? -- ? ' . str_repeat("? ", count($views)) . " > ?";
 			$args = array_merge([$this->clientdb_host, $this->clientdb_user, $this->clientdb_password, $old_name], $views, [$dump_prefix . '.views']);
 			$app->system->exec_safe($command, ...$args);
 			$ret = $app->system->last_exec_retcode();
