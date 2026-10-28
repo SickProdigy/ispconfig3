@@ -120,26 +120,29 @@ class dns_wizard
 
         # fixme: this regex is pretty poor for domain validation
         if(isset($data['domain']) && $data['domain'] == '') $error .= $app->lng('error_domain_empty').'<br />';
-        elseif(isset($data['domain']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9\-]{2,63}$/', $data['domain'])) $error .= $app->lng('error_domain_regex').'<br />';
+        elseif(isset($data['domain']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9\-]{2,63}$/D', $data['domain'])) $error .= $app->lng('error_domain_regex').'<br />';
 
         if(isset($data['ip']) && $data['ip'] == '') $error .= $app->lng('error_ip_empty').'<br />';
+        elseif(isset($data['ip']) && filter_var($data['ip'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) $error .= $app->lng('error_ip_regex').'<br />';
 
         //if(isset($data['ipv6']) && $data['ipv6'] == '') $error .= $app->lng('error_ipv6_empty').'<br />';
+        if(isset($data['ipv6']) && $data['ipv6'] != '' && filter_var($data['ipv6'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) $error .= $app->lng('error_ipv6_regex').'<br />';
 
         # fixme: this regex is pretty poor for hostname validation
         if(isset($data['ns1']) && $data['ns1'] == '') $error .= $app->lng('error_ns1_empty').'<br />';
-        elseif(isset($data['ns1']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9]{2,63}$/', $data['ns1'])) $error .= $app->lng('error_ns1_regex').'<br />';
+        elseif(isset($data['ns1']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9]{2,63}$/D', $data['ns1'])) $error .= $app->lng('error_ns1_regex').'<br />';
 
         if(isset($data['ns2']) && $data['ns2'] == '') $error .= $app->lng('error_ns2_empty').'<br />';
-        elseif(isset($data['ns2']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9]{2,63}$/', $data['ns2'])) $error .= $app->lng('error_ns2_regex').'<br />';
+        elseif(isset($data['ns2']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9]{2,63}$/D', $data['ns2'])) $error .= $app->lng('error_ns2_regex').'<br />';
 
+        //* the address becomes the mbox of the zone, so no quoted local part
         if(isset($data['email']) && $data['email'] == '') $error .= $app->lng('error_email_empty').'<br />';
-        elseif(isset($data['email']) && filter_var($data['email'], FILTER_VALIDATE_EMAIL) === false) $error .= $app->lng('error_email_regex').'<br />';
+        elseif(isset($data['email']) && (filter_var($data['email'], FILTER_VALIDATE_EMAIL) === false || preg_match('/[\s"|\\\\]/', $data['email']))) $error .= $app->lng('error_email_regex').'<br />';
 
         // make sure that the record belongs to the client group and not the admin group when admin inserts it
         if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($data['client_group_id'])) {
             $sys_groupid = $app->functions->intval($data['client_group_id']);
-        } elseif($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($data['client_group_id'])) {
+        } elseif(isset($data['client_group_id']) && $app->auth->is_allowed_client_group_id($data['client_group_id'])) {
             $sys_groupid = $app->functions->intval($data['client_group_id']);
         } else {
             $sys_groupid = $_SESSION["s"]["user"]["default_group"];
@@ -159,35 +162,21 @@ class dns_wizard
         }
 
 
-        // replace template placeholders
-        $template_id = (isset($data['template_id']))?$app->functions->intval($data['template_id']):0;
-        $template_record = $app->db->queryOneRecord("SELECT * FROM dns_template WHERE template_id = ?", $template_id);
-        $tpl_content = $template_record['template'];
-        if($data['domain'] != '') $tpl_content = str_replace('{DOMAIN}', $data['domain'], $tpl_content);
-        if($data['ip'] != '') $tpl_content = str_replace('{IP}', $data['ip'], $tpl_content);
-        if($data['ipv6'] != '') $tpl_content = str_replace('{IPV6}',$data['ipv6'],$tpl_content);
-        if($data['ns1'] != '') $tpl_content = str_replace('{NS1}', $data['ns1'], $tpl_content);
-        if($data['ns2'] != '') $tpl_content = str_replace('{NS2}', $data['ns2'], $tpl_content);
-        if($data['email'] != '') $tpl_content = str_replace('{EMAIL}', $data['email'], $tpl_content);
-        // $enable_dnssec = (($data['dnssec'] == 'Y') ? 'Y' : 'N');
-        // if(isset($data['dnssec'])) $vars['dnssec_wanted'] = 'Y';
-        if(isset($data['dnssec'])) $tpl_content = str_replace('[ZONE]', '[ZONE]'."\n".'dnssec_wanted=Y', $tpl_content);
-        if(isset($data['dkim']) && preg_match('/^[\w\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/', $data['domain'])) {
-            $sql = $app->db->queryOneRecord("SELECT dkim_public, dkim_selector FROM mail_domain WHERE domain = ? AND dkim = 'y' AND ".$app->tform->getAuthSQL('r'), $data['domain']);
-            $public_key = $sql['dkim_public'];
-            if ($public_key!='') {
-                if (empty($sql['dkim_selector'])) $sql['dkim_selector'] = 'default';
-                $dns_record=str_replace(array("\r\n", "\n", "\r", "-----BEGIN PUBLIC KEY-----", "-----END PUBLIC KEY-----"), '', $public_key);
-                $tpl_content .= "\n".'TXT|'.$sql['dkim_selector'].'._domainkey.'.$data['domain'].'.|v=DKIM1; t=s; p='.$dns_record;
-            }
+        // the values replace the template placeholders in the parsed fields
+        $placeholders = array();
+        foreach(array('{DOMAIN}' => 'domain', '{IP}' => 'ip', '{IPV6}' => 'ipv6', '{NS1}' => 'ns1', '{NS2}' => 'ns2', '{EMAIL}' => 'email') as $placeholder => $key) {
+            if(isset($data[$key]) && $data[$key] != '') $placeholders[$placeholder] = $data[$key];
         }
 
         // Parse the template
-        $tpl_rows = explode("\n", $tpl_content);
+        $template_id = (isset($data['template_id']))?$app->functions->intval($data['template_id']):0;
+        $template_record = $app->db->queryOneRecord("SELECT * FROM dns_template WHERE template_id = ?", $template_id);
+        $tpl_rows = explode("\n", $template_record['template']);
         $section = '';
         $vars = array();
         $vars['xfer']='';
-        $vars['dnssec_wanted']='N';
+        //* the template can override the checkbox
+        $vars['dnssec_wanted'] = isset($data['dnssec']) ? 'Y' : 'N';
         $vars['dnssec_algo']='ECDSAP256SHA256';
         $dns_rr = array();
         foreach($tpl_rows as $row) {
@@ -206,12 +195,13 @@ class dns_wizard
                     if($section == 'zone') {
                         $parts = explode('=', $row);
                         $key = trim($parts[0]);
-                        $val = trim($parts[1]);
+                        $val = strtr(trim($parts[1]), $placeholders);
                         if($key != '') $vars[$key] = $val;
                     }
                     // Handle DNS Record rows
                     if($section == 'dns_records') {
                         $parts = explode('|', $row);
+                        foreach($parts as $i => $part) $parts[$i] = strtr($part, $placeholders);
                         $dns_rr[] = array(
                             'name' => $parts[1],
                             'type' => $parts[0],
@@ -224,6 +214,16 @@ class dns_wizard
             }
 
         } // end foreach
+
+        if(isset($data['dkim']) && preg_match('/^[\w\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/D', $data['domain'])) {
+            $sql = $app->db->queryOneRecord("SELECT dkim_public, dkim_selector FROM mail_domain WHERE domain = ? AND dkim = 'y' AND ".$app->tform->getAuthSQL('r'), $data['domain']);
+            $public_key = $sql['dkim_public'];
+            if ($public_key!='') {
+                if (empty($sql['dkim_selector'])) $sql['dkim_selector'] = 'default';
+                $dns_record=str_replace(array("\r\n", "\n", "\r", "-----BEGIN PUBLIC KEY-----", "-----END PUBLIC KEY-----"), '', $public_key);
+                $dns_rr[] = array('name' => $sql['dkim_selector'].'._domainkey.'.$data['domain'].'.', 'type' => 'TXT', 'data' => 'v=DKIM1; t=s; p='.$dns_record, 'aux' => null, 'ttl' => null);
+            }
+        }
 
         if($vars['origin'] == '') $error .= $app->lng('error_origin_empty').'<br />';
         if($vars['ns'] == '') $error .= $app->lng('error_ns_empty').'<br />';
