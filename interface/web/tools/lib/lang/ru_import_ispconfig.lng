@@ -20,4 +20,5 @@ $wb['import_alias_txt'] = 'Импорт алиаса адреса эл. почт
 $wb['import_forward_txt'] = 'Импорт почтовой пересылки';
 $wb['import_user_filter_txt'] = 'Импорт пользователя фильтра';
 $wb['import_spamfilter_txt'] = 'Импорт спам-фильтра';
+$wb['ignore_ssl_cert_txt'] = 'Accept a self-signed or invalid SSL certificate of the remote server';
 ?>

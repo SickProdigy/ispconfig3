@@ -20,4 +20,5 @@ $wb['import_alias_txt'] = 'E-Mail-Alias importieren';
 $wb['import_forward_txt'] = 'Weiterleitungen importieren';
 $wb['import_user_filter_txt'] = 'Benutzer-Filter importieren';
 $wb['import_spamfilter_txt'] = 'Spamfilter importieren';
+$wb['ignore_ssl_cert_txt'] = 'Selbstsigniertes oder ungültiges SSL-Zertifikat des Remote-Servers akzeptieren';
 ?>

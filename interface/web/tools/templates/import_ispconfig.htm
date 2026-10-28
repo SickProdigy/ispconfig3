@@ -18,6 +18,10 @@
                 <label class="col-sm-3 control-label">Remote password</label>
                 <div class="col-sm-9"><input class="form-control" type="text" id="remote_password" value="{tmpl_var name='remote_password'}" name="remote_password" /></div>
             </div>
+            <div class="form-group">
+                <label class="col-sm-3 control-label" for="ignore_ssl_cert">{tmpl_var name="ignore_ssl_cert_txt"}</label>
+                <div class="col-sm-9"><input type="checkbox" id="ignore_ssl_cert" value="1" name="ignore_ssl_cert" {tmpl_if name='ignore_ssl_cert'}checked="checked"{/tmpl_if} /></div>
+            </div>
 
     </div>
     <tmpl_if name="connected">

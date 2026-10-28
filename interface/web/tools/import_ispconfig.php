@@ -53,6 +53,12 @@ if(isset($_POST['connected'])) {
 	//* CSRF Check
 	$app->auth->csrf_token_check();
 	
+	//* The certificate of the remote server is verified unless the admin accepts any certificate
+	$ssl_options = array();
+	if(!empty($_POST['ignore_ssl_cert'])) {
+		$ssl_options = array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true);
+	}
+	
 	$connected = $app->functions->intval($_POST['connected']);
 	if($connected == 0) {
 
@@ -64,16 +70,7 @@ if(isset($_POST['connected'])) {
 		if($error == '') {
 			try {
 				
-				//* Allow connections to self signed SSL certs
-				$context = stream_context_create(
-					array(
-						'ssl' => array (
-						'verify_peer' => false,
-						'verify_peer_name' => false,
-						'allow_self_signed' => true
-						)
-					)
-				);
+				$context = stream_context_create(array('ssl' => $ssl_options));
 				
 				$client = new SoapClient(null, array('location' => $_POST['remote_server'],
 						'uri'      => $_POST['remote_server'].'/index.php',
@@ -120,16 +117,7 @@ if(isset($_POST['connected'])) {
 		$app->tpl->setVar("local_server_id", $mail_server_select);
 
 		try {
-			//* Allow connections to self signed SSL certs
-			$context = stream_context_create(
-				array(
-					'ssl' => array (
-					'verify_peer' => false,
-					'verify_peer_name' => false,
-					'allow_self_signed' => true
-					)
-				)
-			);
+			$context = stream_context_create(array('ssl' => $ssl_options));
 				
 			$client = new SoapClient(null, array('location' => $_POST['remote_server'],
 					'uri'      => $_POST['remote_server'].'/index.php',
@@ -168,6 +156,7 @@ if(isset($_POST['connected'])) {
 $app->tpl->setVar('remote_server', $_POST['remote_server'], true);
 $app->tpl->setVar('remote_user', $_POST['remote_user'], true);
 $app->tpl->setVar('remote_password', $_POST['remote_password'], true);
+$app->tpl->setVar('ignore_ssl_cert', empty($_POST['ignore_ssl_cert']) ? 0 : 1);
 $app->tpl->setVar('connected', $connected);
 $app->tpl->setVar('remote_session_id', $remote_session_id);
 $app->tpl->setVar('msg', $msg);

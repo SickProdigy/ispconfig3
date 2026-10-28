@@ -20,4 +20,5 @@ $wb['import_alias_txt'] = 'Importa alias email';
 $wb['import_forward_txt'] = 'Importa Inoltri';
 $wb['import_user_filter_txt'] = 'Importa filtri utente';
 $wb['import_spamfilter_txt'] = 'Importa spamfilter';
+$wb['ignore_ssl_cert_txt'] = 'Accept a self-signed or invalid SSL certificate of the remote server';
 ?>

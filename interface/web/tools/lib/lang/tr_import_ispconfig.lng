@@ -21,4 +21,5 @@ $wb['import_forward_txt'] = 'Yönlendirme İçe Aktarılsın';
 $wb['import_user_filter_txt'] = 'Kullanıcı Süzgeci İçe Aktarılsın';
 $wb['import_spamfilter_txt'] = 'Önemsiz İleti Süzgeci İçe Aktarılsın';
 
+$wb['ignore_ssl_cert_txt'] = 'Accept a self-signed or invalid SSL certificate of the remote server';
 ?>

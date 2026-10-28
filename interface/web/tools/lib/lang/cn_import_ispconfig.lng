@@ -22,4 +22,5 @@ $wb['import_user_filter_txt'] = '导入用户过滤器';
 $wb['import_spamfilter_txt'] = '导入垃圾邮件过滤器';
 $wb['local_server_txt'] = '本地邮件服务器';
 
+$wb['ignore_ssl_cert_txt'] = 'Accept a self-signed or invalid SSL certificate of the remote server';
 ?>
