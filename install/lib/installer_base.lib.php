@@ -3787,6 +3787,20 @@ class installer_base extends stdClass {
 		exec("chown -R root:root $ssl_dir");
 	}
 
+	//* Puts the values of the previous security_settings.ini into the new one, unless conf-custom holds the settings
+	protected function keep_security_settings($install_dir) {
+		$file = $install_dir.'/security/security_settings.ini';
+		if(!is_file($file.'~') || is_file($install_dir.'/server/conf-custom/install/security_settings.ini.master')) return;
+		$old = ini_to_array(file_get_contents($file.'~'));
+		$new = ini_to_array(file_get_contents($file));
+		foreach($new as $section => $values) {
+			foreach($values as $key => $value) {
+				if(isset($old[$section][$key])) $new[$section][$key] = $old[$section][$key];
+			}
+		}
+		wf($file, array_to_ini($new));
+	}
+
 	public function install_ispconfig() {
 		global $conf;
 
@@ -3826,6 +3840,7 @@ class installer_base extends stdClass {
 		}
 		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$configfile.'.master', 'tpl/'.$configfile.'.master');
 		wf($install_dir.'/security/'.$configfile, $content);
+		$this->keep_security_settings($install_dir);
 
 		//* Create a symlink, so ISPConfig is accessible via web
 		// Replaced by a separate vhost definition for port 8080

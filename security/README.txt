@@ -1,6 +1,10 @@
 
 Description for security_settings.ini values.
 
+An update keeps the values of security_settings.ini. When the file
+/usr/local/ispconfig/server/conf-custom/install/security_settings.ini.master exists,
+the update writes that file instead and does not keep the old values.
+
 The option "superadmin" means that a setting is only available to the admin user with userid 1 in the interface.
 If there are other amdins, then they cant access this setting.
 

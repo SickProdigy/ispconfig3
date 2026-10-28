@@ -712,6 +712,7 @@ class installer_dist extends installer_base {
 		}
 		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$configfile.'.master', 'tpl/'.$configfile.'.master');
 		wf($install_dir.'/security/'.$configfile, $content);
+		$this->keep_security_settings($install_dir);
 
 		//* Create a symlink, so ISPConfig is accessible via web
 		// Replaced by a separate vhost definition for port 8080
