@@ -149,7 +149,6 @@ class firewall_plugin {
 		//* Basic firewall setup when the firewall is added the first time
 		if($event_name == 'firewall_insert') {
 			exec('ufw --force disable');
-			exec('ufw --force reset');
 			exec('ufw default deny incoming');
 			exec('ufw default allow outgoing');
 		}
@@ -220,19 +219,9 @@ class firewall_plugin {
 	}
 
 	private function ufw_delete($event_name, $data) {
-		global $app, $conf;
-
-		$app->uses('system');
-
-		if(!$app->system->is_installed('ufw')) {
-			$app->log('UFW Firewall is not installed', LOGLEVEL_DEBUG);
-			return false;
-		}
-
-		exec('ufw --force reset');
-		exec('ufw disable');
-		$app->log('Stopping the firewall', LOGLEVEL_DEBUG);
-
+		//* Remove the ports of the deleted record and stop the firewall, other rules are kept
+		$data['new'] = array('tcp_port' => '', 'udp_port' => '', 'active' => 'n');
+		return $this->ufw_update($event_name, $data);
 	}
 
 	private function bastille_update($event_name, $data) {
