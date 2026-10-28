@@ -214,8 +214,9 @@ class extension_installer {
 						if(is_link($this->ispconfig_dir.'/'.$target)) unlink($this->ispconfig_dir.'/'.$target);
 						symlink($source, $this->ispconfig_dir.'/'.$target);
 						// if target starts with 'interface'
+						// only the link belongs to the panel, the target in the extension directory stays root's
 						if (substr($target, 0, 9) == 'interface') {
-							exec('chown ispconfig:ispconfig '.escapeshellarg($this->ispconfig_dir.'/'.$target));
+							exec('chown -h ispconfig:ispconfig '.escapeshellarg($this->ispconfig_dir.'/'.$target));
 						} else {
 							exec('chown root:root '.escapeshellarg($this->ispconfig_dir.'/'.$target));
 						}
@@ -418,8 +419,8 @@ class extension_installer {
 		// Create the directory if it does not exist
 		if(!is_dir($ext_dir)) {
 			mkdir($ext_dir, 0750, true);
-			// change to user and group ispconfig
-			exec('chown -R ispconfig:ispconfig '.escapeshellarg($ext_dir));
+			// root owns the extension, the panel may read it
+			exec('chown -R root:ispconfig '.escapeshellarg($ext_dir));
 		}
 
 		// Download the extension using php curl
@@ -489,7 +490,7 @@ class extension_installer {
 			$temp_dir = $ext_dir.'_temp';
 			if(!is_dir($temp_dir)) {
 				mkdir($temp_dir, 0750, true);
-				exec('chown -R ispconfig:ispconfig '.escapeshellarg($temp_dir));
+				exec('chown -R root:ispconfig '.escapeshellarg($temp_dir));
 			}
 			
 			// Extract to temp directory
@@ -514,7 +515,7 @@ class extension_installer {
 				$temp_dir = $ext_dir.'_temp';
 				if(!is_dir($temp_dir)) {
 					mkdir($temp_dir, 0750, true);
-					exec('chown -R ispconfig:ispconfig '.escapeshellarg($temp_dir));
+					exec('chown -R root:ispconfig '.escapeshellarg($temp_dir));
 				}
 				
 				// Extract to temp directory
@@ -569,8 +570,8 @@ class extension_installer {
 			unset($zip);
 		}
 
-		// Change all extension files to ispconfig:ispconfig
-        exec('chown -R ispconfig:ispconfig '.escapeshellarg($ext_dir.'/'));
+		// root owns all extension files, the panel may read them
+        exec('chown -R root:ispconfig '.escapeshellarg($ext_dir.'/'));
         // chmod
         exec('chmod -R 750 '.escapeshellarg($ext_dir.'/'));
 		
@@ -1517,7 +1518,7 @@ class extension_installer {
 		$license_file = $this->extension_basedir.'/'.$name.'/license';
 		file_put_contents($license_file, $license);
 		chmod($license_file, 0640);
-		chown($license_file, 'ispconfig');
+		chown($license_file, 'root');
 		chgrp($license_file, 'ispconfig');
 
 		$app->log('License updated for extension - '.$name.' - on server - '.$server_id.' -', LOGLEVEL_DEBUG);

@@ -3988,8 +3988,8 @@ class installer_base extends stdClass {
 		$command = 'chown -R ispconfig:ispconfig '.$install_dir.'/interface';
 		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
-		//* chown the extensions directory to the ispconfig user and group
-		$command = 'chown ispconfig:ispconfig '.$install_dir.'/extensions';
+		//* root owns the extensions, the panel may read them
+		$command = 'chown -R root:ispconfig '.$install_dir.'/extensions';
 		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* Chmod the files and directories in the acme dir
