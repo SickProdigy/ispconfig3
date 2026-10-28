@@ -80,7 +80,7 @@ class remoting_lib extends tform_base {
 
 	//* password hashes and login secrets, returned only when the security settings allow it
 	var $secret_keys = array('password', 'passwort', 'database_password', 'database_password_sha2', 'database_password_postgres', 'database_password_mongo',
-		'stats_password', 'otp_data', 'otp_recovery', 'lost_password_hash', 'id_rsa');
+		'stats_password', 'otp_data', 'otp_recovery', 'lost_password_hash', 'id_rsa', 'remote_password');
 
 
 	//* Load the form definition from file. - special version for remoting
