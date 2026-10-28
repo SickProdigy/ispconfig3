@@ -293,6 +293,11 @@ class mysql_clientdb_plugin {
 			return;
 		}
 
+		if($this->isProtectedUser($data['old']['database_user']) || $this->isProtectedUser($data['new']['database_user'])) {
+			$app->log('Refuse to change user ' . $data['old']['database_user'], LOGLEVEL_WARN);
+			return;
+		}
+
 		if (!$this->connect()) {
 			return;
 		}
@@ -339,8 +344,9 @@ class mysql_clientdb_plugin {
 	function dbUserDelete($event_name, $data) {
 		global $app;
 
-		if (in_array(strtolower($data['old']['database_user']), $this->denylist_user)) {
+		if ($this->isProtectedUser($data['old']['database_user'])) {
 			$app->log('Refuse to drop user: ' . $data['old']['database_user'], LOGLEVEL_WARN);
+			return;
 		}
 
 		if (!$this->connect()) {
@@ -412,6 +418,15 @@ class mysql_clientdb_plugin {
 	 *
 	 * @return void
 	 */
+	/* System accounts and the accounts of ISPConfig itself are never changed by this plugin */
+	private function isProtectedUser($name) {
+		global $conf;
+
+		$protected = array_merge($this->denylist_user, array('mysql.sys', 'mysql.session', 'mariadb.sys'),
+			array_map('strtolower', array_filter(array($conf['db_user'], isset($conf['dbmaster_user']) ? $conf['dbmaster_user'] : '', $this->clientdb_user))));
+		return in_array(strtolower($name), $protected, true);
+	}
+
 	private function disconnect() {
 		if ($this->link) {
 			$this->link->close();
@@ -773,7 +788,7 @@ class mysql_clientdb_plugin {
 		if($has_unwanted_plugins) {
 			return false;
 		}
-		if(in_array(strtolower($db_user['database_user']), $this->denylist_user)) {
+		if($this->isProtectedUser($db_user['database_user'])) {
 			$app->log('Refuse to set password for user ' . $db_user['database_user'], LOGLEVEL_WARN);
 			return false;
 		}
@@ -824,7 +839,7 @@ class mysql_clientdb_plugin {
 	private function grant($database_name, $db_user, $db_host_, $user_access_mode) {
 		global $app;
 
-		if(in_array(strtolower($db_user['database_user']), $this->denylist_user)) {
+		if($this->isProtectedUser($db_user['database_user'])) {
 			$app->log('Refuse to grant user ' . $db_user['database_user'], LOGLEVEL_WARN);
 			return false;
 		}
@@ -887,7 +902,7 @@ class mysql_clientdb_plugin {
 	 */
 	private function revokeAndDrop($database_name, $database_user, $host, $drop) {
 		global $app;
-		if(in_array(strtolower($database_user), $this->denylist_user)) {
+		if($this->isProtectedUser($database_user)) {
 			$app->log('Refuse to revoke/drop user ' . $database_user, LOGLEVEL_WARN);
 			return false;
 		}

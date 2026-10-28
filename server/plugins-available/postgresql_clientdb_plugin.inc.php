@@ -33,7 +33,7 @@ class postgresql_clientdb_plugin {
 	var $plugin_name = 'postgresql_clientdb_plugin';
 	var $class_name = 'postgresql_clientdb_plugin';
 
-	var $denylist_user = ['root', 'postgres','pg_signal_backend','pg_read_all_data','pg_write_all_data','pg_monitor','pg_read_all_settings','pg_read_all_stats','pg_execute_server_program','pg_stat_statements','pg_database_owner'];
+	var $denylist_user = ['root', 'postgres', 'ispconfig','pg_signal_backend','pg_read_all_data','pg_write_all_data','pg_monitor','pg_read_all_settings','pg_read_all_stats','pg_execute_server_program','pg_stat_statements','pg_database_owner'];
 	var $denylist_database = ['postgres', 'template0', 'template1','pg_catalog','information_schema','pg_toast'];
 
 	/** @var postgres|null */
@@ -275,6 +275,11 @@ class postgresql_clientdb_plugin {
 			return;
 		}
 
+		if(in_array(strtolower($data['old']['database_user']), $this->denylist_user) || in_array(strtolower($data['new']['database_user']), $this->denylist_user)) {
+			$app->log('Refuse to change user ' . $data['old']['database_user'], LOGLEVEL_WARN);
+			return;
+		}
+
 		// get all databases this user was active for
 		$user_id = intval($data['old']['database_user_id']);
 		$db_list = $app->db->queryAllRecords('SELECT `remote_access`, `remote_ips` FROM `web_database` WHERE (`database_user_id` = ? OR database_ro_user_id = ?) AND `type` = "postgresql"', $user_id, $user_id);
@@ -451,7 +456,7 @@ class postgresql_clientdb_plugin {
 		global $app;
 
 		if(in_array(strtolower($db_user['database_user']), $this->denylist_user)) {
-			$app->log('Refuse to set password for user ' . $db_user['database_user'], LOGLEVEL_WARN);
+			$app->log('Refuse to drop user ' . $db_user['database_user'], LOGLEVEL_WARN);
 			return false;
 		}
 
