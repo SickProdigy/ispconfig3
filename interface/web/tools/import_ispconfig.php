@@ -86,7 +86,7 @@ if(isset($_POST['connected'])) {
 				}
 			} catch (SoapFault $e) {
 				//echo $client->__getLastResponse();
-				$error .= $e->getMessage();
+				$error .= $app->functions->htmlentities($e->getMessage());
 				$connected = 0;
 			}
 		}
@@ -137,7 +137,8 @@ if(isset($_POST['connected'])) {
 			if(is_array($mail_domains)) {
 				foreach( $mail_domains as $mail_domain) {
 					$selected = @($mail_domain['domain'] == $_POST['mail_domain'])?'SELECTED':'';
-					$mail_domain_select .= "<option value='$mail_domain[domain]' $selected>$mail_domain[domain]</option>\r\n";
+					$domain = $app->functions->htmlentities($mail_domain['domain']);
+					$mail_domain_select .= "<option value='$domain' $selected>$domain</option>\r\n";
 				}
 			}
 			$app->tpl->setVar("mail_domain", $mail_domain_select);
@@ -149,7 +150,7 @@ if(isset($_POST['connected'])) {
 
 		} catch (SoapFault $e) {
 			//echo $client->__getLastResponse();
-			$error .= $e->getMessage();
+			$error .= $app->functions->htmlentities($e->getMessage());
 			$connected = 0;
 		}
 
@@ -200,7 +201,7 @@ function start_domain_import($mail_domain) {
 	if(is_array($mail_domain_rec)) {
 		$mail_domain_rec = $mail_domain_rec[0];
 		$tmp = $app->db->queryOneRecord("SELECT count(domain_id) as number FROM mail_domain WHERE domain = ?", $mail_domain);
-		if($tmp['number'] > 0) $error .= 'Domain '.$mail_domain.' exists already in local database.<br />';
+		if($tmp['number'] > 0) $error .= 'Domain '.$app->functions->htmlentities($mail_domain).' exists already in local database.<br />';
 		unset($tmp);
 
 		//* Change the record owner and remove the index field
@@ -212,7 +213,7 @@ function start_domain_import($mail_domain) {
 		//* Insert domain if no error occurred
 		if($error == '') {
 			$app->db->datalogInsert('mail_domain', $mail_domain_rec, 'domain_id');
-			$msg .= "Imported mail domain ".$mail_domain_rec['domain']."<br />";
+			$msg .= "Imported mail domain ".$app->functions->htmlentities($mail_domain_rec['domain'])."<br />";
 		} else {
 			return false;
 		}
@@ -235,7 +236,7 @@ function start_domain_import($mail_domain) {
 
 						//* Insert record in DB
 						$local_mailuser_id = $app->db->datalogInsert('mail_user', $mail_user, 'mailuser_id');
-						$msg .= "Imported mailbox ".$mail_user['email']."<br />";
+						$msg .= "Imported mailbox ".$app->functions->htmlentities($mail_user['email'])."<br />";
 
 						//* Import mail user filters
 						if(isset($_POST['import_user_filter']) && $_POST['import_user_filter'] == 1 && $local_mailuser_id > 0) {
@@ -252,12 +253,12 @@ function start_domain_import($mail_domain) {
 
 									//* Insert record in DB
 									$app->db->datalogInsert('mail_user_filter', $mail_user_filter, 'filter_id');
-									$msg .= "Imported mailbox filter ".$mail_user['email'].": ".$mail_user_filter['rulename']."<br />";
+									$msg .= "Imported mailbox filter ".$app->functions->htmlentities($mail_user['email'].": ".$mail_user_filter['rulename'])."<br />";
 								}
 							}
 						}
 					} else {
-						$error .= "Mailbox ".$mail_user['email']." exists in local database. Skipped import of mailbox<br />";
+						$error .= "Mailbox ".$app->functions->htmlentities($mail_user['email'])." exists in local database. Skipped import of mailbox<br />";
 					}
 
 				}
@@ -276,9 +277,9 @@ function start_domain_import($mail_domain) {
 						$mail_alias['server_id'] = $server_id;
 						unset($mail_alias['forwarding_id']);
 						$app->db->datalogInsert('mail_forwarding', $mail_alias, 'forwarding_id');
-						$msg .= "Imported email alias ".$mail_alias['source']."<br />";
+						$msg .= "Imported email alias ".$app->functions->htmlentities($mail_alias['source'])."<br />";
 					} else {
-						$error .= "Email alias ".$mail_alias['source']." exists in local database. Skipped import.<br />";
+						$error .= "Email alias ".$app->functions->htmlentities($mail_alias['source'])." exists in local database. Skipped import.<br />";
 					}
 
 				}
@@ -297,9 +298,9 @@ function start_domain_import($mail_domain) {
 						$mail_alias['server_id'] = $server_id;
 						unset($mail_alias['forwarding_id']);
 						$app->db->datalogInsert('mail_forwarding', $mail_alias, 'forwarding_id');
-						$msg .= "Imported email aliasdomain ".$mail_alias['source']."<br />";
+						$msg .= "Imported email aliasdomain ".$app->functions->htmlentities($mail_alias['source'])."<br />";
 					} else {
-						$error .= "Email aliasdomain ".$mail_alias['source']." exists in local database. Skipped import.<br />";
+						$error .= "Email aliasdomain ".$app->functions->htmlentities($mail_alias['source'])." exists in local database. Skipped import.<br />";
 					}
 
 				}
@@ -318,9 +319,9 @@ function start_domain_import($mail_domain) {
 						$mail_forward['server_id'] = $server_id;
 						unset($mail_forward['forwarding_id']);
 						$app->db->datalogInsert('mail_forwarding', $mail_forward, 'forwarding_id');
-						$msg .= "Imported email forward ".$mail_forward['source']."<br />";
+						$msg .= "Imported email forward ".$app->functions->htmlentities($mail_forward['source'])."<br />";
 					} else {
-						$error .= "Email forward ".$mail_forward['source']." exists in local database. Skipped import.<br />";
+						$error .= "Email forward ".$app->functions->htmlentities($mail_forward['source'])." exists in local database. Skipped import.<br />";
 					}
 
 				}
@@ -339,9 +340,9 @@ function start_domain_import($mail_domain) {
 						$mail_spamfilter['server_id'] = $server_id;
 						unset($mail_spamfilter['id']);
 						$app->db->datalogInsert('spamfilter_users', $mail_spamfilter, 'id');
-						$msg .= "Imported spamfilter user ".$mail_spamfilter['email']."<br />";
+						$msg .= "Imported spamfilter user ".$app->functions->htmlentities($mail_spamfilter['email'])."<br />";
 					} else {
-						$error .= "Spamfilter user ".$mail_spamfilter['email']." exists in local database. Skipped import.<br />";
+						$error .= "Spamfilter user ".$app->functions->htmlentities($mail_spamfilter['email'])." exists in local database. Skipped import.<br />";
 					}
 
 				}
