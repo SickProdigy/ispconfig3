@@ -34,7 +34,7 @@ class mysql_clientdb_plugin {
 	var $class_name = 'mysql_clientdb_plugin';
 
 	var $denylist_user = ['root', 'debian-sys-maint', 'mysql.infoschema'];
-	var $denylist_database = ['mysql', 'information_schema', 'performance_schema'];
+	var $denylist_database = ['mysql', 'information_schema', 'performance_schema', 'sys'];
 
 	/** @var mysqli|null */
 	var $link = null;
