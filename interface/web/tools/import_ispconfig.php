@@ -80,6 +80,8 @@ if(isset($_POST['connected'])) {
 
 				if($remote_session_id = $client->login($_POST['remote_user'], $_POST['remote_password'])) {
 					$connected = 1;
+					//* The remote session stays on the server side, bound to the remote server it belongs to
+					$_SESSION['s']['import_ispconfig'] = array('server' => $_POST['remote_server'], 'session_id' => $remote_session_id);
 					$msg .= 'Successfully connected to remote server.';
 				}
 			} catch (SoapFault $e) {
@@ -125,7 +127,9 @@ if(isset($_POST['connected'])) {
 					'exceptions' => 1,
 					'stream_context' => $context));
 
-			if(!isset($remote_session_id)) $remote_session_id = $_POST['remote_session_id'];
+			if(!isset($remote_session_id)) {
+				$remote_session_id = (isset($_SESSION['s']['import_ispconfig']) && $_SESSION['s']['import_ispconfig']['server'] == $_POST['remote_server']) ? $_SESSION['s']['import_ispconfig']['session_id'] : '';
+			}
 
 			//* Get all email domains
 			$mail_domains = $client->mail_domain_get($remote_session_id, array('active' => 'y'));
@@ -155,10 +159,8 @@ if(isset($_POST['connected'])) {
 
 $app->tpl->setVar('remote_server', $_POST['remote_server'], true);
 $app->tpl->setVar('remote_user', $_POST['remote_user'], true);
-$app->tpl->setVar('remote_password', $_POST['remote_password'], true);
 $app->tpl->setVar('ignore_ssl_cert', empty($_POST['ignore_ssl_cert']) ? 0 : 1);
 $app->tpl->setVar('connected', $connected);
-$app->tpl->setVar('remote_session_id', $remote_session_id);
 $app->tpl->setVar('msg', $msg);
 $app->tpl->setVar('error', $error);
 $app->tpl->setVar('local_server_id', $_POST['local_server_id'], true);

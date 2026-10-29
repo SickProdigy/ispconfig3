@@ -16,7 +16,7 @@
             </div>
             <div class="form-group">
                 <label class="col-sm-3 control-label">Remote password</label>
-                <div class="col-sm-9"><input class="form-control" type="text" id="remote_password" value="{tmpl_var name='remote_password'}" name="remote_password" /></div>
+                <div class="col-sm-9"><input class="form-control" type="password" id="remote_password" name="remote_password" autocomplete="off" /></div>
             </div>
             <div class="form-group">
                 <label class="col-sm-3 control-label" for="ignore_ssl_cert">{tmpl_var name="ignore_ssl_cert_txt"}</label>
@@ -89,7 +89,6 @@
 			</div>
     </tmpl_if>
 
-    <input type="hidden" name="remote_session_id" value="{tmpl_var name='remote_session_id'}">
     <input type="hidden" name="connected" value="{tmpl_var name='connected'}">
     <tmpl_if name="connected">
         <div class="clear"><div class="right">
