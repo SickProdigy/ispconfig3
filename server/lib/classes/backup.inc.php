@@ -1213,6 +1213,12 @@ class backup
             '-ep1',
 
             /**
+             * Store symbolic links as links, not the files they point to
+             * https://documentation.help/WinRAR/HELPSwOL.htm
+             */
+            '-ol',
+
+            /**
              * Never add quick open information.
              * This information is useful only if you want to read the contents of archive (list of files).
              * Besides it can increase the archive size. As we need the archive only for future complete extraction,
