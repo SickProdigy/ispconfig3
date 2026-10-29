@@ -27,7 +27,7 @@ Files in this directory:
 |---|---|
 | `Dockerfile` | Image `ispc3-<os>:min`: a fresh Debian with systemd as PID 1, nothing of ISPConfig |
 | `container-init` | Entrypoint of the image: makes the cgroup tree writable, then execs `/sbin/init` |
-| `post-install.sh` | Runs in the container after the autoinstaller: test passwords and container fixes |
+| `post-install.sh` | Runs in the container after the autoinstaller: test passwords, container fixes and test tools (rar from Debian non-free) |
 | `ispc3-auto.ini` | Answer file for `update.php` and `install.php` (single server or master, Apache) |
 | `ai-system-only.php` | Runs the autoinstaller up to the ISPConfig installation and stops (for a slave) |
 | `api-demo.php` | Creates a client, website, database and mail domain with mailbox through the remote API |

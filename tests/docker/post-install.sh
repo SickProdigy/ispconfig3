@@ -5,6 +5,12 @@
 set -e
 # --no-quota also skips the quota packages (the fstab change and remount do not work here)
 apt-get install -y -qq quota quotatool >/dev/null
+# rar (Debian non-free) for the tests of the rar backup formats
+if [ -f /etc/apt/sources.list.d/debian.sources ] && ! grep -q non-free /etc/apt/sources.list.d/debian.sources; then
+	sed -i 's/^Components: main$/Components: main contrib non-free/' /etc/apt/sources.list.d/debian.sources
+	apt-get update -qq
+fi
+apt-get install -y -qq rar >/dev/null
 # Postgrey listens on "localhost", which includes ::1; containers have no IPv6, so it fails
 if [ -f /etc/default/postgrey ]; then
 	sed -i 's/--inet=10023\b/--inet=127.0.0.1:10023/' /etc/default/postgrey
