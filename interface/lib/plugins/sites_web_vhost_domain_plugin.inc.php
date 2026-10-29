@@ -71,6 +71,10 @@ class sites_web_vhost_domain_plugin {
 		if(isset($app->tform) && is_object($app->tform)) $web_rec = $app->tform->getDataRecord($page_form->id);
 		else $web_rec = $app->remoting_lib->getDataRecord($page_form->id);
 
+		//* The traffic statistics follow a renamed website
+		$app->uses('tools_sites');
+		if($event_name == 'sites:web_vhost_domain:on_after_update' && is_array($web_rec)) $app->tools_sites->rename_web_traffic($page_form->oldDataRecord['domain'], $web_rec['domain']);
+
 		if($vhostdomain_type == 'domain') {
 			$document_root = str_replace("[website_id]", $page_form->id, $web_config["website_path"]);
 			$document_root = str_replace("[website_idhash_1]", $this->id_hash($page_form->id, 1), $document_root);
@@ -217,6 +221,7 @@ class sites_web_vhost_domain_plugin {
 					foreach($records as $rec) {
 						$subdomain = str_replace($page_form->oldDataRecord["domain"], $app->functions->idn_encode($page_form->dataRecord["domain"]), $rec['domain']);
 						$app->db->datalogUpdate('web_domain', array("domain" => $subdomain), 'domain_id', $rec['domain_id']);
+						$app->tools_sites->rename_web_traffic($rec['domain'], $subdomain);
 					}
 					unset($records);
 					unset($rec);

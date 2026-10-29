@@ -265,6 +265,15 @@ class tools_sites {
 		if($web['domain'] != '') $app->db->query("DELETE FROM web_traffic WHERE hostname = ?", $web['domain']);
 	}
 
+	//* Moves the traffic statistics of a renamed website to its new name, rows of the new name belong to no website
+	function rename_web_traffic($old_domain, $new_domain) {
+		global $app;
+
+		if($old_domain == '' || $new_domain == '' || $old_domain == $new_domain) return;
+		$app->db->query("DELETE FROM web_traffic WHERE hostname = ?", $new_domain);
+		$app->db->query("UPDATE web_traffic SET hostname = ? WHERE hostname = ?", $new_domain, $old_domain);
+	}
+
 	/* TODO: rewrite SQL */
 	function getClientIdForDomain($domain_id) {
 		global $app;
