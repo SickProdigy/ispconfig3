@@ -100,15 +100,7 @@ class remoting {
 			$sql = "SELECT * FROM remote_user WHERE remote_username = ?";
 			$remote_user = $app->db->queryOneRecord($sql, (string)$username);
 			if($remote_user) {
-				//* Only passwords encrypted with crypt are accepted
-				if(substr($remote_user['remote_password'], 0, 1) !== '$' || !hash_equals($remote_user['remote_password'], crypt(stripslashes($password), $remote_user['remote_password']))) {
-					$remote_user = null;
-				}
-			} else {
-				// same time as the password check of a known user
-				$app->auth->crypt_password($password);
-			}
-			if($remote_user && $remote_user['remote_userid'] > 0) {
+				//* The address check runs before the password check, a refused address gets the same answer as a wrong password
 				if (trim($remote_user['remote_ips']) != '') {
 					$allowed_ips = explode(',',$remote_user['remote_ips']);
 					foreach($allowed_ips as $i => $allowed) {
@@ -144,10 +136,18 @@ class remoting {
 						}
 					}
 				}
-				if(!$remote_allowed) {
-					throw new SoapFault('login_failed', 'The login is not allowed from '.$_SERVER['REMOTE_ADDR']);
-					return false;
+				//* Only passwords encrypted with crypt are accepted
+				if(substr($remote_user['remote_password'], 0, 1) !== '$' || !hash_equals($remote_user['remote_password'], crypt(stripslashes($password), $remote_user['remote_password']))) {
+					$remote_user = null;
+				} elseif(!$remote_allowed) {
+					$app->auth_log('Failed remote API login for user \''. $remote_user['remote_username'] .'\' from '. $ip .' at '. date('Y-m-d H:i:s') .': the address is not allowed');
+					$remote_user = null;
 				}
+			} else {
+				// same time as the password check of a known user
+				$app->auth->crypt_password($password);
+			}
+			if($remote_user && $remote_user['remote_userid'] > 0) {
 				//* Create a remote user session
 				// session id must begin with a char, not digit, to avoid mysql type confusion abuse
 				$remote_session = substr(str_shuffle('abcdefghijklmnopqrstuvwxyz'),0,1).bin2hex(random_bytes(20));
