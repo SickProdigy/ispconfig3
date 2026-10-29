@@ -2505,7 +2505,8 @@ class installer_base extends stdClass {
 		}
 		$tpl->setVar('rspamd_password', $this->rspamd_ucl_string($rspamd_password));
 		wf('/etc/rspamd/local.d/worker-controller.inc', $tpl->grab());
-		chmod('/etc/rspamd/local.d/worker-controller.inc', 0644);
+		exec('chgrp _rspamd /etc/rspamd/local.d/worker-controller.inc');
+		chmod('/etc/rspamd/local.d/worker-controller.inc', 0640);
 
 		// rspamd.local.lua
 		if(file_exists($conf['ispconfig_install_dir']."/server/conf-custom/install/rspamd.local.lua.master")) {
