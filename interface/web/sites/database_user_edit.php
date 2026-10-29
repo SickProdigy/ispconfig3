@@ -164,6 +164,15 @@ class page_action extends tform_actions {
 
 		$this->oldDataRecord = $app->db->queryOneRecord("SELECT * FROM web_database_user WHERE database_user_id = ?", $this->id);
 
+		//* The client of a database user can only change while no database of another client uses it
+		if(isset($this->dataRecord["client_group_id"]) && $this->oldDataRecord['sys_groupid'] != $this->dataRecord["client_group_id"]) {
+			$rec = $app->db->queryOneRecord("SELECT database_name FROM web_database WHERE ? IN (database_user_id, database_ro_user_id) AND sys_groupid != ?", $this->id, $app->functions->intval($this->dataRecord["client_group_id"]));
+			if(is_array($rec)) {
+				$app->tform->errorMessage .= str_replace('{database}', htmlentities($rec['database_name'], ENT_QUOTES, 'UTF-8'), $app->tform->wordbook["database_user_client_change_used_txt"]).'<br />';
+			}
+			unset($rec);
+		}
+
 		$dbuser_prefix = $app->tools_sites->getPrefix($this->oldDataRecord['database_user_prefix'], $dbuser_prefix);
 		$this->dataRecord['database_user_prefix'] = $dbuser_prefix;
 

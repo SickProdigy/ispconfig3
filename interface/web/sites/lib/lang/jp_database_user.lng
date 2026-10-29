@@ -23,3 +23,4 @@ $wb['globalsearch_suggestions_text_txt'] = '候補';
 $wb['limit_database_user_txt'] = 'The max. number of database users is reached. / データベースユーザーの作成上限に達しました。';
 $wb['database_password_error_empty'] = 'Database password is empty. / パスワードを入力してください。';
 $wb['error_del_db_user_in_use_txt'] = 'The user cannot be deleted. / このユーザーはデータベースで使用中のため削除できません。';
+$wb['database_user_client_change_used_txt'] = 'The client cannot be changed while the database {database} of another client uses this database user.';

@@ -206,3 +206,4 @@ $wb['disable_symlinknotowner_txt'] = 'シンボリックリンクの所有者制
 $wb['tooltip_disable_symlinknotowner_txt'] = 'WARNING: This function deactivates SymLinksIfOwnerMatch / 警告: この機能はセキュリティ制限（SymLinksIfOwnerMatch等）を解除します。';
 $wb['apache_directive_blocked_error'] = 'セキュリティ設定により Apache ディレクティブがブロックされました:';
 $wb['nginx_directive_blocked_error'] = 'セキュリティ設定により nginx ディレクティブがブロックされました:';
+$wb['error_client_change_database_user'] = 'The client cannot be changed: the database user {user} of this website is also used by the database {database}. Assign another database user to that database first.';

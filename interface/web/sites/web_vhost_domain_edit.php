@@ -1283,6 +1283,17 @@ class page_action extends tform_actions {
 					}
 					unset($rec);
 				}
+				//* The database users of the website move with it to the new client, so none may be used by a database outside the website
+				if(isset($this->dataRecord["client_group_id"])) {
+					$rec = $app->db->queryOneRecord("SELECT sys_groupid FROM web_domain WHERE domain_id = ?", $this->id);
+					if($rec['sys_groupid'] != $this->dataRecord["client_group_id"]) {
+						$rec = $app->db->queryOneRecord("SELECT u.database_user, o.database_name FROM web_database d, web_database_user u, web_database o WHERE d.parent_domain_id = ? AND u.database_user_id IN (d.database_user_id, d.database_ro_user_id) AND u.database_user_id IN (o.database_user_id, o.database_ro_user_id) AND o.parent_domain_id != ?", $this->id, $this->id);
+						if(is_array($rec)) {
+							$app->tform->errorMessage .= str_replace(array('{user}', '{database}'), array(htmlentities($rec['database_user'], ENT_QUOTES, 'UTF-8'), htmlentities($rec['database_name'], ENT_QUOTES, 'UTF-8')), $app->tform->lng('error_client_change_database_user')).'<br />';
+						}
+					}
+					unset($rec);
+				}
 				//* If the user is neither admin nor reseller
 			} else {
 				//* We do not allow users to change a domain which has been created by the admin

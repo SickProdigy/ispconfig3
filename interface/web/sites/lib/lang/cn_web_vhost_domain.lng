@@ -213,3 +213,4 @@ $wb['tooltip_disable_symlinknotowner_txt'] = 'WARNING: This function deactivates
 $wb['limit_traffic_quota_not_0_txt'] = 'A traffic quota of 0 is only allowed for deactivated websites. Use -1 for unlimited traffic.';
 $wb['apache_directive_blocked_error'] = '安全设置阻止了 Apache 指令：';
 $wb['nginx_directive_blocked_error'] = '安全设置阻止了 nginx 指令：';
+$wb['error_client_change_database_user'] = 'The client cannot be changed: the database user {user} of this website is also used by the database {database}. Assign another database user to that database first.';
