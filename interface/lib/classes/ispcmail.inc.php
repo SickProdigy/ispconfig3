@@ -823,6 +823,8 @@ class ispcmail {
 				if($this->getHeader('Cc') != '') $mail_content .= 'Cc: ' . $this->_encodeHeader($this->getHeader('Cc'), $this->mail_charset) . $this->_crlf;
 				$mail_content .= implode($this->_crlf, $headers) . $this->_crlf . ($this->_is_signed == false ? $this->_crlf : '') . $this->body;
 
+				//* SMTP line ends, a line starting with a dot gets a second one (the server removes it)
+				$mail_content = preg_replace(array('/\r\n|\r|\n/', '/^\./m'), array("\r\n", '..'), $mail_content);
 				fputs($this->_smtp_conn, $mail_content . $this->_crlf . '.' . $this->_crlf);
 				$response = fgets($this->_smtp_conn, 515);
 
