@@ -410,7 +410,7 @@ class remoting_client extends remoting {
 	{
 		global $app, $conf;
 
-		if(!$this->checkPerm($session_id, 'client_delete_everything')) {
+		if(!$this->checkPerm($session_id, 'client_delete_everything') || !$this->checkPerm($session_id, 'client_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
@@ -467,10 +467,6 @@ class remoting_client extends remoting {
 				}
 			}
 
-		}
-		if (!$this->checkPerm($session_id, 'client_delete')) {
-			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
-			return false;
 		}
 		$affected_rows = $this->deleteQuery('../client/form/client.tform.php', $client_id);
 
