@@ -295,7 +295,7 @@ class letsencrypt {
 		global $app;
 
 		$domain = $data['new']['ssl_domain'];
-		if(!$domain) {
+		if(!$domain || !$this->is_domain_name_or_wildcard($domain)) {
 			$domain = $data['new']['domain'];
 		}
 
@@ -917,7 +917,7 @@ class letsencrypt {
 		return $matches[0];
 	}
 
-	private function is_domain_name_or_wildcard($input) {
+	public function is_domain_name_or_wildcard($input) {
 		$input = filter_var($input, FILTER_VALIDATE_DOMAIN);
 		if(!$input) {
 			return false;

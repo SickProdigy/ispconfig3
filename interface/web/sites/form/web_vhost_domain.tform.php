@@ -534,6 +534,10 @@ if($ssl_available) {
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 				),
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^((\*\.)?[\w\p{L}-]+(\.[\w\p{L}-]+)*)?$/u',
+						'errmsg'=> 'domain_error_regex'),
+				),
 				'default' => '',
 				'value'  => '',
 				'width'  => '30',

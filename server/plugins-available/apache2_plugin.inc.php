@@ -279,6 +279,15 @@ class apache2_plugin {
 
 		$ssl_dir = $data['new']['document_root'].'/ssl';
 		$domain = ($data['new']['ssl_domain'] != '') ? $data['new']['ssl_domain'] : $data['new']['domain'];
+		//* The certificate files are named after the SSL domain, so it must be a domain name
+		$app->uses('letsencrypt');
+		if(!$app->letsencrypt->is_domain_name_or_wildcard($domain)) {
+			$app->log('SSL Certificate not saved: invalid SSL domain '.$domain.' of website '.$data['new']['domain'], LOGLEVEL_WARN);
+			$app->dbmaster->datalogError('SSL Certificate not saved. The SSL domain is not a valid domain name.');
+			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+			return;
+		}
 		$key_file = $ssl_dir.'/'.$domain.'.key';
 		$csr_file = $ssl_dir.'/'.$domain.'.csr';
 		$crt_file = $ssl_dir.'/'.$domain.'.crt';
