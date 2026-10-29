@@ -1172,92 +1172,17 @@ class nginx_plugin {
 		$tpl->setLoop('rewrite_rules', $final_rewrite_rules);
 		*/
 
-		// Custom rewrite rules
+		// Custom rewrite rules, used only when every line is a known rule
 		$final_rewrite_rules = array();
-
 		if(isset($data['new']['rewrite_rules']) && trim($data['new']['rewrite_rules']) != '') {
-			$custom_rewrite_rules = trim($data['new']['rewrite_rules']);
-			$custom_rewrites_are_valid = true;
-			// use this counter to make sure all curly brackets are properly closed
-			$if_level = 0;
 			// Make sure we only have Unix linebreaks
-			$custom_rewrite_rules = str_replace("\r\n", "\n", $custom_rewrite_rules);
-			$custom_rewrite_rules = str_replace("\r", "\n", $custom_rewrite_rules);
-			$custom_rewrite_rule_lines = explode("\n", $custom_rewrite_rules);
-			if(is_array($custom_rewrite_rule_lines) && !empty($custom_rewrite_rule_lines)){
-				foreach($custom_rewrite_rule_lines as $custom_rewrite_rule_line){
-					// ignore comments
-					if(substr(ltrim($custom_rewrite_rule_line), 0, 1) == '#'){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// empty lines
-					if(trim($custom_rewrite_rule_line) == ''){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// rewrite
-					if(preg_match('@^\s*rewrite\s+(^/)?\S+(\$)?\s+\S+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					if(preg_match('@^\s*rewrite\s+(^/)?(\'[^\']+\'|"[^"]+")+(\$)?\s+(\'[^\']+\'|"[^"]+")+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					if(preg_match('@^\s*rewrite\s+(^/)?(\'[^\']+\'|"[^"]+")+(\$)?\s+\S+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					if(preg_match('@^\s*rewrite\s+(^/)?\S+(\$)?\s+(\'[^\']+\'|"[^"]+")+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// if
-					if(preg_match('@^\s*if\s+\(\s*\$\S+(\s+(\!?(=|~|~\*))\s+(\S+|\".+\"))?\s*\)\s*\{\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						$if_level += 1;
-						continue;
-					}
-					// if - check for files, directories, etc.
-					if(preg_match('@^\s*if\s+\(\s*\!?-(f|d|e|x)\s+\S+\s*\)\s*\{\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						$if_level += 1;
-						continue;
-					}
-					// break
-					if(preg_match('@^\s*break\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// return code [ text ]
-					if(preg_match('@^\s*return\s+\d\d\d.*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// return code URL
-					// return URL
-					if(preg_match('@^\s*return(\s+\d\d\d)?\s+(http|https|ftp)\://([a-zA-Z0-9\.\-]+(\:[a-zA-Z0-9\.&%\$\-]+)*\@)*((25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9])\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[0-9])|localhost|([a-zA-Z0-9\-]+\.)*[a-zA-Z0-9\-]+\.(com|edu|gov|int|mil|net|org|biz|arpa|info|name|pro|aero|coop|museum|[a-zA-Z]{2}))(\:[0-9]+)*(/($|[a-zA-Z0-9\.\,\?\'\\\+&%\$#\=~_\-]+))*\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// set
-					if(preg_match('@^\s*set\s+\$\S+\s+\S+\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// closing curly bracket
-					if(trim($custom_rewrite_rule_line) == '}'){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						$if_level -= 1;
-						continue;
-					}
-					$custom_rewrites_are_valid = false;
-					break;
+			$custom_rewrite_rule_lines = explode("\n", str_replace(array("\r\n", "\r"), "\n", trim($data['new']['rewrite_rules'])));
+			if($this->rewrite_rules_valid($custom_rewrite_rule_lines)) {
+				foreach($custom_rewrite_rule_lines as $custom_rewrite_rule_line) {
+					$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
 				}
-			}
-			if(!$custom_rewrites_are_valid || $if_level != 0){
-				$final_rewrite_rules = array();
+			} else {
+				$app->dbmaster->datalogError('Rewrite rules not used: a line is not a valid rewrite rule.');
 			}
 		}
 		$tpl->setLoop('rewrite_rules', $final_rewrite_rules);
@@ -3482,6 +3407,47 @@ class nginx_plugin {
 			}
 		}
 		return $seo_redirects;
+	}
+
+	// Rewrite rules may only contain rewrite, if, return, set and break; an argument is one nginx token or one quoted string
+	private function rewrite_rules_valid($lines) {
+		$token = '(?:[^\s;{}#"\'\\\\]|\\\\[^\s;{}"\']|\$\{\w+\})(?:[^\s;{}"\'\\\\]|\\\\[^\s;{}"\']|\$\{\w+\})*';
+		$arg = '(?:'.$token.'|"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')';
+		$patterns = array(
+			'@^\s*rewrite\s+'.$arg.'\s+'.$arg.'(\s+(last|break|redirect|permanent))?\s*;\s*$@',
+			'@^\s*break\s*;\s*$@',
+			// return code [ text ]
+			'@^\s*return\s+\d\d\d(\s+'.$arg.')?\s*;\s*$@',
+			// return [ code ] URL
+			'@^\s*return(\s+\d\d\d)?\s+(http|https|ftp)\://([a-zA-Z0-9\.\-]+(\:[a-zA-Z0-9\.&%\$\-]+)*\@)*((25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9])\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[0-9])|localhost|([a-zA-Z0-9\-]+\.)*[a-zA-Z0-9\-]+\.(com|edu|gov|int|mil|net|org|biz|arpa|info|name|pro|aero|coop|museum|[a-zA-Z]{2}))(\:[0-9]+)*(/($|[a-zA-Z0-9\.\,\?\'\+&%\$#\=~_\-]+))*\s*;\s*$@',
+			'@^\s*set\s+\$'.$token.'\s+'.$arg.'\s*;\s*$@'
+		);
+		$if_patterns = array(
+			'@^\s*if\s+\(\s*\$'.$token.'(\s+\!?(=|~|~\*)\s+'.$arg.')?\s*\)\s*\{\s*$@',
+			// check for files, directories, etc.
+			'@^\s*if\s+\(\s*\!?-(f|d|e|x)\s+'.$arg.'\s*\)\s*\{\s*$@'
+		);
+		// use this counter to make sure all curly brackets are properly closed
+		$if_level = 0;
+		foreach($lines as $line) {
+			// comments and empty lines
+			if(substr(ltrim($line), 0, 1) == '#' || trim($line) == '') continue;
+			foreach($patterns as $pattern) {
+				if(preg_match($pattern, $line)) continue 2;
+			}
+			foreach($if_patterns as $pattern) {
+				if(preg_match($pattern, $line)) {
+					$if_level += 1;
+					continue 2;
+				}
+			}
+			if(trim($line) == '}' && $if_level > 0) {
+				$if_level -= 1;
+				continue;
+			}
+			return false;
+		}
+		return $if_level == 0;
 	}
 
 	function _setup_jailkit_chroot()

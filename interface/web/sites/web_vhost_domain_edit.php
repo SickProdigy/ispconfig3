@@ -1001,46 +1001,42 @@ class page_action extends tform_actions {
 			$rewrite_rules = str_replace("\r\n", "\n", $rewrite_rules);
 			$rewrite_rules = str_replace("\r", "\n", $rewrite_rules);
 			$rewrite_rule_lines = explode("\n", $rewrite_rules);
-			if(is_array($rewrite_rule_lines) && !empty($rewrite_rule_lines)){
-				foreach($rewrite_rule_lines as $rewrite_rule_line){
-					// ignore comments
-					if(substr(ltrim($rewrite_rule_line), 0, 1) == '#') continue;
-					// empty lines
-					if(trim($rewrite_rule_line) == '') continue;
-					// rewrite
-					if(preg_match('@^\s*rewrite\s+(^/)?\S+(\$)?\s+\S+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $rewrite_rule_line)) continue;
-					if(preg_match('@^\s*rewrite\s+(^/)?(\'[^\']+\'|"[^"]+")+(\$)?\s+(\'[^\']+\'|"[^"]+")+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $rewrite_rule_line)) continue;
-					if(preg_match('@^\s*rewrite\s+(^/)?(\'[^\']+\'|"[^"]+")+(\$)?\s+\S+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $rewrite_rule_line)) continue;
-					if(preg_match('@^\s*rewrite\s+(^/)?\S+(\$)?\s+(\'[^\']+\'|"[^"]+")+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $rewrite_rule_line)) continue;
-					// if
-					if(preg_match('@^\s*if\s+\(\s*\$\S+(\s+(\!?(=|~|~\*))\s+(\S+|\".+\"))?\s*\)\s*\{\s*$@', $rewrite_rule_line)){
-						$if_level += 1;
-						continue;
-					}
-					// if - check for files, directories, etc.
-					if(preg_match('@^\s*if\s+\(\s*\!?-(f|d|e|x)\s+\S+\s*\)\s*\{\s*$@', $rewrite_rule_line)){
-						$if_level += 1;
-						continue;
-					}
-					// break
-					if(preg_match('@^\s*break\s*;\s*$@', $rewrite_rule_line)){
-						continue;
-					}
-					// return code [ text ]
-					if(preg_match('@^\s*return\s+\d\d\d.*;\s*$@', $rewrite_rule_line)) continue;
-					// return code URL
-					// return URL
-					if(preg_match('@^\s*return(\s+\d\d\d)?\s+(http|https|ftp)\://([a-zA-Z0-9\.\-]+(\:[a-zA-Z0-9\.&%\$\-]+)*\@)*((25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9])\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[0-9])|localhost|([a-zA-Z0-9\-]+\.)*[a-zA-Z0-9\-]+\.(com|edu|gov|int|mil|net|org|biz|arpa|info|name|pro|aero|coop|museum|[a-zA-Z]{2}))(\:[0-9]+)*(/($|[a-zA-Z0-9\.\,\?\'\\\+&%\$#\=~_\-]+))*\s*;\s*$@', $rewrite_rule_line)) continue;
-					// set
-					if(preg_match('@^\s*set\s+\$\S+\s+\S+\s*;\s*$@', $rewrite_rule_line)) continue;
-					// closing curly bracket
-					if(trim($rewrite_rule_line) == '}'){
-						$if_level -= 1;
-						continue;
-					}
-					$rewrites_are_valid = false;
-					break;
+			// the same rules as rewrite_rules_valid() of the nginx plugin: an argument is one nginx token or one quoted string
+			$token = '(?:[^\s;{}#"\'\\\\]|\\\\[^\s;{}"\']|\$\{\w+\})(?:[^\s;{}"\'\\\\]|\\\\[^\s;{}"\']|\$\{\w+\})*';
+			$arg = '(?:'.$token.'|"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')';
+			$patterns = array(
+				'@^\s*rewrite\s+'.$arg.'\s+'.$arg.'(\s+(last|break|redirect|permanent))?\s*;\s*$@',
+				'@^\s*break\s*;\s*$@',
+				// return code [ text ]
+				'@^\s*return\s+\d\d\d(\s+'.$arg.')?\s*;\s*$@',
+				// return [ code ] URL
+				'@^\s*return(\s+\d\d\d)?\s+(http|https|ftp)\://([a-zA-Z0-9\.\-]+(\:[a-zA-Z0-9\.&%\$\-]+)*\@)*((25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9])\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[0-9])|localhost|([a-zA-Z0-9\-]+\.)*[a-zA-Z0-9\-]+\.(com|edu|gov|int|mil|net|org|biz|arpa|info|name|pro|aero|coop|museum|[a-zA-Z]{2}))(\:[0-9]+)*(/($|[a-zA-Z0-9\.\,\?\'\+&%\$#\=~_\-]+))*\s*;\s*$@',
+				'@^\s*set\s+\$'.$token.'\s+'.$arg.'\s*;\s*$@'
+			);
+			$if_patterns = array(
+				'@^\s*if\s+\(\s*\$'.$token.'(\s+\!?(=|~|~\*)\s+'.$arg.')?\s*\)\s*\{\s*$@',
+				// check for files, directories, etc.
+				'@^\s*if\s+\(\s*\!?-(f|d|e|x)\s+'.$arg.'\s*\)\s*\{\s*$@'
+			);
+			foreach($rewrite_rule_lines as $rewrite_rule_line){
+				// comments and empty lines
+				if(substr(ltrim($rewrite_rule_line), 0, 1) == '#' || trim($rewrite_rule_line) == '') continue;
+				foreach($patterns as $pattern) {
+					if(preg_match($pattern, $rewrite_rule_line)) continue 2;
 				}
+				foreach($if_patterns as $pattern) {
+					if(preg_match($pattern, $rewrite_rule_line)) {
+						$if_level += 1;
+						continue 2;
+					}
+				}
+				// closing curly bracket of an open if
+				if(trim($rewrite_rule_line) == '}' && $if_level > 0){
+					$if_level -= 1;
+					continue;
+				}
+				$rewrites_are_valid = false;
+				break;
 			}
 
 			if(!$rewrites_are_valid || $if_level != 0){
