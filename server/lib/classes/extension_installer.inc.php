@@ -7,8 +7,12 @@ class extension_installer {
 	private $download_url = 'https://repo.ispconfig.com/packages/';
 	private $repo_list_url = 'https://repo.ispconfig.com/api/v1/list/';
 	private $repo_cache = [];
+	// Trusted package signing keys (key id => base64 of the Ed25519 public key): the current and the next key.
+	// The same list is in interface/lib/classes/extension_installer.inc.php.
+	private $package_keys = [];
 
 	public $errors = [];
+	public $warnings = [];
 
 	// get functions for properties
 	public function getExtensionBasedir() {
@@ -32,6 +36,11 @@ class extension_installer {
 	// get errors
 	public function getErrors() {
 		return $this->errors;
+	}
+
+	// get warnings, e.g. a package that was used without a valid signature
+	public function getWarnings() {
+		return $this->warnings;
 	}
 
 	// add Error message
@@ -369,7 +378,7 @@ class extension_installer {
 	 * @param mixed $name
 	 * @return void
 	 */
-	public function download_extension($name, $version = null, $force = false) {
+	public function download_extension($name, $version = null, $force = false, $allow_unsigned = false) {
 		global $app, $conf;
 
 		if(!$this->validExtensionName($name)) return false;
@@ -482,6 +491,20 @@ class extension_installer {
 				if($created_dir) $this->remove_extension_dir($ext_dir);
 				return false;
 			}
+		}
+
+		// Without a valid signature of a trusted key the package is only used when the administrator confirmed it
+		$signature_problem = $this->packageSignatureProblem($repo_extension, $package_file);
+		if($signature_problem != '') {
+			if(!$allow_unsigned) {
+				$this->signatureLog($signature_problem);
+				$this->addError($signature_problem.' Confirm the install or update to use it anyway (CLI: --allow-unsigned).');
+				unlink($package_file);
+				if($created_dir) $this->remove_extension_dir($ext_dir);
+				return false;
+			}
+			$this->signatureLog($signature_problem.' Used with the confirmation of the administrator.');
+			$this->warnings[] = $signature_problem.' Used with the confirmation of the administrator.';
 		}
 
 		// unpack the zip archive
@@ -841,6 +864,78 @@ class extension_installer {
 	}
 
 	/**
+	 * Write a message about a package signature to the system log of the panel, also when log_priority hides warnings.
+	 */
+	private function signatureLog($message) {
+		global $app, $conf;
+
+		$app->log($message, LOGLEVEL_WARN, false);
+		$app->dbmaster->query("INSERT INTO sys_log (server_id, datalog_id, loglevel, tstamp, message) VALUES (?, 0, ?, UNIX_TIMESTAMP(), ?)", $conf['server_id'], LOGLEVEL_WARN, $message);
+	}
+
+	/**
+	 * Check the signature of a downloaded package against its catalog entry.
+	 * @return string empty for a valid signature of a trusted key, otherwise the reason
+	 */
+	private function packageSignatureProblem($repo_extension, $package_file) {
+		$label = $repo_extension['name'].' '.$repo_extension['version'];
+		if(empty($repo_extension['signature']) || empty($repo_extension['signature_key_id'])) {
+			return 'The package of extension '.$label.' is not signed.';
+		}
+		$key_id = (string)$repo_extension['signature_key_id'];
+		if(!isset($this->package_keys[$key_id])) {
+			return 'The package of extension '.$label.' is signed with an unknown key '.preg_replace('/[^a-z0-9-]/', '', $key_id).'.';
+		}
+		// the signed message binds the file to the generation (3), the name and the version of the catalog entry
+		$message = "ispconfig-package-signature-v1\n3\n".$repo_extension['name']."\n".$repo_extension['version']."\n".hash_file('sha256', $package_file)."\n";
+		$signature = base64_decode((string)$repo_extension['signature'], true);
+		$public_key = base64_decode($this->package_keys[$key_id], true);
+		if($signature === false || strlen($signature) != 64 || $public_key === false || strlen($public_key) != 32) {
+			$valid = false;
+		} else {
+			$valid = $this->verifyEd25519($signature, $message, $public_key);
+		}
+		if($valid === null) {
+			return 'The signature of the package of extension '.$label.' can not be checked on this server (no Ed25519 support in PHP sodium, PHP openssl or the openssl command).';
+		}
+		if(!$valid) {
+			return 'The signature of the package of extension '.$label.' is invalid.';
+		}
+		return '';
+	}
+
+	/**
+	 * Verify an Ed25519 signature with PHP sodium, PHP openssl (PHP 8.4 and newer) or the openssl command (OpenSSL 1.1.1 and newer).
+	 * @return bool|null null when none of them can check it
+	 */
+	private function verifyEd25519($signature, $message, $public_key) {
+		global $app;
+
+		if(function_exists('sodium_crypto_sign_verify_detached')) {
+			return sodium_crypto_sign_verify_detached($signature, $message, $public_key);
+		}
+
+		// public key in the PEM form of openssl (DER prefix of an Ed25519 public key)
+		$pem = "-----BEGIN PUBLIC KEY-----\n".base64_encode(hex2bin('302a300506032b6570032100').$public_key)."\n-----END PUBLIC KEY-----\n";
+		if(PHP_VERSION_ID >= 80400 && function_exists('openssl_verify')) {
+			$result = openssl_verify($message, $signature, $pem, 0);
+			if($result === 1 || $result === 0) return $result === 1;
+		}
+
+		$files = array();
+		foreach(array('key' => $pem, 'message' => $message, 'signature' => $signature) as $part => $content) {
+			$files[$part] = tempnam(sys_get_temp_dir(), 'ispc_sig');
+			file_put_contents($files[$part], $content);
+		}
+		$app->system->exec_safe('openssl pkeyutl -verify -pubin -inkey ? -rawin -in ? -sigfile ? 2>&1', $files['key'], $files['message'], $files['signature']);
+		$output = implode("\n", (array)$app->system->last_exec_out());
+		foreach($files as $file) unlink($file);
+		if(strpos($output, 'Signature Verified Successfully') !== false) return true;
+		if(strpos($output, 'Signature Verification Failure') !== false) return false;
+		return null;
+	}
+
+	/**
 	 * Read the MySQL root credentials of this server from mysql_clientdb.conf, the file
 	 * the installer writes on every server. The extension installer runs as root, so
 	 * the file (mode 0600) is readable for it.
@@ -1192,7 +1287,7 @@ class extension_installer {
 	 * @return bool
 	 */
 
-	 public function install_extension($name, $version = null, $install_dependencies = true) {
+	 public function install_extension($name, $version = null, $install_dependencies = true, $allow_unsigned = false) {
 		global $app;
 
 		if(!$this->validExtensionName($name)) return false;
@@ -1212,7 +1307,7 @@ class extension_installer {
 						$app->log("Dependency {$dependency} already installed", LOGLEVEL_DEBUG);
 						continue;
 					}
-					if(!$this->install_extension($dependency, null, $install_dependencies)) {
+					if(!$this->install_extension($dependency, null, $install_dependencies, $allow_unsigned)) {
 						$this->addError("Failed to install dependency {$dependency}");
 						return false;
 					} else {
@@ -1224,7 +1319,7 @@ class extension_installer {
 
 		// download extension if not already downloaded
         if(!is_dir($this->extension_basedir.'/'.$name)) {
-            if(!$this->download_extension($name,$version)) {
+            if(!$this->download_extension($name,$version,false,$allow_unsigned)) {
                 $this->addError("Failed to download extension {$name}");
                 return false;
             }
@@ -1267,11 +1362,11 @@ class extension_installer {
 		return true;
 	}
 
-	public function update_extension($name, $version = null) {
+	public function update_extension($name, $version = null, $allow_unsigned = false) {
 		global $app;
 
 		// download extension
-        if(!$this->download_extension($name,$version,true)) {
+        if(!$this->download_extension($name,$version,true,$allow_unsigned)) {
             if(empty($version)) {
                 $this->errors[] = 'Error: Failed to download extension '.$name;
             } else {

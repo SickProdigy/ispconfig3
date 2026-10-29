@@ -69,6 +69,20 @@
         </div>   
         -->   
         <!-- -------------------------- -->
+        <tmpl_if name="signature_problem">
+        <div class="form-group">
+            <label class="col-sm-3 control-label">{tmpl_var name='signature_txt'}</label>
+            <div class="col-sm-9">
+                <p style="margin-top: 8px;">{tmpl_var name='signature_problem'}</p>
+            </div>
+        </div>
+        </tmpl_if>
+        <div class="form-group">
+            <label for="allow_unsigned" class="col-sm-3 control-label">{tmpl_var name='allow_unsigned_txt'}</label>
+            <div class="col-sm-9">
+                <div class="checkbox"><label><input type="checkbox" name="allow_unsigned" id="allow_unsigned" value="1" /> {tmpl_var name='allow_unsigned_desc_txt'}</label></div>
+            </div>
+        </div>
         <input type="hidden" name="action" value="install" />
                 
         <div class="clear">

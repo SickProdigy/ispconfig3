@@ -57,6 +57,7 @@ class extension_cli extends cli {
         $this->swriteln("ispc extension install <extension_name> - Install the ISPConfig extension <extension_name>.");
         $this->swriteln("ispc extension install <extension_name> <version> - Install the ISPConfig extension <extension_name> version <version>.");
         $this->swriteln("ispc extension update <extension_name> - Update the ISPConfig extension <extension_name>.");
+        $this->swriteln("  --allow-unsigned with install or update - Use a package that has no valid signature of a trusted key.");
         $this->swriteln("ispc extension uninstall <extension_name> - Uninstall the ISPConfig extension <extension_name>.");
         $this->swriteln("ispc extension enable <extension_name> - Enable the ISPConfig extension <extension_name>.");
         $this->swriteln("ispc extension disable <extension_name> - Disable the ISPConfig extension <extension_name>.");
@@ -68,6 +69,10 @@ class extension_cli extends cli {
 
     public function install($arg) {
         global $app, $conf;
+
+        // --allow-unsigned: use a package without a valid signature of a trusted key
+        $allow_unsigned = in_array('--allow-unsigned', $arg, true);
+        $arg = array_values(array_diff($arg, array('--allow-unsigned')));
 
         // Get extension name
         $extension_name = $arg[0];
@@ -106,7 +111,7 @@ class extension_cli extends cli {
         }
 
         // Install extension
-        $app->extension_installer->install_extension($extension_name, $version);
+        $app->extension_installer->install_extension($extension_name, $version, true, $allow_unsigned);
 
         // Show errors
         if(!empty($app->extension_installer->getErrors())) {
@@ -123,12 +128,19 @@ class extension_cli extends cli {
 
         // Show success message
         $this->swriteln();
+        foreach($app->extension_installer->getWarnings() as $warning) {
+            $this->swriteln('Warning: '.$warning);
+        }
         $this->swriteln('Extension - '.$extension_name.' - has been installed.');
         $this->swriteln();
     }
 
     public function update($arg) {
         global $app, $conf;
+
+        // --allow-unsigned: use a package without a valid signature of a trusted key
+        $allow_unsigned = in_array('--allow-unsigned', $arg, true);
+        $arg = array_values(array_diff($arg, array('--allow-unsigned')));
 
         // Get extension name
         $extension_name = $arg[0];
@@ -166,7 +178,7 @@ class extension_cli extends cli {
         }
 
         // Update extension
-        $app->extension_installer->update_extension($extension_name, $version);
+        $app->extension_installer->update_extension($extension_name, $version, $allow_unsigned);
 
         // Show errors
         if(!empty($app->extension_installer->getErrors())) {
@@ -183,6 +195,9 @@ class extension_cli extends cli {
 
         // Show success message
         $this->swriteln();
+        foreach($app->extension_installer->getWarnings() as $warning) {
+            $this->swriteln('Warning: '.$warning);
+        }
         $this->swriteln('Extension - '.$extension_name.' - has been updated.');
         $this->swriteln();
     }

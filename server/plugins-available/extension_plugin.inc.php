@@ -66,18 +66,24 @@ class extension_plugin {
 	public function extension_action($action_name, $data) {
 		global $app, $conf;
 
+		// "<name>" or "<name>:allow_unsigned" for an install or update that the administrator confirmed
 		$extension_name = $data;
+		$allow_unsigned = false;
+		if(substr($data, -15) === ':allow_unsigned') {
+			$extension_name = substr($data, 0, -15);
+			$allow_unsigned = true;
+		}
 
         $app->uses('extension_installer');
         $app->load('extension_installer_base');
 
         switch($action_name) {
             case 'extension_install':
-                $app->extension_installer->install_extension($extension_name);
+                $app->extension_installer->install_extension($extension_name, null, true, $allow_unsigned);
                 $app->extension_installer->scan_extensions();
                 break;
             case 'extension_update':
-                $app->extension_installer->update_extension($extension_name);
+                $app->extension_installer->update_extension($extension_name, null, $allow_unsigned);
                 $app->extension_installer->scan_extensions();
                 break;
             case 'extension_uninstall':

@@ -40,6 +40,9 @@ class extension_installer
 	private $error = [];
 
 	private $repo_cache = [];
+	// Trusted package signing keys (key id => base64 of the Ed25519 public key): the current and the next key.
+	// The same list is in server/lib/classes/extension_installer.inc.php.
+	private $package_keys = [];
 
 	/**
 	 * Get the repository list URL
@@ -165,7 +168,26 @@ class extension_installer
 		}
 	}
 
-	public function installExtension($name, $server_id) {
+	/**
+	 * Why the catalog entry has no signature of a trusted key; the server also checks the signature itself.
+	 * @return string empty when the entry is signed with a trusted key, otherwise the reason
+	 */
+	public function packageSignatureProblem($repo_extension) {
+		if(!is_array($repo_extension)) {
+			return '';
+		}
+		$label = $repo_extension['name'].' '.$repo_extension['version'];
+		if(empty($repo_extension['signature']) || empty($repo_extension['signature_key_id'])) {
+			return 'The package of extension '.$label.' is not signed.';
+		}
+		$key_id = (string)$repo_extension['signature_key_id'];
+		if(!isset($this->package_keys[$key_id])) {
+			return 'The package of extension '.$label.' is signed with an unknown key '.preg_replace('/[^a-z0-9-]/', '', $key_id).'.';
+		}
+		return '';
+	}
+
+	public function installExtension($name, $server_id, $allow_unsigned = false) {
 		global $app, $conf;
 
 		// check if extension exists in repository
@@ -196,12 +218,12 @@ class extension_installer
 		// Install the extension
 		$sql = "INSERT INTO sys_remoteaction (server_id, tstamp, action_type, action_param, action_state, response) " .
 				"VALUES (?, UNIX_TIMESTAMP(), 'extension_install', ?, 'pending', '')";
-		$app->db->query($sql, $server_id, $name);
+		$app->db->query($sql, $server_id, $name.($allow_unsigned ? ':allow_unsigned' : ''));
 		
 		return true;
 	}
 
-	public function updateExtension($name, $server_id) {
+	public function updateExtension($name, $server_id, $allow_unsigned = false) {
 		global $app, $conf;
 		
 		// check if extension exists in repository
@@ -232,7 +254,7 @@ class extension_installer
 		// Update the extension
 		$sql = "INSERT INTO sys_remoteaction (server_id, tstamp, action_type, action_param, action_state, response) " .
 				"VALUES (?, UNIX_TIMESTAMP(), 'extension_update', ?, 'pending', '')";
-		$app->db->query($sql, $server_id, $name);
+		$app->db->query($sql, $server_id, $name.($allow_unsigned ? ':allow_unsigned' : ''));
 		
 		return true;
 	}

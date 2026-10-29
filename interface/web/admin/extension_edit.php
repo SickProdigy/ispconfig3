@@ -74,8 +74,15 @@ if(count($_POST) > 0) {
 			show_message('extension_already_installed', 'admin/extension_repo_list.php');
 		}
 		
+		// a package without a signature of a trusted key needs the confirmation of the administrator
+		$allow_unsigned = !empty($_POST['allow_unsigned']);
+		$signature_problem = $app->extension_installer->packageSignatureProblem($app->extension_installer->getRepoExtension($name));
+		if($signature_problem != '' && !$allow_unsigned) {
+			show_message('signature_confirm_txt', 'admin/extension_repo_list.php', false, $app->functions->htmlentities($signature_problem));
+		}
+
 		// install extension
-		if($app->extension_installer->installExtension($name, $server_id) === false ||$app->extension_installer->hasErrors()) {
+		if($app->extension_installer->installExtension($name, $server_id, $allow_unsigned) === false ||$app->extension_installer->hasErrors()) {
 			$next_link = 'admin/extension_repo_list.php';
 			show_message('install_failed', $next_link, true);
 		} else {
@@ -182,6 +189,7 @@ switch($action) {
 		// show update button if versions differ
 		if($extension['version'] !== $repo_extension['repo_version']) {
 			$app->tpl->setVar('show_update', true);
+			$app->tpl->setVar('signature_problem', $app->extension_installer->packageSignatureProblem($app->extension_installer->getRepoExtension($name)), true);
 		} else {
 			$app->tpl->setVar('show_update', false);
 		}
@@ -197,6 +205,7 @@ switch($action) {
             show_message('extension_not_found_txt', 'admin/extension_repo_list.php');
         }
         $app->tpl->setVar($repo_extension, null, true);
+        $app->tpl->setVar('signature_problem', $app->extension_installer->packageSignatureProblem($repo_extension), true);
         // get servers
         $servers = $app->db->queryAllRecords('SELECT * FROM `server` WHERE `active` = 1');
         if(!empty($servers)) {
@@ -229,7 +238,13 @@ switch($action) {
         }
 		break;
 	case 'update':
-		if($app->extension_installer->updateExtension($name, $server_id) === false) {
+		// a package without a signature of a trusted key needs the confirmation of the administrator
+		$allow_unsigned = !empty($_GET['allow_unsigned']);
+		$signature_problem = $app->extension_installer->packageSignatureProblem($app->extension_installer->getRepoExtension($name));
+		if($signature_problem != '' && !$allow_unsigned) {
+			show_message('signature_confirm_txt', 'admin/extension_install_list.php', false, $app->functions->htmlentities($signature_problem));
+		}
+		if($app->extension_installer->updateExtension($name, $server_id, $allow_unsigned) === false) {
             show_message('update_failed', 'admin/extension_install_list.php', true);
         } else {
             show_message('update_success', 'admin/extension_install_list.php', false);
