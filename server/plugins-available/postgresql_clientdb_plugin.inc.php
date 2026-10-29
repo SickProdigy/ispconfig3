@@ -140,16 +140,7 @@ class postgresql_clientdb_plugin {
 
 		// Database name changed
 		if($data['new']['database_name'] != $data['old']['database_name']) {
-			// Terminate connections
-			$sql = 'SELECT pg_terminate_backend(pg_stat_activity.pid)
-			FROM pg_stat_activity
-			WHERE pg_stat_activity.datname = '.$this->pg_escape_string(strtolower($data['old']['database_name'])).'
-			AND pid <> pg_backend_pid();';
-			if($this->pg_query($sql)) {
-				$app->log('PostgreSQL terminate connections: ' . $sql, LOGLEVEL_DEBUG);
-			} else {
-				$app->log('PostgreSQL terminate connections failed: ' . $this->psql_error, LOGLEVEL_WARN);
-			}
+			$this->pg_terminate_sessions($data['old']['database_name']);
 
 			// Rename database
 			$sql = 'ALTER DATABASE '.$this->pg_ident($data['old']['database_name']).' RENAME TO '.$this->pg_ident($data['new']['database_name']).';';
@@ -226,6 +217,7 @@ class postgresql_clientdb_plugin {
 			// Delete database user
 			if(!empty($db_user)) $this->deleteDBUser($data['new'], $db_user);
 			if(!empty($db_ro_user)) $this->deleteDBUser($data['new'], $db_ro_user);
+			$this->pg_terminate_sessions($data['new']['database_name']);
 			$postgres_reload = true;
 		}
 
@@ -458,6 +450,9 @@ class postgresql_clientdb_plugin {
 			}
 		} elseif($this->isForeignRole($username, $db_user)) {
 			return false;
+		} elseif(!$this->pg_query('ALTER ROLE '.$this->pg_ident($username).' LOGIN;')) {
+			//* a role of a deactivated database has no login
+			$app->log('Unable to allow the login of PostgreSQL user: ' . $username . ' --- ' . pg_last_error($this->link), LOGLEVEL_WARN);
 		}
 
 		// Grant permissions
@@ -534,6 +529,21 @@ class postgresql_clientdb_plugin {
 		return true;
 	}
 
+	/* Ends the open sessions on the database */
+	private function pg_terminate_sessions($database) {
+		global $app;
+
+		$sql = 'SELECT pg_terminate_backend(pg_stat_activity.pid)
+		FROM pg_stat_activity
+		WHERE pg_stat_activity.datname = '.$this->pg_escape_string(strtolower($database)).'
+		AND pid <> pg_backend_pid();';
+		if($this->pg_query($sql)) {
+			$app->log('PostgreSQL terminate connections: ' . $sql, LOGLEVEL_DEBUG);
+		} else {
+			$app->log('PostgreSQL terminate connections failed: ' . pg_last_error($this->link), LOGLEVEL_WARN);
+		}
+	}
+
 	function deleteDBUser($db_rec, $db_user) {
 		global $app;
 
@@ -550,16 +560,18 @@ class postgresql_clientdb_plugin {
 		$username = $db_user['database_user'];
 		$database = $db_rec['database_name'];
 
-		// Delete user if no other database is using it
-		$sql = "SELECT * FROM `web_database` WHERE (`database_user_id` = ? OR `database_ro_user_id` = ?) AND `type` = 'postgresql' AND `database_id` != ?";
+		// Delete user if no other active database is using it
+		$sql = "SELECT * FROM `web_database` WHERE (`database_user_id` = ? OR `database_ro_user_id` = ?) AND `type` = 'postgresql' AND `database_id` != ? AND `active` = 'y'";
 		$tmp = $app->db->queryAllRecords($sql,$db_user['database_user_id'],$db_user['database_user_id'],$db_rec['database_id']);
 		if(empty($tmp)) {
 			$sql = 'DROP USER IF EXISTS '.$this->pg_ident($username).';';
-			if($this->pg_query($sql)) {
+			if(@$this->pg_query($sql)) {
 				$app->log('Drop PostgreSQL user: ' . $sql, LOGLEVEL_DEBUG);
+			} elseif(!$this->isForeignRole($username, $db_user) && $this->pg_query('ALTER ROLE '.$this->pg_ident($username).' NOLOGIN;')) {
+				//* the role still owns or has rights on a database, it keeps them without login until the database is active again
+				$app->log('PostgreSQL user ' . $username . ' kept without login', LOGLEVEL_DEBUG);
 			} else {
-				$app->log('Unable to drop PostgreSQL user: '.$sql. ' --- ' . $this->psql_error, LOGLEVEL_WARN);
-				return false;
+				$app->log('Unable to drop PostgreSQL user: '.$sql. ' --- ' . pg_last_error($this->link), LOGLEVEL_WARN);
 			}
 		}
 
