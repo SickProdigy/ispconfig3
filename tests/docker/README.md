@@ -372,6 +372,10 @@ docker exec ispc3-test php /root/api-demo.php apiuser Api-Pass-123 web1.test
 ./ispc3-docker.sh server ispc3-test
 ```
 
+**PostgreSQL.** The images have no PostgreSQL. `./ispc3-docker.sh pg ispc3-test` installs it with the
+pgsql extension of the CLI PHP into a running container; the PostgreSQL database tests skip without it
+and enable PostgreSQL databases in the panel themselves.
+
 [`api-demo.php`](api-demo.php) creates a client, a website with PHP-FPM, a database user and
 database, and a mail domain with a mailbox (`php api-demo.php <remote user> <password> <domain>
 [server_id] [url]`). More examples of every function are in

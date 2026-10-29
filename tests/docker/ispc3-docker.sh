@@ -13,6 +13,7 @@
 #                                                           system-* image) as a slave of <master>
 #   ./ispc3-docker.sh server  <name>                        run server.sh until the datalog is processed
 #   ./ispc3-docker.sh api-user <name> <user> <password>     remote API user with all functions
+#   ./ispc3-docker.sh pg      <name>                        install PostgreSQL in <name> (PostgreSQL database tests)
 #   ./ispc3-docker.sh sql     <name> <query>                query dbispconfig in <name> (the master)
 #   ./ispc3-docker.sh rm      <name>...                     remove containers and their /var/www volumes
 #   ./ispc3-docker.sh test    <name> [--filter=<re>] [--keep] [<dir>...]
@@ -386,6 +387,15 @@ mysql dbispconfig -e "DELETE FROM remote_user WHERE remote_username = '$U';
 EOS
 }
 
+# pg <name>: PostgreSQL and the pgsql extension of the CLI PHP in <name>, the client database plugin sets up its
+# role on first use (the tests enable PostgreSQL databases in the panel themselves)
+pg() {
+	docker exec "$1" bash -c 'set -e; export DEBIAN_FRONTEND=noninteractive; apt-get update -qq
+		apt-get install -y -qq postgresql sudo "php$(php -r "echo PHP_MAJOR_VERSION, \".\", PHP_MINOR_VERSION;")-pgsql" >/dev/null
+		systemctl enable --now postgresql'
+	log "$1: PostgreSQL $(docker exec "$1" psql --version | awk '{print $3}') installed"
+}
+
 # run_tests <name> [options] [<dir>...]: copies tests/ and each <dir> into a new directory /root/ispc3-tests.*
 # of <name> (parallel runs do not share one) and runs them
 run_tests() {
@@ -434,8 +444,9 @@ case "$cmd" in
 	join) [ $# -ge 2 ] || die "usage: $0 join <slave> <master> [<git dir>]"; join "$@" ;;
 	server) [ $# -eq 1 ] || die "usage: $0 server <name>"; server "$1" ;;
 	api-user) [ $# -eq 3 ] || die "usage: $0 api-user <name> <user> <password>"; api_user "$@" ;;
+	pg) [ $# -eq 1 ] || die "usage: $0 pg <name>"; pg "$1" ;;
 	test) [ $# -ge 1 ] || die "usage: $0 test <name> [--filter=<re>] [--keep] [<dir>...]"; run_tests "$@" ;;
 	sql) [ $# -eq 2 ] || die "usage: $0 sql <name> <query>"; docker exec "$1" mysql -t dbispconfig -e "$2" ;;
 	rm) [ $# -ge 1 ] || die "usage: $0 rm <name>..."; rm_containers "$@" ;;
-	*) sed -n '2,25p' "$0"; exit 2 ;;
+	*) sed -n '2,28p' "$0"; exit 2 ;;
 esac
