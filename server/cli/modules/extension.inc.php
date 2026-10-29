@@ -346,9 +346,7 @@ class extension_cli extends cli {
         $this->swriteln();
 
         // Get available extensions form repo API server in json format
-        $url = 'https://repo.ispconfig.com/api/v1/list/';
-        $response = file_get_contents($url);
-        $available_extensions = json_decode($response, true);
+        $available_extensions = $app->extension_installer->getRepoExtensions();
 
         if(empty($available_extensions)) {
             $this->swriteln('No extensions available.');
@@ -422,9 +420,7 @@ class extension_cli extends cli {
         $app->load('extension_installer_base');
 
         // Get available extensions form repo API server in json format
-        $url = $app->extension_installer->getRepoListUrl();
-        $response = file_get_contents($url);
-        $extensions = json_decode($response, true);
+        $extensions = $app->extension_installer->getRepoExtensions();
 
         if(empty($extensions)) {
             $this->swriteln('No extensions available.');

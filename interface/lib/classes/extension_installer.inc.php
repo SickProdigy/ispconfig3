@@ -76,7 +76,7 @@ class extension_installer
 	public function getRepoExtensions() {
 		if(empty($this->repo_cache)) {
 			// timeout so an unreachable repository does not stall the interface
-			$context = stream_context_create(array('http' => array('timeout' => 10)));
+			$context = stream_context_create(array('http' => array('timeout' => 10, 'follow_location' => 0)));
 			$response = @file_get_contents($this->getRepoListUrl(), false, $context);
 			if (empty($response)) {
 				return [];

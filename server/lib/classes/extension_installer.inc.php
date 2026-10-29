@@ -1595,7 +1595,8 @@ class extension_installer {
 	 */
 	public function getRepoExtensions() {
 		if(empty($this->repo_cache)) {
-			$context = stream_context_create(array('http' => array('timeout' => 30)));
+			//* The catalog comes only from the configured repository URL, redirects are not followed
+			$context = stream_context_create(array('http' => array('timeout' => 30, 'follow_location' => 0)));
 			$response = @file_get_contents($this->getRepoListUrl(), false, $context);
 			if (empty($response)) {
 				return [];
