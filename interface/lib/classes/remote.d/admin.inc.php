@@ -55,7 +55,11 @@ class remoting_admin extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		
+
+		if(!is_array($permissions) || empty($permissions)) {
+			throw new SoapFault('invalid parameters', 'Only sys_userid, sys_groupid, sys_perm_user and sys_perm_group parameters can be changed with this function.');
+		}
+
 		foreach($permissions as $key => $value) {  // make sure only sys_ fields are updated
 			switch($key) {
 				case 'sys_userid':
