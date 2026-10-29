@@ -103,7 +103,7 @@ $form["tabs"]['webdav'] = array (
 		),
 		'password' => array (
 			'datatype' => 'VARCHAR',
-			'encryption' => 'CLEARTEXT',
+			'encryption' => 'HTDIGEST',
 			'validators' => array(
 				0 => array(
 					'type' => 'CUSTOM',

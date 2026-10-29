@@ -1433,6 +1433,10 @@ class tform_base {
 							$sql_insert_key .= "`$key`, ";
 							if ((isset($field['encryption']) && $field['encryption'] == 'CLEARTEXT') || (isset($record['_ispconfig_pw_crypted']) && $record['_ispconfig_pw_crypted'] == 1)) {
 								$sql_insert_val .= "'".$app->db->quote($record[$key])."', ";
+							} elseif(isset($field['encryption']) && $field['encryption'] == 'HTDIGEST') {
+								// Apache digest authentication: user name, realm (the directory of the record) and password
+								$record[$key] = md5($record['username'].':'.$record['dir'].':'.$record[$key]);
+								$sql_insert_val .= "'".$app->db->quote($record[$key])."', ";
 							} elseif(isset($field['encryption']) && $field['encryption'] == 'CRYPT') {
 								$record[$key] = $app->auth->crypt_password(stripslashes($record[$key]));
 								$sql_insert_val .= "'".$app->db->quote($record[$key])."', ";
@@ -1470,6 +1474,10 @@ class tform_base {
 					} else {
 						if($field['formtype'] == 'PASSWORD') {
 							if ((isset($field['encryption']) && $field['encryption'] == 'CLEARTEXT') || (isset($record['_ispconfig_pw_crypted']) && $record['_ispconfig_pw_crypted'] == 1)) {
+								$sql_update .= "`$key` = '".$app->db->quote($record[$key])."', ";
+							} elseif(isset($field['encryption']) && $field['encryption'] == 'HTDIGEST') {
+								// Apache digest authentication: user name, realm (the directory of the record) and password
+								$record[$key] = md5($record['username'].':'.$record['dir'].':'.$record[$key]);
 								$sql_update .= "`$key` = '".$app->db->quote($record[$key])."', ";
 							} elseif(isset($field['encryption']) && $field['encryption'] == 'CRYPT') {
 								$record[$key] = $app->auth->crypt_password(stripslashes($record[$key]));
