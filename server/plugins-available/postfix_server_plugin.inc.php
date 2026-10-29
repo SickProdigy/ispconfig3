@@ -433,6 +433,8 @@ class postfix_server_plugin {
 			if($crypted_password) {
 				$rspamd_password = $crypted_password;
 			}
+			// value of a double quoted string in the Rspamd configuration
+			$rspamd_password = addcslashes(preg_replace('/[\x00-\x1F\x7F]/', '', $rspamd_password), '\\"');
 
 			$tpl = new tpl();
 			$tpl->newTemplate('rspamd_worker-controller.inc.master');

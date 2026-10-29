@@ -569,10 +569,10 @@ class rspamd_plugin {
 			if(!isset($mail_config['rspamd_redis_bayes_password'])) $mail_config['rspamd_redis_bayes_password'] = '';
 
 			$tpl->setVar('dkim_path', $mail_config['dkim_path']);
-			$tpl->setVar('rspamd_redis_servers', $mail_config['rspamd_redis_servers']);
-			$tpl->setVar('rspamd_redis_password', $mail_config['rspamd_redis_password']);
-			$tpl->setVar('rspamd_redis_bayes_servers', $mail_config['rspamd_redis_bayes_servers']);
-			$tpl->setVar('rspamd_redis_bayes_password', $mail_config['rspamd_redis_bayes_password']);
+			$tpl->setVar('rspamd_redis_servers', $this->ucl_string($mail_config['rspamd_redis_servers']));
+			$tpl->setVar('rspamd_redis_password', $this->ucl_string($mail_config['rspamd_redis_password']));
+			$tpl->setVar('rspamd_redis_bayes_servers', $this->ucl_string($mail_config['rspamd_redis_bayes_servers']));
+			$tpl->setVar('rspamd_redis_bayes_password', $this->ucl_string($mail_config['rspamd_redis_bayes_password']));
 			if(count($local_addrs) > 0) {
 				$tpl->setLoop('local_addrs', $local_addrs);
 			}
@@ -629,5 +629,10 @@ class rspamd_plugin {
 		} else {
 			return false;
 		}
+	}
+
+	//* Value for a double quoted string of the Rspamd configuration
+	private function ucl_string($value) {
+		return addcslashes(preg_replace('/[\x00-\x1F\x7F]/', '', (string)$value), '\\"');
 	}
 } // end class

@@ -2199,6 +2199,11 @@ class installer_base extends stdClass {
 
 	}
 
+	//* Value for a double quoted string of the Rspamd configuration
+	private function rspamd_ucl_string($value) {
+		return addcslashes(preg_replace('/[\x00-\x1F\x7F]/', '', (string)$value), '\\"');
+	}
+
 	public function configure_rspamd() {
 		global $conf;
 
@@ -2342,10 +2347,10 @@ class installer_base extends stdClass {
 			}
 
 			$tpl->setVar('dkim_path', $mail_config['dkim_path']);
-			$tpl->setVar('rspamd_redis_servers', (isset($mail_config['rspamd_redis_servers']) ? $mail_config['rspamd_redis_servers'] : ''));
-			$tpl->setVar('rspamd_redis_password', (isset($mail_config['rspamd_redis_password']) ? $mail_config['rspamd_redis_password'] : ''));
-			$tpl->setVar('rspamd_redis_bayes_servers', (isset($mail_config['rspamd_redis_bayes_servers']) ? $mail_config['rspamd_redis_bayes_servers'] : ''));
-			$tpl->setVar('rspamd_redis_bayes_password', (isset($mail_config['rspamd_redis_bayes_password']) ? $mail_config['rspamd_redis_bayes_password'] : ''));
+			$tpl->setVar('rspamd_redis_servers', $this->rspamd_ucl_string(isset($mail_config['rspamd_redis_servers']) ? $mail_config['rspamd_redis_servers'] : ''));
+			$tpl->setVar('rspamd_redis_password', $this->rspamd_ucl_string(isset($mail_config['rspamd_redis_password']) ? $mail_config['rspamd_redis_password'] : ''));
+			$tpl->setVar('rspamd_redis_bayes_servers', $this->rspamd_ucl_string(isset($mail_config['rspamd_redis_bayes_servers']) ? $mail_config['rspamd_redis_bayes_servers'] : ''));
+			$tpl->setVar('rspamd_redis_bayes_password', $this->rspamd_ucl_string(isset($mail_config['rspamd_redis_bayes_password']) ? $mail_config['rspamd_redis_bayes_password'] : ''));
 			if(count($local_addrs) > 0) {
 				$tpl->setLoop('local_addrs', $local_addrs);
 			}
@@ -2498,7 +2503,7 @@ class installer_base extends stdClass {
 		if($crypted_password) {
 			$rspamd_password = $crypted_password;
 		}
-		$tpl->setVar('rspamd_password', $rspamd_password);
+		$tpl->setVar('rspamd_password', $this->rspamd_ucl_string($rspamd_password));
 		wf('/etc/rspamd/local.d/worker-controller.inc', $tpl->grab());
 		chmod('/etc/rspamd/local.d/worker-controller.inc', 0644);
 

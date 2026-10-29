@@ -1175,6 +1175,10 @@ class system{
 	 */
 	function add_user_to_group($group, $user = 'admispconfig'){
 		global $app;
+		if(!preg_match('/^[a-zA-Z0-9._][a-zA-Z0-9._-]{0,31}$/D', $group) || !preg_match('/^[a-zA-Z0-9._][a-zA-Z0-9._-]{0,31}$/D', $user)) {
+			$app->log('Invalid group or user name, not added to the group: '.$group.' / '.$user, LOGLEVEL_WARN);
+			return false;
+		}
 		$group_file = $app->file->rf($this->server_conf['group_datei']);
 		$group_file_lines = explode("\n", $group_file);
 		foreach($group_file_lines as $group_file_line){
@@ -2122,29 +2126,29 @@ class system{
 			return false;
 		}
 
+		//* Plain service or init script name
+		if(!preg_match('/^[a-zA-Z0-9@_][a-zA-Z0-9.@_-]{0,127}$/D', $servicename)) {
+			$app->log('Service name contains invalid chars: '.$servicename,LOGLEVEL_WARN);
+			return false;
+		}
+
 		//* systemd (now default in all supported OS)
 		if(is_executable('/bin/systemd') || is_executable('/usr/bin/systemctl')){
 			$app->log('Trying to use Systemd to restart service',LOGLEVEL_DEBUG);
 
-			//* Test service name via regex
-			if(preg_match('/[a-zA-Z0-9\.\-\_]/',$servicename)) {
-
-				//* Test if systemd service is enabled
-				if ($check_service) {
-					$this->exec_safe("systemctl is-enabled ? 2>&1", $servicename);
-					$ret_val = $this->last_exec_retcode();
-				} else {
-					$app->log('Systemd service '.$servicename.' not found or not enabled.',LOGLEVEL_DEBUG);
-				}
-
-				//* Return service command
-				if ($ret_val == 0 || !$check_service) {
-					return 'systemctl '.$action.' '.$servicename.'.service';
-				} else {
-					$app->log('Failed to use Systemd to restart service '.$servicename.', we try init script instead.',LOGLEVEL_DEBUG);
-				}
+			//* Test if systemd service is enabled
+			if ($check_service) {
+				$this->exec_safe("systemctl is-enabled ? 2>&1", $servicename);
+				$ret_val = $this->last_exec_retcode();
 			} else {
-				$app->log('Systemd service name contains invalid chars: '.$servicename,LOGLEVEL_DEBUG);
+				$app->log('Systemd service '.$servicename.' not found or not enabled.',LOGLEVEL_DEBUG);
+			}
+
+			//* Return service command
+			if ($ret_val == 0 || !$check_service) {
+				return 'systemctl '.$action.' '.escapeshellarg($servicename.'.service');
+			} else {
+				$app->log('Failed to use Systemd to restart service '.$servicename.', we try init script instead.',LOGLEVEL_DEBUG);
 			}
 		} else {
 			$app->log('Not using Systemd to restart services',LOGLEVEL_DEBUG);
@@ -2211,10 +2215,10 @@ class system{
 		}
 
 		if($check_service && is_executable($full_init_script_path)) {
-			return $full_init_script_path.' '.$action;
+			return escapeshellarg($full_init_script_path).' '.$action;
 		}
 		if (!$check_service) {
-			return $full_init_script_path.' '.$action;
+			return escapeshellarg($full_init_script_path).' '.$action;
 		}
 	}
 
@@ -2362,7 +2366,7 @@ class system{
 		$name_blacklist = array('root','ispconfig','vmail','getmail');
 		if(in_array($username,$name_blacklist)) return false;
 
-		if(preg_match('/^[a-zA-Z0-9\.\-_]{1,32}$/', $username) == false) return false;
+		if(preg_match('/^[a-zA-Z0-9\.\-_]{1,32}$/D', $username) == false) return false;
 
 		if($check_id && intval($this->getuid($username)) < $this->min_uid) return false;
 
@@ -2377,7 +2381,7 @@ class system{
 		$name_blacklist = array('root','ispconfig','vmail','getmail');
 		if(in_array($groupname,$name_blacklist)) return false;
 
-		if(preg_match('/^[a-zA-Z0-9\.\-_]{1,32}$/', $groupname) == false) return false;
+		if(preg_match('/^[a-zA-Z0-9\.\-_]{1,32}$/D', $groupname) == false) return false;
 
 		if($check_id && intval($this->getgid($groupname)) < $this->min_gid) return false;
 
@@ -2657,6 +2661,10 @@ class system{
 			if ($app_section == '') {
 				continue;
 			}
+			if ($app_section[0] == '-') {
+				$app->log("Jailkit section not added to jail $home_dir, it starts with a dash: $app_section", LOGLEVEL_WARN);
+				continue;
+			}
 			# should check that section exists with jk_init --list ?
 			$program_args .= ' ' . escapeshellarg($app_section);
 		}
@@ -2750,6 +2758,10 @@ class system{
 		$bad_paths = array();
 		foreach($programs as $prog) {
 			if ($prog == '') {
+				continue;
+			}
+			if ($prog[0] == '-') {
+				$app->log("Program not added to jail $home_dir, it starts with a dash: $prog", LOGLEVEL_WARN);
 				continue;
 			}
 			foreach ($blacklisted_paths_regex as $re) {
