@@ -81,7 +81,7 @@ if(count($_POST) > 0) {
 		} else {
 			$next_link = 'admin/extension_install_list.php';
 			$repo_extension = $app->extension_installer->getRepoExtension($name);
-			show_message('install_success', $next_link,false,$repo_extension['postinstall_info']);
+			show_message('install_success', $next_link,false,extension_info_html($repo_extension['postinstall_info']));
 		}
 		
     }
@@ -170,12 +170,12 @@ switch($action) {
 		unset($repo_extension['license']);
 		$repo_extension['repo_version'] = $repo_extension['version'];
 		unset($repo_extension['version']);
-        $app->tpl->setVar($repo_extension);
+        $app->tpl->setVar($repo_extension, null, true);
         $extension = $app->extension_installer->getInstalledExtension($name, $server_id);
         if(empty($extension)) {
             show_message('extension_not_installed', 'admin/extension_repo_list.php');
         }
-        $app->tpl->setVar($extension);
+        $app->tpl->setVar($extension, null, true);
 		// get server name
 		$server_name = $app->extension_installer->getServerName($server_id);
 		$app->tpl->setVar('server_name', $server_name);
@@ -186,12 +186,8 @@ switch($action) {
 			$app->tpl->setVar('show_update', false);
 		}
 		// show postinstall_info
-		if(!empty($extension['postinstall_info'])) {
-			$app->tpl->setVar('postinstall_info', $extension['postinstall_info']);
-		}
-		// show free limits
-		if(!empty($extension['free_limits'])) {
-			$app->tpl->setVar('free_limits', $extension['free_limits']);
+		if(!empty($repo_extension['postinstall_info'])) {
+			$app->tpl->setVar('postinstall_info', extension_info_html($repo_extension['postinstall_info']));
 		}
         break;
     case 'install':
@@ -200,7 +196,7 @@ switch($action) {
         if($repo_extension === null) {
             show_message('extension_not_found_txt', 'admin/extension_repo_list.php');
         }
-        $app->tpl->setVar($repo_extension);
+        $app->tpl->setVar($repo_extension, null, true);
         // get servers
         $servers = $app->db->queryAllRecords('SELECT * FROM `server` WHERE `active` = 1');
         if(!empty($servers)) {
@@ -249,6 +245,14 @@ $app->tpl->setVar($wb);
 
 $app->tpl_defaults();
 $app->tpl->pparse();
+
+// ----------------------------------------------------------------------------------------
+// The post-install text of the repository may use <b>, <i> and <br>, everything else is shown as text
+function extension_info_html($text) {
+	global $app;
+
+	return str_ireplace(array('&lt;b&gt;', '&lt;/b&gt;', '&lt;i&gt;', '&lt;/i&gt;', '&lt;br&gt;', '&lt;br /&gt;'), array('<b>', '</b>', '<i>', '</i>', '<br>', '<br>'), $app->functions->htmlentities((string)$text));
+}
 
 // ----------------------------------------------------------------------------------------
 function show_message($message, $next_link, $show_errors = false, $info_text = '') {

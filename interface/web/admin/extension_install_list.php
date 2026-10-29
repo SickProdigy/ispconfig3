@@ -55,7 +55,7 @@ if(!empty($records)) {
 }
 unset($records);
 
-$app->tpl->setLoop('records', $records_out);
+$app->tpl->setLoop('records', $app->functions->htmlentities($records_out));
 $app->tpl->setVar('has_records', !empty($records_out));
 
 //* load language file

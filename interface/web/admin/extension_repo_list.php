@@ -48,7 +48,7 @@ $extensions = $app->extension_installer->getRepoExtensions();
 if(empty($extensions)) {
 	$extensions = [];
 }
-$app->tpl->setLoop('records', $extensions);
+$app->tpl->setLoop('records', $app->functions->htmlentities($extensions));
 $app->tpl->setVar('show_extensions', !empty($extensions));
 
 //* load language file
