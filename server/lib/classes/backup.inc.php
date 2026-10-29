@@ -820,13 +820,15 @@ class backup
                     //* Temporarily double quota to accommodate temp extraction (files preserve original ownership)
                     $original_quota = self::doubleUserQuota($web_user, $web_root);
 
-                    if (mkdir($tmp_restore_dir, 0700)) {
+                    //* Extract into a subdirectory, the archive sets owner and mode of its top directory
+                    $tmp_files_dir = $tmp_restore_dir . '/files';
+                    if (mkdir($tmp_files_dir, 0700, true)) {
                         switch ($backup_format) {
                             case "tar_gzip":
                             case "tar_bzip2":
                             case "tar_xz":
                                 $command = 'tar xf ? --directory ?';
-                                $app->system->exec_safe($command, $full_filename, $tmp_restore_dir);
+                                $app->system->exec_safe($command, $full_filename, $tmp_files_dir);
                                 $retval = $app->system->last_exec_retcode();
                                 $success = ($retval == 0 || $retval == 2);
                                 break;
@@ -838,7 +840,7 @@ class backup
                             if ($app->system->last_exec_retcode() == 0) {
                                 $app->log('Archive test passed for ' . $full_filename, LOGLEVEL_DEBUG);
                                 $command = "7z x " . $options . " -so ? | tar xf - --directory ?";
-                                $app->system->exec_safe($command, $full_filename, $tmp_restore_dir);
+                                $app->system->exec_safe($command, $full_filename, $tmp_files_dir);
                                 $retval = $app->system->last_exec_retcode();
                                 $success = ($retval == 0 || $retval == 2);
                             } else {
@@ -855,11 +857,11 @@ class backup
                             //* Exclude system directories that are not part of the backup but managed by ISPConfig
                             //* Also exclude chroot jail directories (bin, dev, etc, lib, usr, var, etc.)
                             $rsync_excludes = '--exclude=/backup --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run';
-                            $app->system->exec_safe('rsync -a --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_restore_dir, $web_root);
+                            $app->system->exec_safe('rsync -a --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_files_dir, $web_root);
                             $rsync_retval = $app->system->last_exec_retcode();
                             if ($rsync_retval == 0) {
                                 //* First pass succeeded, now run with --delete to remove old files
-                                $app->system->exec_safe('rsync -a --delete --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_restore_dir, $web_root);
+                                $app->system->exec_safe('rsync -a --delete --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_files_dir, $web_root);
                                 $rsync_retval = $app->system->last_exec_retcode();
                                 if ($rsync_retval == 0) {
                                     $app->log('Restored web backup ' . $full_filename . ' via secure rsync', LOGLEVEL_DEBUG);
