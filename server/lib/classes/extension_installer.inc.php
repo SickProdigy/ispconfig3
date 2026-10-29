@@ -412,8 +412,9 @@ class extension_installer {
 			return true;
 		}
 
-		// Create the directory if it does not exist
-		if(!is_dir($ext_dir)) {
+		// Create the directory if it does not exist, a failed download removes it again
+		$created_dir = !is_dir($ext_dir);
+		if($created_dir) {
 			mkdir($ext_dir, 0750, true);
 			// root owns the extension, the panel may read it
 			exec('chown -R root:ispconfig '.escapeshellarg($ext_dir));
@@ -451,6 +452,8 @@ class extension_installer {
 			$this->addError('Failed to download extension: '.$name.' - '.$error);
 			fclose($fp);
 			curl_close($curl);
+			unlink($package_file);
+			if($created_dir) $this->remove_extension_dir($ext_dir);
 			return false;
 		}
 		
@@ -465,6 +468,7 @@ class extension_installer {
 			$this->addError('Failed to download extension: '.$name.'. HTTP status: '.$http_code);
 			// Remove empty file if it exists
 			if(file_exists($package_file)) unlink($package_file);
+			if($created_dir) $this->remove_extension_dir($ext_dir);
 			return false;
 		}
 
@@ -475,6 +479,7 @@ class extension_installer {
 				$app->log('Checksum mismatch for extension package '.$name, LOGLEVEL_WARN);
 				$this->addError('Checksum mismatch for extension package: '.$name);
 				unlink($package_file);
+				if($created_dir) $this->remove_extension_dir($ext_dir);
 				return false;
 			}
 		}
@@ -560,6 +565,8 @@ class extension_installer {
 			} else {
 				$app->log('Failed to extract extension '.$name, LOGLEVEL_WARN);
 				$this->addError('Failed to extract extension: '.$name);
+				unlink($package_file);
+				if($created_dir) $this->remove_extension_dir($ext_dir);
 				return false;
 			}
 			unlink($package_file);
