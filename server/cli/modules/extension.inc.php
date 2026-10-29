@@ -365,13 +365,13 @@ class extension_cli extends cli {
         
         foreach($extensions as $extension) {
             // Format each field
-            $name = $extension['name'];
+            $name = $this->plain_text($extension['name']);
             // Truncate long names
             if (strlen($name) > 18) {
                 $name = substr($name, 0, 15) . '...';
             }
             
-            $version = $extension['version'] ?: 'Unknown';
+            $version = $this->plain_text($extension['version'] ?: 'Unknown');
             // Truncate long versions
             if (strlen($version) > 10) {
                 $version = substr($version, 0, 7) . '...';
@@ -382,7 +382,7 @@ class extension_cli extends cli {
             // get description from available extensions
             foreach($available_extensions as $available_extension) {
                 if($available_extension['name'] == $name) {
-                    $title = $available_extension['title'];
+                    $title = $this->plain_text($available_extension['title']);
                     break;
                 }
             }
@@ -446,25 +446,25 @@ class extension_cli extends cli {
         
         foreach($extensions as $extension) {
             // Format each field
-            $name = $extension['name'];
+            $name = $this->plain_text($extension['name']);
             // Truncate long names
             if (strlen($name) > 18) {
                 $name = substr($name, 0, 15) . '...';
             }
             
-            $version = $extension['version'] ?: 'Unknown';
+            $version = $this->plain_text($extension['version'] ?: 'Unknown');
             // Truncate long versions
             if (strlen($version) > 10) {
                 $version = substr($version, 0, 7) . '...';
             }
             
-            $date = isset($extension['date']) ? $extension['date'] : 'Unknown';
+            $date = isset($extension['date']) ? $this->plain_text($extension['date']) : 'Unknown';
             // Truncate long date
             if (strlen($date) > 10) {
                 $date = substr($date, 0, 7) . '...';
             }
             
-            $title = isset($extension['title']) ? $extension['title'] : 'No title available';
+            $title = isset($extension['title']) ? $this->plain_text($extension['title']) : 'No title available';
             
             // Output each row with fixed column positions
             $this->swrite($bold . $name . $ansi_reset);
@@ -488,6 +488,11 @@ class extension_cli extends cli {
         $this->swriteln("Use " . $bold . "ispconfig extension:enable <name>" . $ansi_reset . " to enable an extension");
         $this->swriteln("Use " . $bold . "ispconfig extension:disable <name>" . $ansi_reset . " to disable an extension");
         $this->swriteln();
+    }
+
+    // Text of an extension or the catalog without control characters (C0, DEL and UTF-8 C1)
+    private function plain_text($text) {
+        return preg_replace('/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/', '', (string)$text);
     }
 
 }
