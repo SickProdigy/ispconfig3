@@ -111,8 +111,8 @@ class mysql_clientdb_plugin {
 		if($data['new']['active'] == 'y') {
 			$db_user = $app->db->queryOneRecord('SELECT * FROM `web_database_user` WHERE `database_user_id` = ?', $data['new']['database_user_id']);
 			$db_ro_user = $app->db->queryOneRecord('SELECT * FROM `web_database_user` WHERE `database_user_id` = ?', $data['new']['database_ro_user_id']);
-			if($db_user && $this->isForeignUser($db_user, $data['new']['database_id'])) $db_user = false;
-			if($db_ro_user && $this->isForeignUser($db_ro_user, $data['new']['database_id'])) $db_ro_user = false;
+			if($db_user && $this->isForeignUser($db_user['database_user'], $db_user)) $db_user = false;
+			if($db_ro_user && $this->isForeignUser($db_ro_user['database_user'], $db_ro_user)) $db_ro_user = false;
 			$host_list = $this->getHostList($data['new']);
 			$did_something = false;
 			foreach($host_list as $host) {
@@ -168,8 +168,8 @@ class mysql_clientdb_plugin {
 		$old_db_user = $app->db->queryOneRecord('SELECT * FROM `web_database_user` WHERE `database_user_id` = ?', $data['old']['database_user_id']);
 		$db_ro_user = $app->db->queryOneRecord("SELECT * FROM `web_database_user` WHERE `database_user_id` = ?", $data['new']['database_ro_user_id']);
 		$old_db_ro_user = $app->db->queryOneRecord("SELECT * FROM `web_database_user` WHERE `database_user_id` = ?", $data['old']['database_ro_user_id']);
-		if($db_user && $data['new']['database_user_id'] != $data['old']['database_user_id'] && $this->isForeignUser($db_user, $data['new']['database_id'])) $db_user = false;
-		if($db_ro_user && $data['new']['database_ro_user_id'] != $data['old']['database_ro_user_id'] && $this->isForeignUser($db_ro_user, $data['new']['database_id'])) $db_ro_user = false;
+		if($db_user && $this->isForeignUser($db_user['database_user'], $db_user)) $db_user = false;
+		if($db_ro_user && $this->isForeignUser($db_ro_user['database_user'], $db_ro_user)) $db_ro_user = false;
 
 		// get all lists of hosts we need upfront
 		$host_list = $this->getHostList($data['new']);
@@ -350,8 +350,14 @@ class mysql_clientdb_plugin {
 		}
 		$host_list = array_values(array_unique($host_list));
 
-		//* an account with the new name exists already besides the user (not renamed by an earlier run of this change), the user keeps its old name
-		if($data['new']['database_user'] != $data['old']['database_user'] && $this->accountExists($data['new']['database_user']) && $this->accountExists($data['old']['database_user'])) {
+		//* old or new password, the remote API writes each change twice
+		if($this->isForeignUser($data['old']['database_user'], $data['old'], $data['new'])) {
+			$this->disconnect();
+			return;
+		}
+
+		//* an account with the new name exists already, the user keeps its old name
+		if($data['new']['database_user'] != $data['old']['database_user'] && $this->isForeignUser($data['new']['database_user'], $data['old'], $data['new'])) {
 			$app->log('Database user ' . $data['new']['database_user'] . ' exists already, ' . $data['old']['database_user'] . ' keeps its name.', LOGLEVEL_WARN);
 			$app->db->query('UPDATE `web_database_user` SET `database_user` = ? WHERE `database_user_id` = ?', $data['old']['database_user'], $data['old']['database_user_id']);
 			$app->dbmaster->query('UPDATE `web_database_user` SET `database_user` = ? WHERE `database_user_id` = ?', $data['old']['database_user'], $data['old']['database_user_id']);
@@ -469,27 +475,27 @@ class mysql_clientdb_plugin {
 		return in_array(strtolower($name), $protected, true);
 	}
 
-	/* Account of this name, with one of the given password hashes when hashes are given */
-	private function accountExists($name, $hashes = array()) {
-		$sql = "SELECT 1 FROM `mysql`.`user` WHERE `User` = '" . $this->link->escape_string($name) . "'";
-		$hashes = array_filter($hashes, 'strlen');
-		if($hashes) $sql .= " AND `authentication_string` IN ('" . implode("','", array_map(array($this->link, 'escape_string'), $hashes)) . "')";
-		$result = $this->link->query($sql);
-		$exists = $result && $result->num_rows > 0;
-		if($result) $result->free();
-		return $exists;
-	}
-
-	/* An existing account that no other database of this server uses and that has another password was not created by ISPConfig (a mirror may share the database server) */
-	private function isForeignUser($db_user, $database_id) {
+	/* An existing account without a password hash of the given user records on any host was not created by ISPConfig (a mirror may share the database server) */
+	private function isForeignUser($name, ...$records) {
 		global $app, $conf;
 
-		if($conf['mirror_server_id'] > 0 || !$this->accountExists($db_user['database_user'])) return false;
-		$rec = $app->db->queryOneRecord('SELECT `database_id` FROM `web_database` WHERE `server_id` = ? AND `database_id` != ? AND (`database_user_id` = ? OR `database_ro_user_id` = ?)', $conf['server_id'], $database_id, $db_user['database_user_id'], $db_user['database_user_id']);
-		if(is_array($rec)) return false;
-		if($this->accountExists($db_user['database_user'], array($db_user['database_password'], $db_user['database_password_sha2']))) return false;
-		$app->log('Database user ' . $db_user['database_user'] . ' exists already and is not used by another database, it gets no grants.', LOGLEVEL_WARN);
-		return true;
+		if($conf['mirror_server_id'] > 0) return false;
+		$hashes = array();
+		foreach($records as $record) {
+			$hashes[] = (string)$record['database_password'];
+			$hashes[] = (string)($record['database_password_sha2'] ?? '');
+		}
+		$hashes = array_filter($hashes, 'strlen');
+		$result = $this->link->query("SELECT * FROM `mysql`.`user` WHERE `User` = '" . $this->link->escape_string($name) . "'");
+		if(!$result) return false;
+		$foreign = $result->num_rows > 0;
+		while($row = $result->fetch_assoc()) {
+			//* MariaDB before 10.4 keeps the hash in Password
+			if(in_array((string)($row['authentication_string'] ?? ''), $hashes, true) || in_array((string)($row['Password'] ?? ''), $hashes, true)) $foreign = false;
+		}
+		$result->free();
+		if($foreign) $app->log('Database user ' . $name . ' exists already with another password, it is not changed.', LOGLEVEL_WARN);
+		return $foreign;
 	}
 
 	/* System databases and the databases of ISPConfig itself are never changed by this plugin */
