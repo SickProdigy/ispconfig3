@@ -696,24 +696,20 @@ $clientdb_password              = \''.$clientdb_password.'\';
 
 	// Run postgres sql commands via command_line as postgres user
 	private function psql($query) {
-		// Sanitize and escape the query to avoid shell injection
-		$escapedQuery = escapeshellarg($query);
-	
-		// Build the command using `sudo -u postgres` to execute as the `postgres` user
-		$command = "sudo -u postgres psql -c $escapedQuery 2>&1";
-	
-		// Execute the command using exec()
-		exec($command, $output, $returnVar);
-	
+		global $app;
+
+		// The query is passed on stdin, so it does not show up in the process list or the sudo log
+		$output = $app->system->pipe_exec('sudo -u postgres psql -v ON_ERROR_STOP=1 2>&1', $query, $returnVar);
+
 		// Check if the execution was successful
-		if ($returnVar !== 0) {
+		if ($output === false || $returnVar !== 0) {
 			// If there was an error, return false and the error message
-			$this->psql_error = implode("\n", $output);
+			$this->psql_error = trim((string)$output);
 			return false;
 		}
-	
+
 		// Return the output if the query executed successfully
-		return implode("\n", $output);
+		return trim($output);
 	}
 
 	private function get_pg_hba_path() {
