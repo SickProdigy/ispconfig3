@@ -81,7 +81,7 @@ class mysql_clientdb_plugin {
 	}
 
 	function dbInsert($event_name, $data) {
-		global $app;
+		global $app, $conf;
 
 		if($data['new']['type'] != 'mysql') {
 			return;
@@ -89,6 +89,20 @@ class mysql_clientdb_plugin {
 
 		if (!$this->connect()) {
 			return;
+		}
+
+		//* a database that exists already was not created by ISPConfig, its record is removed (a mirror may share the database server)
+		if($conf['mirror_server_id'] == 0) {
+			$result = $this->link->query("SELECT 1 FROM information_schema.schemata WHERE schema_name = '" . $this->link->escape_string($data['new']['database_name']) . "'");
+			if($result && $result->num_rows > 0) {
+				$app->log('Database ' . $data['new']['database_name'] . ' exists already, the database record is removed.', LOGLEVEL_WARN);
+				$app->db->query('DELETE FROM `web_database` WHERE `database_id` = ? AND `server_id` = ?', $data['new']['database_id'], $data['new']['server_id']);
+				$app->dbmaster->query('DELETE FROM `web_database` WHERE `database_id` = ? AND `server_id` = ?', $data['new']['database_id'], $data['new']['server_id']);
+				$result->free();
+				$this->disconnect();
+				return;
+			}
+			if($result) $result->free();
 		}
 
 		$this->createDatabase($data['new']);
@@ -167,7 +181,14 @@ class mysql_clientdb_plugin {
 		}
 
 		//* rename database
-		if($data['new']['database_name'] != $data['old']['database_name'] && $this->renameDatabase($data)) {
+		if($data['new']['database_name'] != $data['old']['database_name']) {
+			if(!$this->renameDatabase($data)) {
+				$app->log('Database ' . $data['old']['database_name'] . ' was not renamed to ' . $data['new']['database_name'] . ', the record keeps the old name.', LOGLEVEL_WARN);
+				$app->db->query('UPDATE `web_database` SET `database_name` = ? WHERE `database_id` = ? AND `server_id` = ?', $data['old']['database_name'], $data['new']['database_id'], $data['new']['server_id']);
+				$app->dbmaster->query('UPDATE `web_database` SET `database_name` = ? WHERE `database_id` = ? AND `server_id` = ?', $data['old']['database_name'], $data['new']['database_id'], $data['new']['server_id']);
+				$this->disconnect();
+				return;
+			}
 			//* the grants on the old name are not moved by the rename
 			foreach($old_host_list as $host) {
 				if($old_db_user) {
@@ -701,7 +722,11 @@ class mysql_clientdb_plugin {
 
 		//* Rename empty database by creating a new one and dropping the old database
 		if(empty($tables) && empty($views) && empty($triggers)) {
-			return $this->createDatabase($data['new']) && $this->deleteDatabase($data['old']);
+			if(!$this->createDatabase($data['new'])) {
+				return false;
+			}
+			$this->deleteDatabase($data['old']);
+			return true;
 		}
 
 		$mysql_option_file = $app->system->create_mysql_option_file($this->clientdb_host, $this->clientdb_user, $this->clientdb_password);
@@ -739,10 +764,8 @@ class mysql_clientdb_plugin {
 			}
 		}
 
-		//* create new database
-		$this->createDatabase($data['new']);
-
-		$res = $this->link->query("SELECT 1 FROM information_schema.schemata WHERE schema_name = '" . $this->link->escape_string($new_name) . "'");
+		//* create new database, an existing database of that name is not used
+		$res = $this->createDatabase($data['new']) ? $this->link->query("SELECT 1 FROM information_schema.schemata WHERE schema_name = '" . $this->link->escape_string($new_name) . "'") : false;
 		if(!$res || $res->num_rows == 0) {
 			$app->log('Connection to new database ' . $new_name . ' failed', LOGLEVEL_ERROR);
 			if(!empty($triggers)) {
