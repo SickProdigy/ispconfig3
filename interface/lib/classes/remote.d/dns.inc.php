@@ -203,9 +203,25 @@ class remoting_dns extends remoting {
 		if(!$this->checkPerm($session_id, 'dns_' . $rr_type . '_get')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 		}
+		//* Only records of the type of the function
+		$type = strtoupper($rr_type);
+		if(is_object($primary_id)) $primary_id = get_object_vars($primary_id);
+		if(is_array($primary_id)) $primary_id['type'] = $type;
+		elseif($primary_id == -1) $primary_id = array('type' => $type);
 		$app->uses('remoting_lib');
 		$app->remoting_lib->loadFormDef('../dns/form/dns_' . $rr_type . '.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		$record = $app->remoting_lib->getDataRecord($primary_id);
+		if(!is_array($primary_id) && is_array($record) && strtoupper((string)$record['type']) !== $type) return null;
+		return $record;
+	}
+
+	//* A stored record of another type than the one of the function is refused
+	private function dns_rr_check_type($primary_id, $rr_type) {
+		global $app;
+		$rec = $app->db->queryOneRecord('SELECT type FROM dns_rr WHERE id = ?', $app->functions->intval($primary_id));
+		if(is_array($rec) && strtoupper((string)$rec['type']) !== strtoupper($rr_type)) {
+			throw new SoapFault('invalid_id', 'The record is not a '.strtoupper($rr_type).' record.');
+		}
 	}
 
 	//* Add a record
@@ -218,6 +234,7 @@ class remoting_dns extends remoting {
 		if(!$this->checkPerm($session_id, 'dns_' . $rr_type . '_add')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 		}
+		$params['type'] = strtoupper($rr_type);
 		$primary_id = $this->insertQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $params);
 		if($update_serial) {
 			$this->increase_serial($session_id, $client_id, $params);
@@ -236,6 +253,8 @@ class remoting_dns extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->dns_rr_check_type($primary_id, $rr_type);
+		$params['type'] = strtoupper($rr_type);
 		$affected_rows = $this->updateQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $primary_id, $params);
 		if($update_serial) {
 			$this->increase_serial($session_id, $client_id, $params);
@@ -252,6 +271,7 @@ class remoting_dns extends remoting {
 		if(!$this->checkPerm($session_id, 'dns_' . $rr_type . '_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 		}
+		$this->dns_rr_check_type($primary_id, $rr_type);
 		if($update_serial) {
 			$this->increase_serial($session_id, 0, array('dns_rr_id' => $primary_id));
 		}
