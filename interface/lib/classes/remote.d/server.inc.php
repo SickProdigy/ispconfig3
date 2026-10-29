@@ -81,6 +81,7 @@ class remoting_server extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->checkSecurityPermission('admin_allow_server_ip');
 		return $this->insertQuery('../admin/form/server_ip.tform.php', $client_id, $params);
 	}
 
@@ -91,6 +92,7 @@ class remoting_server extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->checkSecurityPermission('admin_allow_server_ip');
 		$affected_rows = $this->updateQuery('../admin/form/server_ip.tform.php', $client_id, $ip_id, $params);
 		return $affected_rows;
 	}
@@ -102,6 +104,7 @@ class remoting_server extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->checkSecurityPermission('admin_allow_server_ip');
 		$affected_rows = $this->deleteQuery('../admin/form/server_ip.tform.php', $ip_id);
 		return $affected_rows;
 	}
@@ -158,6 +161,7 @@ class remoting_server extends remoting {
 				throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 				return false;
 			}
+			$this->checkSecurityPermission('admin_allow_server_config');
 			if (!empty($server_id) && $server_id > 0 && $section != '' && $key != '') {
 				$app->uses('remoting_lib,getconf,ini_parser');
 				// Use the raw (escaped) config as base, the modified array is written back to the database below.

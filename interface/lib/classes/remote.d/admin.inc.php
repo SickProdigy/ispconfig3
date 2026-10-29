@@ -116,6 +116,7 @@ class remoting_admin extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->checkSecurityPermission('admin_allow_system_config');
 		if ($section != '' && $key != '') {
 			$app->uses('remoting_lib,getconf,ini_parser');
 			// Use the raw (escaped) config as base, the modified array is written back to the database below.

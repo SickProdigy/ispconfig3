@@ -496,6 +496,18 @@ class remoting {
 		return $check;
 	}
 
+	//* Admin permission of security_settings.ini, a remote user counts as the superadmin
+	protected function checkSecurityPermission($permission)
+	{
+		global $app;
+		$app->uses('getconf');
+		$security_config = $app->getconf->get_security_config('permissions');
+		if(!isset($security_config[$permission]) || !in_array($security_config[$permission], array('yes', 'superadmin'), true)) {
+			$app->log("REMOTE-LIB DENY: security setting ".$permission, LOGLEVEL_WARN);
+			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
+		}
+	}
+
 
 	protected function getSession($session_id)
 	{
