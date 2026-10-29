@@ -260,6 +260,9 @@ class tools_sites {
 			}
 			$app->db->datalogDelete('web_folder', 'web_folder_id', $rec['web_folder_id']);
 		}
+
+		//* Delete the traffic statistics, as the client delete does
+		if($web['domain'] != '') $app->db->query("DELETE FROM web_traffic WHERE hostname = ?", $web['domain']);
 	}
 
 	/* TODO: rewrite SQL */
