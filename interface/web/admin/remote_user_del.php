@@ -58,6 +58,12 @@ class page_action extends tform_actions {
 
 	// Customisations for the page actions will be defined here
 
+	function onAfterDelete() {
+		global $app;
+
+		$app->db->query("DELETE FROM remote_session WHERE remote_userid = ?", $this->id);
+	}
+
 }
 
 $page = new page_action;

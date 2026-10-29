@@ -80,6 +80,8 @@ if($record['action'] === 'u') {
 		$new_record = $data['old'];
 
 		$app->db->datalogUpdate($record['dbtable'], $new_record, $dbidx[0], $dbidx[1]);
+		//* A changed remote user logs in again with the restored settings
+		if($record['dbtable'] === 'remote_user') $app->db->query("DELETE FROM remote_session WHERE remote_userid = ?", $dbidx[1]);
 
 		$app->tpl->setVar('success', true);
 	} else {

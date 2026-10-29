@@ -40,6 +40,13 @@ class page_action extends tform_actions {
 		parent::onShow();
 	}
 
+	//* A changed remote user logs in again with the new settings
+	function onAfterUpdate() {
+		global $app;
+
+		$app->db->query("DELETE FROM remote_session WHERE remote_userid = ?", $this->id);
+	}
+
 }
 
 // Create the new page object
