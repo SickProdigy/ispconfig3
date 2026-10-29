@@ -39,6 +39,17 @@ class extension_installer {
 		$this->errors[] = $error;
 	}
 
+	//* An extension name is the name of its directory in the extensions folder
+	private function validExtensionName($name) {
+		global $app;
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/', (string)$name)) {
+			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
+			$this->addError('Invalid extension name: '.$name);
+			return false;
+		}
+		return true;
+	}
+
 	/**
      * Check if the extension name is valid
      * @param string $extension_name
@@ -98,12 +109,7 @@ class extension_installer {
 	public function enable_files($name) {
 		global $app, $conf;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->addError('Invalid extension name: '.$name);
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
@@ -260,12 +266,7 @@ class extension_installer {
 	public function disable_files($name) {
 		global $app, $conf;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->errors[] = 'Invalid extension name: '.$name;
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
@@ -371,12 +372,7 @@ class extension_installer {
 	public function download_extension($name, $version = null, $force = false) {
 		global $app, $conf;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->addError('Invalid extension name: '.$name);
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		// check if extension exists in repository
 		$repo_extensions = $this->getRepoExtensions();
@@ -594,12 +590,7 @@ class extension_installer {
 	public function load_install_sql($name) {
 		global $app;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->addError('Invalid extension name: '.$name);
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
@@ -640,12 +631,7 @@ class extension_installer {
 	public function run_uninstall_sql($name) {
 		global $app;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->addError('Invalid extension name: '.$name);
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
@@ -690,12 +676,7 @@ class extension_installer {
 	public function run_sql_migrations($name) {
 		global $app;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->addError('Invalid extension name: '.$name);
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
@@ -1207,6 +1188,8 @@ class extension_installer {
 	 public function install_extension($name, $version = null, $install_dependencies = true) {
 		global $app;
 
+		if(!$this->validExtensionName($name)) return false;
+
 		// Check if the extension has dependencies
 		if($install_dependencies) {
 			$repo_extension = $this->getRepoExtension($name);
@@ -1335,6 +1318,8 @@ class extension_installer {
 	public function uninstall_extension($name) {
 		global $app;
 
+		if(!$this->validExtensionName($name)) return false;
+
 		// check if extension is installed
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
 			$this->addError('Extension - '.$name.' - is not installed.');
@@ -1378,6 +1363,8 @@ class extension_installer {
 	public function enable_extension($name) {
 		global $app;
 
+		if(!$this->validExtensionName($name)) return false;
+
 		// check if extension is installed
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
 			$this->addError('Extension - '.$name.' - is not installed.');
@@ -1408,6 +1395,8 @@ class extension_installer {
 
 	public function disable_extension($name) {
 		global $app;
+
+		if(!$this->validExtensionName($name)) return false;
 
 		// check if extension is installed
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
