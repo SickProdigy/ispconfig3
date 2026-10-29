@@ -252,13 +252,6 @@ class cron_plugin {
 					$log_wget_target = $log_root . '/cron_wget.log';
 				}
 
-				// Check if command contains invalid chars
-				if(strpos($job['command'], "\n") !== false || strpos($job['command'], "\r") !== false || strpos($job['command'], chr(0)) !== false) {
-					$app->log("Insecure Cron job SKIPPED: " . $job['command'], LOGLEVEL_WARN);
-					continue;
-				}
-
-
 				$cron_line .= "\t{$this->parent_domain['system_user']}"; //* running as user
 				if($job['type'] == 'url') {
 					$trans = array(
@@ -326,6 +319,12 @@ class cron_plugin {
 					$cron_line .= "\t";
 					//if($job['type'] != 'chrooted' && substr($job['command'], 0, 1) != "/") $cron_line .= $this->parent_domain['document_root'].'/';
 					$cron_line .= $job['command'] . " " . $log_target;
+				}
+
+				// Check if the line with the replaced placeholders contains invalid chars
+				if(strpos($cron_line, "\n") !== false || strpos($cron_line, "\r") !== false || strpos($cron_line, chr(0)) !== false) {
+					$app->log("Insecure Cron job SKIPPED: " . $job['command'], LOGLEVEL_WARN);
+					continue;
 				}
 
 				// Sanitize domain name for cron comment - only add if it passes validation
