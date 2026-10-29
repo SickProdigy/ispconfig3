@@ -668,6 +668,7 @@ $inst->install_ispconfig();
 
 if($conf['services']['db']) {
 	$inst->migrate_db_grant_names();
+	$inst->migrate_pg_database_access();
 }
 
 // Cleanup

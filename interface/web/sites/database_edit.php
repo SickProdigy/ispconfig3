@@ -357,7 +357,7 @@ class page_action extends tform_actions {
 		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
 
 		//* Check database name and user against blacklist
-		$dbname_blacklist = array(strtolower($conf['db_database']), 'mysql', 'information_schema', 'performance_schema', 'sys');
+		$dbname_blacklist = array(strtolower($conf['db_database']), 'mysql', 'information_schema', 'performance_schema', 'sys', 'postgres', 'template0', 'template1');
 		if(in_array(strtolower($dbname_prefix . $this->dataRecord['database_name']), $dbname_blacklist)) {
 			$app->tform->errorMessage .= $app->lng('Database name not allowed.').'<br />';
 		}
@@ -477,7 +477,7 @@ class page_action extends tform_actions {
 		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
 
 		//* Check database name and user against blacklist
-		$dbname_blacklist = array(strtolower($conf['db_database']), 'mysql', 'information_schema', 'performance_schema', 'sys');
+		$dbname_blacklist = array(strtolower($conf['db_database']), 'mysql', 'information_schema', 'performance_schema', 'sys', 'postgres', 'template0', 'template1');
 		if(in_array(strtolower($dbname_prefix . $this->dataRecord['database_name']), $dbname_blacklist)) {
 			$app->tform->errorMessage .= $app->lng('Database name not allowed.').'<br />';
 		}

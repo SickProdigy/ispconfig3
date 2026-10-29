@@ -85,10 +85,23 @@ class postgresql_clientdb_plugin {
 	}
 
 	function dbInsert($event_name, $data) {
-		global $app;
+		global $app, $conf;
 
 		if($data['new']['type'] != 'postgresql') {
 			return;
+		}
+
+		if(!$this->pg_connect()) return;
+
+		//* a database that exists already was not created by ISPConfig, its record is removed (a mirror may share the database server)
+		if($conf['mirror_server_id'] == 0) {
+			$result = pg_query_params($this->link, 'SELECT 1 FROM pg_database WHERE datname = $1', array(strtolower($data['new']['database_name'])));
+			if($result && pg_num_rows($result) > 0) {
+				$app->log('Database ' . $data['new']['database_name'] . ' exists already, the database record is removed.', LOGLEVEL_WARN);
+				$app->db->query('DELETE FROM `web_database` WHERE `database_id` = ? AND `server_id` = ?', $data['new']['database_id'], $data['new']['server_id']);
+				$app->dbmaster->query('DELETE FROM `web_database` WHERE `database_id` = ? AND `server_id` = ?', $data['new']['database_id'], $data['new']['server_id']);
+				return;
+			}
 		}
 
 		// Create the database
@@ -140,10 +153,13 @@ class postgresql_clientdb_plugin {
 
 			// Rename database
 			$sql = 'ALTER DATABASE '.$this->pg_ident($data['old']['database_name']).' RENAME TO '.$this->pg_ident($data['new']['database_name']).';';
-			if($this->pg_query($sql)) {
+			if(!in_array(strtolower($data['new']['database_name']), $this->denylist_database) && $this->pg_query($sql)) {
 				$app->log('PostgreSQL rename DB: ' . $sql, LOGLEVEL_DEBUG);
 			} else {
-				$app->log('PostgreSQL rename DB failed: ' . $this->psql_error, LOGLEVEL_WARN);
+				$app->log('Database ' . $data['old']['database_name'] . ' was not renamed to ' . $data['new']['database_name'] . ', the record keeps the old name.', LOGLEVEL_WARN);
+				$app->db->query('UPDATE `web_database` SET `database_name` = ? WHERE `database_id` = ? AND `server_id` = ?', $data['old']['database_name'], $data['new']['database_id'], $data['new']['server_id']);
+				$app->dbmaster->query('UPDATE `web_database` SET `database_name` = ? WHERE `database_id` = ? AND `server_id` = ?', $data['old']['database_name'], $data['new']['database_id'], $data['new']['server_id']);
+				return;
 			}
 		}
 
@@ -168,18 +184,22 @@ class postgresql_clientdb_plugin {
 			$host_list = $this->getHostList($data['new']);
 			$db_user = $app->db->queryOneRecord('SELECT * FROM `web_database_user` WHERE `database_user_id` = ?', $data['new']['database_user_id']);
 			$old_db_user = $app->db->queryOneRecord('SELECT * FROM `web_database_user` WHERE `database_user_id` = ?', $data['old']['database_user_id']);
-			$this->createDBUser($data['new']['database_name'],$db_user,$host_list,'rw');
+			if($this->createDBUser($data['new']['database_name'],$db_user,$host_list,'rw')) {
+				// Assign content of old user to new user
+				$sql = 'REASSIGN OWNED BY '.$this->pg_ident($old_db_user['database_user']).' TO '.$this->pg_ident($db_user['database_user']).';';
+				if($this->pg_query($sql)) {
+					$app->log('PostgreSQL reassigning data: ' . $sql, LOGLEVEL_DEBUG);
+				} else {
+					$app->log('PostgreSQL reassigning data ' . $this->psql_error, LOGLEVEL_WARN);
+				}
 
-			// Assign content of old user to new user
-			$sql = 'REASSIGN OWNED BY '.$this->pg_ident($old_db_user['database_user']).' TO '.$this->pg_ident($db_user['database_user']).';';
-			if($this->pg_query($sql)) {
-				$app->log('PostgreSQL reassigning data: ' . $sql, LOGLEVEL_DEBUG);
-			} else {
-				$app->log('PostgreSQL reassigning data ' . $this->psql_error, LOGLEVEL_WARN);
+				// Remove old user
+				$this->deleteDBUser($data['new'], $old_db_user);
+
+				//* the read-only user reads the tables of the new owner
+				$db_ro_user = $app->db->queryOneRecord('SELECT * FROM `web_database_user` WHERE `database_user_id` = ?', $data['new']['database_ro_user_id']);
+				if(!empty($db_ro_user)) $this->grantReadOnly($data['new']['database_name'], $db_ro_user['database_user']);
 			}
-
-			// Remove old user
-			$this->deleteDBUser($data['new'], $old_db_user);
 			$postgres_reload = true;
 		}
 
@@ -288,6 +308,19 @@ class postgresql_clientdb_plugin {
 			return;
 		}
 
+		//* old or new password, the remote API writes each change twice
+		if($this->isForeignRole($data['old']['database_user'], $data['old'], $data['new'])) {
+			return;
+		}
+
+		//* a role with the new name exists already, the user keeps its old name
+		if($data['new']['database_user'] != $data['old']['database_user'] && $this->isForeignRole($data['new']['database_user'], $data['old'], $data['new'])) {
+			$app->log('Database user ' . $data['new']['database_user'] . ' exists already, ' . $data['old']['database_user'] . ' keeps its name.', LOGLEVEL_WARN);
+			$app->db->query('UPDATE `web_database_user` SET `database_user` = ? WHERE `database_user_id` = ?', $data['old']['database_user'], $data['old']['database_user_id']);
+			$app->dbmaster->query('UPDATE `web_database_user` SET `database_user` = ? WHERE `database_user_id` = ?', $data['old']['database_user'], $data['old']['database_user_id']);
+			$data['new']['database_user'] = $data['old']['database_user'];
+		}
+
 		// Update the password
 		if($data['old']['database_password'] != $data['new']['database_password']) {
 			$sql = 'ALTER ROLE '.$this->pg_ident($data['old']['database_user']).' WITH ENCRYPTED PASSWORD '.$this->pg_escape_string($data['new']['database_password_postgres']).';';
@@ -358,6 +391,10 @@ class postgresql_clientdb_plugin {
 		$sql = 'CREATE DATABASE ' . $this->pg_ident($record['database_name']) . $query_charset_table.';';
 		if($this->pg_query($sql)) {
 			$app->log('Created PostgreSQL database: ' . $sql, LOGLEVEL_DEBUG);
+			//* only the owner and the roles granted by ISPConfig connect to it
+			if(!$this->pg_query('REVOKE CONNECT ON DATABASE ' . $this->pg_ident($record['database_name']) . ' FROM PUBLIC;')) {
+				$app->log('Unable to revoke the connect privilege of PUBLIC on the database: ' . $this->psql_error, LOGLEVEL_WARN);
+			}
 			return true;
 		} else {
 			$app->log('Unable to create the database: ' . $this->psql_error, LOGLEVEL_WARN);
@@ -397,6 +434,10 @@ class postgresql_clientdb_plugin {
 			$app->log('Refuse to set password for user ' . $db_user['database_user'], LOGLEVEL_WARN);
 			return false;
 		}
+		if(in_array(strtolower($database), $this->denylist_database)) {
+			$app->log('Refuse to grant user ' . $db_user['database_user'] . ' on database ' . $database, LOGLEVEL_WARN);
+			return false;
+		}
 
 		$username = $db_user['database_user'];
 		$password = !empty($db_user['database_password_postgres']) ? $db_user['database_password_postgres'] : '';
@@ -415,6 +456,8 @@ class postgresql_clientdb_plugin {
 				$app->log('Unable to create PostgreSQL user: ' . $username . ' --- ' . pg_last_error($this->link), LOGLEVEL_WARN);
 				return false;
 			}
+		} elseif($this->isForeignRole($username, $db_user)) {
+			return false;
 		}
 
 		// Grant permissions
@@ -427,13 +470,7 @@ class postgresql_clientdb_plugin {
 		}
 
 		if($mode == 'r') {
-			$sql = 'GRANT pg_read_all_data TO '.$this->pg_ident($username).';';
-			if($this->pg_query($sql)) {
-				$app->log('Created PostgreSQL user: ' . $sql, LOGLEVEL_DEBUG);
-			} else {
-				$app->log('Unable to create PostgreSQL user: '.$sql. ' --- ' . $this->psql_error, LOGLEVEL_WARN);
-				return false;
-			}
+			if(!$this->grantReadOnly($database, $username)) return false;
 		} else {
 			$sql = 'ALTER DATABASE '.$this->pg_ident($database).' OWNER TO '.$this->pg_ident($username).';';
 			if($this->pg_query($sql)) {
@@ -450,6 +487,51 @@ class postgresql_clientdb_plugin {
 				$this->pg_hba_user_add($username,$database,$host);
 			}
 		}
+		return true;
+	}
+
+	/* Read access to the tables, views and sequences of this database, also to those its owner creates later */
+	private function grantReadOnly($database, $username) {
+		global $app;
+
+		if(!$this->pg_connect()) return false;
+		//* older versions granted read access to all databases
+		@pg_query($this->link, 'REVOKE pg_read_all_data FROM '.$this->pg_ident($username).';');
+		$result = pg_query_params($this->link, 'SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = $1', array(strtolower($database)));
+		if(!$result || pg_num_rows($result) == 0) return false;
+		$owner = pg_escape_identifier($this->link, pg_fetch_result($result, 0, 0));
+		$user = $this->pg_ident($username);
+
+		$link = @pg_connect("host=".$this->clientdb_host." dbname='".addcslashes(strtolower($database), "'\\")."' user=".$this->clientdb_user." password=".$this->clientdb_password);
+		if(!$link) {
+			$app->log('PostgreSQL: unable to connect to database ' . $database . ' to grant read access to ' . $username, LOGLEVEL_WARN);
+			return false;
+		}
+		$sql = '';
+		$result = pg_query($link, "SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'");
+		while($result && $row = pg_fetch_assoc($result)) {
+			$schema = pg_escape_identifier($link, $row['nspname']);
+			$sql .= 'GRANT USAGE ON SCHEMA '.$schema.' TO '.$user.'; GRANT SELECT ON ALL TABLES IN SCHEMA '.$schema.' TO '.$user.'; GRANT SELECT ON ALL SEQUENCES IN SCHEMA '.$schema.' TO '.$user.'; ';
+		}
+		$sql .= 'ALTER DEFAULT PRIVILEGES FOR ROLE '.$owner.' GRANT USAGE ON SCHEMAS TO '.$user.'; ALTER DEFAULT PRIVILEGES FOR ROLE '.$owner.' GRANT SELECT ON TABLES TO '.$user.'; ALTER DEFAULT PRIVILEGES FOR ROLE '.$owner.' GRANT SELECT ON SEQUENCES TO '.$user.';';
+		$ok = (bool)@pg_query($link, $sql);
+		if(!$ok) $app->log('PostgreSQL: unable to grant read access on database ' . $database . ' to ' . $username . ': ' . pg_last_error($link), LOGLEVEL_WARN);
+		pg_close($link);
+		return $ok;
+	}
+
+	/* An existing role without a password hash of the given user records was not created by ISPConfig (a mirror may share the database server) */
+	private function isForeignRole($name, ...$records) {
+		global $app, $conf;
+
+		$hashes = array();
+		foreach($records as $record) $hashes[] = (string)($record['database_password_postgres'] ?? '');
+		$hashes = array_filter($hashes, 'strlen');
+		if($conf['mirror_server_id'] > 0 || empty($hashes) || !$this->pg_connect()) return false;
+		$result = pg_query_params($this->link, 'SELECT rolpassword FROM pg_authid WHERE rolname = $1', array(strtolower($name)));
+		if($result === false || pg_num_rows($result) == 0 || in_array((string)pg_fetch_result($result, 0, 0), $hashes, true)) return false;
+		$app->log('Database user ' . $name . ' exists already with another password, it is not changed.', LOGLEVEL_WARN);
+		return true;
 	}
 
 	function deleteDBUser($db_rec, $db_user) {

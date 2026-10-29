@@ -1094,6 +1094,66 @@ class installer_base extends stdClass {
 		}
 	}
 
+	/**
+	 * Only the owner and the roles granted by ISPConfig connect to the PostgreSQL client databases of this server,
+	 * read-only users read only their own database, as for the databases created by this version.
+	 */
+	public function migrate_pg_database_access() {
+		global $conf;
+
+		$conf_file = $conf['ispconfig_install_dir'].'/server/lib/postgresql_clientdb.conf';
+		if(!is_file($conf_file)) return;
+		if(!function_exists('pg_connect')) {
+			$this->warning('Unable to check the PostgreSQL client databases, the PHP pgsql extension is missing.');
+			return;
+		}
+		$clientdb_host = $clientdb_user = $clientdb_password = '';
+		include $conf_file;
+		$link = @pg_connect('host='.$clientdb_host.' dbname=postgres user='.$clientdb_user.' password='.$clientdb_password);
+		if(!$link) {
+			$this->warning('Unable to check the PostgreSQL client databases: login failed.');
+			return;
+		}
+
+		$master_database = $conf['mysql']['master_slave_setup'] == 'y' ? $conf['mysql']['master_database'] : $conf['mysql']['database'];
+		//* a mirror server has the databases of the server it mirrors
+		$server = $this->dbmaster->queryOneRecord('SELECT mirror_server_id FROM ?? WHERE server_id = ?', $master_database.'.server', $conf['server_id']);
+		$databases = $this->dbmaster->queryAllRecords("SELECT d.database_name, d.active, r.database_user AS database_ro_user FROM ?? d LEFT JOIN ?? r ON r.database_user_id = d.database_ro_user_id WHERE d.server_id IN (?, ?) AND d.type = 'postgresql'",
+			$master_database.'.web_database', $master_database.'.web_database_user', $conf['server_id'], is_array($server) ? (int)$server['mirror_server_id'] : 0);
+		foreach(is_array($databases) ? $databases : array() as $database) {
+			$name = strtolower($database['database_name']);
+			if(in_array($name, array('postgres', 'template0', 'template1'))) continue;
+			$res = pg_query_params($link, 'SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = $1', array($name));
+			if(!$res || pg_num_rows($res) == 0) continue;
+			$owner = pg_escape_identifier($link, pg_fetch_result($res, 0, 0));
+			if(!@pg_query($link, 'REVOKE CONNECT ON DATABASE '.pg_escape_identifier($link, $name).' FROM PUBLIC')) {
+				$this->warning('Unable to revoke the connect privilege of PUBLIC on the PostgreSQL database '.$name.': '.pg_last_error($link));
+			}
+			if(empty($database['database_ro_user'])) continue;
+			//* the read-only user gets read access to this database instead of all databases (pg_read_all_data)
+			$user = pg_escape_identifier($link, strtolower($database['database_ro_user']));
+			@pg_query($link, 'REVOKE pg_read_all_data FROM '.$user);
+			if($database['active'] != 'y') continue;
+			$db_link = @pg_connect('host='.$clientdb_host." dbname='".addcslashes($name, "'\\")."' user=".$clientdb_user.' password='.$clientdb_password);
+			if(!$db_link) {
+				$this->warning('Unable to grant read access on the PostgreSQL database '.$name.' to '.$database['database_ro_user'].': login failed.');
+				continue;
+			}
+			$sql = '';
+			$res = pg_query($db_link, "SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'");
+			while($res && $row = pg_fetch_assoc($res)) {
+				$schema = pg_escape_identifier($db_link, $row['nspname']);
+				$sql .= 'GRANT USAGE ON SCHEMA '.$schema.' TO '.$user.'; GRANT SELECT ON ALL TABLES IN SCHEMA '.$schema.' TO '.$user.'; GRANT SELECT ON ALL SEQUENCES IN SCHEMA '.$schema.' TO '.$user.'; ';
+			}
+			$sql .= 'ALTER DEFAULT PRIVILEGES FOR ROLE '.$owner.' GRANT USAGE ON SCHEMAS TO '.$user.'; ALTER DEFAULT PRIVILEGES FOR ROLE '.$owner.' GRANT SELECT ON TABLES TO '.$user.'; ALTER DEFAULT PRIVILEGES FOR ROLE '.$owner.' GRANT SELECT ON SEQUENCES TO '.$user.';';
+			if(!@pg_query($db_link, $sql)) {
+				$this->warning('Unable to grant read access on the PostgreSQL database '.$name.' to '.$database['database_ro_user'].': '.pg_last_error($db_link));
+			}
+			pg_close($db_link);
+		}
+		pg_close($link);
+	}
+
 	//** writes postfix configuration files
 	public function process_postfix_config($configfile) {
 		global $conf;
