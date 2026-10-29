@@ -41,4 +41,5 @@ $wb['otp_code_email_template_txt'] = 'Your One time login code is %s' . PHP_EOL 
 $wb['otp_code_resend_txt'] = 'Request new code';
 $wb['otp_code_email_sent_failed_txt'] = 'Failed sending an email to %s';
 $wb['otp_code_email_sent_wait_txt'] = 'Please wait, re-sending the code is only possible after %s seconds.';
+$wb['pw_reset_request_txt'] = 'If the username and email address belong to an account, a password reset link has been sent to the email address. Please visit the link to confirm your password reset request.';
 ?>

@@ -56,4 +56,5 @@ $wb['password_strength_txt'] = 'Jelszó erőssége';
 $wb['password_mismatch_txt'] = 'A jelszavak nem egyeznek';
 $wb['password_match_txt'] = 'A jelszavak egyeznek';
 ?>
+$wb['pw_reset_request_txt'] = 'If the username and email address belong to an account, a password reset link has been sent to the email address. Please visit the link to confirm your password reset request.';
 ?>

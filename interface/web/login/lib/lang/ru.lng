@@ -55,4 +55,5 @@ $wb['generate_password_txt'] = 'Сгенерировать пароль';
 $wb['password_strength_txt'] = 'Надежность пароля';
 $wb['password_mismatch_txt'] = 'Пароли не совпадают';
 $wb['password_match_txt'] = 'Пароли совпадают';
+$wb['pw_reset_request_txt'] = 'If the username and email address belong to an account, a password reset link has been sent to the email address. Please visit the link to confirm your password reset request.';
 ?>

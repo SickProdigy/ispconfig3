@@ -56,4 +56,5 @@ $wb['password_strength_txt'] = 'Snaga lozinke';
 $wb['password_mismatch_txt'] = 'Lozinke se ne podudaraju';
 $wb['password_match_txt'] = 'Lozinke se podudaraju';
 ?>
+$wb['pw_reset_request_txt'] = 'If the username and email address belong to an account, a password reset link has been sent to the email address. Please visit the link to confirm your password reset request.';
 ?>
