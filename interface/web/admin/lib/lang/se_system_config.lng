@@ -41,6 +41,7 @@ $wb['smtp_port_txt'] = 'SMTP-port';
 $wb['smtp_user_txt'] = 'SMTP-användare';
 $wb['smtp_pass_txt'] = 'SMTP-lösenord';
 $wb['smtp_crypt_txt'] = 'Använd SSL/TLS-krypterad anslutning för SMTP';
+$wb['smtp_accept_invalid_cert_txt'] = 'Accept self-signed or invalid certificates of the SMTP server';
 $wb['smtp_missing_admin_mail_txt'] = 'Please enter the admin name and admin mail address if you want to use smtp mail sending.';
 $wb['tab_change_discard_txt'] = 'Kasta ändringar vid byte av flik';
 $wb['tab_change_warning_txt'] = 'Varning vid byte av flik';

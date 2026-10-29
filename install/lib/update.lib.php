@@ -406,6 +406,12 @@ function updateDbAndIni() {
 				$tpl_ini_array[$tmp_section_name][$tmp_var_name] = $tmp_var_content;
 			}
 		}
+		//* older versions did not check the certificate on STARTTLS, a server other than localhost keeps that
+		if(!isset($old_ini_array['mail']['smtp_accept_invalid_cert'])) {
+			$tmp_host = strtolower(trim(isset($old_ini_array['mail']['smtp_host']) ? $old_ini_array['mail']['smtp_host'] : '', '[]'));
+			$tmp_local = $tmp_host == '' || $tmp_host == 'localhost' || $tmp_host == '::1' || strpos($tmp_host, '127.') === 0;
+			$tpl_ini_array['mail']['smtp_accept_invalid_cert'] = (isset($old_ini_array['mail']['smtp_crypt']) && $old_ini_array['mail']['smtp_crypt'] == 'tls' && !$tmp_local) ? 'y' : 'n';
+		}
 	}
 
 	$new_ini = array_to_ini($tpl_ini_array);

@@ -49,6 +49,7 @@ $wb['smtp_port_txt'] = 'SMTP Kapısı';
 $wb['smtp_user_txt'] = 'SMTP Kullanıcı Adı';
 $wb['smtp_pass_txt'] = 'SMTP Parolası';
 $wb['smtp_crypt_txt'] = 'SMTP için SSL/TLS şifreli bağlantı kullanılsın';
+$wb['smtp_accept_invalid_cert_txt'] = 'Accept self-signed or invalid certificates of the SMTP server';
 $wb['phpmyadmin_url_error_regex'] = 'phpmyadmin adresi geçersiz';
 $wb['use_combobox_txt'] = 'jQuery Açılan Kutusu Kullanılsın';
 $wb['use_loadindicator_txt'] = 'Yük Göstergesi Kullanılsın';

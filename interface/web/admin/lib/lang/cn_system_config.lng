@@ -50,6 +50,7 @@ $wb['smtp_port_txt'] = 'SMTP 端口';
 $wb['smtp_user_txt'] = 'SMTP 用户';
 $wb['smtp_pass_txt'] = 'SMTP 密码';
 $wb['smtp_crypt_txt'] = '使用 SSL/TLS 加密连接的 SMTP';
+$wb['smtp_accept_invalid_cert_txt'] = 'Accept self-signed or invalid certificates of the SMTP server';
 $wb['phpmyadmin_url_error_regex'] = '无效的 phpMyAdmin URL';
 $wb['use_combobox_txt'] = '使用 jQuery UI Combobox';
 $wb['use_loadindicator_txt'] = '使用 Load Indicator';

@@ -108,6 +108,11 @@ class ispcmail {
 	 * If you want to use tls/ssl specify it here
 	 */
 	private $smtp_crypt = ''; // tls or ssl
+
+	/**
+	 * Accept a self-signed or invalid certificate of the smtp server (always accepted for localhost)
+	 */
+	private $smtp_accept_invalid_cert = false;
 	/**
 	 * How many mails should be sent via one single smtp connection
 	 */
@@ -188,6 +193,9 @@ class ispcmail {
 		case 'smtp_crypt':
 			if($value != 'ssl' && $value != 'tls') $value = '';
 			$this->smtp_crypt = $value;
+			break;
+		case 'smtp_accept_invalid_cert':
+			$this->smtp_accept_invalid_cert = ($value === true || $value == 'y');
 			break;
 		case 'sign_email':
 			$this->sign_email = ($value == true ? true : false);
@@ -587,7 +595,13 @@ class ispcmail {
 	 * @access private
 	 */
 	private function _smtp_login() {
-		$this->_smtp_conn = fsockopen(($this->smtp_crypt == 'ssl' ? 'tls://' : '') . $this->smtp_host, $this->smtp_port, $errno, $errstr, 30);
+		$host = strtolower(trim($this->smtp_host, '[]'));
+		//* the certificate is checked unless accepted in the settings or the server is local
+		$ssl = array();
+		if($this->smtp_accept_invalid_cert || $host == 'localhost' || $host == '::1' || strpos($host, '127.') === 0) {
+			$ssl = array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true);
+		}
+		$this->_smtp_conn = @stream_socket_client(($this->smtp_crypt == 'ssl' ? 'tls://' : 'tcp://') . $this->smtp_host . ':' . (int)$this->smtp_port, $errno, $errstr, 30, STREAM_CLIENT_CONNECT, stream_context_create(array('ssl' => $ssl)));
 		if(empty($this->_smtp_conn)) return false;
 		$response = fgets($this->_smtp_conn, 515);
 
@@ -607,11 +621,7 @@ class ispcmail {
 				$crypto_method |= STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT;
 				$crypto_method |= STREAM_CRYPTO_METHOD_TLSv1_1_CLIENT;
 			}
-			stream_context_set_option($this->_smtp_conn, 'ssl', 'verify_host', false);
-			stream_context_set_option($this->_smtp_conn, 'ssl', 'verify_peer', false);
-			stream_context_set_option($this->_smtp_conn, 'ssl', 'verify_peer_name', false);
-			stream_context_set_option($this->_smtp_conn, 'ssl', 'allow_self_signed', true);
-			if (stream_socket_enable_crypto($this->_smtp_conn, true, $crypto_method) != true) {
+			if (@stream_socket_enable_crypto($this->_smtp_conn, true, $crypto_method) != true) {
 				return false;
 			}
 

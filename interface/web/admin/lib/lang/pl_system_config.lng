@@ -49,6 +49,7 @@ $wb['smtp_port_txt'] = 'Port SMTP';
 $wb['smtp_user_txt'] = 'Użytkownik SMTP';
 $wb['smtp_pass_txt'] = 'Hasło SMTP';
 $wb['smtp_crypt_txt'] = 'Użyj połączenia szyfrowanego SSL/TLS dla SMTP';
+$wb['smtp_accept_invalid_cert_txt'] = 'Accept self-signed or invalid certificates of the SMTP server';
 $wb['phpmyadmin_url_error_regex'] = 'Nieprawidłowy link do phpmyadmin';
 $wb['use_combobox_txt'] = 'Użyj jQuery UI Combobox';
 $wb['use_loadindicator_txt'] = 'Użyj wskaźnika ładowania';

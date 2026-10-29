@@ -41,6 +41,7 @@ $wb['smtp_port_txt'] = 'Порт SMTP';
 $wb['smtp_user_txt'] = 'Пользователь SMTP';
 $wb['smtp_pass_txt'] = 'Пароль SMTP';
 $wb['smtp_crypt_txt'] = 'Использовать SSL/TLS-шифрование соединения для SMTP';
+$wb['smtp_accept_invalid_cert_txt'] = 'Accept self-signed or invalid certificates of the SMTP server';
 $wb['smtp_missing_admin_mail_txt'] = 'Пожалуйста, введите имя администратора и адрес эл. почты администратора, если вы хотите использовать SMTP для отправки почты.';
 $wb['tab_change_discard_txt'] = 'Откатить изменения на вкладке изменить';
 $wb['tab_change_warning_txt'] = 'Tab change warning';

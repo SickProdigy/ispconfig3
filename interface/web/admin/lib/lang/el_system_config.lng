@@ -41,6 +41,7 @@ $wb['smtp_port_txt'] = 'SMTP θύρα';
 $wb['smtp_user_txt'] = 'SMTP χρήστης';
 $wb['smtp_pass_txt'] = 'SMTP συνθηματικό';
 $wb['smtp_crypt_txt'] = 'Χρήση κρυπτογραφημένης σύνδεσης SSL/TLS για SMTP';
+$wb['smtp_accept_invalid_cert_txt'] = 'Accept self-signed or invalid certificates of the SMTP server';
 $wb['smtp_missing_admin_mail_txt'] = 'ΠΑρακαλούμε εισάγετε το όνομα διαχειριστή και την διεύθυνση mail αν θέλετε να χρησιμοποιήσετε απόστολή mail με smtp.';
 $wb['tab_change_discard_txt'] = 'Ακύρωση αλλαγών με την αλλαγή καρτέλας';
 $wb['tab_change_warning_txt'] = 'Προειδοποίηση αλλαγής καρτέλας';

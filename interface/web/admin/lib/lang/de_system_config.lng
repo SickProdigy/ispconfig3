@@ -49,6 +49,7 @@ $wb['smtp_port_txt'] = 'SMTP Port';
 $wb['smtp_user_txt'] = 'SMTP Benutzer';
 $wb['smtp_pass_txt'] = 'SMTP Passwort';
 $wb['smtp_crypt_txt'] = 'SSL/TLS verschlüsselte Verbindung für SMTP';
+$wb['smtp_accept_invalid_cert_txt'] = 'SMTP-Zertifikat nicht prüfen (selbst signierte oder ungültige Zertifikate erlauben)';
 $wb['use_combobox_txt'] = 'jQuery UI Combobox benutzen';
 $wb['use_loadindicator_txt'] = 'Laden Grafik anzeigen';
 $wb['f5_to_reload_js_txt'] = 'Wenn Sie den Wert ändern, müssen Sie F5 drücken, damit der Browser die JavaScript Bibliotheken neu lädt, oder Ihren Browser Cache leeren.';

@@ -41,6 +41,7 @@ $wb['smtp_port_txt'] = 'SMTP porta';
 $wb['smtp_user_txt'] = 'SMTP utente';
 $wb['smtp_pass_txt'] = 'SMTP password';
 $wb['smtp_crypt_txt'] = 'Usare connessione cifrata SSL/TLS per SMTP';
+$wb['smtp_accept_invalid_cert_txt'] = 'Accept self-signed or invalid certificates of the SMTP server';
 $wb['smtp_missing_admin_mail_txt'] = 'Inserire nome amministratore e mail amministratore se vuoi usaresmtp per inviare mail.';
 $wb['tab_change_discard_txt'] = 'Trascura le modifiche al cambio di scheda';
 $wb['tab_change_warning_txt'] = 'Avviso di cambio scheda';

@@ -15,6 +15,7 @@ webmail_url=https://[SERVERNAME]:8081/webmail
 dkim_path=/var/lib/amavis/dkim
 smtp_enabled=y
 smtp_host=localhost
+smtp_accept_invalid_cert=n
 enable_welcome_mail=y
 
 [monitor]

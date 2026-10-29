@@ -67,6 +67,7 @@ $wb['session_timeout_txt'] = 'Tiempo límite de sesión (minutos)';
 $wb['shelluser_prefix_error_regex'] = 'Carácter no permitido en el prefijo de usuario del shell.';
 $wb['shelluser_prefix_txt'] = 'Prefijo del usuario del Shell';
 $wb['smtp_crypt_txt'] = 'Usar conexión encriptada SSL/TLS para el SMTP';
+$wb['smtp_accept_invalid_cert_txt'] = 'Accept self-signed or invalid certificates of the SMTP server';
 $wb['smtp_enabled_txt'] = 'Usar SMTP para enviar correos del sistema';
 $wb['smtp_host_txt'] = 'Host del SMTP';
 $wb['smtp_missing_admin_mail_txt'] = 'Por favor ingrese el nombre y correo del admin si desea usar el envío de correo mediante SMTP.';
