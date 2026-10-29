@@ -1543,6 +1543,9 @@ class backup
     protected static function getReposArchives($backup_mode, $repos_path, $password, $list_format = 'short')
     {
         global $app;
+        if (self::isLinkedRepos($repos_path)) {
+            return FALSE;
+        }
         if ( ! is_dir($repos_path)) {
             $dbt = debug_backtrace();
             $dbt_info = $dbt[1]['file'] . ':' . $dbt[1]['line'];
@@ -2579,11 +2582,29 @@ class backup
     }
 
     /**
+     * Repositories and the backup folder of a website that are symlinks are not used.
+     * @param string $repos_path Absolute path to repository.
+     * @return bool
+     */
+    protected static function isLinkedRepos($repos_path)
+    {
+        global $app;
+        if (is_link($repos_path) || is_link(dirname($repos_path))) {
+            $app->log('Refuse to use the repository ' . $repos_path . ', it or its folder is a symlink', LOGLEVEL_WARN);
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Prepares repository for backup. Initialization, etc.
      */
     protected static function prepareRepos($backup_mode, $repos_path, $password)
     {
         global $app;
+        if (self::isLinkedRepos($repos_path)) {
+            return false;
+        }
         if (is_dir($repos_path)) {
             self::getReposArchives($backup_mode, $repos_path, $password);
             if ($app->system->last_exec_retcode() == 0) {
