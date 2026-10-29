@@ -238,7 +238,8 @@ class TestContext {
 		$config = $old;
 		foreach($values as $section => $keys) {
 			foreach($keys as $key => $value) {
-				$pattern = '/(\['.preg_quote($section, '/').'\][^\[]*?)^'.preg_quote($key, '/').'=.*$/m';
+				// the lines of the section up to the key; values may contain [placeholders]
+				$pattern = '/(^\['.preg_quote($section, '/').'\]\n(?:(?!\[).*\n)*?)'.preg_quote($key, '/').'=.*$/m';
 				if(preg_match($pattern, $config)) $config = preg_replace($pattern, '${1}'.$key.'='.$value, $config);
 				else $config = str_replace('['.$section."]\n", '['.$section."]\n".$key.'='.$value."\n", $config);
 			}
