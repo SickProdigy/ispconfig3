@@ -601,10 +601,10 @@ $clientdb_host                  = \'localhost\';
 $clientdb_user                  = \'ispconfig\';
 $clientdb_password              = \''.$clientdb_password.'\';
 ';
+				//* Only root reads the file, the mode is set before the password is written
+				touch(ISPC_LIB_PATH . '/postgresql_clientdb.conf');
+				chmod(ISPC_LIB_PATH . '/postgresql_clientdb.conf',0600);
 				file_put_contents(ISPC_LIB_PATH . '/postgresql_clientdb.conf',$config_file_content);
-				chmod(ISPC_LIB_PATH . '/postgresql_clientdb.conf',0700);
-				chown(ISPC_LIB_PATH . '/postgresql_clientdb.conf','ispconfig');
-				chgrp(ISPC_LIB_PATH . '/postgresql_clientdb.conf','ispconfig');
 
 				$this->psql("CREATE ROLE ispconfig WITH SUPERUSER CREATEDB CREATEROLE LOGIN PASSWORD '$clientdb_password';");
 

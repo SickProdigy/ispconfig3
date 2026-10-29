@@ -1143,6 +1143,11 @@ class installer_dist extends installer_base {
 			exec("chown root:root $install_dir/server/lib/mysql_clientdb.conf");
 		}
 
+		if(@is_file("$install_dir/server/lib/postgresql_clientdb.conf")) {
+			exec("chmod 600 $install_dir/server/lib/postgresql_clientdb.conf");
+			exec("chown root:root $install_dir/server/lib/postgresql_clientdb.conf");
+		}
+
 		if(is_dir($install_dir.'/interface/invoices')) {
 			exec('chmod -R 770 '.escapeshellarg($install_dir.'/interface/invoices'));
 			exec('chown -R ispconfig:ispconfig '.escapeshellarg($install_dir.'/interface/invoices'));

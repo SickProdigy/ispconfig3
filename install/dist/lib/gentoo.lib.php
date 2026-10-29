@@ -1368,6 +1368,12 @@ class installer extends installer_base
 			chgrp($install_dir.'/server/lib/mysql_clientdb.conf', 'root');
 		}
 
+		if(@is_file($install_dir.'/server/lib/postgresql_clientdb.conf')) {
+			chmod($install_dir.'/server/lib/postgresql_clientdb.conf', 0600);
+			chown($install_dir.'/server/lib/postgresql_clientdb.conf', 'root');
+			chgrp($install_dir.'/server/lib/postgresql_clientdb.conf', 'root');
+		}
+
 		if(is_dir($install_dir.'/interface/invoices')) {
 			exec('chmod -R 770 '.escapeshellarg($install_dir.'/interface/invoices'));
 			exec('chown -R ispconfig:ispconfig '.escapeshellarg($install_dir.'/interface/invoices'));
