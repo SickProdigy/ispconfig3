@@ -118,6 +118,12 @@ class mail_plugin {
 		if ($data['new']['gid'] == -1) $data['new']['gid'] = $mail_config["mailuser_gid"];
 		$app->log('Mailuser uid: '.$data['new']['uid'].', gid: '.$data['new']['gid'],LOGLEVEL_DEBUG);
 
+		//* The maildir must lie below the mail home, the mailbox must not belong to root
+		if(!$app->system->is_allowed_maildir($data['new']['maildir'], $mail_config) || (int)$data['new']['uid'] <= 0 || (int)$data['new']['gid'] <= 0) {
+			$this->mailbox_refused($data['new']);
+			return;
+		}
+
 		// update DB if values changed
 		$app->db->query("UPDATE mail_user SET uid = ?, gid = ? WHERE mailuser_id = ?", $data['new']['uid'], $data['new']['gid'], $data['new']['mailuser_id']);
 
@@ -311,6 +317,13 @@ class mail_plugin {
 		if ($data['new']['gid'] == -1) $data['new']['gid'] = $mail_config["mailuser_gid"];
 		$app->log('Mailuser uid: '.$data['new']['uid'].', gid: '.$data['new']['gid'],LOGLEVEL_DEBUG);
 
+		//* The maildir (and a moved maildir on both sides) must lie below the mail home, the mailbox must not belong to root
+		$maildir_changed = ($data['new']['maildir'] != $data['old']['maildir']);
+		if(!$app->system->is_allowed_maildir($data['new']['maildir'], $mail_config) || ($maildir_changed && !$app->system->is_allowed_maildir($data['old']['maildir'], $mail_config)) || (int)$data['new']['uid'] <= 0 || (int)$data['new']['gid'] <= 0) {
+			$this->mailbox_refused($data['new']);
+			return;
+		}
+
 		// update DB if values changed
 		$app->db->query("UPDATE mail_user SET uid = ?, gid = ? WHERE mailuser_id = ?", $data['new']['uid'], $data['new']['gid'], $data['new']['mailuser_id']);
 
@@ -432,7 +445,7 @@ class mail_plugin {
 
 		$maildir_path_deleted = false;
 		$old_maildir_path = $data['old']['maildir'];
-		if($old_maildir_path != $mail_config['homedir_path'] && strlen($old_maildir_path) > strlen($mail_config['homedir_path']) && !stristr($old_maildir_path, '//') && !stristr($old_maildir_path, '..') && !stristr($old_maildir_path, '*') && strlen($old_maildir_path) >= 10) {
+		if($app->system->is_allowed_maildir($old_maildir_path, $mail_config)) {
 			if ((int)$mail_config['mailbox_soft_delete'] != 0 && is_dir($old_maildir_path)) {
 				// Move it, adding a date based suffix. A cronjob should purge or archive.
 				$thrash_maildir_path = $old_maildir_path . '-deleted-' . date("YmdHis");
@@ -550,6 +563,13 @@ class mail_plugin {
 
 
 
+
+	private function mailbox_refused($mailuser) {
+		global $app;
+
+		$app->log('Mailbox '.$mailuser['email'].' not saved: the maildir '.$mailuser['maildir'].' is not below the mail home or uid/gid is 0.', LOGLEVEL_WARN);
+		$app->dbmaster->datalogError('Mailbox not saved: the maildir must lie below the mail home directory and the mailbox must not belong to root.');
+	}
 
 } // end class
 

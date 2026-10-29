@@ -2515,6 +2515,20 @@ class system{
 		return true;
 	}
 
+	// A maildir lies below the mail home or below the fixed part of the maildir path of the server config
+	public function is_allowed_maildir($maildir, $mail_config) {
+		$maildir = rtrim((string)$maildir, '/');
+		if(substr($maildir, 0, 1) != '/' || strpos($maildir, '*') !== false || preg_match('/[\x00-\x1F\x7F]/', $maildir)) return false;
+		foreach(explode('/', substr($maildir, 1)) as $part) {
+			if($part == '' || $part == '.' || $part == '..') return false;
+		}
+		$fixed = substr($mail_config['maildir_path'], 0, strcspn($mail_config['maildir_path'], '['));
+		foreach(array(rtrim($mail_config['homedir_path'], '/').'/', substr($fixed, 0, (int)strrpos($fixed, '/') + 1)) as $base) {
+			if(strlen($base) > 1 && strpos($maildir, $base) === 0 && strlen($maildir) > strlen($base)) return true;
+		}
+		return false;
+	}
+
 	public function last_exec_out() {
 		return $this->_last_exec_out;
 	}

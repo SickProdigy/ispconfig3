@@ -98,6 +98,12 @@ class maildeliver_plugin {
 
 			$app->log("Mailfilter config has been changed", LOGLEVEL_DEBUG);
 
+			//* The sieve files are written into the maildir, it must lie below the mail home
+			if(!$app->system->is_allowed_maildir($data["new"]["maildir"], $mail_config)) {
+				$app->log("Sieve filter of ".$data["new"]["email"]." not written: the maildir is not below the mail home.", LOGLEVEL_WARN);
+				return;
+			}
+
 			$sieve_file = $data["new"]["maildir"].'/.sieve';
 			$sieve_file_svbin = $data["new"]["maildir"].'/.sieve.svbin';
 			$old_sieve_file_isp = $data["new"]["maildir"].'/sieve/ispconfig.sieve';
