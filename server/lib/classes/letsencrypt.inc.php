@@ -42,7 +42,7 @@ class letsencrypt {
 		}
 	}
 
-	public function get_acme_command($domains, $key_file, $bundle_file, $cert_file, $server_type = 'apache', &$cert_type = 'RSA') {
+	public function get_acme_command($domains, $key_file, $bundle_file, $cert_file, $server_type = 'apache', &$cert_type = 'RSA', $renew_hook = '') {
 		global $app, $conf;
 
 		if(empty($domains)) {
@@ -85,7 +85,7 @@ class letsencrypt {
 
 		$commands = [
 			'R=0 ; C=0',
-			$acme_sh . ' --issue ' . $domain_args . ' -w /usr/local/ispconfig/interface/acme --always-force-new-domain-key ' . $conf_selection_arg . $certificate_type_arg,
+			$acme_sh . ' --issue ' . $domain_args . ' -w /usr/local/ispconfig/interface/acme --always-force-new-domain-key ' . $conf_selection_arg . $certificate_type_arg . ($renew_hook ? ' --renew-hook ' . escapeshellarg($renew_hook) : ''),
 			'R=$?',
 			'if [ $R -eq 0 ] || [ $R -eq 2 ]; then :',
 			'  ' . $acme_sh . ' --install-cert ' . $domain_args . $conf_selection_arg . $files_to_install . ' --reloadcmd ' . escapeshellarg($this->get_reload_command($server_type)),
@@ -460,7 +460,14 @@ class letsencrypt {
 
 		if($use_acme) {
 			if(!$migration_mode) {
-				$letsencrypt_cmd = $this->get_acme_command($certificate_domains, $key_file, $bundle_file, $crt_file, $server_type, $desired_signature_type);
+				//* the certificate of the server host name is installed as the certificate of the ISPConfig services, the website links to it
+				$server_cert = isset($server_config['hostname']) && strtolower($main_domain) == strtolower($server_config['hostname']);
+				if($server_cert) {
+					$renew_hook = is_file('/usr/local/bin/letsencrypt_renew_hook.sh') ? '/usr/local/bin/letsencrypt_renew_hook.sh' : '';
+					$letsencrypt_cmd = $this->get_acme_command($certificate_domains, '/usr/local/ispconfig/interface/ssl/ispserver.key', $bundle_file, '/usr/local/ispconfig/interface/ssl/ispserver.crt', $server_type, $desired_signature_type, $renew_hook);
+				} else {
+					$letsencrypt_cmd = $this->get_acme_command($certificate_domains, $key_file, $bundle_file, $crt_file, $server_type, $desired_signature_type);
+				}
 				// Cleanup ssl cert symlinks, if exists so that amcme.sh can install copies of its files to the target location
 				if(@is_link($key_file)) unlink($key_file);
 				if(@is_link($bundle_file)) unlink($bundle_file);
@@ -473,6 +480,10 @@ class letsencrypt {
 				if(!$success) {
 					$app->log("Let's Encrypt SSL Cert for " . $main_domain . ' via acme.sh could not be issued. Used command: ' . $letsencrypt_cmd, LOGLEVEL_WARN);
 					return false;
+				}
+				if($server_cert) {
+					$this->link_file($key_file, '/usr/local/ispconfig/interface/ssl/ispserver.key');
+					$this->link_file($crt_file, '/usr/local/ispconfig/interface/ssl/ispserver.crt');
 				}
 			}
 			// acme.sh directly installs a copy of the certificate at the place we expect them to be, so we are done here

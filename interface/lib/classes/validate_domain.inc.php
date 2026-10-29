@@ -52,6 +52,7 @@ class validate_domain {
 		$result = $this->_check_unique($field_value);
 		if(!$result) return $this->get_error('domain_error_unique');
 		if($this->_below_other_owner($field_value)) return $this->get_error('domain_error_unique');
+		if($this->_is_server_hostname($field_value)) return $this->get_error('domain_error_unique');
 
 		$pattern = '/\.acme\.invalid$/';
 		if(preg_match($pattern, $field_value)) return $this->get_error('domain_error_acme_invalid');
@@ -70,6 +71,7 @@ class validate_domain {
 		$result = $this->_check_unique($field_value);
 		if(!$result) return $this->get_error('domain_error_unique');
 		if($this->_below_other_owner($field_value)) return $this->get_error('domain_error_unique');
+		if($this->_is_server_hostname($field_value)) return $this->get_error('domain_error_unique');
 
 		$pattern = '/\.acme\.invalid$/';
 		if(preg_match($pattern, $field_value)) return $this->get_error('domain_error_acme_invalid');
@@ -86,6 +88,7 @@ class validate_domain {
 		$result = $this->_check_unique($field_value);
 		if(!$result) return $this->get_error('domain_error_unique');
 		if($this->_below_other_owner($field_value)) return $this->get_error('domain_error_unique');
+		if($this->_is_server_hostname($field_value)) return $this->get_error('domain_error_unique');
 
 		$pattern = '/\.acme\.invalid$/';
 		if(preg_match($pattern, $field_value)) return $this->get_error('domain_error_acme_invalid');
@@ -254,6 +257,20 @@ class validate_domain {
 		$groups = array_map('intval', explode(',', $_SESSION['s']['user']['groups']));
 		$rec = $app->db->queryOneRecord("SELECT domain_id FROM web_domain WHERE sys_groupid NOT IN ? AND (TRIM(LEADING '*.' FROM domain) = ? OR RIGHT(?, CHAR_LENGTH(TRIM(LEADING '*.' FROM domain)) + 1) = CONCAT('.', TRIM(LEADING '*.' FROM domain)))", $groups, $name, $name);
 		return is_array($rec);
+	}
+
+	/* only the admin may use the host name of a server, the certificate of that name is the one of the server */
+	function _is_server_hostname($domain_name) {
+		global $app;
+
+		if($_SESSION['s']['user']['typ'] == 'admin') return false;
+		$app->uses('getconf');
+		$name = strtolower(preg_replace('/^\*\./', '', $domain_name));
+		foreach($app->db->queryAllRecords("SELECT server_id, server_name FROM server") as $rec) {
+			$server_config = $app->getconf->get_server_config($rec['server_id'], 'server');
+			if($name == strtolower($rec['server_name']) || (isset($server_config['hostname']) && $name == strtolower($server_config['hostname']))) return true;
+		}
+		return false;
 	}
 
 	/* check if the client may add wildcard domains */
