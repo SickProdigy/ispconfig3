@@ -795,9 +795,10 @@ class shelluser_jailkit_plugin {
 		$tpl->setVar('home_dir', $this->_get_home_dir(""));
 
 		//$php_bin_dir = dirname($this->web['php_cli_binary']);
-		$php_cli_binary = isset($this->web['php_cli_binary']) && $this->web['php_cli_binary'] ? $this->web['php_cli_binary'] : '/usr/bin/php';
+		//* the default PHP: /usr/bin/php links to /etc/alternatives/php on Debian, the jail gets a link to the binary behind it
+		$php_cli_binary = isset($this->web['php_cli_binary']) && $this->web['php_cli_binary'] ? $this->web['php_cli_binary'] : (realpath('/usr/bin/php') ?: '/usr/bin/php');
 		$php_bin_dir = dirname($php_cli_binary);
-		$php_binary_path = $web_docroot . '/' . $this->web['php_cli_binary'];
+		$php_binary_path = $web_docroot . $php_cli_binary;
 		//* the php link below the home directory is set as the website user, the one in /etc/alternatives of the jail as root
 		$php_link_user = ($used_os_type == "debian" || $used_os_type == "ubuntu") ? 'root' : $this->data['new']['puser'];
 
@@ -841,15 +842,15 @@ class shelluser_jailkit_plugin {
 
 			if(!empty($fallback_php_bin) && file_exists($fallback_php_bin)) {
 				$app->system->exec_safe('sudo -u ? ln -sfn -- ? ?', $php_link_user, $fallback_php_bin, $home_php);
-				$app->log("The configured PHP cli binary " . $this->web['php_cli_binary'] . " is not available in the jail of the web " . $this->web['domain'] . ". Using " . $fallback_php_bin . " from the jail as a fallback PHP binary instead.", LOGLEVEL_DEBUG);
+				$app->log("The configured PHP cli binary " . $php_cli_binary . " is not available in the jail of the web " . $this->web['domain'] . ". Using " . $fallback_php_bin . " from the jail as a fallback PHP binary instead.", LOGLEVEL_DEBUG);
 			} else {
-				$app->log("The PHP cli binary " . $this->web['php_cli_binary'] . " is not available in the jail of the web " . $this->web['domain'] . " / SSH/SFTP user: " . $this->data['new']['username'] . ". Check your Jailkit setup!", LOGLEVEL_WARN);
+				$app->log("The PHP cli binary " . $php_cli_binary . " is not available in the jail of the web " . $this->web['domain'] . " / SSH/SFTP user: " . $this->data['new']['username'] . ". Check your Jailkit setup!", empty($this->web['php_cli_binary']) ? LOGLEVEL_DEBUG : LOGLEVEL_WARN);
 			}
 
 		} else {
 			// Create symlink to PHP binary in jail
-			$app->system->exec_safe('sudo -u ? ln -sfn -- ? ?', $php_link_user, $this->web['php_cli_binary'], $home_php);
-			$app->log("Created symlink from " . $home_php . " to PHP binary: " . $this->web['php_cli_binary'], LOGLEVEL_DEBUG);
+			$app->system->exec_safe('sudo -u ? ln -sfn -- ? ?', $php_link_user, $php_cli_binary, $home_php);
+			$app->log("Created symlink from " . $home_php . " to PHP binary: " . $php_cli_binary, LOGLEVEL_DEBUG);
 		}
 	}
 } // end class

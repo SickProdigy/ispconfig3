@@ -639,8 +639,8 @@ fi
 		$tpl->setVar('jailkit_chroot', 'n');
 		$tpl->setVar('domain', $this->web['domain']);
 
-		$php_bin_dir = dirname($this->web['php_cli_binary']);
-		$php_binary_path = $this->web['php_cli_binary'];
+		$php_binary_path = $this->web['php_cli_binary'] ? $this->web['php_cli_binary'] : '/usr/bin/php';
+		$php_bin_dir = dirname($php_binary_path);
 
 
 		$bashrc = $this->web['document_root'] . '/home/' . $this->data['new']['username'] . '/.bashrc';
@@ -668,9 +668,9 @@ fi
 
 			if(!empty($fallback_php_bin) && file_exists($fallback_php_bin)) {
 				$app->system->exec_safe('sudo -u ? ln -sfn -- ? ?', $this->data['new']['puser'], $fallback_php_bin, $home_php);
-				$app->log("The configured PHP cli binary " . $this->web['php_cli_binary'] . " is not available for the web " . $this->web['domain'] . ". Using " . $fallback_php_bin . " as a fallback PHP binary instead.", LOGLEVEL_DEBUG);
+				$app->log("The configured PHP cli binary " . $php_binary_path . " is not available for the web " . $this->web['domain'] . ". Using " . $fallback_php_bin . " as a fallback PHP binary instead.", LOGLEVEL_DEBUG);
 			} else {
-				$app->log("The PHP cli binary " . $this->web['php_cli_binary'] . " is not available in the jail of the web " . $this->web['domain'] . " / SSH/SFTP user: " . $this->data['new']['username'] . ". Check your Jailkit setup!", LOGLEVEL_WARN);
+				$app->log("The PHP cli binary " . $php_binary_path . " is not available in the jail of the web " . $this->web['domain'] . " / SSH/SFTP user: " . $this->data['new']['username'] . ". Check your Jailkit setup!", LOGLEVEL_WARN);
 			}
 
 		} else {
