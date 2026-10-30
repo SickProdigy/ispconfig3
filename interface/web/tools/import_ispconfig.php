@@ -237,6 +237,8 @@ function start_domain_import($mail_domain) {
 						//* Insert record in DB
 						$local_mailuser_id = $app->db->datalogInsert('mail_user', $mail_user, 'mailuser_id');
 						$msg .= "Imported mailbox ".$app->functions->htmlentities($mail_user['email'])."<br />";
+						//* ISPConfig 3.3.3 and newer return password hashes only with remote_api_password_hashes=yes in security_settings.ini
+						if(empty($mail_user['password'])) $error .= "Mailbox ".$app->functions->htmlentities($mail_user['email'])." was imported without a password. Set a new password for the mailbox, or set remote_api_password_hashes=yes in security_settings.ini on the source server before the import.<br />";
 
 						//* Import mail user filters
 						if(isset($_POST['import_user_filter']) && $_POST['import_user_filter'] == 1 && $local_mailuser_id > 0) {
