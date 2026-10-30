@@ -691,10 +691,10 @@ class functions {
 								&& array_key_exists($current, $tmp_data['prev_active']) == true
 								&& array_key_exists($item['id'], $tmp_data['prev_active'][$current]) == true
 								&& $tmp_data['prev_active'][$current][$item['id']][$active_col] == $set_inactive) $set_active = $set_inactive;
-						if(array_key_exists('prev_sysuser', $tmp_data) == true
-								&& array_key_exists($current, $tmp_data['prev_sysuser']) == true
-								&& array_key_exists($item['id'], $tmp_data['prev_sysuser'][$current]) == true
-								&& $tmp_data['prev_sysuser'][$current][$item['id']] != $sys_userid) $set_sysuser = $tmp_data['prev_sysuser'][$current][$item['id']];
+						if(array_key_exists('prev_sys_userid', $tmp_data) == true
+								&& array_key_exists($current, $tmp_data['prev_sys_userid']) == true
+								&& array_key_exists($item['id'], $tmp_data['prev_sys_userid'][$current]) == true
+								&& $tmp_data['prev_sys_userid'][$current][$item['id']] != $sys_userid) $set_sysuser = $tmp_data['prev_sys_userid'][$current][$item['id']];
 						$app->db->datalogUpdate($current, array($active_col => $set_active, 'sys_userid' => $set_sysuser), $keycolumn, $item['id']);
 				}
 			}
