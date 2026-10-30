@@ -2197,7 +2197,7 @@ class apache2_plugin {
 		$web_folder = '';
 		if($data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias') {
 			$tmp = $app->db->queryOneRecord('SELECT `domain`,`document_root` FROM web_domain WHERE domain_id = ?', $data['old']['parent_domain_id']);
-			if($tmp['domain'] != ''){
+			if(is_array($tmp) && $tmp['domain'] != ''){
 				$subdomain_host = preg_replace('/^(.*)\.' . preg_quote($tmp['domain'], '/') . '$/', '$1', $data['old']['domain']);
 			} else {
 				// get log folder from /etc/fstab
@@ -2218,7 +2218,7 @@ class apache2_plugin {
 				*/
 				// we are deleting the parent domain, so we can delete everything in the log directory
 				$subdomain_hosts = array();
-				$files = array_diff(scandir($data['old']['document_root'].'/'.$log_folder), array('.', '..'));
+				$files = is_dir($data['old']['document_root'].'/'.$log_folder) ? array_diff(scandir($data['old']['document_root'].'/'.$log_folder), array('.', '..')) : array();
 				if(is_array($files) && !empty($files)){
 					foreach($files as $file){
 						if(is_dir($data['old']['document_root'].'/'.$log_folder.'/'.$file)){
