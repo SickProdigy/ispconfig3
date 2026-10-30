@@ -213,19 +213,6 @@ class extension_cli extends cli {
         $app->uses('extension_installer');
         $app->load('extension_installer_base');
 
-        // Check if extension name is valid
-        if (!$app->extension_installer->checkExtensionName($extension_name)) {
-            // Show errors
-            if(!empty($app->extension_installer->getErrors())) {
-                $this->swriteln();
-                foreach($app->extension_installer->getErrors() as $error) {
-                    $this->swriteln($error);
-                }
-                $this->swriteln();
-                exit(1);
-            }
-        }
-
         // Uninstall extension
         $app->extension_installer->uninstall_extension($extension_name);
 
@@ -259,19 +246,6 @@ class extension_cli extends cli {
         $app->uses('extension_installer');
         $app->load('extension_installer_base');
 
-        // Check if extension name is valid
-        if (!$app->extension_installer->checkExtensionName($extension_name)) {
-            // Show errors
-            if(!empty($app->extension_installer->getErrors())) {
-                $this->swriteln();
-                foreach($app->extension_installer->getErrors() as $error) {
-                    $this->swriteln($error);
-                }
-                $this->swriteln();
-                exit(1);
-            }
-        }
-
         // Enable extension
         $app->extension_installer->enable_extension($extension_name);
 
@@ -304,19 +278,6 @@ class extension_cli extends cli {
         $app->log('Disabling extension '.$extension_name, LOGLEVEL_DEBUG);
         $app->uses('extension_installer');
         $app->load('extension_installer_base');
-
-        // Check if extension name is valid
-        if (!$app->extension_installer->checkExtensionName($extension_name)) {
-            // Show errors
-            if(!empty($app->extension_installer->getErrors())) {
-                $this->swriteln();
-                foreach($app->extension_installer->getErrors() as $error) {
-                    $this->swriteln($error);
-                }
-                $this->swriteln();
-                exit(1);
-            }
-        }
 
         // Disable extension
         $app->extension_installer->disable_extension($extension_name);
