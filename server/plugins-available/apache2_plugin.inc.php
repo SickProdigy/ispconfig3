@@ -1155,9 +1155,9 @@ class apache2_plugin {
 				 (($this->action == 'insert') || ($web_config['set_folder_permissions_on_update'] == 'y'))) {
 
 			if($web_config['security_level'] == 20) {
-				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0710);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder, $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder, $groupname);
+				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0710, false, $username);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder . '/error', $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/error', $groupname);
 				if($data['new']['stats_type'] != '') {
@@ -1165,9 +1165,9 @@ class apache2_plugin {
 					$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/stats', $groupname);
 				}
 			} else {
-				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0755);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder, $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder, $groupname);
+				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0755, false, $username);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder . '/error', $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/error', $groupname);
 				if($data['new']['stats_type'] != '') {
@@ -1582,10 +1582,11 @@ class apache2_plugin {
 
 			$app->system->chown($fastcgi_starter_path, $data['new']['system_user']);
 			$app->system->chgrp($fastcgi_starter_path, $data['new']['system_group']);
+			//* the starter script is written as the website user, at security level 20 the folder is set to 0550 afterwards
 			if($web_config['security_level'] == 10) {
 				$app->system->chmod($fastcgi_starter_path, 0755);
 			} else {
-				$app->system->chmod($fastcgi_starter_path, 0550);
+				$app->system->chmod($fastcgi_starter_path, 0750);
 			}
 
 			$fcgi_tpl = new tpl();
@@ -1625,18 +1626,17 @@ class apache2_plugin {
 
 			$fcgi_starter_script = $fastcgi_starter_path.$fastcgi_config['fastcgi_starter_script'].(($data['new']['type'] == 'vhostsubdomain' || $data['new']['type'] == 'vhostalias') ? '_web' . $data['new']['domain_id'] : '');
 			$app->system->set_immutable($fcgi_starter_script, false);
-			$app->system->file_put_contents($fcgi_starter_script, $fcgi_tpl->grab());
+			$app->system->file_put_contents($fcgi_starter_script, $fcgi_tpl->grab(), false, $data['new']['system_user']);
 			unset($fcgi_tpl);
 
 			$app->log('Creating fastcgi starter script: '.$fcgi_starter_script, LOGLEVEL_DEBUG);
 
 			if($web_config['security_level'] == 10) {
-				$app->system->chmod($fcgi_starter_script, 0755);
+				$app->system->chmod($fcgi_starter_script, 0755, false, $data['new']['system_user']);
 			} else {
-				$app->system->chmod($fcgi_starter_script, 0550);
+				$app->system->chmod($fcgi_starter_script, 0550, false, $data['new']['system_user']);
+				$app->system->chmod($fastcgi_starter_path, 0550);
 			}
-			$app->system->chown($fcgi_starter_script, $data['new']['system_user']);
-			$app->system->chgrp($fcgi_starter_script, $data['new']['system_group']);
 			$app->system->set_immutable($fcgi_starter_script, true);
 
 			$tpl->setVar('fastcgi_alias', $fastcgi_config['fastcgi_alias']);
@@ -1778,19 +1778,20 @@ class apache2_plugin {
 
 			$cgi_starter_script = $cgi_starter_path.$cgi_config['cgi_starter_script'].(($data['new']['type'] == 'vhostsubdomain' || $data['new']['type'] == 'vhostalias') ? '_web' . $data['new']['domain_id'] : '');
 			$app->system->set_immutable($cgi_starter_script, false);
-			$app->system->file_put_contents($cgi_starter_script, $cgi_tpl->grab());
+			//* the starter script is written as the website user, at security level 20 the folder is set to 0550 afterwards
+			if($web_config['security_level'] != 10) $app->system->chmod($cgi_starter_path, 0750);
+			$app->system->file_put_contents($cgi_starter_script, $cgi_tpl->grab(), false, $data['new']['system_user']);
 			unset($cgi_tpl);
 
 			$app->log('Creating cgi starter script: '.$cgi_starter_script, LOGLEVEL_DEBUG);
 
 
 			if($web_config['security_level'] == 10) {
-				$app->system->chmod($cgi_starter_script, 0755);
+				$app->system->chmod($cgi_starter_script, 0755, false, $data['new']['system_user']);
 			} else {
-				$app->system->chmod($cgi_starter_script, 0550);
+				$app->system->chmod($cgi_starter_script, 0550, false, $data['new']['system_user']);
+				$app->system->chmod($cgi_starter_path, 0550);
 			}
-			$app->system->chown($cgi_starter_script, $data['new']['system_user']);
-			$app->system->chgrp($cgi_starter_script, $data['new']['system_group']);
 			$app->system->set_immutable($cgi_starter_script, true);
 
 			$tpl->setVar('cgi_starter_path', $cgi_starter_path);
@@ -1989,24 +1990,26 @@ class apache2_plugin {
 		//* Create .htaccess and .htpasswd file for website statistics
 		//if(!is_file($data['new']['document_root'].'/' . $web_folder . '/stats/.htaccess') or $data['old']['document_root'] != $data['new']['document_root']) {
 
-		if($data['new']['stats_type'] != '') {
-			if(!is_dir($data['new']['document_root'].'/' . $web_folder . '/stats')) $app->system->mkdir($data['new']['document_root'].'/' . $web_folder . '/stats');
+		$stats_dir = $data['new']['document_root'].'/' . $web_folder . '/stats';
+		if($data['new']['stats_type'] != '' && !$app->system->checkpath($stats_dir)) {
+			$app->log('Statistics files not written, symlink or invalid characters in the path: '.$stats_dir, LOGLEVEL_WARN);
+		} elseif($data['new']['stats_type'] != '') {
+			//* the statistics folder belongs to the website user, its files are written as that user
+			if(!is_dir($stats_dir)) $app->system->mkdir($stats_dir, false, 0755, false, $data['new']['system_user']);
+			$app->system->chown($stats_dir, $data['new']['system_user']);
+			$app->system->chgrp($stats_dir, $data['new']['system_group']);
 			$ht_file = "AuthType Basic\nAuthName \"Members Only\"\nAuthUserFile ".$data['new']['document_root']."/".$web_folder."/stats/.htpasswd_stats\nrequire valid-user\nDirectoryIndex index.html index.php\nHeader set Content-Security-Policy \"default-src * 'self' 'unsafe-inline' 'unsafe-eval' data:;\"\n<Files \"goaindex.html\">\nAddDefaultCharset UTF-8\n</Files>\n";
-			$app->system->file_put_contents($data['new']['document_root'].'/' . $web_folder . '/stats/.htaccess', $ht_file);
-			$app->system->chmod($data['new']['document_root'].'/' . $web_folder . '/stats/.htaccess', 0640);
-			$app->system->chown($data['new']['document_root'].'/' . $web_folder . '/stats/.htaccess', $data['new']['system_user']);
-			$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/stats/.htaccess', $data['new']['system_group']);
+			$app->system->file_put_contents($stats_dir.'/.htaccess', $ht_file, false, $data['new']['system_user']);
+			$app->system->chmod($stats_dir.'/.htaccess', 0640, false, $data['new']['system_user']);
 			unset($ht_file);
 
 			if(!is_file($data['new']['document_root'].'/'.$web_folder.'/stats/.htpasswd_stats') || $data['new']['stats_password'] != $data['old']['stats_password']) {
 				if(isset($data['new']['stats_password']) && trim($data['new']['stats_password']) != '') {
 					$htp_file = 'admin:'.trim($data['new']['stats_password']);
 					$app->system->web_folder_protection($data['new']['document_root'], false);
-					$app->system->file_put_contents($data['new']['document_root'].'/'.$web_folder.'/stats/.htpasswd_stats', $htp_file);
+					$app->system->file_put_contents($stats_dir.'/.htpasswd_stats', $htp_file, false, $data['new']['system_user']);
 					$app->system->web_folder_protection($data['new']['document_root'], true);
-					$app->system->chmod($data['new']['document_root'].'/'.$web_folder.'/stats/.htpasswd_stats', 0640);
-					$app->system->chown($data['new']['document_root'].'/'.$web_folder.'/stats/.htpasswd_stats', $data['new']['system_user']);
-					$app->system->chgrp($data['new']['document_root'].'/'.$web_folder.'/stats/.htpasswd_stats', $data['new']['system_group']);
+					$app->system->chmod($stats_dir.'/.htpasswd_stats', 0640, false, $data['new']['system_user']);
 					unset($htp_file);
 				}
 			}
@@ -2585,30 +2588,30 @@ class apache2_plugin {
 
 		//* Create the folder path, if it does not exist
 		if(!is_dir($folder_path)) {
-			$app->system->mkdirpath($folder_path, 0755, $website['system_user'], $website['system_group']);
+			$app->system->mkdirpath($folder_path, 0755, $website['system_user'], $website['system_group'], $website['system_user']);
 		}
+		$app->system->chown(rtrim($folder_path, '/'), $website['system_user']);
+		$app->system->chgrp(rtrim($folder_path, '/'), $website['system_group']);
 
-		//* Create empty .htpasswd file, if it does not exist
+		//* Create empty .htpasswd file, if it does not exist (the files of the folder are written as the website user)
 		if(!is_file($folder_path.'.htpasswd')) {
-			$app->system->touch($folder_path.'.htpasswd');
-			$app->system->chmod($folder_path.'.htpasswd', 0751);
-			$app->system->chown($folder_path.'.htpasswd', $website['system_user']);
-			$app->system->chgrp($folder_path.'.htpasswd', $website['system_group']);
+			$app->system->touch($folder_path.'.htpasswd', false, $website['system_user']);
+			$app->system->chmod($folder_path.'.htpasswd', 0751, false, $website['system_user']);
 			$app->log('Created file '.$folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 		}
 
 		if(($data['new']['username'] != $data['old']['username'] || $data['new']['active'] == 'n') && $data['old']['username'] != '') {
-			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':');
+			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':', 0, $website['system_user']);
 			$app->log('Removed user: '.$data['old']['username'], LOGLEVEL_DEBUG);
 		}
 
 		//* Add or remove the user from .htpasswd file
 		if($event_name == 'web_folder_user_delete') {
-			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':');
+			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':', 0, $website['system_user']);
 			$app->log('Removed user: '.$data['old']['username'], LOGLEVEL_DEBUG);
 		} else {
 			if($data['new']['active'] == 'y') {
-				$app->system->replaceLine($folder_path.'.htpasswd', $data['new']['username'].':', $data['new']['username'].':'.$data['new']['password'], 0, 1);
+				$app->system->replaceLine($folder_path.'.htpasswd', $data['new']['username'].':', $data['new']['username'].':'.$data['new']['password'], 0, 1, $website['system_user']);
 				$app->log('Added or updated user: '.$data['new']['username'], LOGLEVEL_DEBUG);
 			}
 		}
@@ -2621,7 +2624,11 @@ class apache2_plugin {
 		$ht_file = $begin_marker."\nAuthType Basic\nAuthName \"Members Only\"\nAuthUserFile ".$folder_path.".htpasswd\nrequire valid-user\n".$end_marker;
 
 		if(file_exists($folder_path.'.htaccess')) {
-			$old_content = $app->system->file_get_contents($folder_path.'.htaccess');
+			$old_content = $app->system->file_get_contents($folder_path.'.htaccess', false, $website['system_user']);
+			if($old_content === false) {
+				$app->log('Could not read file '.$folder_path.'.htaccess', LOGLEVEL_WARN);
+				return false;
+			}
 
 			if(preg_match('/' . preg_quote($begin_marker, '/') . '(.*?)' . preg_quote($end_marker, '/') . '/s', $old_content, $matches)) {
 				$ht_file = str_replace($matches[0], $ht_file, $old_content);
@@ -2631,10 +2638,8 @@ class apache2_plugin {
 		}
 		unset($old_content);
 
-		$app->system->file_put_contents($folder_path.'.htaccess', $ht_file);
-		$app->system->chmod($folder_path.'.htaccess', 0751);
-		$app->system->chown($folder_path.'.htaccess', $website['system_user']);
-		$app->system->chgrp($folder_path.'.htaccess', $website['system_group']);
+		$app->system->file_put_contents($folder_path.'.htaccess', $ht_file, false, $website['system_user']);
+		$app->system->chmod($folder_path.'.htaccess', 0751, false, $website['system_user']);
 		$app->log('Created/modified file '.$folder_path.'.htaccess', LOGLEVEL_DEBUG);
 		//}
 
@@ -2680,7 +2685,11 @@ class apache2_plugin {
 			$begin_marker = '### ISPConfig folder protection begin ###';
 			$end_marker = "### ISPConfig folder protection end ###\n\n";
 
-			$ht_file = $app->system->file_get_contents($folder_path.'.htaccess');
+			$ht_file = $app->system->file_get_contents($folder_path.'.htaccess', false, $website['system_user']);
+			if($ht_file === false) {
+				$app->log('Could not read file '.$folder_path.'.htaccess', LOGLEVEL_WARN);
+				return false;
+			}
 
 			if(preg_match('/' . preg_quote($begin_marker, '/') . '(.*?)' . preg_quote($end_marker, '/') . '/s', $ht_file, $matches)) {
 				$ht_file = str_replace($matches[0], '', $ht_file);
@@ -2692,9 +2701,7 @@ class apache2_plugin {
 				$app->system->unlink($folder_path.'.htaccess');
 				$app->log('Removed file '.$folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			} else {
-				$app->system->file_put_contents($folder_path.'.htaccess', $ht_file);
-				$app->system->chown($folder_path.'.htaccess', $website['system_user']);
-				$app->system->chgrp($folder_path.'.htaccess', $website['system_group']);
+				$app->system->file_put_contents($folder_path.'.htaccess', $ht_file, false, $website['system_user']);
 				$app->log('Removed protection content from file '.$folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			}
 		}
@@ -2746,7 +2753,9 @@ class apache2_plugin {
 		}
 
 		//* Create the folder path, if it does not exist
-		if(!is_dir($new_folder_path)) $app->system->mkdirpath($new_folder_path);
+		if(!is_dir($new_folder_path)) $app->system->mkdirpath($new_folder_path, 0755, $website['system_user'], $website['system_group'], $website['system_user']);
+		$app->system->chown(rtrim($new_folder_path, '/'), $website['system_user']);
+		$app->system->chgrp(rtrim($new_folder_path, '/'), $website['system_group']);
 
 		$begin_marker = '### ISPConfig folder protection begin ###';
 		$end_marker = "### ISPConfig folder protection end ###\n\n";
@@ -2756,13 +2765,17 @@ class apache2_plugin {
 
 			//* move .htpasswd file
 			if(is_file($old_folder_path.'.htpasswd')) {
-				$app->system->rename($old_folder_path.'.htpasswd', $new_folder_path.'.htpasswd');
+				$app->system->exec_safe('sudo -u ? mv -f -- ? ?', $website['system_user'], $old_folder_path.'.htpasswd', $new_folder_path.'.htpasswd');
 				$app->log('Moved file '.$old_folder_path.'.htpasswd to '.$new_folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 			}
 
 			//* delete old .htaccess file
 			if(is_file($old_folder_path.'.htaccess')) {
-				$ht_file = $app->system->file_get_contents($old_folder_path.'.htaccess');
+				$ht_file = $app->system->file_get_contents($old_folder_path.'.htaccess', false, $website['system_user']);
+				if($ht_file === false) {
+					$app->log('Could not read file '.$old_folder_path.'.htaccess', LOGLEVEL_WARN);
+					return false;
+				}
 
 				if(preg_match('/' . preg_quote($begin_marker, '/') . '(.*?)' . preg_quote($end_marker, '/') . '/s', $ht_file, $matches)) {
 					$ht_file = str_replace($matches[0], '', $ht_file);
@@ -2774,9 +2787,7 @@ class apache2_plugin {
 					$app->system->unlink($old_folder_path.'.htaccess');
 					$app->log('Removed file '.$old_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 				} else {
-					$app->system->file_put_contents($old_folder_path.'.htaccess', $ht_file);
-					$app->system->chown($old_folder_path.'.htaccess', $website['system_user']);
-					$app->system->chgrp($old_folder_path.'.htaccess', $website['system_group']);
+					$app->system->file_put_contents($old_folder_path.'.htaccess', $ht_file, false, $website['system_user']);
 					$app->log('Removed protection content from file '.$old_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 				}
 			}
@@ -2788,7 +2799,11 @@ class apache2_plugin {
 			$ht_file = $begin_marker."\nAuthType Basic\nAuthName \"Members Only\"\nAuthUserFile ".$new_folder_path.".htpasswd\nrequire valid-user\n".$end_marker;
 
 			if(file_exists($new_folder_path.'.htaccess')) {
-				$old_content = $app->system->file_get_contents($new_folder_path.'.htaccess');
+				$old_content = $app->system->file_get_contents($new_folder_path.'.htaccess', false, $website['system_user']);
+				if($old_content === false) {
+					$app->log('Could not read file '.$new_folder_path.'.htaccess', LOGLEVEL_WARN);
+					return false;
+				}
 
 				if(preg_match('/' . preg_quote($begin_marker, '/') . '(.*?)' . preg_quote($end_marker, '/') . '/s', $old_content, $matches)) {
 					$ht_file = str_replace($matches[0], $ht_file, $old_content);
@@ -2797,25 +2812,25 @@ class apache2_plugin {
 				}
 			}
 
-			$app->system->file_put_contents($new_folder_path.'.htaccess', $ht_file);
-			$app->system->chmod($new_folder_path.'.htaccess', 0751);
-			$app->system->chown($new_folder_path.'.htaccess', $website['system_user']);
-			$app->system->chgrp($new_folder_path.'.htaccess', $website['system_group']);
+			$app->system->file_put_contents($new_folder_path.'.htaccess', $ht_file, false, $website['system_user']);
+			$app->system->chmod($new_folder_path.'.htaccess', 0751, false, $website['system_user']);
 			$app->log('Created/modified file '.$new_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 
 			//* Create empty .htpasswd file, if it does not exist
 			if(!is_file($folder_path.'.htpasswd')) {
-				$app->system->touch($new_folder_path.'.htpasswd');
-				$app->system->chmod($new_folder_path.'.htpasswd', 0751);
-				$app->system->chown($new_folder_path.'.htpasswd', $website['system_user']);
-				$app->system->chgrp($new_folder_path.'.htpasswd', $website['system_group']);
+				$app->system->touch($new_folder_path.'.htpasswd', false, $website['system_user']);
+				$app->system->chmod($new_folder_path.'.htpasswd', 0751, false, $website['system_user']);
 				$app->log('Created file '.$new_folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 			}
 		}
 
 		//* Remove .htaccess file
 		if($data['new']['active'] == 'n' && is_file($new_folder_path.'.htaccess')) {
-			$ht_file = $app->system->file_get_contents($new_folder_path.'.htaccess');
+			$ht_file = $app->system->file_get_contents($new_folder_path.'.htaccess', false, $website['system_user']);
+			if($ht_file === false) {
+				$app->log('Could not read file '.$new_folder_path.'.htaccess', LOGLEVEL_WARN);
+				return false;
+			}
 
 			if(preg_match('/' . preg_quote($begin_marker, '/') . '(.*?)' . preg_quote($end_marker, '/') . '/s', $ht_file, $matches)) {
 				$ht_file = str_replace($matches[0], '', $ht_file);
@@ -2827,9 +2842,7 @@ class apache2_plugin {
 				$app->system->unlink($new_folder_path.'.htaccess');
 				$app->log('Removed file '.$new_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			} else {
-				$app->system->file_put_contents($new_folder_path.'.htaccess', $ht_file);
-				$app->system->chown($new_folder_path.'.htaccess', $website['system_user']);
-				$app->system->chgrp($new_folder_path.'.htaccess', $website['system_group']);
+				$app->system->file_put_contents($new_folder_path.'.htaccess', $ht_file, false, $website['system_user']);
 				$app->log('Removed protection content from file '.$new_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			}
 		}
@@ -2896,14 +2909,6 @@ class apache2_plugin {
 			}
 
 			/*
-			 * First the webdav-root - folder has to exist
-			*/
-			if(!is_dir($webdav_user_dir)) {
-				$app->log('Webdav User directory '.$webdav_user_dir.' does not exist. Creating it now.', LOGLEVEL_DEBUG);
-				$app->system->mkdirpath($webdav_user_dir);
-			}
-
-			/*
 			 * The webdav - Root needs the group/user as owner and the apache as read and write
 			*/
 			$app->system->chown($documentRoot . '/webdav', $user);
@@ -2911,23 +2916,30 @@ class apache2_plugin {
 			$app->system->chmod($documentRoot . '/webdav', 0770);
 
 			/*
-			 * The webdav folder (not the webdav-root!) needs the same (not in ONE step, because the
-			 * pwd-files are owned by root)
+			 * Then the webdav folder has to exist, it is created as the website user
+			*/
+			if(!is_dir($webdav_user_dir)) {
+				$app->log('Webdav User directory '.$webdav_user_dir.' does not exist. Creating it now.', LOGLEVEL_DEBUG);
+				$app->system->mkdirpath($webdav_user_dir, 0770, $user, $group, $user);
+			}
+
+			/*
+			 * The webdav folder (not the webdav-root!) needs the same (not in ONE step)
 			*/
 			$app->system->chown($webdav_user_dir, $user);
 			$app->system->chgrp($webdav_user_dir, $group);
-			$app->system->chmod($webdav_user_dir, 0770);
+			$app->system->chmod($webdav_user_dir, 0770, false, $user);
 
 			/*
 			 * if the user is active, we have to write/update the password - file
 			 * if the user is inactive, we have to inactivate the user by removing the user from the file
 			*/
 			if ($data['new']['active'] == 'y') {
-				$this->_writeHtDigestFile( $webdav_user_dir . '.htdigest', $data['new']['username'], $data['new']['dir'], $data['new']['password']);
+				$this->_writeHtDigestFile( $webdav_user_dir . '.htdigest', $data['new']['username'], $data['new']['dir'], $data['new']['password'], $user);
 			}
 			else {
 				/* empty pwd removes the user! */
-				$this->_writeHtDigestFile( $webdav_user_dir . '.htdigest', $data['new']['username'], $data['new']['dir'], '');
+				$this->_writeHtDigestFile( $webdav_user_dir . '.htdigest', $data['new']['username'], $data['new']['dir'], '', $user);
 			}
 
 			/*
@@ -2952,7 +2964,7 @@ class apache2_plugin {
 			/*
 			 * Get additional informations
 			*/
-			$sitedata = $app->db->queryOneRecord('SELECT document_root, domain FROM web_domain WHERE domain_id = ?', $data['old']['parent_domain_id']);
+			$sitedata = $app->db->queryOneRecord('SELECT document_root, domain, system_user FROM web_domain WHERE domain_id = ?', $data['old']['parent_domain_id']);
 			$documentRoot = $sitedata['document_root'];
 			$domain = $sitedata['domain'];
 
@@ -2960,7 +2972,7 @@ class apache2_plugin {
 			 * We dont't want to destroy any (transfer)-Data. So we do NOT delete any dir.
 			 * So the only thing, we have to do, is to delete the user from the password-file
 			*/
-			$this->_writeHtDigestFile( $documentRoot . '/webdav/' . $data['old']['dir'] . '.htdigest', $data['old']['username'], $data['old']['dir'], '');
+			$this->_writeHtDigestFile( $documentRoot . '/webdav/' . $data['old']['dir'] . '.htdigest', $data['old']['username'], $data['old']['dir'], '', $sitedata['system_user']);
 
 			/*
 			 * Next step, patch the vhost - file
@@ -2989,18 +3001,24 @@ class apache2_plugin {
 	 * @param string $username The name of the webdav-user
 	 * @param string $authname The name of the realm
 	 * @param string $pwd      The password-hash of the user
+	 * @param string $run_as_user The website user that reads and writes the file
 	 */
-	private function _writeHtDigestFile($filename, $username, $authname, $pwdhash ) {
+	private function _writeHtDigestFile($filename, $username, $authname, $pwdhash, $run_as_user ) {
 		global $app;
 
 		$changed = false;
+		$output = '';
 		if(is_file($filename) && !is_link($filename)) {
-			$in = fopen($filename, 'r');
-			$output = '';
 			/*
 			* read line by line and search for the username and authname
 			*/
-			while (preg_match("/:/", $line = fgets($in))) {
+			$content = $app->system->file_get_contents($filename, false, $run_as_user);
+			if($content === false) {
+				$app->log('Could not read file '.$filename, LOGLEVEL_WARN);
+				return;
+			}
+			foreach(explode("\n", $content) as $line) {
+				if(!preg_match("/:/", $line)) break;
 				$line = rtrim($line);
 				$tmp = explode(':', $line);
 				if ($tmp[0] == $username && $tmp[1] == $authname) {
@@ -3016,7 +3034,6 @@ class apache2_plugin {
 					$output .= $line . "\n";
 				}
 			}
-			fclose($in);
 		}
 		/*
 		 * if we didn't change anything, we have to add the new user at the end of the file
@@ -3032,7 +3049,7 @@ class apache2_plugin {
 		if(trim($output) == '') {
 			$app->system->unlink($filename);
 		} else {
-			$app->system->file_put_contents($filename, $output);
+			$app->system->file_put_contents($filename, $output, false, $run_as_user);
 		}
 	}
 
@@ -3133,7 +3150,7 @@ class apache2_plugin {
 		if($data['new']['type'] == 'vhost') $web_folder = 'web';
 		$awstats_conf_dir = $web_config['awstats_conf_dir'];
 
-		if(!is_dir($data['new']['document_root']."/" . $web_folder . "/stats/")) mkdir($data['new']['document_root']."/" . $web_folder . "/stats");
+		if(!is_dir($data['new']['document_root']."/" . $web_folder . "/stats/")) $app->system->mkdir($data['new']['document_root']."/" . $web_folder . "/stats", false, 0755, false, $data['new']['system_user']);
 		if(!@is_file($awstats_conf_dir.'/awstats.'.$data['new']['domain'].'.conf') || ($data['old']['domain'] != '' && $data['new']['domain'] != $data['old']['domain'])) {
 			if ( @is_file($awstats_conf_dir.'/awstats.'.$data['old']['domain'].'.conf') ) {
 				$app->system->unlink($awstats_conf_dir.'/awstats.'.$data['old']['domain'].'.conf');
@@ -3158,11 +3175,11 @@ class apache2_plugin {
 			}
 		}
 
-		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->unlink($data['new']['document_root']."/" . $web_folder . "/stats/index.html");
+		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->exec_safe('sudo -u ? rm -f -- ?', $data['new']['system_user'], $data['new']['document_root']."/" . $web_folder . "/stats/index.html");
 		if(file_exists("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master")) {
-			$app->system->copy("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		} else {
-			$app->system->copy("/usr/local/ispconfig/server/conf/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		}
 	}
 
@@ -3239,11 +3256,11 @@ class apache2_plugin {
                         $app->log('Created GoAccess config file: '.$goaccess_conf, LOGLEVEL_DEBUG);
                 }
 
-                if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->unlink($data['new']['document_root']."/" . $web_folder . "/stats/index.html");
+                if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->exec_safe('sudo -u ? rm -f -- ?', $data['new']['system_user'], $data['new']['document_root']."/" . $web_folder . "/stats/index.html");
                 if(file_exists("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master")) {
-                        $app->system->copy("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+                        $app->system->copy("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
                 } else {
-                        $app->system->copy("/usr/local/ispconfig/server/conf/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+                        $app->system->copy("/usr/local/ispconfig/server/conf/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
                 }
         }
 

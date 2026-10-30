@@ -1021,9 +1021,9 @@ class nginx_plugin {
 				 (($this->action == 'insert') || ($web_config['set_folder_permissions_on_update'] == 'y'))) {
 
 			if($web_config['security_level'] == 20) {
-				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0710);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder, $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder, $groupname);
+				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0710, false, $username);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder . '/error', $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/error', $groupname);
 				if($data['new']['stats_type'] != '') {
@@ -1031,9 +1031,9 @@ class nginx_plugin {
 					$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/stats', $groupname);
 				}
 			} else {
-				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0755);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder, $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder, $groupname);
+				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0755, false, $username);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder . '/error', $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/error', $groupname);
 				if($data['new']['stats_type'] != '') {
@@ -1258,9 +1258,7 @@ class nginx_plugin {
 
 							// create folder it it does not exist
 							if(!is_dir($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder)){
-								$app->system->mkdirpath($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder);
-								$app->system->chown($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder, $username);
-								$app->system->chgrp($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder, $groupname);
+								$app->system->mkdirpath($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder, 0755, $username, $groupname, $username);
 							}
 						}
 					}
@@ -1917,13 +1915,20 @@ class nginx_plugin {
 		}
 
 		// create password file for stats directory
-		if(!is_file($data['new']['document_root'].'/' . $stats_web_folder . '/stats/.htpasswd_stats') || $data['new']['stats_password'] != $data['old']['stats_password']) {
-			if(isset($data['new']['stats_password']) && !is_null($data['new']['stats_password']) && trim($data['new']['stats_password']) != '') {
+		$stats_dir = $data['new']['document_root'].'/' . $stats_web_folder . '/stats';
+		if(!$app->system->checkpath($stats_dir)) {
+			if($data['new']['stats_type'] != '') $app->log('Statistics files not written, symlink or invalid characters in the path: '.$stats_dir, LOGLEVEL_WARN);
+		} else {
+			//* the statistics folder belongs to the website user, its files are written as that user
+			if($data['new']['stats_type'] != '') {
+				$app->system->chown($stats_dir, $data['new']['system_user']);
+				$app->system->chgrp($stats_dir, $data['new']['system_group']);
+			}
+			if((!is_file($stats_dir.'/.htpasswd_stats') || $data['new']['stats_password'] != $data['old']['stats_password'])
+				&& isset($data['new']['stats_password']) && !is_null($data['new']['stats_password']) && trim($data['new']['stats_password']) != '') {
 				$htp_file = 'admin:'.trim($data['new']['stats_password']);
-				$app->system->file_put_contents($data['new']['document_root'].'/' . $stats_web_folder . '/stats/.htpasswd_stats', $htp_file);
-				$app->system->chmod($data['new']['document_root'].'/' . $stats_web_folder . '/stats/.htpasswd_stats', 0640);
-				$app->system->chown($data['new']['document_root'].'/' . $stats_web_folder . '/stats/.htpasswd_stats', $data['new']['system_user']);
-				$app->system->chgrp($data['new']['document_root'].'/' . $stats_web_folder . '/stats/.htpasswd_stats', $data['new']['system_group']);
+				$app->system->file_put_contents($stats_dir.'/.htpasswd_stats', $htp_file, false, $data['new']['system_user']);
+				$app->system->chmod($stats_dir.'/.htpasswd_stats', 0640, false, $data['new']['system_user']);
 				unset($htp_file);
 			}
 		}
@@ -2416,30 +2421,30 @@ class nginx_plugin {
 
 		//* Create the folder path, if it does not exist
 		if(!is_dir($folder_path)) {
-			$app->system->mkdirpath($folder_path, 0755, $website['system_user'], $website['system_group']);
+			$app->system->mkdirpath($folder_path, 0755, $website['system_user'], $website['system_group'], $website['system_user']);
 		}
+		$app->system->chown(rtrim($folder_path, '/'), $website['system_user']);
+		$app->system->chgrp(rtrim($folder_path, '/'), $website['system_group']);
 
-		//* Create empty .htpasswd file, if it does not exist
+		//* Create empty .htpasswd file, if it does not exist (the files of the folder are written as the website user)
 		if(!is_file($folder_path.'.htpasswd')) {
-			$app->system->touch($folder_path.'.htpasswd');
-			$app->system->chmod($folder_path.'.htpasswd', 0755);
-			$app->system->chown($folder_path.'.htpasswd', $website['system_user']);
-			$app->system->chgrp($folder_path.'.htpasswd', $website['system_group']);
+			$app->system->touch($folder_path.'.htpasswd', false, $website['system_user']);
+			$app->system->chmod($folder_path.'.htpasswd', 0755, false, $website['system_user']);
 			$app->log('Created file '.$folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 		}
 
 		if(($data['new']['username'] != $data['old']['username'] || $data['new']['active'] == 'n') && $data['old']['username'] != '') {
-			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':');
+			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':', 0, $website['system_user']);
 			$app->log('Removed user: '.$data['old']['username'], LOGLEVEL_DEBUG);
 		}
 
 		//* Add or remove the user from .htpasswd file
 		if($event_name == 'web_folder_user_delete') {
-			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':');
+			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':', 0, $website['system_user']);
 			$app->log('Removed user: '.$data['old']['username'], LOGLEVEL_DEBUG);
 		} else {
 			if($data['new']['active'] == 'y') {
-				$app->system->replaceLine($folder_path.'.htpasswd', $data['new']['username'].':', $data['new']['username'].':'.$data['new']['password'], 0, 1);
+				$app->system->replaceLine($folder_path.'.htpasswd', $data['new']['username'].':', $data['new']['username'].':'.$data['new']['password'], 0, 1, $website['system_user']);
 				$app->log('Added or updated user: '.$data['new']['username'], LOGLEVEL_DEBUG);
 			}
 		}
@@ -2535,14 +2540,16 @@ class nginx_plugin {
 		}
 
 		//* Create the folder path, if it does not exist
-		if(!is_dir($new_folder_path)) $app->system->mkdirpath($new_folder_path);
+		if(!is_dir($new_folder_path)) $app->system->mkdirpath($new_folder_path, 0755, $website['system_user'], $website['system_group'], $website['system_user']);
+		$app->system->chown(rtrim($new_folder_path, '/'), $website['system_user']);
+		$app->system->chgrp(rtrim($new_folder_path, '/'), $website['system_group']);
 
 		if($data['old']['path'] != $data['new']['path']) {
 
 
 			//* move .htpasswd file
 			if(is_file($old_folder_path.'.htpasswd')) {
-				$app->system->rename($old_folder_path.'.htpasswd', $new_folder_path.'.htpasswd');
+				$app->system->exec_safe('sudo -u ? mv -f -- ? ?', $website['system_user'], $old_folder_path.'.htpasswd', $new_folder_path.'.htpasswd');
 				$app->log('Moved file '.$old_folder_path.'.htpasswd to '.$new_folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 			}
 
@@ -2644,11 +2651,11 @@ class nginx_plugin {
 			$app->log('Created GoAccess config file: '.$goaccess_conf, LOGLEVEL_DEBUG);
 		}
 
-		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->unlink($data['new']['document_root']."/" . $web_folder . "/stats/index.html");
+		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->exec_safe('sudo -u ? rm -f -- ?', $data['new']['system_user'], $data['new']['document_root']."/" . $web_folder . "/stats/index.html");
 		if(file_exists("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master")) {
-			$app->system->copy("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		} else {
-			$app->system->copy("/usr/local/ispconfig/server/conf/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		}
 	}
 
@@ -2684,7 +2691,7 @@ class nginx_plugin {
 		if($data['new']['type'] == 'vhost') $web_folder = 'web';
 		$awstats_conf_dir = $web_config['awstats_conf_dir'];
 
-		if(!is_dir($data['new']['document_root']."/" . $web_folder . "/stats/")) mkdir($data['new']['document_root']."/" . $web_folder . "/stats");
+		if(!is_dir($data['new']['document_root']."/" . $web_folder . "/stats/")) $app->system->mkdir($data['new']['document_root']."/" . $web_folder . "/stats", false, 0755, false, $data['new']['system_user']);
 		if(!@is_file($awstats_conf_dir.'/awstats.'.$data['new']['domain'].'.conf') || ($data['old']['domain'] != '' && $data['new']['domain'] != $data['old']['domain'])) {
 			if ( @is_file($awstats_conf_dir.'/awstats.'.$data['old']['domain'].'.conf') ) {
 				$app->system->unlink($awstats_conf_dir.'/awstats.'.$data['old']['domain'].'.conf');
@@ -2709,11 +2716,11 @@ class nginx_plugin {
 			}
 		}
 
-		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->unlink($data['new']['document_root']."/" . $web_folder . "/stats/index.html");
+		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->exec_safe('sudo -u ? rm -f -- ?', $data['new']['system_user'], $data['new']['document_root']."/" . $web_folder . "/stats/index.html");
 		if(file_exists("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master")) {
-			$app->system->copy("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		} else {
-			$app->system->copy("/usr/local/ispconfig/server/conf/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		}
 	}
 

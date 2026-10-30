@@ -795,7 +795,7 @@ class system{
 			return false;
 		}
 		if(file_exists($file)) {
-			if(@chown($file, $owner)) {
+			if($allow_symlink == false ? @lchown($file, $owner) : @chown($file, $owner)) {
 				return true;
 			} else {
 				$app->log("chown failed: $file : $owner", LOGLEVEL_DEBUG);
@@ -811,7 +811,7 @@ class system{
 			return false;
 		}
 		if(file_exists($file)) {
-			if(@chgrp($file, $group)) {
+			if($allow_symlink == false ? @lchgrp($file, $group) : @chgrp($file, $group)) {
 				return true;
 			} else {
 				$app->log("chgrp failed: $file : $group", LOGLEVEL_DEBUG);
@@ -821,13 +821,23 @@ class system{
 	}
 
 	//* Change the mode of a file
-	function chmod($file, $mode, $allow_symlink = false) {
+	function chmod($file, $mode, $allow_symlink = false, $run_as_user = null) {
 		global $app;
 		if($allow_symlink == false && $this->checkpath($file) == false) {
 			$app->log("Action aborted, file is a symlink: $file", LOGLEVEL_WARN);
 			return false;
 		}
-		if(@chmod($file, $mode)) {
+		if($run_as_user !== null && $run_as_user !== 'root') {
+			if(!$this->check_run_as_user($run_as_user)) {
+				$app->log("Action aborted, invalid run-as-user: $run_as_user", LOGLEVEL_WARN);
+				return false;
+			}
+			$this->exec_safe($this->get_sudo_command('chmod ' . sprintf('%04o', $mode) . ' -- ' . escapeshellarg($file), $run_as_user) . ' >/dev/null 2>&1');
+			$success = ($this->last_exec_retcode() == 0);
+		} else {
+			$success = @chmod($file, $mode);
+		}
+		if($success) {
 			return true;
 		} else {
 			$app->log("chmod failed: $file : $mode", LOGLEVEL_DEBUG);
@@ -847,7 +857,7 @@ class system{
 				return false;
 			}
 			if(file_exists($filename)) {
-				$cmd = $this->get_sudo_command('rm ' . escapeshellarg($filename), $run_as_user);
+				$cmd = $this->get_sudo_command('rm -f -- ' . escapeshellarg($filename), $run_as_user);
 				$this->exec_safe($cmd);
 			}
 			$cmd = $this->get_sudo_command('cat - > ' . escapeshellarg($filename), $run_as_user);
@@ -879,8 +889,10 @@ class system{
 				$app->log("Action aborted, invalid run-as-user: $run_as_user", LOGLEVEL_WARN);
 				return false;
 			}
-			$cmd = $this->get_sudo_command('cat ' . escapeshellarg($filename), $run_as_user) . ' 2>/dev/null';
-			return $this->system_safe($cmd);
+			$cmd = $this->get_sudo_command('cat -- ' . escapeshellarg($filename), $run_as_user) . ' 2>/dev/null';
+			$retval = null;
+			$content = $this->pipe_exec($cmd, '', $retval);
+			return $retval == 0 ? $content : false;
 		} else {
 			return file_get_contents($filename);
 		}
@@ -932,8 +944,14 @@ class system{
 		}
 	}
 
-	function copy($file1, $file2, $allow_symlink = false) {
+	function copy($file1, $file2, $allow_symlink = false, $run_as_user = null) {
         if(!empty($file1) && !empty($file2)) {
+            //* the source is read as root, the target is written as the given user, a symlink at the target is removed as that user
+            if($run_as_user !== null && $run_as_user !== 'root') {
+                if(!$this->check_run_as_user($run_as_user)) return false;
+                if(is_link($file2) && $this->checkpath(dirname($file2))) $this->exec_safe('sudo -u ? rm -f -- ?', $run_as_user, $file2);
+                return $this->file_put_contents($file2, file_get_contents($file1), false, $run_as_user) !== false;
+            }
             if($allow_symlink == false && $this->check_target_path($file2) == false) return false;
             return copy($file1, $file2);
         } else {
@@ -976,10 +994,26 @@ class system{
 		return false;
 	}
 
-	function touch($file, $allow_symlink = false){
+	function touch($file, $allow_symlink = false, $run_as_user = null){
 		global $app;
-		if($allow_symlink == false && $this->check_target_path($file) == false) return false;
-		if(@touch($file)) {
+		if($run_as_user !== null && $run_as_user !== 'root') {
+			if(!$this->check_run_as_user($run_as_user)) {
+				$app->log("Action aborted, invalid run-as-user: $run_as_user", LOGLEVEL_WARN);
+				return false;
+			}
+			//* a symlink at the path is removed as the user (as check_target_path() does it as root)
+			if(is_link($file) && $this->checkpath(dirname($file))) $this->exec_safe('sudo -u ? rm -f -- ?', $run_as_user, $file);
+			if($this->checkpath($file) == false) {
+				$app->log("Action aborted, symlink or invalid characters in the path: $file", LOGLEVEL_WARN);
+				return false;
+			}
+			$this->exec_safe($this->get_sudo_command('touch -- ' . escapeshellarg($file), $run_as_user) . ' >/dev/null 2>&1');
+			$success = ($this->last_exec_retcode() == 0);
+		} else {
+			if($allow_symlink == false && $this->check_target_path($file) == false) return false;
+			$success = @touch($file);
+		}
+		if($success) {
 			return true;
 		} else {
 			$app->log("touch failed: $file", LOGLEVEL_DEBUG);
@@ -1685,13 +1719,17 @@ class system{
 		}
 	}
 
-	function replaceLine($filename, $search_pattern, $new_line, $strict = 0, $append = 1) {
+	function replaceLine($filename, $search_pattern, $new_line, $strict = 0, $append = 1, $run_as_user = null) {
 		global $app;
 		if($this->checkpath($filename) == false) {
 			$app->log("Action aborted, file is a symlink: $filename", LOGLEVEL_WARN);
 			return false;
 		}
-		$lines = @file($filename);
+		$lines = $this->read_lines($filename, $run_as_user);
+		if($lines === false && $run_as_user !== null && file_exists($filename)) {
+			$app->log("replaceLine aborted, file not readable: $filename", LOGLEVEL_WARN);
+			return false;
+		}
 		$out = '';
 		$found = 0;
 		if(is_array($lines)) {
@@ -1723,22 +1761,22 @@ class system{
 
 		if($found == 0) {
 			//* add \n if the last line does not end with \n or \r
-			if(substr($out, -1) != "\n" && substr($out, -1) != "\r" && filesize($filename) > 0) $out .= "\n";
+			if(substr($out, -1) != "\n" && substr($out, -1) != "\r" && $out != '') $out .= "\n";
 			//* add the new line at the end of the file
 			if($append == 1) {
 				$out .= $new_line."\n";
 			}
 		}
-		file_put_contents($filename, $out);
+		$this->write_lines($filename, $out, $run_as_user);
 	}
 
-	function removeLine($filename, $search_pattern, $strict = 0) {
+	function removeLine($filename, $search_pattern, $strict = 0, $run_as_user = null) {
 		global $app;
 		if($this->checkpath($filename) == false) {
 			$app->log("Action aborted, file is a symlink: $filename", LOGLEVEL_WARN);
 			return false;
 		}
-		if($lines = @file($filename)) {
+		if($lines = $this->read_lines($filename, $run_as_user)) {
 			$out = '';
 			foreach($lines as $line) {
 				if($strict == 0 && preg_match('/^REGEX:(.*)$/', $search_pattern)) {
@@ -1755,7 +1793,25 @@ class system{
 					}
 				}
 			}
+			$this->write_lines($filename, $out, $run_as_user);
+		}
+	}
+
+	//* The lines of a file like file(), read as the given user when one is set
+	private function read_lines($filename, $run_as_user) {
+		if($run_as_user === null || $run_as_user === 'root') return @file($filename);
+		$content = $this->file_get_contents($filename, false, $run_as_user);
+		return $content === false ? false : preg_split('/^/m', $content, -1, PREG_SPLIT_NO_EMPTY);
+	}
+
+	private function write_lines($filename, $out, $run_as_user) {
+		if($run_as_user === null || $run_as_user === 'root') {
 			file_put_contents($filename, $out);
+		} else {
+			//* the file is written anew, so it gets its previous mode again
+			$mode = @fileperms($filename);
+			$this->file_put_contents($filename, $out, false, $run_as_user);
+			if($mode !== false) $this->chmod($filename, $mode & 0777, false, $run_as_user);
 		}
 	}
 
@@ -1837,10 +1893,14 @@ class system{
 			foreach($path_parts as $part) {
 				$new_path .= '/'.$part;
 				if(!@is_dir($new_path)) {
-					$this->mkdir($new_path, false, 0777, false, $run_as_user);
-					$this->chmod($new_path, $mode);
-					if($user != '') $this->chown($new_path, $user);
-					if($group != '') $this->chgrp($new_path, $group);
+					//* created as the given user, except in a directory of root; a directory created as the user already has the owner and group of that user
+					$as_user = ($run_as_user !== null && $run_as_user !== 'root' && @fileowner(dirname($new_path)) !== 0) ? $run_as_user : null;
+					$this->mkdir($new_path, false, 0777, false, $as_user);
+					$this->chmod($new_path, $mode, false, $as_user);
+					if($as_user === null) {
+						if($user != '') $this->chown($new_path, $user);
+						if($group != '') $this->chgrp($new_path, $group);
+					}
 				}
 			}
 		}

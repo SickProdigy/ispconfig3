@@ -83,7 +83,7 @@ class ftpuser_base_plugin {
 			}
 
 			$app->system->web_folder_protection($web['document_root'], false);
-			$app->system->mkdirpath($data['new']['dir'], 0755, $web["system_user"], $web["system_group"]);
+			$app->system->mkdirpath($data['new']['dir'], 0755, $web["system_user"], $web["system_group"], $web["system_user"]);
 			$app->system->web_folder_protection($web['document_root'], true);
 
 			$app->log("Added ftpuser_dir: ".$data['new']['dir'], LOGLEVEL_DEBUG);
@@ -108,7 +108,7 @@ class ftpuser_base_plugin {
 			}
 
 			$app->system->web_folder_protection($web['document_root'], false);
-			$app->system->mkdirpath($data['new']['dir'], 0755, $web["system_user"], $web["system_group"]);
+			$app->system->mkdirpath($data['new']['dir'], 0755, $web["system_user"], $web["system_group"], $web["system_user"]);
 			$app->system->web_folder_protection($web['document_root'], true);
 			
 			
