@@ -66,17 +66,11 @@ class server_services_plugin {
 
 		$app->plugins->registerEvent('server_insert', 'server_services_plugin', 'insert');
 		$app->plugins->registerEvent('server_update', 'server_services_plugin', 'update');
-		$app->plugins->registerEvent('server_delete', 'server_services_delete', 'delete');
+		//* No server_delete handler: the enabled plugins stay as they are when the record of the server is deleted
 
 	}
 
 	function insert($event_name, $data) {
-
-		$this->update($event_name, $data);
-
-	}
-
-	function delete($event_name, $data) {
 
 		$this->update($event_name, $data);
 
