@@ -865,7 +865,7 @@ function removeLine($filename, $search_pattern, $strict = 0) {
 					$out .= $line;
 				}
 			} else {
-				if(!trim($line) == $search_pattern) {
+				if(trim($line) != $search_pattern) {
 					$out .= $line;
 				}
 			}

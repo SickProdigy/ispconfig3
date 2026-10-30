@@ -1788,7 +1788,7 @@ class system{
 						$out .= $line;
 					}
 				} else {
-					if(!trim($line) == $search_pattern) {
+					if(trim($line) != $search_pattern) {
 						$out .= $line;
 					}
 				}
