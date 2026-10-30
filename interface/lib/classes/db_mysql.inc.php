@@ -124,9 +124,6 @@ class db
 	 * @return boolean returns true if db connection is good.
 	 */
 	public function testConnection() {
-		if(mysqli_connect_errno()) {
-			return false;
-		}
 		if (!is_object($this->_iConnId)) {
 			return false;
 		}
