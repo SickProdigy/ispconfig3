@@ -1041,7 +1041,7 @@ class db
 				$column['name'] = $name;
 				//$column['type'] = $type;
 				$column['defaultValue'] = $default;
-				if(stristr($key, 'PRI')) $column['option'] = 'primary';
+				$column['option'] = stristr($key, 'PRI') ? 'primary' : '';
 				if(stristr($isnull, 'YES')) {
 					$column['notNull'] = false;
 				} else {
