@@ -428,10 +428,18 @@ unset($current_svc_config);
 
 
 //** Write new decisions into DB
-$sql = "UPDATE ?? SET mail_server = '{$conf['services']['mail']}', web_server = '{$conf['services']['web']}', dns_server = '{$conf['services']['dns']}', file_server = '{$conf['services']['file']}', db_server = '{$conf['services']['db']}', vserver_server = '{$conf['services']['vserver']}', proxy_server = '{$conf['services']['proxy']}', firewall_server = '{$conf['services']['firewall']}', xmpp_server = '{$conf['services']['xmpp']}' WHERE server_id = ?";
-$inst->db->query($sql, $conf['mysql']['database'].'.server', $conf['server_id']);
+$service_flags = array();
+foreach(array('mail', 'web', 'dns', 'file', 'db', 'vserver', 'proxy', 'firewall', 'xmpp') as $service) {
+	$service_flags[] = $service.'_server = '.(int)$conf['services'][$service];
+}
+$sql = "UPDATE ?? SET ".implode(', ', $service_flags)." WHERE server_id = ?";
+if(!$inst->db->query($sql, $conf['mysql']['database'].'.server', $conf['server_id'])) {
+	swriteln('WARNING: The service settings of this server could not be saved in the local database.');
+}
 if($conf['mysql']['master_slave_setup'] == 'y') {
-	$inst->dbmaster->query($sql, $conf['mysql']['master_database'].'.server', $conf['server_id']);
+	if(!$inst->dbmaster->query($sql, $conf['mysql']['master_database'].'.server', $conf['server_id'])) {
+		swriteln('WARNING: The service settings of this server could not be saved in the master database.');
+	}
 }
 
 //** Is the ISPConfg Panel installed on this host? This might partially override user's preferences later.
