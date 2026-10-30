@@ -474,9 +474,16 @@ class monitor_tools {
 			}
 		}
 
+		/* The protocols that Dovecot serves, both when doveconf is not available */
+		$mail_protocols = array('pop3', 'imap');
+		if ($services['mail_server'] == 1) {
+			$dovecot_protocols = trim((string)shell_exec('doveconf -h protocols 2>/dev/null'));
+			if ($dovecot_protocols != '') $mail_protocols = preg_split('/\s+/', $dovecot_protocols);
+		}
+
 		/* Monitor POP3-Server */
 		$data['pop3server'] = -1; // unknown - not needed
-		if ($services['mail_server'] == 1) {
+		if ($services['mail_server'] == 1 && in_array('pop3', $mail_protocols)) {
 			if ($this->_checkTcp('localhost', 110)) {
 				$data['pop3server'] = 1;
 			} else {
@@ -487,7 +494,7 @@ class monitor_tools {
 
 		/* Monitor IMAP-Server */
 		$data['imapserver'] = -1; // unknown - not needed
-		if ($services['mail_server'] == 1) {
+		if ($services['mail_server'] == 1 && in_array('imap', $mail_protocols)) {
 			if ($this->_checkTcp('localhost', 143)) {
 				$data['imapserver'] = 1;
 			} else {
