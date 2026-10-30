@@ -1834,7 +1834,7 @@ CREATE TABLE `sys_remoteaction` (
   `action_id` int(11) unsigned NOT NULL AUTO_INCREMENT,
   `server_id` int(11) unsigned NOT NULL DEFAULT '0',
   `tstamp` int(11) NOT NULL DEFAULT '0',
-  `action_type` varchar(20) NOT NULL DEFAULT '',
+  `action_type` varchar(64) NOT NULL DEFAULT '',
   `action_param` mediumtext,
   `action_state` enum('pending','ok','warning','error') NOT NULL DEFAULT 'pending',
   `response` mediumtext,

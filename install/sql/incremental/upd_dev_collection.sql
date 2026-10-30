@@ -9,3 +9,6 @@ AND CONCAT(',', REPLACE(`remote_functions`, ';', ','), ',') NOT LIKE '%,sys_data
 
 -- openvz_vm: new installs created the iptables column as iptabless
 ALTER TABLE `openvz_vm` CHANGE `iptabless` `iptables` TEXT DEFAULT NULL;
+
+-- sys_remoteaction: new installs created action_type with 20 characters, too short for extension_license_update
+ALTER TABLE `sys_remoteaction` CHANGE `action_type` `action_type` varchar(64) NOT NULL DEFAULT '';
