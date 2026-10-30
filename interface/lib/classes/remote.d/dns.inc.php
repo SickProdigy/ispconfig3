@@ -182,9 +182,16 @@ class remoting_dns extends remoting {
 
 	//* Delete a record
 	public function dns_zone_delete($session_id, $primary_id) {
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'dns_zone_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
+		}
+		//* the records of the zone go with it, as in the panel
+		$records = $app->db->queryAllRecords('SELECT id FROM dns_rr WHERE zone = ?', $primary_id);
+		foreach($records as $rec) {
+			$app->db->datalogDelete('dns_rr', 'id', $rec['id']);
 		}
 		$affected_rows = $this->deleteQuery('../dns/form/dns_soa.tform.php', $primary_id);
 		return $affected_rows;
