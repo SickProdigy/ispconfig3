@@ -180,7 +180,7 @@ class page_action extends tform_actions {
 		}
 
 		// Check for duplicate
-		$temp = $app->db->queryOneRecord("SELECT * FROM dns_rr WHERE type = 'CAA' AND name = ? AND data = ? AND active = ?", $this->dataRecord['name'], $this->dataRecord['data'], $POST['active']);
+		$temp = $app->db->queryOneRecord("SELECT * FROM dns_rr WHERE type = 'CAA' AND name = ? AND data = ? AND active = ? AND id != ?", $this->dataRecord['name'], $this->dataRecord['data'], $this->dataRecord['active'] ?? 'N', $this->id);
 		if(is_array($temp)) $this->error('caa_exists_error');
 		unset($temp);
 		
