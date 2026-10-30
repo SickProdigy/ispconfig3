@@ -343,8 +343,8 @@ class shelluser_jailkit_plugin {
 			$app->system->exec_safe($command, $data['old']['username'], $data['old']['username']);
 
 			// Remove the jailed user from passwd and shadow file inside the jail
-			$app->system->removeLine($data['old']['dir'].'/etc/passwd', $data['old']['username'].':');
-			$app->system->removeLine($data['old']['dir'].'/etc/shadow', $data['old']['username'].':');
+			$app->system->removeLine($data['old']['dir'].'/etc/passwd', 'REGEX:/^' . preg_quote($data['old']['username'], '/') . ':/');
+			$app->system->removeLine($data['old']['dir'].'/etc/shadow', 'REGEX:/^' . preg_quote($data['old']['username'], '/') . ':/');
 
 			if(@is_dir($data['old']['dir'].$jailkit_chroot_userhome)) {
 				$this->_delete_homedir($data['old']['dir'].$jailkit_chroot_userhome,$userid,$data['old']['parent_domain_id']);

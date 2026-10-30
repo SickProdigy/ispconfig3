@@ -2419,17 +2419,17 @@ class nginx_plugin {
 		}
 
 		if(($data['new']['username'] != $data['old']['username'] || $data['new']['active'] == 'n') && $data['old']['username'] != '') {
-			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':', 0, $website['system_user']);
+			$app->system->removeLine($folder_path.'.htpasswd', 'REGEX:/^' . preg_quote($data['old']['username'], '/') . ':/', 0, $website['system_user']);
 			$app->log('Removed user: '.$data['old']['username'], LOGLEVEL_DEBUG);
 		}
 
 		//* Add or remove the user from .htpasswd file
 		if($event_name == 'web_folder_user_delete') {
-			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':', 0, $website['system_user']);
+			$app->system->removeLine($folder_path.'.htpasswd', 'REGEX:/^' . preg_quote($data['old']['username'], '/') . ':/', 0, $website['system_user']);
 			$app->log('Removed user: '.$data['old']['username'], LOGLEVEL_DEBUG);
 		} else {
 			if($data['new']['active'] == 'y') {
-				$app->system->replaceLine($folder_path.'.htpasswd', $data['new']['username'].':', $data['new']['username'].':'.$data['new']['password'], 0, 1, $website['system_user']);
+				$app->system->replaceLine($folder_path.'.htpasswd', 'REGEX:/^' . preg_quote($data['new']['username'], '/') . ':/', $data['new']['username'].':'.$data['new']['password'], 0, 1, $website['system_user']);
 				$app->log('Added or updated user: '.$data['new']['username'], LOGLEVEL_DEBUG);
 			}
 		}
