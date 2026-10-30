@@ -1596,11 +1596,7 @@ class extension_installer {
 	public function updateLicense($name, $server_id, $license) {
 		global $app;
 
-		// check name with regex
-		if (!preg_match('/^[a-zA-Z0-9\-]+$/', $name)) {
-			$this->addError('Invalid extension name.');
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		// check license
 		if (!empty($license) && !preg_match('/^[a-zA-Z0-9\-]+$/', $license)) {
@@ -1638,11 +1634,7 @@ class extension_installer {
 	public function getLicense($name, $server_id) {
 		global $app;
 
-		// check name with regex
-		if (!preg_match('/^[a-zA-Z0-9\-]+$/', $name)) {
-			$this->addError('Invalid extension name.');
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		// check if extension is installed
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
@@ -1671,11 +1663,7 @@ class extension_installer {
 	public function deleteLicense($name, $server_id) {
 		global $app;
 
-		// check name with regex
-		if (!preg_match('/^[a-zA-Z0-9\-]+$/', $name)) {
-			$this->addError('Invalid extension name.');
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		// check if extension is installed
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
