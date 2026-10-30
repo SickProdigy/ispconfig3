@@ -564,7 +564,8 @@ fi
 			$final_keys = implode("\n", array_flip(array_flip($new_final_keys_arr))) . "\n";
 
 			// add the user's key
-			$app->system->file_put_contents($sshkeys, $app->file->remove_blank_lines($final_keys, 0), false, $ssh_user);
+			$final_keys = $app->file->remove_blank_lines($final_keys, 0);
+			$app->system->file_put_contents($sshkeys, ($final_keys == '' ? '' : $final_keys."\n"), false, $ssh_user);
 			$app->log("ssh-rsa authorisation keyfile created in ".$sshkeys, LOGLEVEL_DEBUG);
 		}
 
@@ -604,7 +605,8 @@ fi
 		$final_keys = implode("\n", array_flip(array_flip($new_final_keys_arr)));
 
 		// add the custom key
-		$app->system->file_put_contents($sshkeys, $app->file->remove_blank_lines($final_keys, 0), false, $ssh_user);
+		$final_keys = $app->file->remove_blank_lines($final_keys, 0);
+		$app->system->file_put_contents($sshkeys, ($final_keys == '' ? '' : $final_keys."\n"), false, $ssh_user);
 		$app->log("ssh-rsa key updated in ".$sshkeys, LOGLEVEL_DEBUG);
 
 		// set proper file permissions
