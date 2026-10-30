@@ -164,7 +164,6 @@ $app->tpl->setVar('ignore_ssl_cert', empty($_POST['ignore_ssl_cert']) ? 0 : 1);
 $app->tpl->setVar('connected', $connected);
 $app->tpl->setVar('msg', $msg);
 $app->tpl->setVar('error', $error);
-$app->tpl->setVar('local_server_id', $_POST['local_server_id'], true);
 
 //* SET csrf token
 $csrf_token = $app->auth->csrf_token_get('ispconfig_import');
