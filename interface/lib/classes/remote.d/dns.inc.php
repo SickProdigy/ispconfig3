@@ -264,7 +264,7 @@ class remoting_dns extends remoting {
 		$params['type'] = strtoupper($rr_type);
 		$affected_rows = $this->updateQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $primary_id, $params);
 		if($update_serial) {
-			$this->increase_serial($session_id, $client_id, $params);
+			$this->increase_serial($session_id, $client_id, array('dns_rr_id' => $primary_id));
 		}
 		return $affected_rows;
 	}
