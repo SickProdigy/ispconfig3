@@ -1090,20 +1090,20 @@ class page_action extends tform_actions {
 			$this->dataRecord['folder_directive_snippets'] = trim($this->dataRecord['folder_directive_snippets']);
 		}
 
-		// Check custom PHP version
+		// Check custom PHP version: an inactive version or one without settings for the PHP mode is refused
 		if(isset($this->dataRecord['server_php_id']) && $this->dataRecord['server_php_id'] != 0) {
 			// Check php-fpm mode
 			if($this->dataRecord['php'] == 'php-fpm'){
 				$tmp = $app->db->queryOneRecord("SELECT * FROM server_php WHERE active = 'y' AND server_php_id = ?", $this->dataRecord['server_php_id']);
 				if(!is_array($tmp) || !$tmp['php_fpm_init_script']) {
-					$this->dataRecord['server_php_id'] = 0;
+					$app->tform->errorMessage .= $app->tform->lng('server_php_id_invalid_txt').'<br>';
 				}
 				unset($tmp);
 			// Check fast-cgi mode
 			} elseif($this->dataRecord['php'] == 'fast-cgi') {
 				$tmp = $app->db->queryOneRecord("SELECT * FROM server_php WHERE active = 'y' AND server_php_id = ?", $this->dataRecord['server_php_id']);
 				if(!is_array($tmp) || !$tmp['php_fastcgi_binary']) {
-					$this->dataRecord['server_php_id'] = 0;
+					$app->tform->errorMessage .= $app->tform->lng('server_php_id_invalid_txt').'<br>';
 				}
 				unset($tmp);
 			} else {
