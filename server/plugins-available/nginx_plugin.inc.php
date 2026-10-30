@@ -1244,8 +1244,8 @@ class nginx_plugin {
 							$nginx_directives .= "\n\n".$master_snippet['snippet'];
 
 							// create folder it it does not exist
-							if(!is_dir($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder)){
-								$app->system->mkdirpath($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder, 0755, $username, $groupname, $username);
+							if(!is_dir($data['new']['document_root'].'/'.$web_folder.'/'.$folder_directive_snippets_folder)){
+								$app->system->mkdirpath($data['new']['document_root'].'/'.$web_folder.'/'.$folder_directive_snippets_folder, 0755, $username, $groupname, $username);
 							}
 						}
 					}
