@@ -97,7 +97,7 @@ class vm_openvz_plugin {
 			$app->db->query("UPDATE openvz_vm SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ? WHERE vm_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 
-		if(isset($this->dataRecord["ostemplate_id"]) && $this->oldDataRecord["ostemplate_id"] != $this->dataRecord["ostemplate_id"]) {
+		if(isset($this->dataRecord["template_id"]) && $this->oldDataRecord["template_id"] != $this->dataRecord["template_id"]) {
 			$this->applyTemplate();
 		}
 
