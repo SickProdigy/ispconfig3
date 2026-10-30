@@ -3588,7 +3588,13 @@ class installer_base extends stdClass {
 
 		$acme_cert_dir = 'not found';
 		$check_acme_file = '';
-		if($certbot) {
+		//* the same order as the issue below: acme.sh first, then certbot
+		if($acme) {
+			$acme_cert_dir = $acme_cert_home . '/' . $hostname . '_ecc'; // always use ECC since we updated acme.sh
+			$check_acme_file = $acme_cert_dir . '/' . $hostname . '.cer';
+			swriteln('Using certificate path ' . $acme_cert_dir . ' / ' . $check_acme_file);
+			ilog('Using acme.sh certificate path ' . $acme_cert_dir);
+		} elseif($certbot) {
 			if(version_compare($certbot_version, '2.0', '>=')) {
 				$acme_cert_dir = '/etc/letsencrypt/live/' . $hostname . '_ecc';
 			} else {
@@ -3597,11 +3603,6 @@ class installer_base extends stdClass {
 			$check_acme_file = $acme_cert_dir . '/cert.pem';
 			swriteln('Using certificate path ' . $acme_cert_dir . ' / ' . $check_acme_file);
 			ilog('Using certbot certificate path ' . $acme_cert_dir);
-		} elseif($acme) {
-			$acme_cert_dir = $acme_cert_home . '/' . $hostname . '_ecc'; // always use ECC since we updated acme.sh
-			$check_acme_file = $acme_cert_dir . '/' . $hostname . '.cer';
-			swriteln('Using certificate path ' . $acme_cert_dir . ' / ' . $check_acme_file);
-			ilog('Using acme.sh certificate path ' . $acme_cert_dir);
 		} else {
 			swriteln('Failed discovering certbot or acme.sh and installing acme.sh. Will not be able to issue certificate during install.');
 			ilog('Failed discovering certbot or acme.sh. Cannot issue certificate during install.');
