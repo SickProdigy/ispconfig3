@@ -558,8 +558,9 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 			$dns_rr[$r]['name'] = fqdn_name( $owner, $soa['name'] );
 			array_shift($parts);  // shift record owner from $parts[0]
 
-			if(is_numeric($parts[0])) {
-				$dns_rr[$r]['ttl'] = $app->functions->intval($parts[0]);
+			if(preg_match('/^(\d+)([smhdw]?)$/', $parts[0], $ttl_parts)) {
+				$ttl_units = array('' => 1, 's' => 1, 'm' => 60, 'h' => 3600, 'd' => 86400, 'w' => 604800);
+				$dns_rr[$r]['ttl'] = $app->functions->intval($ttl_parts[1]) * $ttl_units[$ttl_parts[2]];
 				array_shift($parts);  // shift ttl from $parts[0]
 			} else {
 				$dns_rr[$r]['ttl'] = $ttl;
