@@ -363,10 +363,8 @@ class extension_cli extends cli {
         // Get available extensions form repo API server in json format
         $available_extensions = $app->extension_installer->getRepoExtensions();
 
-        if(empty($available_extensions)) {
-            $this->swriteln('No extensions available.');
-            return;
-        }
+        // without the repository the installed extensions are listed without description
+        if(!is_array($available_extensions)) $available_extensions = array();
 
         // Define ANSI color codes
         $ansi_reset = "\033[0m";
@@ -395,8 +393,9 @@ class extension_cli extends cli {
             $status = $extension['active'] ? $green . 'Active' . $ansi_reset : $red . 'Inactive' . $ansi_reset;
 
             // get description from available extensions
+            $title = '';
             foreach($available_extensions as $available_extension) {
-                if($available_extension['name'] == $name) {
+                if($available_extension['name'] == $extension['name']) {
                     $title = $this->plain_text($available_extension['title']);
                     break;
                 }
