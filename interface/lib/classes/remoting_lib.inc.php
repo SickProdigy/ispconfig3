@@ -358,7 +358,7 @@ class remoting_lib extends tform_base {
 	function ispconfig_sysuser_update($params, $client_id){
 		global $app, $conf;
 		$username = $params["username"];
-		$clear_password = $params["password"];
+		$clear_password = $params["password"] ?? '';
 		$language = $params['language'];
 		// Validate language code (2 lowercase letters)
 		if(!empty($language) && !preg_match('/^[a-z]{2}$/', $language)) {
