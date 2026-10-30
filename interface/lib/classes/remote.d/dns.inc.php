@@ -222,13 +222,24 @@ class remoting_dns extends remoting {
 		return $record;
 	}
 
-	//* A stored record of another type than the one of the function is refused
+	//* A stored record of another type than the one of the function is refused, returns the stored record
 	private function dns_rr_check_type($primary_id, $rr_type) {
 		global $app;
-		$rec = $app->db->queryOneRecord('SELECT type FROM dns_rr WHERE id = ?', $app->functions->intval($primary_id));
+		$rec = $app->db->queryOneRecord('SELECT type, zone FROM dns_rr WHERE id = ?', $app->functions->intval($primary_id));
 		if(is_array($rec) && strtoupper((string)$rec['type']) !== strtoupper($rr_type)) {
 			throw new SoapFault('invalid_id', 'The record is not a '.strtoupper($rr_type).' record.');
 		}
+		return $rec;
+	}
+
+	//* A record is on the server of its zone
+	private function dns_rr_zone_server($zone) {
+		global $app;
+		$soa = $app->db->queryOneRecord('SELECT server_id FROM dns_soa WHERE id = ?', $app->functions->intval($zone));
+		if(!is_array($soa)) {
+			throw new SoapFault('invalid_zone', 'The zone does not exist.');
+		}
+		return $soa['server_id'];
 	}
 
 	//* Add a record
@@ -242,6 +253,7 @@ class remoting_dns extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 		}
 		$params['type'] = strtoupper($rr_type);
+		$params['server_id'] = $this->dns_rr_zone_server(isset($params['zone']) ? $params['zone'] : 0);
 		$primary_id = $this->insertQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $params);
 		if($update_serial) {
 			$this->increase_serial($session_id, $client_id, $params);
@@ -260,8 +272,9 @@ class remoting_dns extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$this->dns_rr_check_type($primary_id, $rr_type);
+		$rec = $this->dns_rr_check_type($primary_id, $rr_type);
 		$params['type'] = strtoupper($rr_type);
+		if(is_array($rec)) $params['server_id'] = $this->dns_rr_zone_server(isset($params['zone']) ? $params['zone'] : $rec['zone']);
 		$affected_rows = $this->updateQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $primary_id, $params);
 		if($update_serial) {
 			$this->increase_serial($session_id, $client_id, array('dns_rr_id' => $primary_id));
