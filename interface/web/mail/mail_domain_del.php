@@ -74,6 +74,10 @@ class page_action extends tform_actions {
 		// Delete all mailboxes where destination belongs to this domain
 		$records = $app->db->queryAllRecords("SELECT mailuser_id as id FROM mail_user WHERE email like ?", '%@' . $domain);
 		foreach($records as $rec) {
+			$filters = $app->db->queryAllRecords("SELECT filter_id FROM mail_user_filter WHERE mailuser_id = ?", $rec['id']);
+			foreach($filters as $filter) {
+				$app->db->datalogDelete('mail_user_filter', 'filter_id', $filter['filter_id']);
+			}
 			$app->db->datalogDelete('mail_user', 'mailuser_id', $rec['id']);
 		}
 

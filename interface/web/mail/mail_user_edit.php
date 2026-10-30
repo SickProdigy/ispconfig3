@@ -484,6 +484,14 @@ class page_action extends tform_actions {
 				}
 			}
 
+			//* Update the fetchmail accounts
+			$mailgets = $app->db->queryAllRecords("SELECT mailget_id FROM mail_get WHERE destination = ?", $this->oldDataRecord['email']);
+			if(is_array($mailgets)) {
+				foreach($mailgets as $rec) {
+					$app->db->datalogUpdate('mail_get', array('destination' => $this->dataRecord['email']), 'mailget_id', $rec['mailget_id']);
+				}
+			}
+
 		} // end if email addess changed
 
 		$tmp_user = $app->db->queryOneRecord("SELECT id FROM spamfilter_users WHERE email = ?", $this->dataRecord['email']);
