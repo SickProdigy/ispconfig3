@@ -84,13 +84,22 @@ class cronjob_ftplogfiles extends cronjob {
 			}
 		}
 		
+		//* the log is rotated weekly or not at all, so only the lines after those of the last run are counted
+		$state_file = '/usr/local/ispconfig/server/temp/ftplogfiles.state';
+		$state = @json_decode((string)@file_get_contents($state_file), true);
 		$fp = @fopen($logfile, 'r');
 		$ftp_traffic = array();
 
 		if ($fp) {
+			$stat = fstat($fp);
+			if(is_array($state) && isset($state['inode'], $state['offset']) && $state['inode'] == $stat['ino'] && $state['offset'] <= $stat['size']) fseek($fp, $state['offset']);
+			$offset = ftell($fp);
 			// cumule des stats journalière dans un tableau
 			while($line = fgets($fp))
 			{
+				//* a line that is still being written is counted in the next run
+				if(substr($line, -1) != "\n") break;
+				$offset += strlen($line);
 				$parsed_line = parse_ftp_log($line);
 				if (!empty($parsed_line)) {
 					$sql = "SELECT wd.domain FROM ftp_user AS fu INNER JOIN web_domain AS wd ON fu.parent_domain_id = wd.domain_id WHERE fu.username = ? ";
@@ -126,6 +135,8 @@ class cronjob_ftplogfiles extends cronjob {
 					//echo 'finished.'.PHP_EOL; // maybe you have a better solution ? 	}						
 			}
 		}
+
+		if($fp) $app->system->file_put_contents($state_file, json_encode(array('inode' => $stat['ino'], 'offset' => $offset)));
 
 		parent::onRunJob();
 	}
