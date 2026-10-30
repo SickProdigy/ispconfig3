@@ -83,7 +83,7 @@ $form["tabs"]['dns'] = array (
 					'type' => 'TOLOWER')
 			),
 			'validators' => array (  0 => array ( 'type' => 'REGEX',
-					'regex' => '/^\_\d{1,5}\.\_(tcp|udp)\.[a-zA-Z0-9\.\-]{1,255}$/',
+					'regex' => '/^\_\d{1,5}\.\_(tcp|udp)(\.[a-zA-Z0-9\.\-]{1,255})?$/',
 					'errmsg'=> 'name_error_regex')
 			),
 			'default' => '',
