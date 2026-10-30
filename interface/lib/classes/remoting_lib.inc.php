@@ -409,8 +409,9 @@ class remoting_lib extends tform_base {
 		$client_id = $app->functions->intval($client_id);
 		$sql = "DELETE FROM sys_user WHERE client_id = ?";
 		$app->db->query($sql, $client_id);
-		$sql = "DELETE FROM sys_group WHERE client_id = ?";
-		$app->db->query($sql, $client_id);
+		foreach($app->db->queryAllRecords("SELECT groupid FROM sys_group WHERE client_id = ?", $client_id) as $group) {
+			$app->db->datalogDelete('sys_group', 'groupid', $group['groupid']);
+		}
 	}
 
 }

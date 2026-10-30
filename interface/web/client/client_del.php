@@ -169,7 +169,9 @@ class page_action extends tform_actions {
 			$app->auth->remove_group_from_user($parent_user['userid'], $client_group['groupid']);
 
 			// delete the group of the client
-			$app->db->query("DELETE FROM sys_group WHERE client_id = ?", $client_id);
+			foreach($app->db->queryAllRecords("SELECT groupid FROM sys_group WHERE client_id = ?", $client_id) as $group) {
+				$app->db->datalogDelete('sys_group', 'groupid', $group['groupid']);
+			}
 
 			// delete the sys user(s) of the client
 			$app->db->query("DELETE FROM sys_user WHERE client_id = ?", $client_id);
