@@ -870,7 +870,7 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 			'php_fpm_use_socket' => array (
 				'datatype' => 'VARCHAR',
 				'formtype' => 'CHECKBOX',
-				'default' => 'n',
+				'default' => 'y',
 				'value'  => array(0 => 'n', 1 => 'y')
 			),
 			'php_fpm_chroot' => array (

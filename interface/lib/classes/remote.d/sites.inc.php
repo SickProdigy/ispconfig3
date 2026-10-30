@@ -465,6 +465,7 @@ class remoting_sites extends remoting {
 		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
 		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		if(!isset($params['php_fpm_use_socket'])) $params['php_fpm_use_socket'] = 'y';
 
 		$domain_id = $this->insertQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $params, 'sites:web_vhost_domain:on_after_insert');
 		if ($readonly === true)
@@ -543,6 +544,7 @@ class remoting_sites extends remoting {
 		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
 		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		if(!isset($params['php_fpm_use_socket'])) $params['php_fpm_use_socket'] = 'y';
 
 		$domain_id = $this->insertQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $params, 'sites:web_vhost_domain:on_after_insert');
 		return $domain_id;
@@ -619,6 +621,7 @@ class remoting_sites extends remoting {
 		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
 		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		if(!isset($params['php_fpm_use_socket'])) $params['php_fpm_use_socket'] = 'y';
 
 		$domain_id = $this->insertQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $params, 'sites:web_vhost_domain:on_after_insert');
 		return $domain_id;
