@@ -336,16 +336,18 @@ fi
 						$app->system->chmod($user_home.'/.bash_history', 0600, false, $home_user);
 					}
 
-					//* Create .profile file
-					$app->system->touch($user_home.'/.profile', false, $home_user);
-					$app->system->chmod($user_home.'/.profile', 0644, false, $home_user);
-					$profile_content = "if [ -f ~/.bashrc ]
+					//* Create .profile file, an existing one keeps the changes of the user
+					if(!is_file($user_home.'/.profile')) {
+						$app->system->touch($user_home.'/.profile', false, $home_user);
+						$app->system->chmod($user_home.'/.profile', 0644, false, $home_user);
+						$profile_content = "if [ -f ~/.bashrc ]
 then
 	. ~/.bashrc
 fi
 
 ";
-					$app->system->file_put_contents($user_home.'/.profile', $profile_content, false, $home_user);
+						$app->system->file_put_contents($user_home.'/.profile', $profile_content, false, $home_user);
+					}
 
 
 					//* Create the .bashrc.d directory for ease of use and a more customisable bashrc environment
