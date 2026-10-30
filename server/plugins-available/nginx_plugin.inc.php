@@ -2057,6 +2057,8 @@ class nginx_plugin {
 		//* Remove the mounts
 		$log_folder = 'log';
 		$web_folder = '';
+		$subdomain_hosts = array();
+		$log_folders = array();
 		if($data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias') {
 			$tmp = $app->db->queryOneRecord('SELECT `domain`,`document_root` FROM web_domain WHERE domain_id = ?', $data['old']['parent_domain_id']);
 			if(is_array($tmp) && $tmp['domain'] != ''){
