@@ -827,12 +827,10 @@ $clientdb_password              = \''.$clientdb_password.'\';
 					if(preg_match($regex,$line,$match)) {
 						list($full_match, $m_connection_type, $m_database, $m_username, $m_host, $m_auth_method) = $match;
 						$m_connection_type = trim($m_connection_type);
-						$m_database = trim($m_database, " \t\"");
-						$m_username = trim($m_username, " \t\"");
 						$m_host = trim($m_host);
 						$m_auth_method = trim($m_auth_method);
-						$user_match = in_array($m_username, array($username, strtolower($username)), true);
-						$database_match = in_array($m_database, array($database, strtolower($database)), true);
+						$user_match = $this->pg_hba_field_matches($m_username, $username);
+						$database_match = $this->pg_hba_field_matches($m_database, $database);
 						if($database == '' && $host == '') {
 							if($user_match) continue;
 						} elseif ($database != '' && $host == '') {
@@ -846,6 +844,13 @@ $clientdb_password              = \''.$clientdb_password.'\';
 			}
 			file_put_contents($file_path,implode("\n",$out_array));
 		}
+	}
+
+	//* A quoted field of pg_hba.conf is a name, an unquoted keyword such as all is not
+	private function pg_hba_field_matches($field, $name) {
+		$quoted = strlen($field) > 1 && $field[0] == '"' && substr($field, -1) == '"';
+		if(!$quoted && in_array(strtolower($field), array('all', 'sameuser', 'samerole', 'samegroup', 'replication'), true)) return false;
+		return in_array(trim($field, '"'), array($name, strtolower($name)), true);
 	}
 
 	private function pg_hba_user_add ($username,$database,$host) {
