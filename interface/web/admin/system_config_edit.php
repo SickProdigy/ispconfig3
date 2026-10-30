@@ -153,6 +153,9 @@ class page_action extends tform_actions {
 
 		$section = $app->tform->getCurrentTab();
 
+		//* Tabs without fields (e.g. the CA list) have no section in sys_ini
+		if(empty($app->tform->formDef['tabs'][$section]['fields'])) return;
+
 		// Use the raw (escaped) config as base, the modified array is written back to the database below.
 		$server_config_array = $app->getconf->get_global_config_raw();
 
