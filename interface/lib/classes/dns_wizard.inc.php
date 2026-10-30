@@ -242,7 +242,10 @@ class dns_wizard
             $sys_userid = $_SESSION['s']['user']['userid'];
             $origin = $vars['origin'];
             $ns = $vars['ns'];
-            $mbox = str_replace('@', '.', $vars['mbox']);
+            $mbox = $vars['mbox'];
+            //* dots of the local part are escaped
+            $at = strrpos($mbox, '@');
+            if($at !== false) $mbox = str_replace('.', '\.', substr($mbox, 0, $at)).'.'.substr($mbox, $at + 1);
             $refresh = $vars['refresh'];
             $retry = $vars['retry'];
             $expire = $vars['expire'];

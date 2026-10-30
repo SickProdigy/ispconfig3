@@ -684,7 +684,7 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 	if(isset($soa['mbox']) && !empty($soa['mbox'])) {
 		$sanitized_mbox = strip_tags($soa['mbox']);
 		// Validate using ISPConfig's DNS mbox regex
-		if(!preg_match('/^[a-zA-Z0-9\.\-\_\+]{0,255}\.$/', $sanitized_mbox)) {
+		if(!preg_match('/^([a-zA-Z0-9\.\-\_\+]|\\\\\.){0,255}\.$/', $sanitized_mbox)) {
 			$valid_zone_file = false;
 			$error[] = 'Invalid mbox (email) in zone file. Mbox contains invalid characters.';
 		} else {

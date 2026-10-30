@@ -333,9 +333,10 @@ function onSubmit() {
 		if(strlen($this->dataRecord["ns"]) > 0 && substr($this->dataRecord["ns"], -1, 1) != '.') $this->dataRecord["ns"] .= '.';
 		if(strlen($this->dataRecord["mbox"]) > 0 && substr($this->dataRecord["mbox"], -1, 1) != '.') $this->dataRecord["mbox"] .= '.';
 
-		//* Replace @ in mbox
-		if(stristr($this->dataRecord["mbox"], '@')) {
-			$this->dataRecord["mbox"] = str_replace('@', '.', $this->dataRecord["mbox"]);
+		//* Replace @ in mbox, dots of the local part are escaped
+		$at = strrpos($this->dataRecord["mbox"], '@');
+		if($at !== false) {
+			$this->dataRecord["mbox"] = str_replace('.', '\.', substr($this->dataRecord["mbox"], 0, $at)).'.'.substr($this->dataRecord["mbox"], $at + 1);
 		}
 
 		$this->dataRecord["xfer"] = preg_replace('/\s+/', '', $this->dataRecord["xfer"]);
