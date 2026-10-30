@@ -2815,7 +2815,7 @@ class system{
 		}
 		$program_args .= ' -j ?';
 
-		$bad_paths = array();
+		$added = 0;
 		foreach($programs as $prog) {
 			if ($prog == '') {
 				continue;
@@ -2824,6 +2824,7 @@ class system{
 				$app->log("Program not added to jail $home_dir, it starts with a dash: $prog", LOGLEVEL_WARN);
 				continue;
 			}
+			$bad_paths = array();
 			foreach ($blacklisted_paths_regex as $re) {
 				if (preg_match($re, $prog, $matches)) {
 					$bad_paths[] = $matches[0];
@@ -2833,10 +2834,11 @@ class system{
 				$app->log("Prohibited path not added to jail $home_dir: " . implode(", ", $bad_paths), LOGLEVEL_WARN);
 			} else {
 				$program_args .= ' ' . escapeshellarg($prog);
+				$added++;
 			}
 		}
 
-		if (count($programs) > count($bad_paths)) {
+		if ($added > 0) {
 			$cmd = 'jk_cp' . $program_args;
 			$this->exec_safe($cmd, $home_dir);
 		}
