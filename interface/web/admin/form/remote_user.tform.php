@@ -35,15 +35,11 @@
 
 $function_list = array();
 
-// Getting the remote function list from other modules
-$modules = explode(',', $_SESSION['s']['user']['modules']);
-if(is_array($modules)) {
-	foreach($modules as $mt) {
-		if(is_file(ISPC_WEB_PATH.'/'.$mt.'/lib/remote.conf.php')) {
-			include ISPC_WEB_PATH."/$mt/lib/remote.conf.php";
-		}
-	}
+// Getting the remote function list from all modules, also those the admin does not use himself
+foreach(glob(ISPC_WEB_PATH.'/*/lib/remote.conf.php') as $remote_conf_file) {
+	include $remote_conf_file;
 }
+unset($remote_conf_file);
 
 $form["title"]    = "remote_user_txt";
 $form["description"]  = "";
