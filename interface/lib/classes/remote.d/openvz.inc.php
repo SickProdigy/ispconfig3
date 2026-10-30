@@ -240,11 +240,15 @@ class remoting_openvz extends remoting {
 	//* Add a openvz vm record
 	public function openvz_vm_add($session_id, $client_id, $params)
 	{
+		global $conf;
+
 		if(!$this->checkPerm($session_id, 'vm_openvz')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		return $this->insertQuery('../vm/form/openvz_vm.tform.php', $client_id, $params);
+		//* As in the panel, the insert event sets the VEID, the IPs and the config and applies the VM template
+		$event = (isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) ? '' : 'vm:openvz_vm:on_after_insert';
+		return $this->insertQuery('../vm/form/openvz_vm.tform.php', $client_id, $params, $event);
 	}
 
 	//* Add a openvz vm record from template

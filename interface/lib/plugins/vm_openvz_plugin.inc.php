@@ -140,6 +140,7 @@ class vm_openvz_plugin {
 		global $app, $conf;
 
 		$tpl = $app->db->queryOneRecord("SELECT * FROM openvz_template WHERE template_id = ?", $this->dataRecord["template_id"]);
+		if(!is_array($tpl)) return;
 
 		$sql = "UPDATE openvz_vm SET ";
 		$sql .= "diskspace = ?, ";
