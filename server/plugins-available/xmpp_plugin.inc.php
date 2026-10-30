@@ -186,7 +186,9 @@ class xmpp_plugin {
         $tpl->setVar('use_muc', $data['new']['use_muc_host']=='y'?'true':'false');
         if($data['new']['use_muc_host'] == 'y'){
             $status_comps[] = 'muc.'.$data['new']['domain'];
-            $tpl->setVar('muc_restrict_room_creation', $data['new']['muc_restrict_room_creation']);
+            //* the panel stores n/m/y, Metronome expects false/member/true
+            $restrict_room_creation = array('n' => 'false', 'y' => 'true');
+            $tpl->setVar('muc_restrict_room_creation', isset($restrict_room_creation[$data['new']['muc_restrict_room_creation']]) ? $restrict_room_creation[$data['new']['muc_restrict_room_creation']] : 'member');
             $tpl->setVar('muc_name', strlen($data['new']['muc_name']) ? $data['new']['muc_name'] : $data['new']['domain'].' Chatrooms');
             // Admins for MUC channels
             $admins = array();
