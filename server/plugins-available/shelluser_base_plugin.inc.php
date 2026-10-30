@@ -326,39 +326,40 @@ fi
 					$this->data = $data;
 					$this->_setup_ssh_rsa();
 
-					//* the files in the home directory are written as the website user (with jailkit, $homedir is the document root, which belongs to root)
-					$home_user = ($data['new']['chroot'] == 'jailkit') ? 'root' : $data['new']['puser'];
+					//* the files in the home directory (with jailkit the home directory in the jail) are written as the website user
+					$home_user = $data['new']['puser'];
+					$user_home = $data['new']['dir'].'/home/'.$data['new']['username'];
 
 					//* Create .bash_history file
-					if(!is_file($homedir.'/.bash_history')) {
-						$app->system->touch($homedir.'/.bash_history', false, $home_user);
-						$app->system->chmod($homedir.'/.bash_history', 0600, false, $home_user);
+					if(!is_file($user_home.'/.bash_history')) {
+						$app->system->touch($user_home.'/.bash_history', false, $home_user);
+						$app->system->chmod($user_home.'/.bash_history', 0600, false, $home_user);
 					}
 
 					//* Create .profile file
-					$app->system->touch($homedir.'/.profile', false, $home_user);
-					$app->system->chmod($homedir.'/.profile', 0644, false, $home_user);
+					$app->system->touch($user_home.'/.profile', false, $home_user);
+					$app->system->chmod($user_home.'/.profile', 0644, false, $home_user);
 					$profile_content = "if [ -f ~/.bashrc ]
 then
 	. ~/.bashrc
 fi
 
 ";
-					$app->system->file_put_contents($homedir.'/.profile', $profile_content, false, $home_user);
+					$app->system->file_put_contents($user_home.'/.profile', $profile_content, false, $home_user);
 
 
 					//* Create the .bashrc.d directory for ease of use and a more customisable bashrc environment
-					if(!is_dir($homedir.'/.bashrc.d')){
-						$app->system->mkdir($homedir.'/.bashrc.d', false, 0750, false, $home_user);
-						$app->system->chmod($homedir.'/.bashrc.d', 0750, false, $home_user);
+					if(!is_dir($user_home.'/.bashrc.d')){
+						$app->system->mkdir($user_home.'/.bashrc.d', false, 0750, false, $home_user);
+						$app->system->chmod($user_home.'/.bashrc.d', 0750, false, $home_user);
 					}
 
 					//* Specified in FHS 3.0, https://refspecs.linuxfoundation.org/FHS_3.0/index.html
 					//* Supported by Systemd/XDG, provides binaries via user ~/.local/bin directory and PATH
-					if(!is_dir($homedir.'/.local/bin')){
-						$app->system->mkdir($homedir.'/.local/bin', false, 0750, true, $home_user);
-						$app->system->chmod($homedir.'/.local', 0750, false, $home_user);
-						$app->system->chmod($homedir.'/.local/bin', 0750, false, $home_user);
+					if(!is_dir($user_home.'/.local/bin')){
+						$app->system->mkdir($user_home.'/.local/bin', false, 0750, true, $home_user);
+						$app->system->chmod($user_home.'/.local', 0750, false, $home_user);
+						$app->system->chmod($user_home.'/.local/bin', 0750, false, $home_user);
 					}
 
 					if($data['new']['chroot'] != 'jailkit') {
