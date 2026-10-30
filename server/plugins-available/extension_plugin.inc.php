@@ -56,8 +56,6 @@ class extension_plugin {
         $app->plugins->registerAction('extension_uninstall', $this->plugin_name, 'extension_action');
         $app->plugins->registerAction('extension_enable', $this->plugin_name, 'extension_action');
         $app->plugins->registerAction('extension_disable', $this->plugin_name, 'extension_action');
-        $app->plugins->registerAction('extension_list', $this->plugin_name, 'extension_action');
-        $app->plugins->registerAction('extension_available', $this->plugin_name, 'extension_action');
         $app->plugins->registerAction('extension_license_update', $this->plugin_name, 'extension_action');
 		
 	}
@@ -97,12 +95,6 @@ class extension_plugin {
             case 'extension_disable':
                 $app->extension_installer->disable_extension($extension_name);
                 $app->extension_installer->scan_extensions();
-                break;
-            case 'extension_list':
-                $app->extension_installer->list_extensions();
-                break;
-            case 'extension_available':
-                $app->extension_installer->list_available_extensions();
                 break;
             case 'extension_license_update':
                 // decode json
