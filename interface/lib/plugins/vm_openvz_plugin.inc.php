@@ -257,8 +257,9 @@ class vm_openvz_plugin {
 		$zone = implode('.', $hostname_parts);
 		unset($hostname_parts);
 
-		// Find the dns zone
-		$zone_rec = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE origin = ?", $zone);
+		// Find the dns zone, only a zone that the user may change
+		if(!is_object($app->tform)) $app->uses('tform');
+		$zone_rec = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE origin = ? AND ".$app->tform->getAuthSQL('u'), $zone);
 		$rr_rec = $app->db->queryOneRecord("SELECT * FROM dns_rr WHERE zone = ? AND name = ?", $zone_rec['id'], $hostname);
 
 		if($zone_rec['id'] > 0) {
