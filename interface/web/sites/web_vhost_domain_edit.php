@@ -472,15 +472,7 @@ class page_action extends tform_actions {
 		}
 
 		$ssl_domain_select = '';
-		$ssl_domains = array();
-		$tmpd = $app->db->queryAllRecords("SELECT domain, type FROM web_domain WHERE domain_id = ? OR parent_domain_id = ?", $this->id, $this->id);
-		foreach($tmpd as $tmp) {
-			if($tmp['type'] == 'subdomain' || $tmp['type'] == 'vhostsubdomain') {
-				$ssl_domains[] = $tmp["domain"];
-			} else {
-				$ssl_domains = array_merge($ssl_domains, array($tmp["domain"],'www.'.$tmp["domain"],'*.'.$tmp["domain"]));
-			}
-		}
+		$ssl_domains = $this->ssl_domain_list();
 		if(is_array($ssl_domains)) {
 			foreach( $ssl_domains as $ssl_domain) {
 				$selected = ($ssl_domain == $this->dataRecord['ssl_domain'])?'SELECTED':'';
@@ -1142,9 +1134,32 @@ class page_action extends tform_actions {
 		}
 		if(!empty($snippet_ids)) $app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['directive_snippets_id_txt']).'<br />';
 
+		//* Only the names of the website can be chosen as SSL domain, a stored name stays valid
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && isset($this->dataRecord['ssl_domain']) && $this->dataRecord['ssl_domain'] != '' && !in_array($this->dataRecord['ssl_domain'], $this->ssl_domain_list(), true)) {
+			$tmp = ($this->id > 0) ? $app->db->queryOneRecord("SELECT ssl_domain FROM web_domain WHERE domain_id = ?", $this->id) : null;
+			if(!is_array($tmp) || $tmp['ssl_domain'] !== $this->dataRecord['ssl_domain']) $app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['ssl_domain_txt']).'<br />';
+			unset($tmp);
+		}
+
 		$this->validateDefaultFastcgiPhpVersion();
 
 		parent::onSubmit();
+	}
+
+	//* The names a website can use as SSL domain: its own name and those of its aliases and subdomains
+	private function ssl_domain_list() {
+		global $app;
+
+		$ssl_domains = array();
+		$tmpd = $app->db->queryAllRecords("SELECT domain, type FROM web_domain WHERE domain_id = ? OR parent_domain_id = ?", $this->id, $this->id);
+		foreach($tmpd as $tmp) {
+			if($tmp['type'] == 'subdomain' || $tmp['type'] == 'vhostsubdomain') {
+				$ssl_domains[] = $tmp["domain"];
+			} else {
+				$ssl_domains = array_merge($ssl_domains, array($tmp["domain"],'www.'.$tmp["domain"],'*.'.$tmp["domain"]));
+			}
+		}
+		return $ssl_domains;
 	}
 
 	function onBeforeInsert() {
