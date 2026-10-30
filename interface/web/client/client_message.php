@@ -81,7 +81,8 @@ if(isset($_POST) && count($_POST) > 1) {
 				if(!empty($where)) $where_clause = ' AND ('.implode(' OR ', $where).')';
 				$sql = "SELECT * FROM client WHERE canceled != 'y' AND email != ''".$where_clause.$owner_clause;
 			} else {
-				$sql = "SELECT * FROM client WHERE canceled != 'y'".$owner_clause;
+				//* A circle without members (or not found) has no recipients
+				$sql = "SELECT * FROM client WHERE 0 = 1";
 			}
 		} else {
 			//* Select all clients and resellers
@@ -101,10 +102,10 @@ if(isset($_POST) && count($_POST) > 1) {
 						$message = str_replace('{'.$key.'}', '---', $message);
 						break;
 					case 'gender':
-						$message = str_replace('{salutation}', $wb['gender_'.$val.'_txt'], $message);
+						$message = str_replace('{salutation}', $wb['gender_'.$val.'_txt'] ?? '', $message);
 						break;
 					default:
-						$message = str_replace('{'.$key.'}', $val, $message);
+						$message = str_replace('{'.$key.'}', (string)$val, $message);
 					}
 				}
 
