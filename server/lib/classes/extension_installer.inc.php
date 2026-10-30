@@ -517,21 +517,30 @@ class extension_installer {
 				exec('chown -R root:ispconfig '.escapeshellarg($temp_dir));
 			}
 			
-			// Extract to temp directory
-			exec('unzip -o '.escapeshellarg($package_file).' -d '.escapeshellarg($temp_dir));
+			// Extract to temp directory (unzip exit code 1: warnings only)
+			exec('unzip -o '.escapeshellarg($package_file).' -d '.escapeshellarg($temp_dir), $output, $retval);
+			$unpacked = ($retval <= 1);
 			
 			// Check if we have a nested directory with the same name
-			if(is_dir($temp_dir.'/'.$name)) {
+			if($unpacked && is_dir($temp_dir.'/'.$name)) {
 				// Copy the contents of the nested directory to the extension directory
 				// ('/.' also covers dotfiles; a quoted '*' glob would not expand)
-				exec('cp -rf '.escapeshellarg($temp_dir.'/'.$name).'/. '.escapeshellarg($ext_dir.'/'));
-			} else {
+				exec('cp -rf '.escapeshellarg($temp_dir.'/'.$name).'/. '.escapeshellarg($ext_dir.'/'), $output, $retval);
+				$unpacked = ($retval == 0);
+			} elseif($unpacked) {
 				// No nested directory, just copy everything
-				exec('cp -rf '.escapeshellarg($temp_dir).'/. '.escapeshellarg($ext_dir.'/'));
+				exec('cp -rf '.escapeshellarg($temp_dir).'/. '.escapeshellarg($ext_dir.'/'), $output, $retval);
+				$unpacked = ($retval == 0);
 			}
 			// Remove temporary directory and the downloaded package
 			$this->remove_extension_dir($temp_dir);
 			unlink($package_file);
+			if(!$unpacked) {
+				$app->log('Failed to extract extension '.$name, LOGLEVEL_WARN);
+				$this->addError('Failed to extract extension: '.$name);
+				if($created_dir) $this->remove_extension_dir($ext_dir);
+				return false;
+			}
 		} else {
 			$zip = new ZipArchive();
 			if ($zip->open($package_file) === TRUE) {
