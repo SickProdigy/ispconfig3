@@ -1407,7 +1407,7 @@ class page_action extends tform_actions {
 			$old_server_php_id = $existing['server_php_id'];
 		}
 
-		if ('' === $old_server_php_id) {
+		if ($this->id > 0 && empty($old_server_php_id)) {
 			// Warning was already shown, user confirmed the new PHP version
 			if (!empty($_POST['server_php_id_default_hidden_warning_confirmed'])) {
 				return;
