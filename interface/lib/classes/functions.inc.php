@@ -88,7 +88,7 @@ class functions {
 		$number_format_dec_point = $app->lng('number_format_dec_point');
 		$number_format_thousands_sep = $app->lng('number_format_thousands_sep');
 		if($number_format_thousands_sep == 'number_format_thousands_sep') $number_format_thousands_sep = '';
-		return number_format((double)$number, $number_format_decimals, $number_format_dec_point, $number_format_thousands_sep);
+		return number_format((float)$number, $number_format_decimals, $number_format_dec_point, $number_format_thousands_sep);
 	}
 
 	//* convert currency formatted number back to floating number
@@ -102,7 +102,7 @@ class functions {
 		if($number_format_thousands_sep != '') $number = str_replace($number_format_thousands_sep, '', $number);
 		if($number_format_dec_point != '.' && $number_format_dec_point != '') $number = str_replace($number_format_dec_point, '.', $number);
 
-		return (double)$number;
+		return (float)$number;
 	}
 
 	public function get_ispconfig_url() {
