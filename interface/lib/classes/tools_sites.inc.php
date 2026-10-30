@@ -66,6 +66,11 @@ class tools_sites {
 		return preg_replace('/^' . preg_quote($currentPrefix, '/') . '/', '', $name); // return name without prefix
 	}
 
+	//* A name that starts with a digit after a prefix that ends with one cannot be told apart from a name with a longer prefix
+	function prefixJoinsDigits($prefix, $name) {
+		return preg_match('/[0-9]$/', $prefix) && preg_match('/^[0-9]/', $name);
+	}
+
 	function getPrefix($currentPrefix, $userPrefix, $adminPrefix = false) {
 		global $app;
 

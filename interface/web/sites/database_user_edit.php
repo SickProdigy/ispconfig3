@@ -178,6 +178,7 @@ class page_action extends tform_actions {
 
 		//* Database username shall not be empty
 		if($this->dataRecord['database_user'] == '') $app->tform->errorMessage .= $app->tform->wordbook["database_user_error_empty"].'<br />';
+		if($this->oldDataRecord['database_user'] != $dbuser_prefix . $this->dataRecord['database_user'] && $app->tools_sites->prefixJoinsDigits($dbuser_prefix, $this->dataRecord['database_user'])) $app->tform->errorMessage .= $app->tform->wordbook["database_user_error_prefix_digit"].'<br />';
 
 		if(strlen($dbuser_prefix . $this->dataRecord['database_user']) > 32) $app->tform->errorMessage .= str_replace('{user}', htmlentities($dbuser_prefix . $this->dataRecord['database_user'], ENT_QUOTES, 'UTF-8'), $app->tform->wordbook["database_user_error_len"]).'<br />';
 
@@ -232,6 +233,7 @@ class page_action extends tform_actions {
 		$dbuser_prefix = $app->tools_sites->replacePrefix($global_config['dbuser_prefix'], $this->dataRecord);
 
 		$this->dataRecord['database_user_prefix'] = $dbuser_prefix;
+		if($app->tools_sites->prefixJoinsDigits($dbuser_prefix, $this->dataRecord['database_user'])) $app->tform->errorMessage .= $app->tform->wordbook["database_user_error_prefix_digit"].'<br />';
 
 		if(strlen($dbuser_prefix . $this->dataRecord['database_user']) > 32) $app->tform->errorMessage .= str_replace('{user}', htmlentities($dbuser_prefix . $this->dataRecord['database_user'], ENT_QUOTES, 'UTF-8'), $app->tform->wordbook["database_user_error_len"]).'<br />';
 

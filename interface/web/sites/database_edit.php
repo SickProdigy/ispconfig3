@@ -341,6 +341,7 @@ class page_action extends tform_actions {
 
 		//* Database username and database name shall not be empty
 		if($this->dataRecord['database_name'] == '') $app->tform->errorMessage .= $app->tform->wordbook["database_name_error_empty"].'<br />';
+		if($old_record["database_name"] != $dbname_prefix . $this->dataRecord["database_name"] && $app->tools_sites->prefixJoinsDigits($dbname_prefix, $this->dataRecord['database_name'])) $app->tform->errorMessage .= $app->tform->wordbook["database_name_error_prefix_digit"].'<br />';
 
 		//* Check if the server has been changed
 		// We do this only for the admin or reseller users, as normal clients can not change the server ID anyway
@@ -472,6 +473,7 @@ class page_action extends tform_actions {
 		$global_config = $app->getconf->get_global_config('sites');
 		$dbname_prefix = $app->tools_sites->replacePrefix($global_config['dbname_prefix'], $this->dataRecord);
 		$this->dataRecord['database_name_prefix'] = $dbname_prefix;
+		if($app->tools_sites->prefixJoinsDigits($dbname_prefix, $this->dataRecord['database_name'])) $app->tform->errorMessage .= $app->tform->wordbook["database_name_error_prefix_digit"].'<br />';
 
 		//* MySQL grants escape each _ of the name, the escaped name has the 64 character limit
 		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
