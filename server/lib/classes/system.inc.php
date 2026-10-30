@@ -724,7 +724,7 @@ class system{
 			$this->exec_safe($cmd, '^'.$group.':', $group_datei);
 			$output = $this->last_exec_out();
 			$return_var = $this->last_exec_retcode();
-			if($return_var != 0 || !$output[0]) return false;
+			if($return_var != 0 || empty($output[0])) return false;
 			list($f1, $f2, $f3, $f4) = explode(':', $output[0]);
 			$f2 = trim($f2);
 			$f3 = trim($f3);
@@ -2304,7 +2304,7 @@ class system{
 		}
 
 		exec($cmd, $output, $return_var);
-		if($return_var != 0 || !$output[0]) {
+		if($return_var != 0 || empty($output[0])) {
 			$app->log("Could not check OpenSSL version, openssl did not return any data.", LOGLEVEL_WARN);
 			return '1.0.1';
 		}
@@ -2327,7 +2327,7 @@ class system{
 
 		exec($cmd, $output, $return_var);
 
-		if($return_var != 0 || !$output[0]) {
+		if($return_var != 0 || empty($output[0])) {
 			$app->log("Could not check Nginx version, nginx did not return any data.", LOGLEVEL_WARN);
 			return false;
 		}
@@ -2352,7 +2352,7 @@ class system{
 		}
 
 		exec($cmd, $output, $return_var);
-		if($return_var != 0 || !$output[0]) {
+		if($return_var != 0 || empty($output[0])) {
 			$app->log("Could not check apache version, apachectl did not return any data.", LOGLEVEL_WARN);
 			return '2.2';
 		}
@@ -2377,7 +2377,7 @@ class system{
 		}
 
 		exec($cmd . ' 2>/dev/null', $output, $return_var);
-		if($return_var != 0 || !$output[0]) {
+		if($return_var != 0 || empty($output[0])) {
 			$app->log("Could not check apache modules, apachectl did not return any data.", LOGLEVEL_WARN);
 			return array();
 		}

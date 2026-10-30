@@ -1065,7 +1065,7 @@ function getapacheversion($get_minor = false) {
 	}
 
 	exec($cmd, $output, $return_var);
-	if($return_var != 0 || !$output[0]) {
+	if($return_var != 0 || empty($output[0])) {
 		ilog("Could not check apache version, apachectl did not return any data.");
 		return '2.2';
 	}
@@ -1090,7 +1090,7 @@ function getapachemodules() {
 	}
 
 	exec($cmd . ' 2>/dev/null', $output, $return_var);
-	if($return_var != 0 || !$output[0]) {
+	if($return_var != 0 || empty($output[0])) {
 		ilog("Could not check apache modules, apachectl did not return any data.");
 		return array();
 	}
