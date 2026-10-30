@@ -225,19 +225,6 @@ class remoting_client extends remoting {
 			}
 		}
 
-		// we need the previous templates assigned here
-		$this->oldTemplatesAssigned = $app->db->queryAllRecords('SELECT * FROM `client_template_assigned` WHERE `client_id` = ?', $client_id);
-		if(!is_array($this->oldTemplatesAssigned) || count($this->oldTemplatesAssigned) < 1) {
-			// check previous type of storing templates
-			$tpls = explode('/', $old_rec['template_additional']);
-			$this->oldTemplatesAssigned = array();
-			foreach($tpls as $item) {
-				$item = trim($item);
-				if(!$item) continue;
-				$this->oldTemplatesAssigned[] = array('assigned_template_id' => 0, 'client_template_id' => $item, 'client_id' => $client_id);
-			}
-			unset($tpls);
-		}
 		if($templates_sent) {
 			$this->_check_template_additional($client_id, $params['template_additional']);
 			$templates = explode('/', $params['template_additional']);
@@ -303,19 +290,6 @@ class remoting_client extends remoting {
 		$this->id = $client_id;
 		$this->dataRecord = $app->db->queryOneRecord('SELECT * FROM `client` WHERE `client_id` = ?', $client_id);
 		$this->oldDataRecord = $this->dataRecord;
-
-		$this->oldTemplatesAssigned = $app->db->queryAllRecords('SELECT * FROM `client_template_assigned` WHERE `client_id` = ?', $client_id);
-		if(!is_array($this->oldTemplatesAssigned) || count($this->oldTemplatesAssigned) < 1) {
-			// check previous type of storing templates
-			$tpls = explode('/', $this->oldDataRecord['template_additional']);
-			$this->oldTemplatesAssigned = array();
-			foreach($tpls as $item) {
-				$item = trim($item);
-				if(!$item) continue;
-				$this->oldTemplatesAssigned[] = array('assigned_template_id' => 0, 'client_template_id' => $item, 'client_id' => $client_id);
-			}
-			unset($tpls);
-		}
 	}
 
 	public function client_template_additional_add($session_id, $client_id, $template_id) {

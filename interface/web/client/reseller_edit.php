@@ -138,23 +138,6 @@ class page_action extends tform_actions {
 			}
 		}
 
-		if($this->id != 0) {
-			$this->oldTemplatesAssigned = $app->db->queryAllRecords('SELECT * FROM `client_template_assigned` WHERE `client_id` = ?', $this->id);
-			if(!is_array($this->oldTemplatesAssigned) || count($this->oldTemplatesAssigned) < 1) {
-				// check previous type of storing templates
-				$tpls = explode('/', $this->oldDataRecord['template_additional']);
-				$this->oldTemplatesAssigned = array();
-				foreach($tpls as $item) {
-					$item = trim($item);
-					if(!$item) continue;
-					$this->oldTemplatesAssigned[] = array('assigned_template_id' => 0, 'client_template_id' => $item, 'client_id' => $this->id);
-				}
-				unset($tpls);
-			}
-		} else {
-			$this->oldTemplatesAssigned = array();
-		}
-
 		$this->_template_additional = explode('/', $this->dataRecord['template_additional']);
 		$this->dataRecord['template_additional'] = '';
 
