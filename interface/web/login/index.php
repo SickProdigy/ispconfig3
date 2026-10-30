@@ -127,7 +127,7 @@ function process_login_request(app $app, &$error, $conf, $module)
 		if ($loginAs) {
 			echo 'LOGIN_REDIRECT:'.$_SESSION['s']['module']['startpage'];
 			$app->plugin->raiseEvent('login', $username);
-			$app->auth_log('Successful login for user \''. $username .'\' ' . $msg . ' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
+			$app->auth_log('Successful login for user \''. $username .'\' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
 			exit;
 		} else {
 
@@ -154,7 +154,7 @@ function process_login_request(app $app, &$error, $conf, $module)
 				}
 				
 				$app->plugin->raiseEvent('login', $username);
-				$app->auth_log('Successful login for user \''. $username .'\' ' . $msg . ' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
+				$app->auth_log('Successful login for user \''. $username .'\' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
 				header('Location: ../index.php');
 				die();
 			}
@@ -162,7 +162,6 @@ function process_login_request(app $app, &$error, $conf, $module)
 	} else {
 		//* Incorrect login - Username and password incorrect
 		$error = $app->lng('error_user_password_incorrect');
-		if ($app->db->errorMessage != '') $error .= '<br />'.$app->db->errorMessage != '';
 
 		$app->plugin->raiseEvent('login_failed', $username);
 		$app->auth_log('Failed login for user \''. $username .'\' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s'));
