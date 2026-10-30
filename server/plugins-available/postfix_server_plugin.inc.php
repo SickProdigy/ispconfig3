@@ -101,7 +101,11 @@ class postfix_server_plugin {
 				$content .= "\n".$mail_config['relayhost'].'   '.$mail_config['relayhost_user'].':'.$mail_config['relayhost_password'];
 			}
 
-			if (preg_replace('/^(#[^\n]*|\s+)(:?\n+|)/m','',$content) != '') {
+			//* other password maps (relay hosts of the mail domains) are kept
+			$sasl_maps = preg_split('/[\s,]+/', trim((string)shell_exec('postconf -h smtp_sasl_password_maps 2>/dev/null')), -1, PREG_SPLIT_NO_EMPTY);
+			$other_maps = array_filter($sasl_maps, function($map) { return strpos($map, '/etc/postfix/sasl_passwd') === false; });
+
+			if (preg_replace('/^(#[^\n]*|\s+)(:?\n+|)/m','',$content) != '' || !empty($other_maps)) {
 				exec("postconf -e 'smtp_sasl_auth_enable = yes'");
 			} else {
 				exec("postconf -e 'smtp_sasl_auth_enable = no'");
@@ -112,9 +116,11 @@ class postfix_server_plugin {
 			chmod('/etc/postfix/sasl_passwd', 0600);
 			chown('/etc/postfix/sasl_passwd', 'root');
 			chgrp('/etc/postfix/sasl_passwd', 'root');
-			$map_type = trim(shell_exec('postconf -h default_database_type 2>/dev/null'));
-			if ($map_type === '' || $map_type === false) $map_type = 'hash';
-			exec("postconf -e 'smtp_sasl_password_maps = " . $map_type . ":/etc/postfix/sasl_passwd'");
+			if (count($other_maps) == count($sasl_maps)) {
+				$map_type = trim(shell_exec('postconf -h default_database_type 2>/dev/null'));
+				if ($map_type === '' || $map_type === false) $map_type = 'hash';
+				$app->system->exec_safe("postconf -e ?", 'smtp_sasl_password_maps = '.implode(', ', array_merge($other_maps, array($map_type.':/etc/postfix/sasl_passwd'))));
+			}
 			exec("postconf -e 'smtp_sasl_security_options ='");
 			exec('postmap /etc/postfix/sasl_passwd');
 			$postfix_restart=true;
