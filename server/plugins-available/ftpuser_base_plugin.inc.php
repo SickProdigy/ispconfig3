@@ -116,9 +116,10 @@ class ftpuser_base_plugin {
 			$app->log("Added ftpuser_dir: ".$data['new']['dir'], LOGLEVEL_DEBUG);
 		}
 		
-		// When the directory has changed, delete the old .ftpquota file
+		// When the directory has changed, delete the old .ftpquota file, not through a symlink
 		if($data['old']['dir'] != '' && $data['old']['dir'] != $data['new']['dir']) {
-			if(is_file($data['old']['dir'].'/.ftpquota')) unlink($data['old']['dir'].'/.ftpquota');
+			$ftpquota_file = rtrim($data['old']['dir'], '/').'/.ftpquota';
+			if(is_file($ftpquota_file) && realpath($ftpquota_file) === $ftpquota_file) unlink($ftpquota_file);
 		}
 		
 	}
@@ -126,8 +127,9 @@ class ftpuser_base_plugin {
 	function delete($event_name, $data) {
 		global $app, $conf;
 		
-		// Delete the .ftpquota file
-		if(is_file($data['old']['dir'].'/.ftpquota')) unlink($data['old']['dir'].'/.ftpquota');
+		// Delete the .ftpquota file, not through a symlink
+		$ftpquota_file = rtrim($data['old']['dir'], '/').'/.ftpquota';
+		if(is_file($ftpquota_file) && realpath($ftpquota_file) === $ftpquota_file) unlink($ftpquota_file);
 
 		$app->log("Ftpuser:".$data['new']['username']." deleted.", LOGLEVEL_DEBUG);
 

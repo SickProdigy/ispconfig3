@@ -2834,8 +2834,8 @@ class apache2_plugin {
 	public function ftp_user_delete($event_name, $data) {
 		global $app, $conf;
 
-		$ftpquota_file = $data['old']['dir'].'/.ftpquota';
-		if(file_exists($ftpquota_file)) $app->system->unlink($ftpquota_file);
+		$ftpquota_file = rtrim($data['old']['dir'], '/').'/.ftpquota';
+		if(is_file($ftpquota_file) && realpath($ftpquota_file) === $ftpquota_file) $app->system->unlink($ftpquota_file);
 
 	}
 
