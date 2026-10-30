@@ -549,6 +549,7 @@ class monitor_tools {
 		$dist = '';
 		$logfile = '';
 		$journalmatch = '';
+		$fixed_logfiles = array();
 
 		if (@is_file('/etc/debian_version')) {
 			$dist = 'debian';
@@ -640,6 +641,8 @@ class monitor_tools {
 						$logfile = $file;
 					}
 				}
+				//* the candidates are fixed paths, also outside of /var/log/
+				$fixed_logfiles = $check_files;
 				unset($check_files);
 			break;
 		case 'log_freshclam':
@@ -696,7 +699,7 @@ class monitor_tools {
 
 		// Getting the logfile content
 		if ($logfile != '') {
-			if (stristr($logfile, ';') or substr($logfile, 0, 9) != '/var/log/' or stristr($logfile, '..')) {
+			if (stristr($logfile, ';') or (substr($logfile, 0, 9) != '/var/log/' && !in_array($logfile, $fixed_logfiles, true)) or stristr($logfile, '..')) {
 				$log = 'Logfile path error.';
 			} else {
 				if (is_readable($logfile)) {
