@@ -32,13 +32,13 @@ class cronjob_ftplogfiles extends cronjob {
 		global $app, $conf;
 
 		//######################################################################################################
-		// Make the ftp logfiles directories world readable to enable ftp access
+		// The ftp logfiles are readable for root and their group only
 		//######################################################################################################
 
 		$logfile = null;
 
 		if(is_dir('/var/log/pure-ftpd/')) {
-			exec('chmod +r /var/log/pure-ftpd/*');
+			exec('chmod o-rwx /var/log/pure-ftpd/* 2>/dev/null');
 			$logfile="/var/log/pure-ftpd/transfer.log.1";
 		} elseif(is_file('/var/log/pureftpd.log')) {
 			$logfile="/var/log/pureftpd.log";
