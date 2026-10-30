@@ -1611,8 +1611,19 @@ class backup
         if ($app->running_on_slaveserver())
             array_push($db_list, $app->dbmaster);
 
+        //* a backup belongs to a prefix only when the date follows the prefix directly
+        $has_prefix = function ($name) use ($prefix_list) {
+            if (is_null($prefix_list))
+                return true;
+            foreach ($prefix_list as $prefix) {
+                if (preg_match('@^' . preg_quote($prefix, '@') . '\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(\.|$)@', $name))
+                    return true;
+            }
+            return false;
+        };
+
         if ($backup_mode == "userzip" || $backup_mode == "rootgz") {
-            $files = self::get_files($backup_dir, $prefix_list);
+            $files = array_filter(self::get_files($backup_dir, $prefix_list), $has_prefix);
             usort($files, function ($a, $b) use ($backup_dir) {
                 $time_a = filemtime($backup_dir . '/' . $a);
                 $time_b = filemtime($backup_dir . '/' . $b);
@@ -1631,7 +1642,9 @@ class backup
                 @unlink($full_filename);
             }
         } elseif (self::backupModeIsRepos($backup_mode)) {
-            $repos_archives = self::getAllArchives($backup_dir, $backup_mode, $password, $prefix_list);
+            $repos_archives = array_filter(self::getAllArchives($backup_dir, $backup_mode, $password, $prefix_list), function ($archive) use ($has_prefix) {
+                return $has_prefix($archive['archive']);
+            });
             usort($repos_archives, function ($a, $b)  {
                 return ($a['created_at'] > $b['created_at']) ? -1 : 1;
             });
@@ -2577,8 +2590,8 @@ class backup
         }
 
         $prefix_list = array(
-            'web',
-            'manual-web',
+            "web{$web_id}_",
+            "manual-web{$web_id}_",
         );
         self::clearBackups($server_id, $web_id, intval($web_domain['backup_copies']), $web_backup_dir, $prefix_list);
         return true;
