@@ -124,6 +124,7 @@ class web_module {
 		// Register service
 		$app->services->registerService('httpd', 'web_module', 'restartHttpd');
 		$app->services->registerService('php-fpm', 'web_module', 'restartPHP_FPM');
+		$app->services->registerService('pure-ftpd', 'web_module', 'restartPureFTPd');
 
 	}
 
@@ -261,6 +262,21 @@ class web_module {
 		//if($web_config['server_type'] == 'nginx' && $retval['retval'] == 0){
 			//exec('nginx -t 2>&1', $retval['output'], $retval['retval']);
 		//}
+		return $retval;
+	}
+
+	function restartPureFTPd($action = 'restart') {
+		global $app;
+
+		$app->uses('system');
+		$retval = array('output' => '', 'retval' => 0);
+		$cmd = $app->system->getinitcommand(array('pure-ftpd-mysql', 'pure-ftpd'), $action == 'reload' ? 'reload' : 'restart');
+		if($cmd != '') {
+			$app->log("Restarting pure-ftpd: $cmd", LOGLEVEL_DEBUG);
+			exec($cmd.' 2>&1', $retval['output'], $retval['retval']);
+		} else {
+			$app->log('We got no init command for pure-ftpd, restart aborted.', LOGLEVEL_WARN);
+		}
 		return $retval;
 	}
 
