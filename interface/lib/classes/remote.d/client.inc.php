@@ -203,6 +203,7 @@ class remoting_client extends remoting {
 		$app->remoting_lib->loadFormDef('../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php');
 		$old_rec = $app->remoting_lib->getDataRecord($client_id);
 		//* without a new password the stored one stays, the hash must not be hashed again
+		if(isset($params['password'], $old_rec['password']) && $params['password'] !== '' && $params['password'] === $old_rec['password']) unset($params['password']);
 		unset($old_rec['password']);
 
 		//* the templates are only changed when the caller sent them
