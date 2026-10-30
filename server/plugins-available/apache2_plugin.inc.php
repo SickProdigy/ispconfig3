@@ -3515,6 +3515,11 @@ class apache2_plugin {
 					$value = trim($value);
 					if($value != ''){
 						$key = trim($key);
+						//* PHP-FPM refuses the whole configuration for a key it cannot parse
+						if(!preg_match('/^[a-zA-Z0-9._]+$/', $key)) {
+							$app->log('Custom php.ini setting of ' . $data['new']['domain'] . ' skipped, invalid key: ' . $key, LOGLEVEL_WARN);
+							continue;
+						}
 						if($key == 'session.save_path') $custom_session_save_path = true;
 						if($key == 'sendmail_path') $custom_sendmail_path = true;
 						switch (strtolower($value)) {
