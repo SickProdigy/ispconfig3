@@ -74,6 +74,8 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app, $conf;
+		//* The record type is the one of the form, not a posted value
+		$this->dataRecord['type'] = $app->tform->formDef['tabs']['dns']['fields']['type']['default'];
 
 		// Get the parent soa record of the domain
 		$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = '".$app->functions->intval($_POST["zone"])."' AND ".$app->tform->getAuthSQL('u'));

@@ -111,6 +111,8 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app;
+		//* The record type is the one of the form, not a posted value
+		$this->dataRecord['type'] = $app->tform->formDef['tabs']['dns']['fields']['type']['default'];
 
 		// Check the client limits, if user is not the admin
 		if($_SESSION['s']['user']['typ'] != 'admin') { // if user is not admin
