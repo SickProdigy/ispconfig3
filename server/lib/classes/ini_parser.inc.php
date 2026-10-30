@@ -33,6 +33,7 @@ class ini_parser{
 	var $config;
 
 	function parse_ini_string($ini) {
+		$this->config = array();
 		$ini = str_replace("\r\n", "\n", $ini);
 		$lines = explode("\n", $ini);
 
