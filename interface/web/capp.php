@@ -34,9 +34,9 @@ require_once '../lib/app.inc.php';
 include_once 'common.php';
 
 //* Import module variable
-$mod = $_REQUEST["mod"];
+$mod = (isset($_REQUEST["mod"]) && is_string($_REQUEST["mod"]) ? $_REQUEST["mod"] : '');
 //* If we click on a search result, load that one instead of the module's start page
-$redirect = (isset($_REQUEST["redirect"]) ? $_REQUEST["redirect"] : '');
+$redirect = (isset($_REQUEST["redirect"]) && is_string($_REQUEST["redirect"]) ? $_REQUEST["redirect"] : '');
 
 //* Check if user is logged in
 if ($_SESSION["s"]["user"]['active'] != 1) {
