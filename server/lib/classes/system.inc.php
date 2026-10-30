@@ -1831,6 +1831,8 @@ class system{
 
 		if(!is_dir($dir)) mkdir($dir, 0700, true);
 
+		$chown_mdsub = false;
+		$chgrp_mdsub = false;
 		if($user != '' && $user != 'root' && $this->is_user($user)) {
 			if(is_dir($dir)) $this->chown($dir, $user);
 
