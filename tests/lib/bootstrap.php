@@ -55,6 +55,7 @@ class TestContext {
 	public $name;
 	private $cleanups = array();
 	private $uid;
+	private $fixture_no = 0; // numbers the clients and websites of a test, so their names never collide
 	private $api;
 	private $db;
 	private $datalog_start;
@@ -287,7 +288,7 @@ class TestContext {
 
 	/* Creates a client through the remote API, deleted after the test. Returns the client record incl. the password */
 	public function createClient($params = array(), $reseller_id = 0) {
-		$username = $this->uid('c').substr(bin2hex(random_bytes(2)), 0, 3);
+		$username = $this->uid('c').'n'.(++$this->fixture_no);
 		$password = 'Client-'.bin2hex(random_bytes(6));
 		$server_id = (int)$this->sqlValue('SELECT server_id FROM server ORDER BY server_id LIMIT 1');
 		$params = array_merge(array(
@@ -323,7 +324,7 @@ class TestContext {
 	public function createWebsite($client, $params = array()) {
 		$server_id = (int)$client['default_webserver'];
 		$params = array_merge(array(
-			'server_id' => $server_id, 'ip_address' => '*', 'domain' => $this->uid('w').substr(bin2hex(random_bytes(2)), 0, 3).'.test',
+			'server_id' => $server_id, 'ip_address' => '*', 'domain' => $this->uid('w').'n'.(++$this->fixture_no).'.test',
 			'type' => 'vhost', 'parent_domain_id' => 0, 'vhost_type' => 'name', 'hd_quota' => -1, 'traffic_quota' => -1,
 			'cgi' => 'n', 'ssi' => 'n', 'suexec' => 'y', 'errordocs' => 1, 'is_subdomainwww' => 1, 'subdomain' => 'www',
 			'php' => 'php-fpm', 'redirect_type' => '', 'redirect_path' => '', 'ssl' => 'n', 'ssl_letsencrypt' => 'n',
