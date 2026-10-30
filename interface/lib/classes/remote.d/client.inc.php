@@ -166,6 +166,7 @@ class remoting_client extends remoting {
 			return false;
 		}
 		if(!isset($params['usertheme'])) $params['usertheme'] = 'default';
+		if(!isset($params['limit_cron_type'])) $params['limit_cron_type'] = 'url';
 		if(!isset($params['parent_client_id']) || $params['parent_client_id'] == 0) $params['parent_client_id'] = $reseller_id;
 
 		if($params['parent_client_id']) {
