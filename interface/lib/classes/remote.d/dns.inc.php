@@ -817,6 +817,7 @@ class remoting_dns extends remoting {
 	}
 
 
+	//* Raises the serial of the zone of a record, part of the record function (no permission for the zone functions needed)
 	private function increase_serial($session_id, $client_id, $params) {
 		global $app;
 		if(!isset($params['zone']) && isset($params['dns_rr_id'])) {
@@ -824,23 +825,9 @@ class remoting_dns extends remoting {
 			$params['zone'] = $tmp['zone'];
 			unset($tmp);
 		}
-		$soa = $this->dns_zone_get($session_id, $params['zone']);
-		$serial=$soa['serial'];
-		$serial_date = intval(substr($serial, 0, 8));
-		$count = intval(substr($serial, 8, 2));
-		$current_date = date("Ymd");
-		if($serial_date >= $current_date){
-			$count += 1;
-			if ($count > 99) {
-				$serial_date += 1;
-				$count = 0;
-			}
-			$count = str_pad($count, 2, "0", STR_PAD_LEFT);
-			$new_serial = $serial_date.$count;
-		} else {
-			$new_serial = $current_date.'01';
-		}
-		$soa['serial'] = $new_serial;
-		$this->dns_zone_update($session_id, $client_id, $soa['id'], $soa);
+		$soa = $app->db->queryOneRecord('SELECT id, serial FROM dns_soa WHERE id = ?', $app->functions->intval($params['zone']));
+		if(!is_array($soa)) return;
+		$app->uses('validate_dns');
+		$app->db->datalogUpdate('dns_soa', array('serial' => $app->validate_dns->increase_serial($soa['serial'])), 'id', $soa['id']);
 	}
 }
