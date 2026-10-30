@@ -433,7 +433,7 @@
 			for (var i = 0, len = data['snippets'].length; i < len; i++) {
 				var isSelected = '';
 
-				 if ($('#directive_snippets_id').val() == i + 1) {
+				 if ($('#directive_snippets_id').val() == data['snippets'][i]['directive_snippets_id']) {
 					 isSelected = 'selected="selected"';
 				 }
 
