@@ -283,6 +283,16 @@ class backup
     }
 
     /**
+     * Checks that a backup file name is a plain name inside the backup directory
+     * @param string $filename
+     * @return bool
+     */
+    protected static function isBackupFilename($filename)
+    {
+        return $filename != '' && strpos($filename, '/') === false && $filename[0] != '.';
+    }
+
+    /**
      * Gets the current quota limits for a user.
      * Returns an array with soft and hard block limits, or null if quota is not enabled/available.
      * @param string $username The system username
@@ -702,7 +712,7 @@ class backup
 
             $user_mode = $backup_mode == 'userzip';
 
-            if (file_exists($full_filename) && !is_link($full_filename) && $web_root != '' && $web_root != '/' && !stristr($full_filename, '..') && !stristr($full_filename, 'etc')) {
+            if (file_exists($full_filename) && !is_link($full_filename) && $web_root != '' && $web_root != '/' && self::isBackupFilename($filename)) {
                 $success = false;
                 $retval = 0;
 
@@ -956,7 +966,7 @@ class backup
                 $success = true;
             }
         } else {
-            if(file_exists($backup_dir.'/'.$filename) && !stristr($backup_dir.'/'.$filename, '..') && !stristr($backup_dir.'/'.$filename, 'etc')) {
+            if(self::isBackupFilename($filename) && file_exists($backup_dir.'/'.$filename)) {
                 $success = unlink($backup_dir.'/'.$filename);
             } else {
                 $success = true;
@@ -1098,7 +1108,7 @@ class backup
             }
         }
         //* Copy the backup file to the backup folder of the website
-        elseif(file_exists($backup_dir.'/'.$filename) && !is_link($backup_dir.'/'.$filename) && file_exists($web_backup_dir) && !stristr($backup_dir.'/'.$filename, '..') && !stristr($backup_dir.'/'.$filename, 'etc')) {
+        elseif(file_exists($backup_dir.'/'.$filename) && !is_link($backup_dir.'/'.$filename) && file_exists($web_backup_dir) && self::isBackupFilename($filename)) {
             //* Security: Remove any existing file or symlink before copying to prevent symlink attacks
             $target_file = $web_backup_dir . '/' . $filename;
             self::safeRemoveBackupFile($target_file);
