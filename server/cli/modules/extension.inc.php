@@ -98,7 +98,7 @@ class extension_cli extends cli {
                     $this->swriteln($error);
                 }
                 $this->swriteln();
-                die();
+                exit(1);
             }
         }
 
@@ -107,7 +107,7 @@ class extension_cli extends cli {
             $this->swriteln();
             $this->swriteln('Error: Version contains invalid characters.');
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // Install extension
@@ -120,7 +120,7 @@ class extension_cli extends cli {
                 $this->swriteln($error);
             }
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // scan extensions
@@ -165,7 +165,7 @@ class extension_cli extends cli {
                     $this->swriteln($error);
                 }
                 $this->swriteln();
-                die();
+                exit(1);
             }
         }
 
@@ -174,7 +174,7 @@ class extension_cli extends cli {
             $this->swriteln();
             $this->swriteln('Error: Version contains invalid characters.');
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // Update extension
@@ -187,7 +187,7 @@ class extension_cli extends cli {
                 $this->swriteln($error);
             }
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // scan extensions
@@ -222,7 +222,7 @@ class extension_cli extends cli {
                     $this->swriteln($error);
                 }
                 $this->swriteln();
-                die();
+                exit(1);
             }
         }
 
@@ -236,7 +236,7 @@ class extension_cli extends cli {
                 $this->swriteln($error);
             }
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // scan extensions
@@ -268,7 +268,7 @@ class extension_cli extends cli {
                     $this->swriteln($error);
                 }
                 $this->swriteln();
-                die();
+                exit(1);
             }
         }
 
@@ -282,7 +282,7 @@ class extension_cli extends cli {
                 $this->swriteln($error);
             }
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // scan extensions
@@ -314,7 +314,7 @@ class extension_cli extends cli {
                     $this->swriteln($error);
                 }
                 $this->swriteln();
-                die();
+                exit(1);
             }
         }
 
@@ -328,7 +328,7 @@ class extension_cli extends cli {
                 $this->swriteln($error);
             }
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // scan extensions
