@@ -802,7 +802,7 @@ class page_action extends tform_actions {
 			if($client['limit_python'] != 'y') $this->dataRecord['python'] = 'n';
 			if($client['force_suexec'] == 'y') $this->dataRecord['suexec'] = 'y';
 			if($client['limit_hterror'] != 'y') $this->dataRecord['errordocs'] = 'n';
-			if($client['limit_wildcard'] != 'y' && $this->dataRecord['subdomain'] == '*') $this->dataRecord['subdomain'] = 'n';
+			if($client['limit_wildcard'] != 'y' && $this->dataRecord['subdomain'] == '*') $this->dataRecord['subdomain'] = ($this->id > 0 ? 'n' : 'none');
 			if($client['limit_ssl'] != 'y') $this->dataRecord['ssl'] = 'n';
 			if($client['limit_ssl_letsencrypt'] != 'y') $this->dataRecord['ssl_letsencrypt'] = 'n';
 			if($client['limit_directive_snippets'] != 'y') $this->dataRecord['directive_snippets_id'] = 0;
