@@ -44,6 +44,9 @@ class installer_patch_update {
 function prepareDBDump() {
 	global $conf;
 
+	//* the dumps are readable for root only from the start
+	$old_umask = umask(0077);
+
 	//** load the pre update sql script do perform modifications on the database before the database is dumped
 	if(is_file(ISPC_INSTALL_ROOT."/install/sql/pre_update.sql")) {
 		caselog("mysql ".mysql_admin_option()." --default-character-set=".escapeshellarg($conf['mysql']['charset'])." ".escapeshellarg($conf['mysql']['database'])." < '".ISPC_INSTALL_ROOT."/install/sql/pre_update.sql' &> /dev/null", __FILE__, __LINE__, 'read in pre_update.sql', 'could not read in pre_update.sql');
@@ -82,6 +85,7 @@ function prepareDBDump() {
 		chown($backup_db_name, 'root');
 		chgrp($backup_db_name, 'root');
 	}
+	umask($old_umask);
 }
 
 function checkDbHealth() {
