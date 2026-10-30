@@ -21,7 +21,9 @@ if(isset($_POST) && count($_POST) > 1) {
 	//* CSRF Check
 	$app->auth->csrf_token_check();
 }
-$vm = $app->db->queryOneRecord("SELECT server_id, veid FROM openvz_vm WHERE vm_id = ?", $vm_id);
+$app->uses('tform');
+$vm = $app->db->queryOneRecord("SELECT server_id, veid FROM openvz_vm WHERE vm_id = ? AND ".$app->tform->getAuthSQL('u'), $vm_id);
+if(!is_array($vm)) die('Invalid VM ID');
 $veid = $app->functions->intval($vm['veid']);
 $server_id = $app->functions->intval($vm['server_id']);
 
