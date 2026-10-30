@@ -103,7 +103,7 @@ class mail_user_filter_plugin {
 		$out = '';
 
 		foreach($lines as $line) {
-			$line = trim($line);
+			$line = rtrim($line);
 			if($line == '### BEGIN FILTER_ID:'.$page_form->id) {
 				$skip = true;
 			}
