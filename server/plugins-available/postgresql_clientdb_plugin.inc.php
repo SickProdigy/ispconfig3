@@ -553,9 +553,11 @@ class postgresql_clientdb_plugin {
 		}
 
 		if(!is_array($db_rec) || !is_array($db_user)) {
-			$app->log('ÜostgreSQL DB or user record is not an array.', LOGLEVEL_DEBUG);
+			$app->log('PostgreSQL DB or user record is not an array.', LOGLEVEL_DEBUG);
 			return false;
 		}
+
+		if(!$this->pg_connect()) return false;
 
 		$username = $db_user['database_user'];
 		$database = $db_rec['database_name'];
@@ -695,16 +697,23 @@ $clientdb_host                  = \'localhost\';
 $clientdb_user                  = \'ispconfig\';
 $clientdb_password              = \''.$clientdb_password.'\';
 ';
+				//* An existing ispconfig role gets the new password
+				$role_exists = $this->psql("SELECT 'ispconfig_role_exists' FROM pg_roles WHERE rolname = 'ispconfig';");
+				if($role_exists === false || $this->psql((strpos($role_exists, 'ispconfig_role_exists') !== false ? 'ALTER' : 'CREATE')." ROLE ispconfig WITH SUPERUSER CREATEDB CREATEROLE LOGIN PASSWORD '$clientdb_password';") === false) {
+					$app->log('Unable to create or update the PostgreSQL role ispconfig.', LOGLEVEL_WARN);
+					return false;
+				}
+
 				//* Only root reads the file, the mode is set before the password is written
 				touch(ISPC_LIB_PATH . '/postgresql_clientdb.conf');
 				chmod(ISPC_LIB_PATH . '/postgresql_clientdb.conf',0600);
 				file_put_contents(ISPC_LIB_PATH . '/postgresql_clientdb.conf',$config_file_content);
 
-				$this->psql("CREATE ROLE ispconfig WITH SUPERUSER CREATEDB CREATEROLE LOGIN PASSWORD '$clientdb_password';");
-
 				$pg_hba_path = $this->get_pg_hba_path();
-				$config = "\nlocal   all             ispconfig                               scram-sha-256\nhost    all             ispconfig          127.0.0.1/32         scram-sha-256\nhost    all             ispconfig          ::1/128              scram-sha-256";
-				file_put_contents($pg_hba_path,$config,FILE_APPEND);
+				if($pg_hba_path && !preg_match('/^\s*local\s+all\s+ispconfig\s/m', (string)@file_get_contents($pg_hba_path))) {
+					$config = "\nlocal   all             ispconfig                               scram-sha-256\nhost    all             ispconfig          127.0.0.1/32         scram-sha-256\nhost    all             ispconfig          ::1/128              scram-sha-256";
+					file_put_contents($pg_hba_path,$config,FILE_APPEND);
+				}
 
 				$this->pg_reload_service();
 
