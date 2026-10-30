@@ -281,7 +281,7 @@ class remoting_client extends remoting {
 			$sql = "SELECT * FROM `client_template_assigned` WHERE `client_id` = ?";
 			return $app->db->queryAllRecords($sql, $client_id);
 		} else {
-			throw new SoapFault('The ID must be an integer.');
+			throw new SoapFault('invalid_id', 'The ID must be an integer.');
 			return array();
 		}
 	}
@@ -306,13 +306,13 @@ class remoting_client extends remoting {
 			// check if client exists
 			$check = $app->db->queryOneRecord('SELECT `client_id` FROM `client` WHERE `client_id` = ?', $client_id);
 			if(!$check) {
-				throw new SoapFault('Invalid client');
+				throw new SoapFault('invalid_client_id', 'Invalid client');
 				return false;
 			}
 			// check if template exists
 			$check = $app->db->queryOneRecord('SELECT `template_id` FROM `client_template` WHERE `template_id` = ?', $template_id);
 			if(!$check) {
-				throw new SoapFault('Invalid template');
+				throw new SoapFault('invalid_template_id', 'Invalid template');
 				return false;
 			}
 			$this->_check_template_additional($client_id, $template_id);
@@ -328,7 +328,7 @@ class remoting_client extends remoting {
 
 			return $insert_id;
 		} else {
-			throw new SoapFault('The IDs must be of type integer.');
+			throw new SoapFault('invalid_id', 'The IDs must be of type integer.');
 			return false;
 		}
 	}
@@ -345,13 +345,13 @@ class remoting_client extends remoting {
 			// check if client exists
 			$check = $app->db->queryOneRecord('SELECT `client_id` FROM `client` WHERE `client_id` = ?', $client_id);
 			if(!$check) {
-				throw new SoapFault('Invalid client');
+				throw new SoapFault('invalid_client_id', 'Invalid client');
 				return false;
 			}
 			// check if template exists
 			$check = $app->db->queryOneRecord('SELECT `assigned_template_id` FROM `client_template_assigned` WHERE `client_id` = ? AND `client_template_id` = ?', $client_id, $assigned_template_id);
 			if(!$check) {
-				throw new SoapFault('Invalid template');
+				throw new SoapFault('invalid_template_id', 'Invalid template');
 				return false;
 			}
 
@@ -366,7 +366,7 @@ class remoting_client extends remoting {
 
 			return $affected_rows;
 		} else {
-			throw new SoapFault('The IDs must be of type integer.');
+			throw new SoapFault('invalid_id', 'The IDs must be of type integer.');
 			return false;
 		}
 	}
