@@ -1225,7 +1225,7 @@ class extension_installer {
 				
 				// check version
 				if(file_exists($extension_directory.'/version')) {
-					$version = file_get_contents($extension_directory.'/version');
+					$version = trim(file_get_contents($extension_directory.'/version'));
 				} else {
 					$version = 'Unknown';
 				}

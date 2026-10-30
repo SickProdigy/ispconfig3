@@ -186,8 +186,8 @@ switch($action) {
 		// get server name
 		$server_name = $app->extension_installer->getServerName($server_id);
 		$app->tpl->setVar('server_name', $server_name);
-		// show update button if versions differ
-		if($extension['version'] !== $repo_extension['repo_version']) {
+		// show update button if the repository has a newer version
+		if(version_compare(trim($repo_extension['repo_version']), trim($extension['version']), '>')) {
 			$app->tpl->setVar('show_update', true);
 			$app->tpl->setVar('signature_problem', $app->extension_installer->packageSignatureProblem($app->extension_installer->getRepoExtension($name)), true);
 		} else {
