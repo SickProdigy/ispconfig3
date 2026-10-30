@@ -110,6 +110,10 @@ class cronjob_goaccess extends cronjob {
 					$web_folder = (($rec['type'] == 'vhostsubdomain' || $rec['type'] == 'vhostalias') ? $rec['web_folder'] : 'web');
 					$domain = $rec['domain'];
 					$statsdir = $rec['document_root'].'/'.$web_folder.'/stats';
+					if(!$app->system->checkpath($statsdir)) {
+						$app->log('No GoAccess statistics created for '.$domain.', symlink or invalid characters in the path: '.$statsdir, LOGLEVEL_WARN);
+						continue;
+					}
 					$goaccess_conf = $rec['document_root'].'/log/goaccess.conf';
 
 					/*
@@ -140,13 +144,18 @@ class cronjob_goaccess extends cronjob {
 					if(!@is_dir($statsdir)) $app->system->mkdirpath($statsdir, 0755, $username, $groupname);
 
                                         $goa_db_dir = $docroot.'/log/goaccess_db';
-					$output_html = $docroot.'/'.$web_folder.'/stats/goaindex.html';
+					// the report is built in a directory of root and copied into the stats folder as the website user
+					$tmpdir = sys_get_temp_dir().'/ispconfig-goaccess-'.bin2hex(random_bytes(8));
+					if(!mkdir($tmpdir, 0700)) {
+						$app->log('No GoAccess statistics created for '.$domain.', unable to create the directory '.$tmpdir, LOGLEVEL_WARN);
+						continue;
+					}
+					$output_html = $tmpdir.'/goaindex.html';
 		                        if(!@is_dir($goa_db_dir)) $app->system->mkdirpath($goa_db_dir);
 	
 		                        if(is_link('/var/log/ispconfig/httpd/'.$domain.'/yesterday-access.log')) $app->system->unlink('/var/log/ispconfig/httpd/'.$domain.'/yesterday-access.log');
 
 					symlink($logfile, '/var/log/ispconfig/httpd/'.$domain.'/yesterday-access.log');
-					$app->system->exec_safe('chown -R ?:? ?', $username, $groupname, $statsdir);
 	
 					$goamonth = date("n");
 					$goayear = date("Y");
@@ -169,7 +178,7 @@ class cronjob_goaccess extends cronjob {
 						$statsdirold = $statsdir."/".$goayear."-".$goamonth."/";
 	
 						if(!is_dir($statsdirold)) {
-							 $app->system->mkdirpath($statsdirold, 0755, $username, $groupname);
+							$app->system->exec_safe('sudo -u ? mkdir ?', $username, $statsdirold);
 						}
 
 						$files = scandir($statsdir);
@@ -178,7 +187,7 @@ class cronjob_goaccess extends cronjob {
 						}
 
 						foreach ($files as $file) {
-							if (substr($file, 0, 1) != "." && !is_dir("$statsdir"."/"."$file") && substr($file, 0, 1) != "w" && substr($file, 0, 1) != "i") $app->system->move("$statsdir"."/"."$file", "$statsdirold"."$file");
+							if (substr($file, 0, 1) != "." && !is_dir("$statsdir"."/"."$file") && substr($file, 0, 1) != "w" && substr($file, 0, 1) != "i") $app->system->exec_safe('sudo -u ? mv -f -- ? ?', $username, "$statsdir"."/"."$file", "$statsdirold"."$file");
 						}
 					}
 
@@ -257,21 +266,20 @@ class cronjob_goaccess extends cronjob {
 					unset($lang_query);
 					unset($lang_user);
 	
-					if(!is_file($rec['document_root']."/".$web_folder."/stats/index.php")) {
+					if(!is_file($statsdir.'/index.php')) {
 						if(file_exists("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master")) {
-							$app->system->copy("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master", $rec['document_root']."/".$web_folder."/stats/index.php");
+							copy("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master", $tmpdir.'/index.php');
 						} else {
-							$app->system->copy("/usr/local/ispconfig/server/conf/goaccess_index.php.master", $rec['document_root']."/".$web_folder."/stats/index.php");
+							copy("/usr/local/ispconfig/server/conf/goaccess_index.php.master", $tmpdir.'/index.php');
 						}
 					}
+					$app->system->exec_safe('chown -R ?:? ?', $username, $groupname, $tmpdir);
+					$app->system->exec_safe('sudo -u ? cp -R -- ? ?', $username, $tmpdir.'/.', $statsdir.'/');
+					$app->system->exec_safe('rm -rf ?', $tmpdir);
+					// the web server plugin copies index.php as root
+					if(is_file($statsdir.'/index.php')) $app->system->exec_safe('chown -h ?:? ?', $username, $groupname, $statsdir.'/index.php');
 
 		                        $app->log('Created GoAccess statistics for ' . $domain, LOGLEVEL_DEBUG);
-		                        if(is_file($rec['document_root']."/".$web_folder."/stats/index.php")) {
-		                                $app->system->chown($rec['document_root']."/".$web_folder."/stats/index.php", $rec['system_user']);
-		                                $app->system->chgrp($rec['document_root']."/".$web_folder."/stats/index.php", $rec['system_group']);
-		                        }
-
-					$app->system->exec_safe('chown -R ?:? ?', $username, $groupname, $statsdir);
 				}
 			} else {
 				$app->log("Stats couldn't be generated. The GoAccess binary couldn't be found. Make sure that GoAccess is installed and that it is in \$PATH", LOGLEVEL_ERROR);
