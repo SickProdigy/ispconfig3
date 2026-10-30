@@ -581,7 +581,7 @@ class shelluser_jailkit_plugin {
 		unset($client_data);
 
 		// ssh-rsa authentication variables
-		$sshrsa = $this->data['new']['ssh_rsa'];
+		$sshrsa = (string)($this->data['new']['ssh_rsa'] ?? '');
 		$usrdir = $this->data['new']['dir'].'/'.$this->_get_home_dir($this->data['new']['username']);
 		$sshdir = $usrdir.'/.ssh';
 		$sshkeys= $usrdir.'/.ssh/authorized_keys';
@@ -645,7 +645,7 @@ class shelluser_jailkit_plugin {
 		}
 		$existing_keys = explode("\n", (string)$existing_keys);
 		$new_keys = explode("\n", $sshrsa);
-		$old_keys = explode("\n", $this->data['old']['ssh_rsa']);
+		$old_keys = explode("\n", (string)($this->data['old']['ssh_rsa'] ?? ''));
 
 		//* Remove all old keys
 		if(is_array($old_keys)) {

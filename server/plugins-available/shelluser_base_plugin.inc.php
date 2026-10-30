@@ -577,7 +577,7 @@ fi
 		}
 		$existing_keys = explode("\n", (string)$existing_keys);
 		$new_keys = explode("\n", $sshrsa);
-		$old_keys = explode("\n", $this->data['old']['ssh_rsa']);
+		$old_keys = explode("\n", (string)($this->data['old']['ssh_rsa'] ?? ''));
 
 		//* Remove all old keys
 		if(is_array($old_keys)) {
