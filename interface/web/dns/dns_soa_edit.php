@@ -266,6 +266,11 @@ function onSubmit() {
 		unset($this->dataRecord["client_group_id"]);
 	}
 
+	//* The DNSSEC info is written by the server, the form keeps the stored value
+	$tmp = $this->id > 0 ? $app->db->queryOneRecord("SELECT dnssec_info FROM dns_soa WHERE id = ?", $this->id) : null;
+	$this->dataRecord['dnssec_info'] = is_array($tmp) ? (string)$tmp['dnssec_info'] : '';
+	unset($tmp);
+
 	if ($app->tform->getCurrentTab() == 'dns_soa') {
 		/* check if the domain module is used - and check if the selected domain can be used! */
 		$app->uses('ini_parser,getconf');
