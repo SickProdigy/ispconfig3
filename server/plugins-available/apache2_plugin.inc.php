@@ -359,11 +359,11 @@ class apache2_plugin {
 				$app->system->exec_safe($openssl_cmd, $ssl_days, $openssl_cmd_key_file, $openssl_cmd_crt_file, $config_file);
 				$app->system->exec_safe("openssl req -new -sha256 -key ? -out ? -days ? -config ?", $openssl_cmd_key_file, $openssl_cmd_csr_file, $ssl_days, $config_file);
 
-				if(file_exists($web_config['CA_path'].'/openssl.cnf'))
+				if(!empty($web_config['CA_path']) && file_exists($web_config['CA_path'].'/openssl.cnf'))
 				{
 					//* The CA password is passed on stdin
 					$openssl_ca_cmd = 'openssl ca -batch -out '.escapeshellarg($openssl_cmd_crt_file).' -config '.escapeshellarg($web_config['CA_path'].'/openssl.cnf').' -passin stdin -in '.escapeshellarg($openssl_cmd_csr_file).' -extfile '.escapeshellarg($ssl_ext_file);
-					$app->system->pipe_exec($openssl_ca_cmd, $web_config['CA_pass']."\n", $retval, $stderr);
+					$app->system->pipe_exec($openssl_ca_cmd, ($web_config['CA_pass'] ?? '')."\n", $retval, $stderr);
 					$app->log("Creating CA-signed SSL Cert for: $domain ($openssl_ca_cmd)", LOGLEVEL_DEBUG);
 					if($retval != 0 || filesize($crt_file) == 0 || !file_exists($crt_file)) {
 						$app->log("CA-Certificate signing failed: $openssl_ca_cmd: $stderr", LOGLEVEL_ERROR);
@@ -477,10 +477,10 @@ class apache2_plugin {
 
 		//* Delete a SSL certificate
 		if($data['new']['ssl_action'] == 'del') {
-			if(file_exists($web_config['CA_path'].'/openssl.cnf') && !is_link($web_config['CA_path'].'/openssl.cnf'))
+			if(!empty($web_config['CA_path']) && file_exists($web_config['CA_path'].'/openssl.cnf') && !is_link($web_config['CA_path'].'/openssl.cnf'))
 			{
 				$openssl_ca_cmd = 'openssl ca -batch -config '.escapeshellarg($web_config['CA_path'].'/openssl.cnf').' -passin stdin -revoke '.escapeshellarg($crt_file);
-				$app->system->pipe_exec($openssl_ca_cmd, $web_config['CA_pass']."\n", $retval, $stderr);
+				$app->system->pipe_exec($openssl_ca_cmd, ($web_config['CA_pass'] ?? '')."\n", $retval, $stderr);
 				$app->log("Revoking CA-signed SSL Cert for: $domain ($openssl_ca_cmd)", LOGLEVEL_DEBUG);
 			};
 			$app->system->unlink($csr_file);
