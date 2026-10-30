@@ -203,6 +203,9 @@ class remoting_client extends remoting {
 		$app->remoting_lib->loadFormDef('../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php');
 		$old_rec = $app->remoting_lib->getDataRecord($client_id);
 
+		//* the templates are only changed when the caller sent them
+		$templates_sent = isset($params['template_additional']);
+
 		//* merge old record with params, so only new values have to be set in $params
 		$params = $app->functions->array_merge($old_rec,$params);
 
@@ -235,17 +238,20 @@ class remoting_client extends remoting {
 			}
 			unset($tpls);
 		}
-		if(isset($params['template_additional'])) {
+		if($templates_sent) {
 			$this->_check_template_additional($client_id, $params['template_additional']);
-			$app->uses('client_templates');
 			$templates = explode('/', $params['template_additional']);
 			$params['template_additional'] = '';
+		}
+
+		//* the record is validated before the templates are changed, the update event applies them
+		$sql = $this->updateQueryPrepare('../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php', $reseller_id, $client_id, $params);
+		if($templates_sent) {
+			$app->uses('client_templates');
 			$app->client_templates->update_client_templates($client_id, $templates);
 			unset($templates);
 		}
-
-
-		$affected_rows = $this->updateQuery('../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php', $reseller_id, $client_id, $params, 'client:' . ($reseller_id ? 'reseller' : 'client') . ':on_after_update');
+		$affected_rows = $sql !== false ? $this->updateQueryExecute($sql, $client_id, $params, 'client:' . ($reseller_id ? 'reseller' : 'client') . ':on_after_update') : false;
 
 		$app->remoting_lib->ispconfig_sysuser_update($params, $client_id);
 
