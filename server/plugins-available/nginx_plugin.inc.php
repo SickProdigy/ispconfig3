@@ -515,10 +515,6 @@ class nginx_plugin {
 				unset($tmp_docroot[count($tmp_docroot)-1]);
 				$new_dir = implode('/', $tmp_docroot);
 
-				$tmp_docroot = explode('/', $data['old']['document_root']);
-				unset($tmp_docroot[count($tmp_docroot)-1]);
-				$old_dir = implode('/', $tmp_docroot);
-
 				//* Check if there is already some data in the new docroot and rename it as we need a clean path to move the existing site to the new path
 				if(@is_dir($data['new']['document_root'])) {
 					$app->system->web_folder_protection($data['new']['document_root'], false);
@@ -527,7 +523,7 @@ class nginx_plugin {
 				}
 
 				//* Unmount the old log directory bfore we move the log dir
-				$app->system->exec_safe('umount ?', $old_dir.'/log');
+				$app->system->exec_safe('umount -l ?', $data['old']['document_root'].'/log');
 
 				//* Create new base directory, if it does not exist yet
 				if(!is_dir($new_dir)) $app->system->mkdirpath($new_dir);
@@ -691,7 +687,7 @@ class nginx_plugin {
 			$app->system->removeLine('/etc/fstab', $fstab_line);
 
 			//* Unmount log directory
-			$app->system->exec_safe('umount ?', $data['old']['document_root'].'/'.$old_log_folder);
+			$app->system->exec_safe('umount -l ?', $data['old']['document_root'].'/'.$old_log_folder);
 		}
 
 		//* Create the log dir if nescessary and mount it
@@ -2110,10 +2106,10 @@ class nginx_plugin {
 		if($data['old']['type'] == 'vhost' || $data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias'){
 			if(is_array($log_folders) && !empty($log_folders)){
 				foreach($log_folders as $log_folder){
-					$app->system->exec_safe('umount ? 2>/dev/null', $data['old']['document_root'].'/'.$log_folder);
+					$app->system->exec_safe('umount -l ? 2>/dev/null', $data['old']['document_root'].'/'.$log_folder);
 				}
 			} else {
-				$app->system->exec_safe('umount ? 2>/dev/null', $data['old']['document_root'].'/'.$log_folder);
+				$app->system->exec_safe('umount -l ? 2>/dev/null', $data['old']['document_root'].'/'.$log_folder);
 			}
 		}
 
