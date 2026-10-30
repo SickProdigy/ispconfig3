@@ -1732,7 +1732,12 @@ class backup
         switch ($backup_mode) {
             case 'borg':
                 $app->system->exec_safe('borg delete ?', $backup_repos_path . '::' . $backup_archive);
-                return $app->system->last_exec_retcode() == 0;
+                $success = $app->system->last_exec_retcode() == 0;
+                //* free the space of the deleted archive (borg 1.2 and newer; older versions have no compact and free it on delete)
+                if ($success) {
+                    $app->system->exec_safe('borg compact ? 2>/dev/null', $backup_repos_path);
+                }
+                return $success;
             default:
                 $app->log("Unknown repos type " . $backup_mode, LOGLEVEL_ERROR);
         }
