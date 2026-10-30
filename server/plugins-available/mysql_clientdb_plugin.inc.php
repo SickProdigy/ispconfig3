@@ -364,6 +364,16 @@ class mysql_clientdb_plugin {
 			$data['new']['database_user'] = $data['old']['database_user'];
 		}
 
+		//* only the hosts the user has an account for, a host added later gets its account with the database update
+		$result = $this->link->query("SELECT `Host` FROM `mysql`.`user` WHERE `User` IN ('" . $this->link->escape_string($data['old']['database_user']) . "', '" . $this->link->escape_string($data['new']['database_user']) . "')");
+		if($result) {
+			$existing_hosts = array_map('strtolower', array_column($result->fetch_all(MYSQLI_ASSOC), 'Host'));
+			$result->free();
+			$host_list = array_values(array_filter($host_list, function($host) use ($existing_hosts) {
+				return in_array(strtolower($host), $existing_hosts, true);
+			}));
+		}
+
 		$did_something = false;
 		foreach($host_list as $db_host) {
 			if($data['new']['database_user'] != $data['old']['database_user']) {
