@@ -92,7 +92,10 @@ class postfix_server_plugin {
 
 		if ($mail_config['relayhost'].$mail_config['relayhost_user'].$mail_config['relayhost_password'] != $old_ini_data['mail']['relayhost'].$old_ini_data['mail']['relayhost_user'].$old_ini_data['mail']['relayhost_password']) {
 			$content = file_exists('/etc/postfix/sasl_passwd') ? file_get_contents('/etc/postfix/sasl_passwd') : '';
-			$content = preg_replace('/^'.preg_quote($old_ini_data['email']['relayhost'], '/').'\s+[^\n]*(:?\n|)/m','',$content);
+			//* the entries of the old and the current relay host are replaced by the new entry
+			foreach(array_unique(array($old_ini_data['mail']['relayhost'], $mail_config['relayhost'])) as $relayhost) {
+				if($relayhost != '') $content = preg_replace('/^'.preg_quote($relayhost, '/').'\s+[^\n]*(?:\n|)/m','',$content);
+			}
 
 			if (!empty($mail_config['relayhost_user']) || !empty($mail_config['relayhost_password'])) {
 				$content .= "\n".$mail_config['relayhost'].'   '.$mail_config['relayhost_user'].':'.$mail_config['relayhost_password'];
