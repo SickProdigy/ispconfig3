@@ -773,8 +773,11 @@ class nginx_plugin {
 
 			// Copy the error pages
 			if($data['new']['errordocs']) {
-				$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error/';
-				if (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
+				$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error';
+				$error_page_ok = $app->system->checkpath($error_page_path);
+				if(!$error_page_ok) {
+					$app->log('Error pages not copied, symlink or invalid characters in the path: '.$error_page_path, LOGLEVEL_WARN);
+				} elseif (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
 					$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
 				}
 				else {
@@ -785,11 +788,11 @@ class nginx_plugin {
 						$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
 					}
 				}
-				$app->system->exec_safe('chmod -R a+r ?', $error_page_path);
+				if($error_page_ok) $app->system->exec_safe('chmod -R a+r ?', $error_page_path);
 			}
 
 			//* Copy the web skeleton files only when there is no index.php, standard_index.html or index.html file yet
-			if(!file_exists($data['new']['document_root'].'/'.$web_folder.'/index.html') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/index.php') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/standard_index.html')) {
+			if($app->system->checkpath($data['new']['document_root'].'/'.$web_folder) && !file_exists($data['new']['document_root'].'/'.$web_folder.'/index.html') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/index.php') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/standard_index.html')) {
 				if (file_exists($conf['rootpath'] . '/conf-custom/index/standard_index.html_'.substr($conf['language'], 0, 2))) {
 					if(!file_exists($data['new']['document_root'] . '/' . $web_folder . '/standard_index.html')) {
 						$app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf-custom/index/standard_index.html_' . substr($conf['language'], 0, 2), $data['new']['document_root'] . '/' . $web_folder . '/standard_index.html');
@@ -818,14 +821,17 @@ class nginx_plugin {
 			// Set the a+r mod to the web_folder.
 			// Skip this for types where the target vhost already exists if the web_folder is "web". In this case, everything is setup already from the vhost setup
 			if ( ( $data['new']['type'] != 'vhostalias' && $data['new']['type'] != 'vhostsubdomain' ) || $web_folder != 'web') {
-				$app->system->exec_safe('chmod -R a+r ?', $data['new']['document_root'].'/' . $web_folder . '/');
+				if($app->system->checkpath($data['new']['document_root'].'/' . $web_folder)) $app->system->exec_safe('chmod -R a+r ?', $data['new']['document_root'].'/' . $web_folder);
 			}
 
 			//** Copy the error documents on update when the error document checkbox has been activated and was deactivated before
 		} elseif ($this->action == 'update' && ($data['new']['type'] == 'vhost' || $data['new']['type'] == 'vhostsubdomain' || $data['new']['type'] == 'vhostalias') && $data['old']['errordocs'] == 0 && $data['new']['errordocs'] == 1) {
 
-			$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error/';
-			if (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
+			$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error';
+			$error_page_ok = $app->system->checkpath($error_page_path);
+			if(!$error_page_ok) {
+				$app->log('Error pages not copied, symlink or invalid characters in the path: '.$error_page_path, LOGLEVEL_WARN);
+			} elseif (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
 				$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
 			}
 			else {
@@ -836,8 +842,8 @@ class nginx_plugin {
 					$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
 				}
 			}
-			$app->system->exec_safe('chmod -R a+r ?', $error_page_path);
-			$app->system->exec_safe('chown -R ?:? ?', $data['new']['system_user'], $data['new']['system_group'], $error_page_path);
+			if($error_page_ok) $app->system->exec_safe('chmod -R a+r ?', $error_page_path);
+			if($error_page_ok) $app->system->exec_safe('chown -R ?:? ?', $data['new']['system_user'], $data['new']['system_group'], $error_page_path);
 		}  // end copy error docs
 
 		// Set the quota for the user, but only for vhosts, not vhostsubdomains or vhostalias
@@ -880,9 +886,9 @@ class nginx_plugin {
 			}
 			// The document root itself has to be owned by root in normal level and by the web owner in security level 20
 			if($web_config['security_level'] == 20) {
-				$app->system->exec_safe('chown ?:? ?', $username, $groupname, $data['new']['document_root'].'/' . $web_folder);
+				$app->system->exec_safe('chown -h ?:? ?', $username, $groupname, $data['new']['document_root'].'/' . $web_folder);
 			} else {
-				$app->system->exec_safe('chown root:root ?', $data['new']['document_root'].'/' . $web_folder);
+				$app->system->exec_safe('chown -h root:root ?', $data['new']['document_root'].'/' . $web_folder);
 			}
 		}
 
