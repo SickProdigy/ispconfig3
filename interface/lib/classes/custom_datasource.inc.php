@@ -423,7 +423,11 @@ class custom_datasource {
 	function client_resellers($field, $record) {
 		global $app;
 
-		$records = $app->db->queryAllRecords("SELECT client.client_id, CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.client_id > 0 AND client.limit_client != 0 ORDER BY client.company_name, client.contact_name, sys_group.name");
+		//* Not the client itself; its current reseller is listed also when it is no reseller any more
+		$client_id = isset($record['client_id']) ? $app->functions->intval($record['client_id']) : 0;
+		$tmp = $client_id > 0 ? $app->db->queryOneRecord('SELECT parent_client_id FROM client WHERE client_id = ?', $client_id) : null;
+		$parent_id = is_array($tmp) ? $app->functions->intval($tmp['parent_client_id']) : 0;
+		$records = $app->db->queryAllRecords("SELECT client.client_id, CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.client_id > 0 AND client.client_id != ? AND (client.limit_client != 0 OR client.client_id = ?) ORDER BY client.company_name, client.contact_name, sys_group.name", $client_id, $parent_id);
 		$records_new = array(0 => '- '.$app->tform->lng('none_txt').' -');
 		if(is_array($records)) {
 			foreach($records as $rec) {

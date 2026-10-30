@@ -154,7 +154,7 @@ class page_action extends tform_actions {
 		//* The reseller of the client must be one of the select field or the current one
 		if($app->auth->is_admin() && isset($this->dataRecord['parent_client_id'])) {
 			$app->uses('custom_datasource');
-			$resellers = array_map('strval', array_keys($app->custom_datasource->client_resellers(array(), $this->dataRecord)));
+			$resellers = array_map('strval', array_keys($app->custom_datasource->client_resellers(array(), array('client_id' => $this->id))));
 			if($this->id > 0) {
 				$tmp = $app->db->queryOneRecord('SELECT parent_client_id FROM client WHERE client_id = ?', $this->id);
 				if(is_array($tmp)) $resellers[] = (string)$tmp['parent_client_id'];
@@ -274,10 +274,12 @@ class page_action extends tform_actions {
 
 		if($app->auth->is_admin()) {
 			// Fill the client select field
-			$clients = $app->functions->htmlentities($app->custom_datasource->client_resellers(array(), $this->dataRecord));
+			$clients = $app->functions->htmlentities($app->custom_datasource->client_resellers(array(), array('client_id' => $this->id)));
+			//* After an error the record holds only the form fields of the tab, the reseller select is not one of them
+			$parent_client_id = isset($this->dataRecord['parent_client_id']) ? $this->dataRecord['parent_client_id'] : ($_POST['parent_client_id'] ?? 0);
 			$client_select = '';
 			foreach($clients as $client_id => $contactname) {
-				$selected = ($client_id > 0 && isset($this->dataRecord['parent_client_id']) && $client_id == $this->dataRecord['parent_client_id'])?'SELECTED':'';
+				$selected = ($client_id > 0 && $client_id == $parent_client_id)?'SELECTED':'';
 				$client_select .= "<option value='$client_id' $selected>$contactname</option>\r\n";
 			}
 			$app->tpl->setVar("parent_client_id", $client_select);
