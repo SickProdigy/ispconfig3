@@ -93,7 +93,7 @@ class cronjob_monitor_database_size extends cronjob {
 				} elseif ($rec['type'] == 'postgresql') {
 					$out = array();
 					if(preg_match('/^[a-zA-Z0-9_]{2,64}$/', $rec['database_name'])) {
-						exec('cd /tmp; sudo -u postgres psql -d postgres -t -c ' . escapeshellarg("SELECT pg_database_size('" . $rec['database_name'] . "');"), $out);
+						exec('cd /tmp; sudo -u postgres psql -d postgres -t -c ' . escapeshellarg("SELECT pg_database_size('" . strtolower($rec['database_name']) . "');"), $out);
 					}
 					if(is_array($out) && isset($out[0])) {
 						$data[$i]['size'] = trim($out[0]);
