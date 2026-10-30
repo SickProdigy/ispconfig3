@@ -103,7 +103,7 @@ $form["tabs"]['whitelist'] = array (
 		'type' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
-			'default' => 'y',
+			'default' => 'recipient',
 			'value'  => array('recipient' => 'recipient_txt', 'sender' => 'sender_txt', 'client' => 'client_txt')
 		),
 		'active' => array (
