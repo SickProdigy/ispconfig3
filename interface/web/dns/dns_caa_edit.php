@@ -138,7 +138,7 @@ class page_action extends tform_actions {
 		unset($ca);
 
 		// Get the parent soa record of the domain
-		$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('r'), $_POST['zone']);
+		$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('u'), $_POST['zone']);
 		$this->dataRecord['name'] = $soa['origin'];
 
 		// Check if Domain belongs to user
