@@ -1195,6 +1195,19 @@ class nginx_plugin {
 
 		// Custom nginx directives
 		$final_nginx_directives = array();
+		if(intval($data['new']['directive_snippets_id']) > 0){
+			$snippet = $app->db->queryOneRecord("SELECT * FROM directive_snippets WHERE directive_snippets_id = ? AND type = 'nginx' AND active = 'y' AND customer_viewable = 'y'", $data['new']['directive_snippets_id']);
+			if(isset($snippet['snippet'])){
+				$nginx_directives = $snippet['snippet'];
+			} else {
+				$nginx_directives = $data['new']['nginx_directives'];
+			}
+		} else {
+			$nginx_directives = $data['new']['nginx_directives'];
+		}
+		if(!$nginx_directives) {
+			$nginx_directives = ''; // ensure it is not null
+		}
 		if($data['new']['enable_pagespeed'] == 'y'){
 			// if PageSpeed is already enabled, don't add configuration again
 			if(stripos($nginx_directives, 'pagespeed') !== false){
@@ -1204,32 +1217,6 @@ class nginx_plugin {
 			}
 		} else {
 			$vhost_data['enable_pagespeed'] = false;
-		}
-		if(intval($data['new']['directive_snippets_id']) > 0){
-			$snippet = $app->db->queryOneRecord("SELECT * FROM directive_snippets WHERE directive_snippets_id = ? AND type = 'nginx' AND active = 'y' AND customer_viewable = 'y'", $data['new']['directive_snippets_id']);
-			if(isset($snippet['snippet'])){
-				$nginx_directives = $snippet['snippet'];
-			} else {
-				$nginx_directives = $data['new']['nginx_directives'];
-			}
-/*
-			if($data['new']['enable_pagespeed'] == 'y'){
-				// if PageSpeed is already enabled, don't add configuration again
-				if(stripos($nginx_directives, 'pagespeed') !== false){
-					$vhost_data['enable_pagespeed'] = false;
-				} else {
-					$vhost_data['enable_pagespeed'] = true;
-				}
-			} else {
-				$vhost_data['enable_pagespeed'] = false;
-			}
-*/
-		} else {
-			$nginx_directives = $data['new']['nginx_directives'];
-//			$vhost_data['enable_pagespeed'] = false;
-		}
-		if(!$nginx_directives) {
-			$nginx_directives = ''; // ensure it is not null
 		}
 
 		// folder_directive_snippets
