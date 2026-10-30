@@ -828,7 +828,7 @@ $form["tabs"]['misc'] = array (
 			'formtype' => 'TEXT',
 			'validators' => array ( 0 => array ( 'type' => 'REGEX',
 					'regex' => '/^[a-zA-Z0-9\-\_\[\]]{0,50}$/',
-					'errmsg'=> 'customer_no_template_error_regex'),
+					'errmsg'=> 'customer_no_template_error_regex_txt'),
 			),
 			'default' => '',
 			'value'  => '',
