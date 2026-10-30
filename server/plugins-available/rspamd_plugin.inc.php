@@ -468,7 +468,7 @@ class rspamd_plugin {
 				if(!$this->isValidEmail($filter_rcpt)) {
 					$filter_rcpt = '';
 				}
-				if(($global_filter === true && !$filter_from && !$filter_rcpt) || ($global_filter === false && (!$filter_from || !$filter_rcpt))) {
+				if(($global_filter === true && !$filter_from && !$filter_rcpt && !$filter['ip'] && !$filter['hostname']) ||($global_filter === false && (!$filter_from || !$filter_rcpt))) {
 					if(is_file($wblist_file)) {
 						unlink($wblist_file);
 					}
