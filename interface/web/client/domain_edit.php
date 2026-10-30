@@ -219,7 +219,8 @@ class page_action extends tform_actions {
 
 		// make sure that the record belongs to the client group and not the admin group when admin inserts it
 		// also make sure that the user can not delete domain created by a admin
-		if(($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) || ($_SESSION["s"]["user"]["typ"] != 'admin' && $app->auth->has_clients($_SESSION['s']['user']['userid']))) {
+		//* without a client group (none sent or one that may not be used) the domain keeps the group of the user
+		if(isset($this->dataRecord["client_group_id"]) && ($_SESSION["s"]["user"]["typ"] == 'admin' || $app->auth->has_clients($_SESSION['s']['user']['userid']))) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
 			$app->db->query("UPDATE domain SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'ru' WHERE domain_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
