@@ -5,6 +5,7 @@ $wb['target_txt'] = 'Cartella';
 $wb['active_txt'] = 'Attivo';
 $wb['rulename_error_empty'] = 'Nome vuoto.';
 $wb['searchterm_is_empty'] = 'Termine di ricerca vuoto.';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['source_txt'] = 'Sorgente';
 $wb['target_error_regex'] = 'Il target può contenere solo i seguenti caratteri: a-z, 0-9, -, ., _, &, /, e {space}';
 $wb['limit_mailfilter_txt'] = 'Numero filtri mail raggiunto.';

@@ -581,6 +581,13 @@ class functions {
 		}
 	}
 
+	// Function to check that the regular expression of a Sieve mail filter compiles as Dovecot reads it:
+	// the Sieve string turns each \X into X, POSIX regular expressions have no (? groups
+	public function is_valid_sieve_regex($regex) {
+		$regex = preg_replace('/\\\\(.)/s', '$1', $regex);
+		return !preg_match('/(?<!\\\\)\(\?/', $regex) && @preg_match("\x01".$regex."\x01", '') !== false;
+	}
+
 	// Function to check if a theme is compatible with the installed ISPConfig version.
 	// The theme version (from the ispconfig_version or ISPC_VERSION file inside the
 	// theme directory) only needs to match the major.minor version of ISPConfig,

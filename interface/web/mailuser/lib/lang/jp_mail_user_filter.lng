@@ -5,6 +5,7 @@ $wb['target_txt'] = 'フォルダ';
 $wb['active_txt'] = '有効';
 $wb['rulename_error_empty'] = 'Name is empty. / 名前を入力してください。';
 $wb['searchterm_is_empty'] = 'Search term is empty. / 検索語を入力してください。';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['source_txt'] = 'ソース';
 $wb['target_error_regex'] = 'The target may only contain these characters: a-z, 0-9, -, ., _, &, /, and {space} / フォルダ名には、a-z, 0-9, -, ., _, &, /, および スペース のみが使用可能です。';
 $wb['limit_mailfilter_txt'] = 'The max. number of mailfilters is reached. / メールフィルターの作成上限に達しました。';

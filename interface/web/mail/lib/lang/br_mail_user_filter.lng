@@ -5,6 +5,7 @@ $wb['target_txt'] = 'Pasta';
 $wb['active_txt'] = 'Ativo';
 $wb['rulename_error_empty'] = 'Nome está vazio.';
 $wb['searchterm_is_empty'] = 'Termo de pesquisa está vazio.';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['source_txt'] = 'Origem';
 $wb['target_error_regex'] = 'O alvo pode conter apenas os caracteres: "a-z", "0-9", "-", ".", "_", e {espaço}';
 $wb['limit_mailfilter_txt'] = 'O limite de filtros de email foi alcançado.';

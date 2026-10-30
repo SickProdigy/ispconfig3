@@ -5,6 +5,7 @@ $wb['target_txt'] = 'Klasör';
 $wb['active_txt'] = 'Etkin';
 $wb['rulename_error_empty'] = 'Ad boş olamaz.';
 $wb['searchterm_is_empty'] = 'Arama ifadesi boş olamaz.';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['source_txt'] = 'Kaynak';
 $wb['target_error_regex'] = 'Hedef için yalnız şu karakterler kullanılabilir: a-z, 0-9, -, ., _, &, /, ve {boşluk}';
 $wb['limit_mailfilter_txt'] = 'Hesabınıza ekleyebileceğiniz en fazla önemsiz ileti süzgeci sayısı sınırına ulaştınız.';

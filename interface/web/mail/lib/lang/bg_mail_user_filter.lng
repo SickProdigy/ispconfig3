@@ -5,6 +5,7 @@ $wb['target_txt'] = 'Folder';
 $wb['active_txt'] = 'Активен';
 $wb['rulename_error_empty'] = 'Name is empty.';
 $wb['searchterm_is_empty'] = 'Search term is empty.';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['source_txt'] = 'Source';
 $wb['target_error_regex'] = 'Позволените символи са: a-z, 0-9, -, ., _, &, /, и {интервал}';
 $wb['limit_mailfilter_txt'] = 'Максималният брой на емайл филтрите е достигнат.';

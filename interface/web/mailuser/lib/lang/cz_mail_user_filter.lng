@@ -5,6 +5,7 @@ $wb['target_txt'] = 'Složka';
 $wb['active_txt'] = 'Aktivní';
 $wb['rulename_error_empty'] = 'Název pravidla je prázdný.';
 $wb['searchterm_is_empty'] = 'Hledaný výraz je prázdný.';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['source_txt'] = 'Zdroj';
 $wb['target_error_regex'] = 'Cíl může obsahovat jen tyto znaky: a-z, 0-9, -, ., _, a {mezeru}';
 $wb['limit_mailfilter_txt'] = 'Byl dosažen max. počet e-mailový filtrovacích pravidel.';

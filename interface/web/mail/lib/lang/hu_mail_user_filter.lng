@@ -5,6 +5,7 @@ $wb['target_txt'] = 'Mappa';
 $wb['active_txt'] = 'Aktív';
 $wb['rulename_error_empty'] = 'A név üres';
 $wb['searchterm_is_empty'] = 'A keresési feltétel üres';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['source_txt'] = 'Forrás';
 $wb['subject_txt'] = 'Tárgy';
 $wb['from_txt'] = 'From';

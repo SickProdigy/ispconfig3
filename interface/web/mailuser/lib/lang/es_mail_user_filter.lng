@@ -13,6 +13,7 @@ $wb['move_to_txt'] = 'Mover a';
 $wb['rulename_error_empty'] = 'El nombre esta vacío.';
 $wb['rulename_txt'] = 'Nombre';
 $wb['searchterm_is_empty'] = 'El término de búsqueda está vacío.';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['source_txt'] = 'Origen';
 $wb['subject_txt'] = 'Asunto';
 $wb['target_error_regex'] = 'La carpeta solo debe contener estos caracteres: a-z, 0-9, -, ., _, &, /, y {espacio}';

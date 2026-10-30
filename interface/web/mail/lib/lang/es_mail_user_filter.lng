@@ -18,6 +18,7 @@ $wb['reject_txt'] = 'Rechazar';
 $wb['rulename_error_empty'] = 'El nombre está vacío.';
 $wb['rulename_txt'] = 'Nombre';
 $wb['searchterm_is_empty'] = 'Termino de búsqueda vacío.';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['size_over_txt'] = 'Tamaño del correo superior a (KB)';
 $wb['size_under_txt'] = 'Tamaño del correo inferior a (KB)';
 $wb['source_txt'] = 'Origen';

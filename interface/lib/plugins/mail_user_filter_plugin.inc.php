@@ -180,8 +180,13 @@ class mail_user_filter_plugin {
 					// Note: Dovecot uses POSIX ERE which does not support inline flags like (?i)
 					// For case-insensitive regex, use character classes like [aA][bB][cC]
 					# if providing a regex, special chars must already be quoted as intended
-					$searchterm = $this->sieve_string($page_form->dataRecord["searchterm"], true);
-					$content .= 'if header :regex "'.strtolower($page_form->dataRecord["source"]).'" ["'.$searchterm.'"] {'."\n";
+					if($app->functions->is_valid_sieve_regex($page_form->dataRecord["searchterm"])) {
+						$searchterm = $this->sieve_string($page_form->dataRecord["searchterm"], true);
+						$content .= 'if header :regex "'.strtolower($page_form->dataRecord["source"]).'" ["'.$searchterm.'"] {'."\n";
+					} else {
+						// an invalid expression would stop the whole script, the rule never matches instead
+						$content .= "if false {\n";
+					}
 				} elseif($page_form->dataRecord["op"] == 'contains') {
 					// Use native :contains which is case-insensitive by default
 					$content .= 'if header :contains "'.strtolower($page_form->dataRecord["source"]).'" "'.$searchterm_escaped.'" {'."\n";

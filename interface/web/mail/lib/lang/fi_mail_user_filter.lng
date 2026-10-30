@@ -5,6 +5,7 @@ $wb['target_txt'] = 'Kansio';
 $wb['active_txt'] = 'Käytössä';
 $wb['rulename_error_empty'] = 'Säännön nimi on tyhjä.';
 $wb['searchterm_is_empty'] = 'Hakusana on tyhjä.';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['source_txt'] = 'Lähde';
 $wb['target_error_regex'] = 'Kohde voi sisältää vain merkkejä a-z, 0-9, -, ., _, &, /, ja {välilyönti}';
 $wb['limit_mailfilter_txt'] = 'The max. number of mailfilters is reached.';

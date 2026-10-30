@@ -81,6 +81,11 @@ class page_action extends tform_actions {
 		// Remove leading dots
 		if(substr($this->dataRecord['target'], 0, 1) == '.') $this->dataRecord['target'] = substr($this->dataRecord['target'], 1);
 
+		//* Dovecot does not run the Sieve script of the mailbox when one of its regular expressions is invalid
+		if(isset($this->dataRecord['op']) && $this->dataRecord['op'] == 'regex' && !$app->functions->is_valid_sieve_regex($this->dataRecord['searchterm'] ?? '')) {
+			$app->tform->errorMessage .= $app->tform->lng('searchterm_regex_error').'<br>';
+		}
+
 		// Check the client limits, if user is not the admin
 		if($_SESSION["s"]["user"]["typ"] != 'admin') { // if user is not admin
 			// Get the limits of the client

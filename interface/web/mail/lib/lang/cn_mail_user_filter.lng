@@ -5,6 +5,7 @@ $wb['target_txt'] = '文件夹';
 $wb['active_txt'] = '启用';
 $wb['rulename_error_empty'] = '名称为空。';
 $wb['searchterm_is_empty'] = '搜索条件为空。';
+$wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
 $wb['source_txt'] = '来源';
 $wb['target_error_regex'] = '目标只能包含以下字符：a-z，0-9，-，.，_，&，/，和{space}。';
 $wb['limit_mailfilter_txt'] = '邮件过滤器的最大数量已达到。';
