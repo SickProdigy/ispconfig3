@@ -343,7 +343,7 @@ class mail_plugin {
 					$app->system->exec_safe("rm -fr ?", $data['new']['maildir']);
 					//rmdir($data['new']['maildir']);
 				}
-				$app->system->exec_safe('mv -f ? ?'. $data['old']['maildir'], $data['new']['maildir']);
+				$app->system->exec_safe('mv -f -- ? ?', $data['old']['maildir'], $data['new']['maildir']);
 				$app->log('Moved Maildir from: '.$data['old']['maildir'].' to '.$data['new']['maildir'], LOGLEVEL_DEBUG);
 			}
 
