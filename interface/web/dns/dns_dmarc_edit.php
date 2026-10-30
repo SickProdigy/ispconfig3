@@ -237,7 +237,7 @@ class page_action extends tform_actions {
 		$temp = $app->db->queryAllRecords($sql, $soa['origin'], '%._domainkey%');
 		if (empty($temp)) {
 			if (isset($app->tform->errorMessage )) $app->tform->errorMessage = '<br/>' . $app->tform->errorMessage;
-			$app->tform->errorMessage .= $app->tform->wordbook['dmarc_no_dkim_txt'].$email;
+			$app->tform->errorMessage .= $app->tform->wordbook['dmarc_no_dkim_txt'];
 		}
 
 		// ... and an active spf-record (this breaks the current draft but DMARC is useless if you use DKIM or SPF
@@ -277,7 +277,7 @@ class page_action extends tform_actions {
 			foreach ($dmarc_rua as $rec) {
 				if (!filter_var($rec, FILTER_VALIDATE_EMAIL)) {
 					if (isset($app->tform->errorMessage )) $app->tform->errorMessage = '<br/>' . $app->tform->errorMessage;
-					$app->tform->errorMessage .= $app->tform->wordbook['dmarc_invalid_email_txt'].': '.$dmarc_rua;
+					$app->tform->errorMessage .= $app->tform->wordbook['dmarc_invalid_email_txt'].': '.$app->functions->htmlentities($rec);
 				} else {
 					$temp .= 'mailto:'.$rec.',';
 				}
@@ -293,7 +293,7 @@ class page_action extends tform_actions {
 			foreach ($dmarc_ruf as $rec) {
 				if (!filter_var($rec, FILTER_VALIDATE_EMAIL)) {
 					if (isset($app->tform->errorMessage )) $app->tform->errorMessage = '<br/>' . $app->tform->errorMessage;
-					$app->tform->errorMessage .= $app->tform->wordbook['dmarc_invalid_email_txt'].': '.$dmarc_rua;
+					$app->tform->errorMessage .= $app->tform->wordbook['dmarc_invalid_email_txt'].': '.$app->functions->htmlentities($rec);
 				} else {
 					$temp .= 'mailto:'.$rec.',';
 				}
