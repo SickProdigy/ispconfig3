@@ -297,7 +297,7 @@ class backup
      * Returns an array with soft and hard block limits, or null if quota is not enabled/available.
      * @param string $username The system username
      * @param string $web_root The web root path to determine filesystem
-     * @return array|null Array with 'soft' and 'hard' keys (in blocks), or null if no quota
+     * @return array|null Array with 'soft' and 'hard' keys (in 1K blocks), or null if no quota
      */
     protected static function getUserQuota($username, $web_root)
     {
@@ -322,8 +322,8 @@ class backup
                 foreach ($quota_output as $line) {
                     if (preg_match('/^\s*\S+\s+(\d+)\s+(\d+)\s+(\d+)/', $line, $matches)) {
                         return array(
-                            'soft' => intval($matches[2]) * 1024,  //* XFS reports in KB, convert to blocks
-                            'hard' => intval($matches[3]) * 1024,
+                            'soft' => intval($matches[2]),  //* KiB like the 1K blocks of the standard quota
+                            'hard' => intval($matches[3]),
                             'type' => 'xfs',
                             'device' => isset($parts[0]) ? $parts[0] : ''
                         );
@@ -335,16 +335,12 @@ class backup
             if (!$app->system->is_installed('repquota')) {
                 return null;
             }
-            exec('repquota -u -p 2>/dev/null | grep "^' . escapeshellarg($username) . ' "', $quota_output);
-            if (empty($quota_output[0])) {
-                //* Try quota command instead
-                exec('quota -u ' . escapeshellarg($username) . ' 2>/dev/null', $quota_output);
-            }
-            if (!empty($quota_output[0])) {
-                //* Parse quota output: username -- blocks soft hard ...
-                if (preg_match('/\S+\s+[-+]+\s+(\d+)\s+(\d+)\s+(\d+)/', $quota_output[0], $matches)) {
-                    $soft = intval($matches[2]);
-                    $hard = intval($matches[3]);
+            exec('repquota -a -u -p 2>/dev/null', $quota_output);
+            foreach ($quota_output as $line) {
+                //* Parse repquota output: username -- blocks soft hard ...
+                if (preg_match('/^(\S+)\s+[-+]+\s+(\d+)\s+(\d+)\s+(\d+)/', $line, $matches) && $matches[1] === $username) {
+                    $soft = intval($matches[3]);
+                    $hard = intval($matches[4]);
                     if ($soft > 0 || $hard > 0) {
                         return array(
                             'soft' => $soft,
@@ -381,10 +377,7 @@ class backup
         $app->log('Temporarily doubling quota for user ' . $username . ' (soft: ' . $quota['soft'] . ' -> ' . $new_soft . ', hard: ' . $quota['hard'] . ' -> ' . $new_hard . ')', LOGLEVEL_DEBUG);
 
         if ($quota['type'] == 'xfs') {
-            //* XFS uses MB for limits
-            $mb_soft = intval($new_soft / 1024);
-            $mb_hard = intval($new_hard / 1024);
-            $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=" . $mb_soft . "m bhard=" . $mb_hard . "m " . $username, $quota['device']);
+            $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=" . $new_soft . "k bhard=" . $new_hard . "k " . $username, $quota['device']);
         } else {
             //* Standard quota uses blocks
             if ($app->system->is_installed('setquota')) {
@@ -411,10 +404,7 @@ class backup
         $app->log('Restoring original quota for user ' . $username . ' (soft: ' . $original_quota['soft'] . ', hard: ' . $original_quota['hard'] . ')', LOGLEVEL_DEBUG);
 
         if ($original_quota['type'] == 'xfs') {
-            //* XFS uses MB for limits
-            $mb_soft = intval($original_quota['soft'] / 1024);
-            $mb_hard = intval($original_quota['hard'] / 1024);
-            $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=" . $mb_soft . "m bhard=" . $mb_hard . "m " . $username, $original_quota['device']);
+            $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=" . $original_quota['soft'] . "k bhard=" . $original_quota['hard'] . "k " . $username, $original_quota['device']);
         } else {
             //* Standard quota uses blocks
             if ($app->system->is_installed('setquota')) {
