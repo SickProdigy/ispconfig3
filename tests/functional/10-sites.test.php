@@ -123,8 +123,6 @@ test('client creates and changes a website in the panel', function (TestContext 
 });
 
 test('vhost subdomain of a website is served from its folder', function (TestContext $t) {
-	// skipped before anything is created: the delete of such a record stops server.sh with a fatal error
-	$t->skip('ISPConfig bug: sites_web_vhost_subdomain_add leaves document_root/system_user "-" (no listener for sites:web_vhost_subdomain:on_after_insert)');
 	$client = $t->createClient();
 	$web = $t->createWebsite($client);
 	$t->processDatalog();
