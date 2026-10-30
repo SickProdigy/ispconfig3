@@ -176,13 +176,22 @@ class postgresql_clientdb_plugin {
 			$db_user = $app->db->queryOneRecord('SELECT * FROM `web_database_user` WHERE `database_user_id` = ?', $data['new']['database_user_id']);
 			$old_db_user = $app->db->queryOneRecord('SELECT * FROM `web_database_user` WHERE `database_user_id` = ?', $data['old']['database_user_id']);
 			if($this->createDBUser($data['new']['database_name'],$db_user,$host_list,'rw')) {
-				// Assign content of old user to new user
-				$sql = 'REASSIGN OWNED BY '.$this->pg_ident($old_db_user['database_user']).' TO '.$this->pg_ident($db_user['database_user']).';';
-				if($this->pg_query($sql)) {
+				// Assign the tables, views and sequences of the old user in this database to the new user
+				$old_owner = $this->pg_ident($old_db_user['database_user']);
+				$sql = 'REASSIGN OWNED BY '.$old_owner.' TO '.$this->pg_ident($db_user['database_user']).';';
+				//* REASSIGN OWNED also moves the other databases of the old user, they get their owner back
+				$result = pg_query_params($this->link, 'SELECT datname FROM pg_database WHERE datdba = (SELECT oid FROM pg_roles WHERE rolname = $1) AND datname <> $2', array(strtolower($old_db_user['database_user']), strtolower($data['new']['database_name'])));
+				$other_databases = $result ? pg_fetch_all_columns($result) : false;
+				$link = $this->pg_connect_database($data['new']['database_name']);
+				if($other_databases !== false && $link && @pg_query($link, $sql)) {
+					foreach($other_databases as $other_database) {
+						if(!$this->pg_query('ALTER DATABASE '.$this->pg_ident($other_database).' OWNER TO '.$old_owner.';')) $app->log('PostgreSQL: unable to give database ' . $other_database . ' back to ' . $old_db_user['database_user'], LOGLEVEL_WARN);
+					}
 					$app->log('PostgreSQL reassigning data: ' . $sql, LOGLEVEL_DEBUG);
 				} else {
-					$app->log('PostgreSQL reassigning data ' . $this->psql_error, LOGLEVEL_WARN);
+					$app->log('PostgreSQL reassigning data in database ' . $data['new']['database_name'] . ' failed' . ($link ? ': ' . pg_last_error($link) : ''), LOGLEVEL_WARN);
 				}
+				if($link) pg_close($link);
 
 				// Remove old user
 				$this->deleteDBUser($data['new'], $old_db_user);
@@ -497,7 +506,7 @@ class postgresql_clientdb_plugin {
 		$owner = pg_escape_identifier($this->link, pg_fetch_result($result, 0, 0));
 		$user = $this->pg_ident($username);
 
-		$link = @pg_connect("host=".$this->clientdb_host." dbname='".addcslashes(strtolower($database), "'\\")."' user=".$this->clientdb_user." password=".$this->clientdb_password);
+		$link = $this->pg_connect_database($database);
 		if(!$link) {
 			$app->log('PostgreSQL: unable to connect to database ' . $database . ' to grant read access to ' . $username, LOGLEVEL_WARN);
 			return false;
@@ -513,6 +522,11 @@ class postgresql_clientdb_plugin {
 		if(!$ok) $app->log('PostgreSQL: unable to grant read access on database ' . $database . ' to ' . $username . ': ' . pg_last_error($link), LOGLEVEL_WARN);
 		pg_close($link);
 		return $ok;
+	}
+
+	/* A separate connection to a client database, for statements that work on the objects of the current database */
+	private function pg_connect_database($database) {
+		return @pg_connect("host=".$this->clientdb_host." dbname='".addcslashes(strtolower($database), "'\\")."' user=".$this->clientdb_user." password=".$this->clientdb_password);
 	}
 
 	/* An existing role without a password hash of the given user records was not created by ISPConfig (a mirror may share the database server) */
