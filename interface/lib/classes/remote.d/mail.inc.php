@@ -722,18 +722,42 @@ class remoting_mail extends remoting {
 		return $affected_rows;
     }
 
+	//* The black- and whitelist functions act on the entries of their own list only
+	private function spamfilter_wblist_v1() {
+		global $conf;
+		return isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2;
+	}
+
+	private function spamfilter_wblist_get($primary_id, $wb) {
+		global $app;
+		$app->uses('remoting_lib');
+		$app->remoting_lib->loadFormDef('../mail/form/spamfilter_'.($wb == 'B' ? 'black' : 'white').'list.tform.php');
+		if($this->spamfilter_wblist_v1()) return $app->remoting_lib->getDataRecord($primary_id);
+		if(is_object($primary_id)) $primary_id = get_object_vars($primary_id);
+		if(is_array($primary_id)) $primary_id['wb'] = $wb;
+		elseif($primary_id == -1) $primary_id = array('wb' => $wb);
+		$record = $app->remoting_lib->getDataRecord($primary_id);
+		if(!is_array($primary_id) && is_array($record) && $record['wb'] !== $wb) return null;
+		return $record;
+	}
+
+	private function spamfilter_wblist_check($primary_id, $wb) {
+		global $app;
+		if($this->spamfilter_wblist_v1()) return;
+		$rec = $app->db->queryOneRecord('SELECT wb FROM spamfilter_wblist WHERE wblist_id = ?', $app->functions->intval($primary_id));
+		if(is_array($rec) && $rec['wb'] !== $wb) {
+			throw new SoapFault('invalid_id', 'The entry is not a '.($wb == 'B' ? 'blacklist' : 'whitelist').' entry.');
+		}
+	}
+
 	//* Get spamfilter whitelist details
 	public function mail_spamfilter_whitelist_get($session_id, $primary_id)
 	{
-		global $app;
-
 		if(!$this->checkPerm($session_id, 'mail_spamfilter_whitelist_get')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../mail/form/spamfilter_whitelist.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->spamfilter_wblist_get($primary_id, 'W');
 	}
 
 	//* add spamfilter whitelist entry
@@ -744,6 +768,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		if(!$this->spamfilter_wblist_v1()) $params['wb'] = 'W';
 		$affected_rows = $this->insertQuery('../mail/form/spamfilter_whitelist.tform.php', $client_id, $params);
 		return $affected_rows;
 	}
@@ -756,6 +781,8 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->spamfilter_wblist_check($primary_id, 'W');
+		if(!$this->spamfilter_wblist_v1()) $params['wb'] = 'W';
 		$affected_rows = $this->updateQuery('../mail/form/spamfilter_whitelist.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -768,6 +795,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->spamfilter_wblist_check($primary_id, 'W');
 		$affected_rows = $this->deleteQuery('../mail/form/spamfilter_whitelist.tform.php', $primary_id);
 		return $affected_rows;
 	}
@@ -775,15 +803,11 @@ class remoting_mail extends remoting {
 	//* Get spamfilter blacklist details
 	public function mail_spamfilter_blacklist_get($session_id, $primary_id)
 	{
-		global $app;
-
 		if(!$this->checkPerm($session_id, 'mail_spamfilter_blacklist_get')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../mail/form/spamfilter_blacklist.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->spamfilter_wblist_get($primary_id, 'B');
 	}
 
 	//* Add a new spamfilter blacklist
@@ -794,6 +818,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		if(!$this->spamfilter_wblist_v1()) $params['wb'] = 'B';
 		$affected_rows = $this->insertQuery('../mail/form/spamfilter_blacklist.tform.php', $client_id, $params);
 		return $affected_rows;
 	}
@@ -806,6 +831,8 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->spamfilter_wblist_check($primary_id, 'B');
+		if(!$this->spamfilter_wblist_v1()) $params['wb'] = 'B';
 		$affected_rows = $this->updateQuery('../mail/form/spamfilter_blacklist.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -818,6 +845,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->spamfilter_wblist_check($primary_id, 'B');
 		$affected_rows = $this->deleteQuery('../mail/form/spamfilter_blacklist.tform.php', $primary_id);
 		return $affected_rows;
 	}

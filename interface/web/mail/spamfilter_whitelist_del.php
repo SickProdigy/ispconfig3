@@ -45,7 +45,18 @@ require_once '../../lib/app.inc.php';
 //* Check permissions for module
 $app->auth->check_module_permissions('mail');
 
-$app->uses("tform_actions");
-$app->tform_actions->onDelete();
+$app->load("tform_actions");
+
+class page_action extends tform_actions {
+	function onBeforeDelete() {
+		global $app;
+
+		//* This page deletes whitelist entries only
+		if($this->dataRecord['wb'] !== 'W') $app->error($app->lng('error_no_view_permission'));
+	}
+}
+
+$page = new page_action();
+$page->onDelete();
 
 ?>
