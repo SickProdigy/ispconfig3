@@ -381,8 +381,8 @@ class extension_cli extends cli {
         
         // Display a footer with helpful information
         $this->swriteln();
-        $this->swriteln("Use " . $bold . "ispconfig extension:enable <name>" . $ansi_reset . " to enable an extension");
-        $this->swriteln("Use " . $bold . "ispconfig extension:disable <name>" . $ansi_reset . " to disable an extension");
+        $this->swriteln("Use " . $bold . "ispc extension enable <name>" . $ansi_reset . " to enable an extension");
+        $this->swriteln("Use " . $bold . "ispc extension disable <name>" . $ansi_reset . " to disable an extension");
         $this->swriteln();
     }
 
@@ -459,9 +459,9 @@ class extension_cli extends cli {
         
         // Display a footer with helpful information
         $this->swriteln();
-        $this->swriteln("Use " . $bold . "ispconfig extension:install <name>" . $ansi_reset . " to install an extension");
-        $this->swriteln("Use " . $bold . "ispconfig extension:enable <name>" . $ansi_reset . " to enable an extension");
-        $this->swriteln("Use " . $bold . "ispconfig extension:disable <name>" . $ansi_reset . " to disable an extension");
+        $this->swriteln("Use " . $bold . "ispc extension install <name>" . $ansi_reset . " to install an extension");
+        $this->swriteln("Use " . $bold . "ispc extension enable <name>" . $ansi_reset . " to enable an extension");
+        $this->swriteln("Use " . $bold . "ispc extension disable <name>" . $ansi_reset . " to disable an extension");
         $this->swriteln();
     }
 
