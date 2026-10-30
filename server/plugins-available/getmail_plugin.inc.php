@@ -147,7 +147,7 @@ class getmail_plugin {
 				$destination = str_replace(array("\r", "\n", "\0"), '', $data["new"]["destination"]);
 
 				// Validate destination is a valid email address
-				if(!preg_match('/^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/', $destination)) {
+				if(!preg_match('/^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z0-9\-]{2,63}$/', $destination)) {
 					$app->log("Invalid destination email address in getmail config: '$destination'. File is not written.", LOGLEVEL_ERROR);
 					return false;
 				}
