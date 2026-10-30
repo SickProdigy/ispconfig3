@@ -462,6 +462,35 @@ function error($msg){
 	die($msg."\n");
 }
 
+/*
+ * Returns the --defaults-extra-file option with the connection data of the MySQL admin user for the mysql
+ * command line tools, so the password is not on the command line. It must be the first option of the command.
+ * The option file (mode 0600) is removed when the script ends.
+ */
+function mysql_admin_option() {
+	global $conf;
+	static $files = array();
+
+	$quote = function($value) {
+		return '"' . str_replace(array("\\", '"', "'", "\n", "\r"), array("\\\\", '\\"', "\\'", "\\n", "\\r"), $value) . '"';
+	};
+	$content = "[client]\nhost=" . $quote($conf['mysql']['host']) . "\nuser=" . $quote($conf['mysql']['admin_user']) . "\n";
+	if(!empty($conf['mysql']['port'])) $content .= 'port=' . intval($conf['mysql']['port']) . "\n";
+	if($conf['mysql']['admin_password'] != '') $content .= 'password=' . $quote($conf['mysql']['admin_password']) . "\n";
+
+	$key = md5($content);
+	if(!isset($files[$key])) {
+		$file = tempnam(sys_get_temp_dir(), 'ispconfig-mysql-');
+		chmod($file, 0600);
+		file_put_contents($file, $content);
+		register_shutdown_function(function() use ($file) {
+			if(is_file($file)) unlink($file);
+		});
+		$files[$key] = $file;
+	}
+	return '--defaults-extra-file=' . escapeshellarg($files[$key]);
+}
+
 function caselog($command, $file = '', $line = '', $success = '', $failure = ''){
 	exec($command, $arr, $ret_val);
 	$arr = NULL;
