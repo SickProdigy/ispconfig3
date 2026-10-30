@@ -77,7 +77,7 @@ class ftpuser_base_plugin {
 			$web = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $data['new']['parent_domain_id']);
 
 			//* Check if the resulting path is inside the docroot
-			if(substr($data['new']['dir'], 0, strlen($web['document_root'])) != $web['document_root']) {
+			if(empty($web['document_root']) || ($data['new']['dir'] != $web['document_root'] && strpos($data['new']['dir'], rtrim($web['document_root'], '/').'/') !== 0)) {
 				$app->log("User dir '".$data['new']['dir']."' is outside of docroot.", LOGLEVEL_WARN);
 				return false;
 			}
@@ -102,7 +102,7 @@ class ftpuser_base_plugin {
 			$web = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $data['new']['parent_domain_id']);
 
 			//* Check if the resulting path is inside the docroot
-			if(substr($data['new']['dir'], 0, strlen($web['document_root'])) != $web['document_root']) {
+			if(empty($web['document_root']) || ($data['new']['dir'] != $web['document_root'] && strpos($data['new']['dir'], rtrim($web['document_root'], '/').'/') !== 0)) {
 				$app->log("User dir '".$data['new']['dir']."' is outside of docroot.", LOGLEVEL_WARN);
 				return false;
 			}
