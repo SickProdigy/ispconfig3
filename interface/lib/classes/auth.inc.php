@@ -221,7 +221,7 @@ class auth {
 			$user = $app->db->queryOneRecord("SELECT * FROM sys_user WHERE userid = ?", $userid);
 			$groups = explode(',', $user['groups']);
 			$key = array_search($groupid, $groups);
-			unset($groups[$key]);
+			if($key !== false) unset($groups[$key]);
 			$groups_string = implode(',', $groups);
 			$sql = "UPDATE sys_user SET `groups` = ? WHERE userid = ?";
 			$app->db->query($sql, $groups_string, $userid);
