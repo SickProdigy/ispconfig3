@@ -355,7 +355,7 @@ class page_action extends tform_actions {
 		unset($old_record);
 
 		//* MySQL grants escape each _ of the name, the escaped name has the 64 character limit
-		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
+		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > ($this->dataRecord['type'] == 'postgresql' ? 63 : 64)) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
 
 		//* Check database name and user against blacklist
 		$dbname_blacklist = array(strtolower($conf['db_database']), 'mysql', 'information_schema', 'performance_schema', 'sys', 'postgres', 'template0', 'template1');
@@ -476,7 +476,7 @@ class page_action extends tform_actions {
 		if($app->tools_sites->prefixJoinsDigits($dbname_prefix, $this->dataRecord['database_name'])) $app->tform->errorMessage .= $app->tform->wordbook["database_name_error_prefix_digit"].'<br />';
 
 		//* MySQL grants escape each _ of the name, the escaped name has the 64 character limit
-		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
+		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > ($this->dataRecord['type'] == 'postgresql' ? 63 : 64)) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
 
 		//* Check database name and user against blacklist
 		$dbname_blacklist = array(strtolower($conf['db_database']), 'mysql', 'information_schema', 'performance_schema', 'sys', 'postgres', 'template0', 'template1');
