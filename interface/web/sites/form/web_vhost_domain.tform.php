@@ -346,7 +346,7 @@ if($vhostdomain_type == 'domain') {
 	$form['tabs']['domain']['fields']['web_folder'] = array (
 		'datatype' => 'VARCHAR',
 		'validators' => array (  0 => array ( 'type' => 'REGEX',
-				'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//))[\w\.\-][\w/_\.\-]{1,100})?$@',
+				'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//)|(\.$))[\w\.\-][\w/_\.\-]{0,100})?$@',
 				'errmsg'=> 'web_folder_error_regex'),
 		),
 		'filters'   => array( 0 => array( 	'event' => 'SAVE',
@@ -370,7 +370,7 @@ if($vhostdomain_type == 'domain') {
 		'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 						'errmsg'=> 'web_folder_error_empty'),
 					1 => array ( 'type' => 'REGEX',
-						'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//))[\w\.\-][\w/_\.\-]{1,100})?$@',
+						'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//)|(\.$))[\w\.\-][\w/_\.\-]{0,100})?$@',
 						'errmsg'=> 'web_folder_error_regex'),
 		),
 		'filters'   => array( 0 => array( 'event' => 'SAVE',

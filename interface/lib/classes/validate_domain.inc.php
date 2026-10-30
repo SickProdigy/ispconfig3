@@ -170,7 +170,7 @@ class validate_domain {
 
 	/* internal validator function to match regexp */
 	function _regex_validate($domain_name, $allow_wildcard = false) {
-		$pattern = '/^' . ($allow_wildcard == true ? '(\*\.)?' : '') . '[\w\.\-]{1,255}\.[a-zA-Z0-9\-]{2,63}$/';
+		$pattern = '/^(?=.{1,255}$)' . ($allow_wildcard == true ? '(\*\.)?' : '') . '([\w\-]+\.)+[a-zA-Z0-9\-]{2,63}$/';
 		return preg_match($pattern, $domain_name);
 	}
 
