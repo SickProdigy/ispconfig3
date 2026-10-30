@@ -1035,7 +1035,14 @@ class backup
             if (is_array($archives)) {
                 if (in_array($backup_archive, $archives)) {
                     $app->log('Extracting ' . $backup_type . ' backup from repository archive '.$full_archive_path. ' to ' . $domain['document_root'].'/backup/' . $filename, LOGLEVEL_DEBUG);
-                    switch ($backup_mode) {
+                    //* The extracted files go into a new directory that only root can access
+                    $tmp_dir = ($backup_tmp != '' ? $backup_tmp : sys_get_temp_dir()) . '/ispconfig-download-' . bin2hex(random_bytes(8));
+                    if ( ! mkdir($tmp_dir, 0700)) {
+                        $app->log('Could not create the temporary directory ' . $tmp_dir . ' for the download.', LOGLEVEL_ERROR);
+                        $tmp_dir = null;
+                    }
+                    $tmp_extract = null;
+                    if ($tmp_dir) switch ($backup_mode) {
                         case 'borg':
                             if ($backup_type == 'mysql') {
                                 if (strpos($extension, '.sql.gz') === 0 || strpos($extension, '.sql.bz2') === 0) {
@@ -1044,10 +1051,7 @@ class backup
                                     $command = self::getBorgCommand('borg extract', $repos_password) . ' --stdout ? stdin | ' . $ccmd . ' -c > ?';
                                     $success = $app->system->exec_safe($command, $full_archive_path, $domain['document_root'].'/backup/'.$filename) == 0;
                                 } else {
-                                    $tmp_extract = $backup_tmp . '/' . $backup_archive . '.sql';
-                                    if (file_exists($tmp_extract)) {
-                                        unlink($tmp_extract);
-                                    }
+                                    $tmp_extract = $tmp_dir . '/' . $backup_archive . '.sql';
                                     $command = self::getBorgCommand('borg extract', $repos_password) . ' --stdout ? stdin > ?';
                                     $app->system->exec_safe($command, $full_archive_path, $tmp_extract);
                                 }
@@ -1058,11 +1062,9 @@ class backup
                                     $app->system->exec_safe($command, $full_archive_path, $domain['document_root'].'/backup/'.$filename);
                                     $success = $app->system->last_exec_retcode() == 0;
                                 } else {
-                                    $tmp_extract = tempnam($backup_tmp, $backup_archive);
-                                    unlink($tmp_extract);
-                                    mkdir($tmp_extract);
-                                    $command = 'cd ' . $tmp_extract . ' && ' . self::getBorgCommand('borg extract --nobsdflags', $repos_password) . ' ?';
-                                    $app->system->exec_safe($command, $full_archive_path);
+                                    $tmp_extract = $tmp_dir;
+                                    $command = 'cd ? && ' . self::getBorgCommand('borg extract --nobsdflags', $repos_password) . ' ?';
+                                    $app->system->exec_safe($command, $tmp_extract, $full_archive_path);
                                     if ($app->system->last_exec_retcode() != 0) {
                                         $app->log('Extraction of ' . $full_archive_path . ' into ' . $tmp_extract . ' failed.', LOGLEVEL_ERROR);
                                         $tmp_extract = null;
@@ -1080,11 +1082,12 @@ class backup
                             self::runDatabaseCompression($backup_format, dirname($tmp_extract), basename($tmp_extract), $filename, $backup_tmp, $password)
                                 AND $success = rename(dirname($tmp_extract) . '/' . $filename, $domain['document_root'].'/backup/'. $filename);
                         }
-                        if ($success) {
-                            $app->system->exec_safe('rm -Rf ?', $tmp_extract);
-                        } else {
+                        if ( ! $success) {
                              $app->log('Failed to run compression of ' . $tmp_extract . ' into ' . $domain['document_root'].'/backup/' . $filename . ' failed.', LOGLEVEL_ERROR);
                         }
+                    }
+                    if ($tmp_dir) {
+                        $app->system->exec_safe('rm -Rf ?', $tmp_dir);
                     }
                 } else {
                     $app->log('Failed to find archive ' . $full_archive_path . ' for download', LOGLEVEL_ERROR);
