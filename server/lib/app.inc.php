@@ -310,7 +310,7 @@ class app extends stdClass {
 			fclose($fp);
 
 			// Log to database.
-			if($dblog === true && isset($this->dbmaster)) {
+			if($dblog === true && is_object($this->dbmaster)) {
 				$server_id = $conf['server_id'];
 				$loglevel = $priority;
 
