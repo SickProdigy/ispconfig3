@@ -104,7 +104,17 @@ class remoting_admin extends remoting {
 			}
 		}
 		
-		return $app->db->datalogUpdate( $tablename, $permissions, $index_field, $index_value ) ;
+		//* Each matching row gets its own datalog entry, by the primary key of the table
+		$keys = $app->db->queryAllRecords("SHOW KEYS FROM ?? WHERE Key_name = 'PRIMARY'", $tablename);
+		if(count($keys) != 1) {
+			throw new SoapFault('invalid parameters', 'The table has no primary key.');
+		}
+		$key = $keys[0];
+		$rows = $app->db->queryAllRecords('SELECT ?? AS id FROM ?? WHERE ?? = ?', $key['Column_name'], $tablename, $index_field, $index_value);
+		foreach($rows as $row) {
+			$app->db->datalogUpdate($tablename, $permissions, $key['Column_name'], $row['id']);
+		}
+		return true;
 	}
 	
 	/**
