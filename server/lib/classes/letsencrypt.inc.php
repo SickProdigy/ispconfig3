@@ -381,8 +381,9 @@ class letsencrypt {
 			file_put_contents('/usr/local/ispconfig/interface/acme/.well-known/acme-challenge/' . $le_rnd_file, $le_rnd_hash);
 
 			$checked_domains = [];
+			$context = stream_context_create(array('http' => array('timeout' => 10)));
 			foreach($certificate_domains as $domain_to_check) {
-				$le_hash_check = trim(@file_get_contents('http://' . $domain_to_check . '/.well-known/acme-challenge/' . $le_rnd_file));
+				$le_hash_check = trim(@file_get_contents('http://' . $domain_to_check . '/.well-known/acme-challenge/' . $le_rnd_file, false, $context));
 				if($le_hash_check == $le_rnd_hash) {
 					$checked_domains[] = $domain_to_check;
 					$app->log("Verified domain " . $domain_to_check . " should be reachable for let's encrypt.", LOGLEVEL_DEBUG);
