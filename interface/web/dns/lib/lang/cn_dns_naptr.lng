@@ -18,4 +18,5 @@ $wb['data_error_empty'] = 'NAPTR 记录为空。';
 $wb['naptr_error_regex'] = '无效的 NAPTR 记录。NAPTR 记录必须包括排序，优先级以及正则表达式或替换。';
 $wb['ttl_range_error'] = '最小 TTL 时间为 60 秒。';
 $wb['record_parse_error'] = '无法解析数据库中找到的记录。';
+$wb['aux_range_error'] = 'The order must be between 0 and 65535.';
 ?>

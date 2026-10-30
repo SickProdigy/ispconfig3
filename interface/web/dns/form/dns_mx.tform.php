@@ -128,6 +128,10 @@ $form["tabs"]['dns'] = array (
 		'aux' => array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'TEXT',
+			'validators' => array (  0 => array ( 'type' => 'RANGE',
+					'range' => '0:65535',
+					'errmsg'=> 'aux_range_error'),
+			),
 			'default' => '10',
 			'value'  => '',
 			'width'  => '10',

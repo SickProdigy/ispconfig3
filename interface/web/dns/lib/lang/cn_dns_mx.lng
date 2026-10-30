@@ -15,4 +15,5 @@ $wb['data_error_empty'] = '邮件服务器主机名为空。';
 $wb['data_error_regex'] = '邮件服务器主机名格式不正确。';
 $wb['duplicate_mx_record_txt'] = '重复的MX记录。';
 $wb['ttl_range_error'] = '最小TTL时间为60秒。';
+$wb['aux_range_error'] = 'The priority must be between 0 and 65535.';
 ?>

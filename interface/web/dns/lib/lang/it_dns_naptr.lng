@@ -18,4 +18,5 @@ $wb['data_error_empty'] = 'Il record NAPTR è vuoto.';
 $wb['naptr_error_regex'] = 'record NAPTR non valido.  Il record NAPTR deve includere Ordine, Pref e o Regex oppure Rimpiazzo.';
 $wb['ttl_range_error'] = 'Minimo TTL è 60 secondi.';
 $wb['record_parse_error'] = 'Non ho posso gestire il record trovato nel database.';
+$wb['aux_range_error'] = 'The order must be between 0 and 65535.';
 ?>
