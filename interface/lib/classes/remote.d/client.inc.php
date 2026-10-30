@@ -421,10 +421,13 @@ class remoting_client extends remoting {
 
 		if($client_id > 0) {
 			//* remove the group of the client from the resellers group
-			$parent_client_id = $app->functions->intval($this->dataRecord['parent_client_id']);
-			$parent_user = $app->db->queryOneRecord("SELECT userid FROM sys_user WHERE client_id = ?", $parent_client_id);
+			$client = $app->db->queryOneRecord("SELECT parent_client_id FROM client WHERE client_id = ?", $client_id);
+			$parent_client_id = is_array($client) ? $app->functions->intval($client['parent_client_id']) : 0;
 			$client_group = $app->db->queryOneRecord("SELECT groupid FROM sys_group WHERE client_id = ?", $client_id);
-			$app->auth->remove_group_from_user($parent_user['userid'], $client_group['groupid']);
+			if($parent_client_id > 0 && is_array($client_group)) {
+				$parent_user = $app->db->queryOneRecord("SELECT userid FROM sys_user WHERE client_id = ?", $parent_client_id);
+				if(is_array($parent_user)) $app->auth->remove_group_from_user($parent_user['userid'], $client_group['groupid']);
+			}
 
 			//* delete the group of the client
 			$app->db->query("DELETE FROM sys_group WHERE client_id = ?", $client_id);
