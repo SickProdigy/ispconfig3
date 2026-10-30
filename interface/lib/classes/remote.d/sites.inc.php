@@ -121,6 +121,8 @@ class remoting_sites extends remoting {
 			return false;
 		}
 
+		$this->check_database_users($params);
+
 		$sql = $this->insertQueryPrepare('../sites/form/database.tform.php', $client_id, $params);
 		if($sql !== false) {
 			$app->uses('sites_database_plugin');
@@ -157,6 +159,8 @@ class remoting_sites extends remoting {
 			return false;
 		}
 
+		$this->check_database_users($params, $primary_id);
+
 		$sql = $this->updateQueryPrepare('../sites/form/database.tform.php', $client_id, $primary_id, $params);
 		if($sql !== false) {
 			$app->uses('sites_database_plugin');
@@ -179,6 +183,27 @@ class remoting_sites extends remoting {
 		}
 
 		return false;
+	}
+
+	//* The database users of a database belong to the client of its website, as in the panel
+	private function check_database_users($params, $primary_id = 0) {
+		global $app, $conf;
+
+		if(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return;
+		$rec = $primary_id > 0 ? $app->db->queryOneRecord('SELECT parent_domain_id, database_user_id, database_ro_user_id FROM web_database WHERE database_id = ?', $primary_id) : array();
+		if(!is_array($rec)) $rec = array();
+		foreach(array('parent_domain_id', 'database_user_id', 'database_ro_user_id') as $key) {
+			if(isset($params[$key])) $rec[$key] = $params[$key];
+		}
+		if(empty($rec['parent_domain_id'])) return;
+		$web = $app->db->queryOneRecord('SELECT sys_groupid FROM web_domain WHERE domain_id = ?', $rec['parent_domain_id']);
+		foreach(array('database_user_id', 'database_ro_user_id') as $key) {
+			if(empty($rec[$key])) continue;
+			$user = $app->db->queryOneRecord('SELECT sys_groupid FROM web_database_user WHERE database_user_id = ?', $rec[$key]);
+			if(!is_array($web) || !is_array($user) || $user['sys_groupid'] != $web['sys_groupid']) {
+				throw new SoapFault('database_client_differs', 'The client of the parent web and the database do not match.');
+			}
+		}
 	}
 
 	//* Delete a record
