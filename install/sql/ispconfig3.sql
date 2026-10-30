@@ -1341,7 +1341,7 @@ CREATE TABLE IF NOT EXISTS `openvz_vm` (
   `create_dns` varchar(1) NOT NULL DEFAULT 'n',
   `capability` text,
   `features` text,
-  `iptabless` text,
+  `iptables` text,
   `config` mediumtext,
   `custom` text,
   PRIMARY KEY (`vm_id`)

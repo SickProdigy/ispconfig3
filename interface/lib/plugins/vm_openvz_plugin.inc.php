@@ -153,7 +153,7 @@ class vm_openvz_plugin {
 		$sql .= "create_dns = ?, ";
 		$sql .= "capability = ?, ";
 		$sql .= "features = ?, ";
-		$sql .= "iptables = ? ";
+		$sql .= "iptables = ?, ";
 		$sql .= "custom = ? ";
 		$sql .= "WHERE vm_id = ?";
 		$app->db->query($sql, $tpl['diskspace'], $tpl['ram'], $tpl['ram_burst'], $tpl['cpu_units'], $tpl['cpu_num'], $tpl['cpu_limit'], $tpl['io_priority'], $tpl['nameserver'], $tpl['create_dns'], $tpl['capability'], $tpl['features'], $tpl['iptables'], $tpl['custom'], $this->id);
