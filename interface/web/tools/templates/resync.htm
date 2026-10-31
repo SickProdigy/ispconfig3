@@ -127,14 +127,6 @@
 	</tmpl_if>
 </tmpl_if>
 	
-<tmpl_if name="firewall_server_found">
-	<div class="form-group">
-		<label for="resync_firewall" class="col-sm-2 control-label">{tmpl_var name="resync_firewall_txt"}</label>
-		<div class="col-sm-1"><input type="checkbox" id="resync_firewall" value="1" name="resync_firewall"></div>
-		<div class="col-sm-3"><select name="firewall_server_id" id="firewall_server_id" class="form-control">{tmpl_var name='firewall_server_id'}</select></div>
-	</div>
-</tmpl_if>
-	
 <div class="form-group">
 	<label for="resync_client" class="col-sm-2 control-label control-label-plain">{tmpl_var name="resync_client_txt"}</label> 
 	<div class="col-sm-1"><input type="checkbox" id="resync_client" value="1" name="resync_client"></div>

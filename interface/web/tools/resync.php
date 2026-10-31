@@ -217,7 +217,6 @@ class page_action extends tform_actions {
 			);
 		}
 		//* proxy
-		//* firewall
 		$array_out = array();
 		foreach($server_data as $db_table => $data) {
 			$sql = @(isset($data['server_id']))?"SELECT * FROM ?? WHERE server_id = ?":"SELECT * FROM ??";
