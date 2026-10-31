@@ -145,8 +145,8 @@ class cron_plugin {
             $primitive_root = $df_output[1];
 
             if ( in_array($file_system , array('ext2','ext3','ext4'),true) ) {
-              $app->system->exec_safe('setquota -u ? ? ? 0 0 -a &> /dev/null', $username, $blocks_soft, $blocks_hard);
-              $app->system->exec_safe('setquota -T -u ? 604800 604800 -a &> /dev/null', $username);
+              $app->system->exec_safe('setquota -u ? ? ? 0 0 -a > /dev/null 2>&1', $username, $blocks_soft, $blocks_hard);
+              $app->system->exec_safe('setquota -T -u ? 604800 604800 -a > /dev/null 2>&1', $username);
             } elseif ($file_system == 'xfs') {
 
               $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=$mb_soft" . 'm'. " bhard=$mb_hard" . 'm'. " $username", $primitive_root);
