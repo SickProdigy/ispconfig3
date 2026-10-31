@@ -2886,6 +2886,10 @@ class apache2_plugin {
 			 * Get additional informations
 			*/
 			$sitedata = $app->db->queryOneRecord('SELECT document_root, domain, system_user, system_group FROM web_domain WHERE domain_id = ?', $data['new']['parent_domain_id']);
+			if(!is_array($sitedata)) {
+				$app->log('WebDAV user '.$data['new']['username'].' not written, the website '.$data['new']['parent_domain_id'].' does not exist.', LOGLEVEL_WARN);
+				return;
+			}
 			$documentRoot = $sitedata['document_root'];
 			$domain = $sitedata['domain'];
 			$user = $sitedata['system_user'];
@@ -2969,6 +2973,8 @@ class apache2_plugin {
 			 * Get additional informations
 			*/
 			$sitedata = $app->db->queryOneRecord('SELECT document_root, domain, system_user FROM web_domain WHERE domain_id = ?', $data['old']['parent_domain_id']);
+			//* the website and its WebDAV files are gone already
+			if(!is_array($sitedata)) return;
 			$documentRoot = $sitedata['document_root'];
 			$domain = $sitedata['domain'];
 
@@ -3067,7 +3073,11 @@ class apache2_plugin {
 	 */
 	private function _patchVhostWebdav($fileName, $webdavRoot) {
 		global $app;
-		$in = fopen($fileName, 'r');
+		$in = @fopen($fileName, 'r');
+		if($in === false) {
+			$app->log('WebDAV section not written, the vhost file '.$fileName.' can not be read.', LOGLEVEL_WARN);
+			return;
+		}
 		$output = '';
 		$inWebdavSection = false;
 
