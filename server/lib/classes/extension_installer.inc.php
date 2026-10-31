@@ -1307,10 +1307,7 @@ class extension_installer {
 			$parents[] = $name;
 			$repo_extension = $this->getRepoExtension($name);
 			if(!empty($repo_extension['dependencies'])) {
-				// a list or a string separated by ","
-				$dependencies = is_array($repo_extension['dependencies']) ? $repo_extension['dependencies'] : explode(',', (string)$repo_extension['dependencies']);
-				foreach($dependencies as $dependency) {
-					$dependency = trim((string)$dependency);
+				foreach($this->repoDependencies($repo_extension) as $dependency) {
 					if($dependency == $name) {
 						continue;
 					}
@@ -1441,6 +1438,24 @@ class extension_installer {
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
 			$this->addError('Extension - '.$name.' - is not installed.');
 			return false;
+		}
+
+		// Refuse while an installed extension lists this one as dependency in the catalog
+		$repo_extensions = $this->getRepoExtensions();
+		if(empty($repo_extensions)) {
+			$app->log('Extension repository not reachable, the dependencies on '.$name.' were not checked before the uninstall', LOGLEVEL_WARN);
+			$this->warnings[] = 'Extension repository not reachable, the dependencies on '.$name.' were not checked.';
+		} else {
+			$dependants = [];
+			foreach($repo_extensions as $repo_extension) {
+				if($repo_extension['name'] != $name && $this->isExtensionInstalled($repo_extension['name']) && in_array($name, $this->repoDependencies($repo_extension), true)) {
+					$dependants[] = $repo_extension['name'];
+				}
+			}
+			if(!empty($dependants)) {
+				$this->addError('Extension '.$name.' is required by: '.implode(', ', $dependants));
+				return false;
+			}
 		}
 
 		// check if installer.php exists
@@ -1740,6 +1755,19 @@ class extension_installer {
 		} else {
 			return null;
 		}
+	}
+
+	/**
+	 * The dependencies of a catalog entry: a list or a string separated by ","
+	 * @param array $repo_extension
+	 * @return array
+	 */
+	private function repoDependencies($repo_extension) {
+		if(empty($repo_extension['dependencies'])) return [];
+		$dependencies = is_array($repo_extension['dependencies']) ? $repo_extension['dependencies'] : explode(',', (string)$repo_extension['dependencies']);
+		return array_map(function($dependency) {
+			return trim((string)$dependency);
+		}, $dependencies);
 	}
 
 	/**
