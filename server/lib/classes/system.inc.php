@@ -3258,13 +3258,45 @@ class system{
 		$pipes = null;
 		$proc = proc_open($cmd, $descriptors, $pipes);
 		if(is_resource($proc)) {
-			fwrite($pipes[0], $stdin);
-			fclose($pipes[0]);
-
-			$result = stream_get_contents($pipes[1]);
-			$stderr = stream_get_contents($pipes[2]);
-			fclose($pipes[1]);
-			fclose($pipes[2]);
+			//* stdin is written while stdout and stderr are read, so a full pipe does not block the command
+			$stdin = (string)$stdin;
+			$stderr = '';
+			$output = array(1 => '', 2 => '');
+			$read_pipes = array(1 => $pipes[1], 2 => $pipes[2]);
+			$write_pipe = $pipes[0];
+			foreach($pipes as $pipe) stream_set_blocking($pipe, false);
+			if($stdin === '') {
+				fclose($write_pipe);
+				$write_pipe = null;
+			}
+			while(!empty($read_pipes) || $write_pipe) {
+				$read = array_values($read_pipes);
+				$write = $write_pipe ? array($write_pipe) : array();
+				$except = null;
+				if(stream_select($read, $write, $except, null) === false) break;
+				if(!empty($write)) {
+					$written = fwrite($write_pipe, $stdin);
+					if($written !== false) $stdin = (string)substr($stdin, $written);
+					if($written === false || $stdin === '') {
+						fclose($write_pipe);
+						$write_pipe = null;
+					}
+				}
+				foreach($read as $pipe) {
+					$index = array_search($pipe, $read_pipes, true);
+					$data = fread($pipe, 65536);
+					if($data === false || ($data === '' && feof($pipe))) {
+						fclose($pipe);
+						unset($read_pipes[$index]);
+					} else {
+						$output[$index] .= $data;
+					}
+				}
+			}
+			if($write_pipe) fclose($write_pipe);
+			foreach($read_pipes as $pipe) fclose($pipe);
+			$result = $output[1];
+			$stderr = $output[2];
 
 			$retval = proc_close($proc);
 
