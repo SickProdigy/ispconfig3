@@ -176,7 +176,8 @@ class page_action extends tform_actions {
 			$client = $app->db->queryOneRecord("SELECT limit_cron_frequency, limit_cron_type FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
 
 			if($client["limit_cron_frequency"] > 1) {
-				if($app->tform->cron_min_freq < $client["limit_cron_frequency"]) {
+				$app->uses('validate_cron');
+				if($app->validate_cron->min_interval($this->dataRecord['run_min'], $this->dataRecord['run_hour'], $this->dataRecord['run_mday'], $this->dataRecord['run_month'], $this->dataRecord['run_wday']) < $client["limit_cron_frequency"]) {
 					$app->error($app->tform->wordbook["limit_cron_frequency_txt"]);
 					$has_error = true;
 				}
@@ -206,7 +207,8 @@ class page_action extends tform_actions {
 			$client = $app->db->queryOneRecord("SELECT limit_cron_frequency, limit_cron_type FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
 
 			if($client["limit_cron_frequency"] > 1) {
-				if($app->tform->cron_min_freq < $client["limit_cron_frequency"]) {
+				$app->uses('validate_cron');
+				if($app->validate_cron->min_interval($this->dataRecord['run_min'], $this->dataRecord['run_hour'], $this->dataRecord['run_mday'], $this->dataRecord['run_month'], $this->dataRecord['run_wday']) < $client["limit_cron_frequency"]) {
 					$app->error($app->tform->wordbook["limit_cron_frequency_txt"]);
 					$has_error = true;
 				}
