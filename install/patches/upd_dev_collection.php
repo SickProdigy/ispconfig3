@@ -43,7 +43,8 @@ class upd_dev_collection extends installer_patch_update {
 		// delete all the files that were deleted on previous updates
 		$delete = array(
 			'interface/web/mail/autoconfig/autodiscover.php',
-			'interface/web/mail/autoconfig/index.php'
+			'interface/web/mail/autoconfig/index.php',
+			'interface/web/monitor/datalog_del.php'
 		);
 
 		$curpath = dirname(dirname(realpath(dirname(__FILE__))));
