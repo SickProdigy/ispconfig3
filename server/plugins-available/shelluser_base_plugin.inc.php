@@ -303,7 +303,8 @@ fi
 					//* Remove webfolder protection
 					$app->system->web_folder_protection($web['document_root'], false);
 
-					if($homedir != $homedir_old){
+					//* the home directory is already at the new path when the website was moved with it
+					if($homedir != $homedir_old && is_dir($homedir_old)){
 						// Rename dir, in case the new directory exists already.
 						if(is_dir($homedir)) {
 							$app->log("New Homedir exists, renaming it to ".$homedir.'_bak', LOGLEVEL_DEBUG);

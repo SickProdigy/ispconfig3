@@ -1364,6 +1364,8 @@ class page_action extends tform_actions {
 
 		if($insert) return;
 
+		$app->plugin->raiseEvent('sites:web_vhost_domain:on_after_datalog_save', $this);
+
 		// Triggers an update of the website's cronjobs and shell users when the PHP version is changed.
 		// This must run after the web_domain datalog entry is saved (i.e. in onAfterDatalogSave, not
 		// onAfterUpdate) to ensure correct datalog ordering on secondary servers.
