@@ -79,6 +79,7 @@ class quota_lib {
 		$traffic_data = array();
 
 		// select vhosts (belonging to client)
+		$sql_where = '';
 		if($clientid != null){
 			$sql_where = " AND sys_groupid = (SELECT default_group FROM sys_user WHERE client_id=?)";
 		}
@@ -89,7 +90,8 @@ class quota_lib {
 
 		foreach ($sites as $site) {
 			$hostnames[] = $site['domain'];
-			$traffic_data[$site['domain']]['domain_id'] = $site['domain_id'];
+			$traffic_data[$site['domain']] = array('domain_id' => $site['domain_id'], 'this_month' => 0, 'this_year' => 0, 'last_month' => 0, 'last_year' => 0);
+			if($lastdays > 0) $traffic_data[$site['domain']]['lastdays'] = 0;
 		}
 
 		// fetch all traffic-data of selected vhosts
@@ -151,7 +153,8 @@ class quota_lib {
 
 		foreach ($sites as $site) {
 			$hostnames[] = $site['domain'];
-			$traffic_data[$site['domain']]['domain_id'] = $site['domain_id'];
+			$traffic_data[$site['domain']] = array('domain_id' => $site['domain_id'], 'this_month' => 0, 'this_year' => 0, 'last_month' => 0, 'last_year' => 0);
+			if($lastdays > 0) $traffic_data[$site['domain']]['lastdays'] = 0;
 		}
 
 		// fetch all traffic-data of selected vhosts
