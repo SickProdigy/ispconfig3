@@ -192,7 +192,7 @@ class cronjob_monitor_system_update extends cronjob {
                          * Fetch the output
 			 */
 
-                        $data['output'] = shell_exec($rhPkgMgr. ' -q list updates');
+                        $data['output'] = $aptData;
             
 	        } else {
 			/*
