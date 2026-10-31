@@ -840,13 +840,45 @@ class mysql_clientdb_plugin {
 		}
 
 		//* rename tables
+		$moved_tables = [];
 		foreach($tables as $table) {
 			$sql = 'RENAME TABLE ' . $this->quoteIdent($old_name) . '.' . $this->quoteIdent($table) . ' TO ' . $this->quoteIdent($new_name) . '.' . $this->quoteIdent($table);
 			$res = $this->link->query($sql);
 			$app->log($sql, LOGLEVEL_DEBUG);
 			if(!$res) {
 				$app->log($sql . ' failed: '.$this->link->error, LOGLEVEL_ERROR);
+				break;
 			}
+			$moved_tables[] = $table;
+		}
+
+		//* a table could not be moved: move the tables back, restore the triggers and keep the old database
+		if(count($moved_tables) < count($tables)) {
+			$all_back = true;
+			foreach($moved_tables as $table) {
+				$sql = 'RENAME TABLE ' . $this->quoteIdent($new_name) . '.' . $this->quoteIdent($table) . ' TO ' . $this->quoteIdent($old_name) . '.' . $this->quoteIdent($table);
+				if(!$this->link->query($sql)) {
+					$app->log($sql . ' failed: '.$this->link->error, LOGLEVEL_ERROR);
+					$all_back = false;
+				}
+			}
+			if(!empty($triggers)) {
+				$app->system->exec_safe('mysql --defaults-extra-file=? --binary-mode --local-infile=0 ? < ?', $mysql_option_file, $old_name, $dump_prefix . '.triggers');
+				if($app->system->last_exec_retcode() != 0) {
+					$app->log('Unable to restore triggers for ' . $old_name . ', the dump is kept in ' . $dump_prefix . '.triggers', LOGLEVEL_ERROR);
+				} else {
+					$app->system->unlink($dump_prefix . '.triggers');
+				}
+			}
+			if(!empty($views)) {
+				$app->system->unlink($dump_prefix . '.views');
+			}
+			unlink($mysql_option_file);
+			if($all_back) {
+				$this->deleteDatabase($data['new']);
+			}
+			$app->log('Unable to rename database ' . $old_name . ' to ' . $new_name . ', the old database is kept', LOGLEVEL_ERROR);
+			return false;
 		}
 
 		//* update triggers, routines and events
