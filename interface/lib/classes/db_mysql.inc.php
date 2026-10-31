@@ -584,7 +584,7 @@ class db
 			$mysql_errno = mysqli_errno($this->_iConnId);
 			$mysql_error = mysqli_error($this->_iConnId);
 		}
-		$this->errorNumber = $mysql_error;
+		$this->errorNumber = (int)$mysql_errno;
 		$this->errorMessage = $mysql_error;
 
 		//$sAddMsg .= getDebugBacktrace();
