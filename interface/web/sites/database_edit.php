@@ -204,6 +204,11 @@ class page_action extends tform_actions {
 				unset($tmp);
 			}
 
+			//* ensure that quota value is not 0 when quota is set for client (a new record needs a quota)
+			if($client['limit_database_quota'] > 0 && (isset($this->dataRecord["database_quota"]) ? $app->functions->intval($this->dataRecord["database_quota"]) == 0 : $this->id == 0)) {
+				$app->tform->errorMessage .= $app->tform->lng("limit_database_quota_not_0_txt")."<br>";
+			}
+
 			// When the record is updated
 			if($this->id > 0) {
 				// restore the server ID if the user is not admin and record is edited
@@ -231,11 +236,6 @@ class page_action extends tform_actions {
 					unset($tmp);
 					unset($global_config);
 					unset($dbname_prefix);
-				}
-
-				//* ensure that quota value is not 0 when quota is set for client
-				if($client['limit_database_quota'] > 0 && isset($_POST["database_quota"]) && $_POST["database_quota"] == 0) {
-					$app->tform->errorMessage .= $app->tform->lng("limit_database_quota_not_0_txt")."<br>";
 				}
 
 				if($client['parent_client_id'] > 0) {
