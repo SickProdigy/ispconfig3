@@ -781,7 +781,7 @@ class nginx_plugin {
 						$app->system->exec_safe('cp ?*.html ?', $conf['rootpath'] . '/conf-custom/error/', $error_page_path);
 					}
 					else {
-						$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
+						$app->system->exec_safe('cp ?* ?', $this->_language_path($conf['rootpath'] . '/conf/error/').'/', $error_page_path);
 					}
 				}
 				if($error_page_ok) $app->system->exec_safe('chmod -R a+r ?', $error_page_path);
@@ -804,7 +804,7 @@ class nginx_plugin {
 					if (file_exists($conf['rootpath'] . '/conf-custom/index/standard_index.html')) {
 						if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/standard_index.html')) $app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf-custom/index/standard_index.html', $data['new']['document_root'].'/' . $web_folder . '/standard_index.html');
 					} else {
-						if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/standard_index.html')) $app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf/index/standard_index.html_'.substr($conf['language'], 0, 2), $data['new']['document_root'].'/' . $web_folder . '/standard_index.html');
+						if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/standard_index.html')) $app->system->exec_safe('cp ? ?', $this->_language_path($conf['rootpath'] . '/conf/index/standard_index.html_'), $data['new']['document_root'].'/' . $web_folder . '/standard_index.html');
 						if(is_file($conf['rootpath'] . '/conf/index/favicon.ico')) {
 							if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/favicon.ico')) $app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf/index/favicon.ico', $data['new']['document_root'].'/' . $web_folder . '/');
 						}
@@ -835,7 +835,7 @@ class nginx_plugin {
 					$app->system->exec_safe('cp ?*.html ?', $conf['rootpath'] . '/conf-custom/error/', $error_page_path);
 				}
 				else {
-					$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
+					$app->system->exec_safe('cp ?* ?', $this->_language_path($conf['rootpath'] . '/conf/error/').'/', $error_page_path);
 				}
 			}
 			if($error_page_ok) $app->system->exec_safe('chmod -R a+r ?', $error_page_path);
@@ -2580,6 +2580,17 @@ class nginx_plugin {
 
 
 	//* Update the GoAccess configuration file
+	//* path of a shipped file or directory for the server language, English when none is shipped for it
+	private function _language_path($prefix) {
+		global $conf;
+		$lang = substr($conf['language'], 0, 2);
+		$aliases = array('ja' => 'jp', 'el' => 'gr');
+		foreach(array($lang, isset($aliases[$lang]) ? $aliases[$lang] : $lang) as $code) {
+			if(file_exists($prefix.$code)) return $prefix.$code;
+		}
+		return $prefix.'en';
+	}
+
 	private function goaccess_update ($data, $web_config) {
 		global $app;
 
