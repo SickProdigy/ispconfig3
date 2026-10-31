@@ -334,7 +334,7 @@ class remoting_client extends remoting {
 	}
 
 	public function client_template_additional_delete($session_id, $client_id, $assigned_template_id) {
-		global $app;
+		global $app, $conf;
 
 		if(!$this->checkPerm($session_id, 'client_update')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
@@ -348,8 +348,9 @@ class remoting_client extends remoting {
 				throw new SoapFault('invalid_client_id', 'Invalid client');
 				return false;
 			}
-			// check if template exists
-			$check = $app->db->queryOneRecord('SELECT `assigned_template_id` FROM `client_template_assigned` WHERE `client_id` = ? AND `client_template_id` = ?', $client_id, $assigned_template_id);
+			//* check if the assignment exists, API version 1 takes the template id
+			$id_column = (isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) ? 'client_template_id' : 'assigned_template_id';
+			$check = $app->db->queryOneRecord('SELECT `assigned_template_id` FROM `client_template_assigned` WHERE `client_id` = ? AND ?? = ?', $client_id, $id_column, $assigned_template_id);
 			if(!$check) {
 				throw new SoapFault('invalid_template_id', 'Invalid template');
 				return false;
