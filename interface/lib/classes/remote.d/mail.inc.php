@@ -263,7 +263,7 @@ class remoting_mail extends remoting {
 	//* Update mail user
 	public function mail_user_update($session_id, $client_id, $primary_id, $params)
 	{
-		global $app;
+		global $app, $conf;
 
 		if (!$this->checkPerm($session_id, 'mail_user_update'))
 		{
@@ -280,6 +280,9 @@ class remoting_mail extends remoting {
 				return false;
 			}
 		}
+
+		//* The maildir format of an existing mailbox is kept, as in the mailbox form (remote API v1: a sent format is stored)
+		if(!isset($conf['remote_api_version']) || $conf['remote_api_version'] >= 2) unset($params['maildir_format']);
 
 		$affected_rows = $this->updateQuery('../mail/form/mail_user.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'mail:mail_user:on_after_update');
 		$this->mail_domain_owner('mail_user', $primary_id);
