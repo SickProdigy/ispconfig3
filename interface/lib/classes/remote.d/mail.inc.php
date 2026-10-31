@@ -256,6 +256,7 @@ class remoting_mail extends remoting {
 		if (!isset($params['maildir_format'])) $params['maildir_format'] = 'maildir';
 
 		$mailuser_id = $this->insertQuery('../mail/form/mail_user.tform.php', $client_id, $params, 'mail:mail_user:on_after_insert');
+		$this->mail_domain_owner('mail_user', $mailuser_id);
 		return $mailuser_id;
 	}
 
@@ -280,7 +281,8 @@ class remoting_mail extends remoting {
 			}
 		}
 
-		$affected_rows = $this->updateQuery('../mail/form/mail_user.tform.php', $client_id, $primary_id, $params, 'mail:mail_user:on_after_update');
+		$affected_rows = $this->updateQuery('../mail/form/mail_user.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'mail:mail_user:on_after_update');
+		$this->mail_domain_owner('mail_user', $primary_id);
 		return $affected_rows;
 	}
 
@@ -319,6 +321,7 @@ class remoting_mail extends remoting {
 			return false;
 		}
 		$affected_rows = $this->insertQuery('../mail/form/mail_user_filter.tform.php', $client_id, $params, 'mail:mail_user_filter:on_after_insert');
+		$this->mail_domain_owner('mail_user_filter', $affected_rows);
 		// $app->plugin->raiseEvent('mail:mail_user_filter:on_after_insert',$this);
 		return $affected_rows;
 	}
@@ -331,7 +334,8 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$affected_rows = $this->updateQuery('../mail/form/mail_user_filter.tform.php', $client_id, $primary_id, $params, 'mail:mail_user_filter:on_after_update');
+		$affected_rows = $this->updateQuery('../mail/form/mail_user_filter.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'mail:mail_user_filter:on_after_update');
+		$this->mail_domain_owner('mail_user_filter', $primary_id);
 		// $app->plugin->raiseEvent('mail:mail_user_filter:on_after_update',$this);
 		return $affected_rows;
 	}
@@ -455,6 +459,7 @@ class remoting_mail extends remoting {
 		unset($tmp);
 
 		$affected_rows = $this->insertQuery('../mail/form/mail_alias.tform.php', $client_id, $params, 'mail:mail_alias:on_after_insert');
+		$this->mail_domain_owner('mail_forwarding', $affected_rows);
 		return $affected_rows;
 	}
 
@@ -476,7 +481,8 @@ class remoting_mail extends remoting {
 		}
 		unset($tmp);
 
-		$affected_rows = $this->updateQuery('../mail/form/mail_alias.tform.php', $client_id, $primary_id, $params, 'mail:mail_alias:on_after_update');
+		$affected_rows = $this->updateQuery('../mail/form/mail_alias.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'mail:mail_alias:on_after_update');
+		$this->mail_domain_owner('mail_forwarding', $primary_id);
 		return $affected_rows;
 	}
 
@@ -514,6 +520,7 @@ class remoting_mail extends remoting {
 			return false;
 		}
 		$affected_rows = $this->insertQuery('../mail/form/mail_forward.tform.php', $client_id, $params, 'mail:mail_forward:on_after_insert');
+		$this->mail_domain_owner('mail_forwarding', $affected_rows);
 		return $affected_rows;
 	}
 
@@ -525,7 +532,8 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$affected_rows = $this->updateQuery('../mail/form/mail_forward.tform.php', $client_id, $primary_id, $params, 'mail:mail_forward:on_after_update');
+		$affected_rows = $this->updateQuery('../mail/form/mail_forward.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'mail:mail_forward:on_after_update');
+		$this->mail_domain_owner('mail_forwarding', $primary_id);
 		return $affected_rows;
 	}
 
@@ -564,6 +572,7 @@ class remoting_mail extends remoting {
 			return false;
 		}
 		$affected_rows = $this->insertQuery('../mail/form/mail_domain_catchall.tform.php', $client_id, $params);
+		$this->mail_domain_owner('mail_forwarding', $affected_rows);
 		return $affected_rows;
 	}
 
@@ -574,7 +583,8 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$affected_rows = $this->updateQuery('../mail/form/mail_domain_catchall.tform.php', $client_id, $primary_id, $params);
+		$affected_rows = $this->updateQuery('../mail/form/mail_domain_catchall.tform.php', $this->child_client_id($client_id), $primary_id, $params);
+		$this->mail_domain_owner('mail_forwarding', $primary_id);
 		return $affected_rows;
 	}
 
@@ -737,6 +747,34 @@ class remoting_mail extends remoting {
         $affected_rows = $this->updateQuery('../mail/form/mail_relay_domain.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
     }
+
+	//* Updates of mail records keep the owner of the record (remote API v1: the given client becomes the owner)
+	private function child_client_id($client_id) {
+		global $conf;
+
+		return (isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) ? $client_id : 0;
+	}
+
+	//* Mailboxes, forwardings and filters belong to the owner of their mail domain, as in the panel (remote API v1: unchanged)
+	private function mail_domain_owner($table, $primary_id) {
+		global $app, $conf;
+
+		if(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return;
+		$primary_id = $app->functions->intval($primary_id);
+		if($table == 'mail_user') {
+			$rec = $app->db->queryOneRecord('SELECT email AS address FROM mail_user WHERE mailuser_id = ?', $primary_id);
+			$index = 'mailuser_id';
+		} elseif($table == 'mail_user_filter') {
+			$rec = $app->db->queryOneRecord('SELECT u.email AS address FROM mail_user_filter f, mail_user u WHERE f.filter_id = ? AND u.mailuser_id = f.mailuser_id', $primary_id);
+			$index = 'filter_id';
+		} else {
+			$rec = $app->db->queryOneRecord('SELECT source AS address FROM mail_forwarding WHERE forwarding_id = ?', $primary_id);
+			$index = 'forwarding_id';
+		}
+		if(!is_array($rec) || strpos($rec['address'], '@') === false) return;
+		$domain = $app->db->queryOneRecord('SELECT sys_userid, sys_groupid FROM mail_domain WHERE domain = ?', substr(strrchr($rec['address'], '@'), 1));
+		if(is_array($domain)) $app->db->query('UPDATE ?? SET sys_userid = ?, sys_groupid = ? WHERE ?? = ?', $table, $domain['sys_userid'], $domain['sys_groupid'], $index, $primary_id);
+	}
 
 	//* The black- and whitelist functions act on the entries of their own list only
 	private function spamfilter_wblist_v1() {
