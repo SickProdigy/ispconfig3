@@ -136,6 +136,15 @@ class installer_base extends stdClass {
 		echo 'WARNING: '.$msg."\n";
 	}
 
+	//** vlogger writes the Apache website logs and needs the Perl module Date::Format
+	public function vlogger_perl_module_warning() {
+		global $conf;
+
+		if($conf['apache']['installed'] != true) return;
+		exec('perl -MDate::Format -e1 2>/dev/null', $out, $ret);
+		if($ret != 0) $this->warning('The Perl module Date::Format is missing, vlogger can not write the website logs of Apache. Install the package libtimedate-perl (Debian, Ubuntu) or perl-TimeDate (CentOS, AlmaLinux, Rocky Linux).');
+	}
+
 	public function simple_query($query, $answers, $default, $name = '') {
 		global $autoinstall, $autoupdate;
 		$finished = false;

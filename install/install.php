@@ -710,6 +710,7 @@ $md5_filename = '/usr/local/ispconfig/security/data/file_checksums_'.date('Y-m-d
 exec('find /usr/local/ispconfig -type f -print0 | xargs -0 md5sum > '.$md5_filename);
 chmod($md5_filename,0600);
 
+$inst->vlogger_perl_module_warning();
 
 echo "Installation completed.\n";
 

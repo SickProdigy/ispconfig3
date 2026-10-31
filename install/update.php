@@ -795,6 +795,8 @@ if($conf['mysql']['master_slave_setup'] != 'y') {
 	unset($tmp);
 }
 
+$inst->vlogger_perl_module_warning();
+
 echo "Update finished.\n";
 
 ?>
