@@ -130,7 +130,8 @@ class file{
 			$content = '';
 		}
 		if($file){
-			$this->wf($input, $content);
+			//* files like /etc/passwd and /etc/group need a newline after the last line
+			$this->wf($input, $content === '' ? '' : $content."\n");
 		} else {
 			return $content;
 		}
