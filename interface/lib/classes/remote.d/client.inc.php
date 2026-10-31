@@ -701,11 +701,12 @@ class remoting_client extends remoting {
 			}
 
 			if(is_array($user)) {
+				$client = $user['client_id'] > 0 ? $app->db->queryOneRecord('SELECT `country` FROM `client` WHERE `client_id` = ?', $user['client_id']) : false;
 				$returnval = array(	'username' 	=> 	$user['username'],
 									'type'		=>	$user['typ'],
 									'client_id'	=>	$user['client_id'],
 									'language'	=>	$user['language'],
-									'country'	=>	'de');
+									'country'	=>	is_array($client) ? $client['country'] : 'de');
 			} else {
 				throw new SoapFault('login_failed', 'Login failed.');
 			}
