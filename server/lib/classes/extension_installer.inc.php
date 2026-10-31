@@ -1693,6 +1693,8 @@ class extension_installer {
 	 * @return array
 	 */
 	public function getRepoExtensions() {
+		global $app;
+
 		if(empty($this->repo_cache)) {
 			//* The catalog comes only from the configured repository URL, redirects are not followed
 			$context = stream_context_create(array('http' => array('timeout' => 30, 'follow_location' => 0)));
@@ -1700,7 +1702,15 @@ class extension_installer {
 			if (empty($response)) {
 				return [];
 			} else {
-				$this->repo_cache = json_decode($response, true);
+				$catalog = json_decode($response, true);
+				//* the catalog is a list of extensions, entries without a valid name are left out
+				if(!is_array($catalog) || array_values($catalog) !== $catalog) {
+					$app->log('The answer of the extension repository is not a list of extensions.', LOGLEVEL_WARN);
+					return [];
+				}
+				$this->repo_cache = array_values(array_filter($catalog, function($ext) {
+					return is_array($ext) && isset($ext['name']) && is_string($ext['name']) && preg_match('/^[a-zA-Z0-9_]{1,64}$/', $ext['name']);
+				}));
 			}
 		}
 		
