@@ -239,7 +239,7 @@ class web_module {
 			if($retval['retval'] == 0){
 				$app->log("nginx configuration ok!", LOGLEVEL_DEBUG);
 			} else {
-				$app->log("nginx config test failed!", LOGLEVEL_DEBUG);
+				$app->log("nginx config test failed, nginx not reloaded: ".implode("\n", $retval['output']), LOGLEVEL_WARN);
 				return $retval;
 			}
 		}
@@ -256,6 +256,10 @@ class web_module {
 		if($web_config['server_type'] == 'nginx' && $retval['retval'] > 0){
 			sleep(2);
 			exec($cmd.' 2>&1', $retval['output'], $retval['retval']);
+		}
+
+		if($cmd != '' && $retval['retval'] > 0) {
+			$app->log("Command $cmd failed: ".implode("\n", $retval['output']), LOGLEVEL_WARN);
 		}
 
 		// nginx: do a syntax check because on some distributions, the init script always returns 0 - even if the syntax is not ok (how stupid is that?)
