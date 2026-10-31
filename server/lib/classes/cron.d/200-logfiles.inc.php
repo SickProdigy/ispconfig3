@@ -288,8 +288,19 @@ class cronjob_logfiles extends cronjob {
              */
 
 			/* First we need all servers and the last sys_datalog-id they processed */
-			$sql = "SELECT server_id, updated FROM server ORDER BY server_id";
+			$sql = "SELECT server_id, updated, mirror_server_id FROM server ORDER BY server_id";
 			$records = $app->dbmaster->queryAllRecords($sql);
+
+			/* A mirror processes the entries of its master server too */
+			$last_processed = array();
+			foreach($records as $server) {
+				$last_processed[$server['server_id']] = $server['updated'];
+			}
+			foreach($records as $server) {
+				if($server['mirror_server_id'] > 0 && isset($last_processed[$server['mirror_server_id']])) {
+					$last_processed[$server['mirror_server_id']] = min($last_processed[$server['mirror_server_id']], $server['updated']);
+				}
+			}
 
 			/* Then we need the highest value ever */
 			$sql = "SELECT max(datalog_id) FROM sys_datalog";
@@ -302,7 +313,7 @@ class cronjob_logfiles extends cronjob {
 				if($tmp_server_id > 0) {
 					$sql =  "DELETE FROM sys_datalog WHERE tstamp < ? AND server_id = ? AND datalog_id < ? AND datalog_id < ?";
 					//  echo $sql . "\n";
-					$app->dbmaster->query($sql, $tstamp, $server['server_id'], $server['updated'], $maxId);
+					$app->dbmaster->query($sql, $tstamp, $server['server_id'], $last_processed[$server['server_id']], $maxId);
 				}
 			}
 		}
