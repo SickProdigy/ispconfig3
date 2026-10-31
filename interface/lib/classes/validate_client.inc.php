@@ -103,30 +103,24 @@ class validate_client {
 		if (is_array($field_value))
 		{
 			$client_id = intval($_POST['id']);
-			if($client_id > 0) {
+			//* only the client and reseller forms post the id of a client
+			if($client_id > 0 && isset($app->tform->formDef['db_table']) && $app->tform->formDef['db_table'] == 'client') {
 				$used_servers = null;
+				$tables = array(
+					'web_servers' => array('web_domain'),
+					'dns_servers' => array('dns_soa', 'dns_slave'),
+					'db_servers' => array('web_database'),
+					'mail_servers' => array('mail_domain'),
+					'xmpp_servers' => array('xmpp_domain'),
+				);
 
-				switch ($field_name)
-				{
-				case 'web_servers':
-					$used_servers = $app->db->queryAllRecords('SELECT domain_id FROM web_domain INNER JOIN sys_user ON web_domain.sys_userid = sys_user.userid WHERE client_id = ? AND server_id NOT IN ?', $client_id, $field_value);
-					break;
-
-				case 'dns_servers':
-					$used_servers = $app->db->queryAllRecords('SELECT id FROM dns_rr INNER JOIN sys_user ON dns_rr.sys_userid = sys_user.userid WHERE client_id = ? AND server_id NOT IN ?', $client_id, $field_value);
-					break;
-
-				case 'db_servers':
-					$used_servers = $app->db->queryAllRecords('SELECT database_id FROM web_database INNER JOIN sys_user ON web_database.sys_userid = sys_user.userid WHERE client_id = ? AND server_id NOT IN ?', $client_id, $field_value);
-					break;
-
-				case 'mail_servers':
-					$used_servers = $app->db->queryAllRecords('SELECT domain_id FROM mail_domain INNER JOIN sys_user ON mail_domain.sys_userid = sys_user.userid WHERE client_id = ? AND server_id NOT IN ?', $client_id, $field_value);
-					break;
-
-				case 'xmpp_servers':
-					$used_servers = $app->db->queryAllRecords('SELECT domain_id FROM xmpp_domain INNER JOIN sys_user ON xmpp_domain.sys_userid = sys_user.userid WHERE client_id = ? AND server_id NOT IN ?', $client_id, $field_value);
-					break;
+				//* records owned by the group of the client on a server that is not selected any more
+				if(isset($tables[$field_name])) {
+					$used_servers = array();
+					foreach($tables[$field_name] as $table) {
+						$tmp = $app->db->queryOneRecord('SELECT COUNT(*) AS number FROM ?? INNER JOIN sys_group ON ??.sys_groupid = sys_group.groupid WHERE sys_group.client_id = ? AND ??.server_id NOT IN ?', $table, $table, $client_id, $table, $field_value);
+						if($tmp['number'] > 0) $used_servers[] = $table;
+					}
 				}
 
 				if ($used_servers === null || count($used_servers))
