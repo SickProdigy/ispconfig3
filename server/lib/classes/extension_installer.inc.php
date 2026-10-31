@@ -1296,13 +1296,15 @@ class extension_installer {
 	 * @return bool
 	 */
 
-	 public function install_extension($name, $version = null, $install_dependencies = true, $allow_unsigned = false) {
+	 public function install_extension($name, $version = null, $install_dependencies = true, $allow_unsigned = false, $parents = []) {
 		global $app;
 
 		if(!$this->validExtensionName($name)) return false;
 
 		// Check if the extension has dependencies
 		if($install_dependencies) {
+			//* the extensions whose dependencies are being installed, to stop at a dependency cycle
+			$parents[] = $name;
 			$repo_extension = $this->getRepoExtension($name);
 			if(!empty($repo_extension['dependencies'])) {
 				// split dependencies by ","
@@ -1316,7 +1318,11 @@ class extension_installer {
 						$app->log("Dependency {$dependency} already installed", LOGLEVEL_DEBUG);
 						continue;
 					}
-					if(!$this->install_extension($dependency, null, $install_dependencies, $allow_unsigned)) {
+					if(in_array($dependency, $parents, true)) {
+						$this->addError('Dependency cycle: '.implode(' -> ', $parents).' -> '.$dependency);
+						return false;
+					}
+					if(!$this->install_extension($dependency, null, $install_dependencies, $allow_unsigned, $parents)) {
 						$this->addError("Failed to install dependency {$dependency}");
 						return false;
 					} else {
