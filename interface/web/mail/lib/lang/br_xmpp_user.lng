@@ -12,3 +12,5 @@ $wb['password_mismatch_txt'] = 'As senhas não coincidem.';
 $wb['password_match_txt'] = 'As senhas coincidem.';
 $wb['no_domain_perm'] = 'Você não tem permissão para este domínio.';
 $wb['limit_xmpp_user_txt'] = 'O limite de usuários XMPP para esta conta foi alcançado.';
+$wb['jid_error_isemail'] = 'Invalid Jabber ID.';
+$wb['jid_error_unique'] = 'Duplicate Jabber ID.';

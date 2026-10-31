@@ -16,4 +16,5 @@ $wb['ca_error_txt'] = 'Keine Zertifizierungsstelle gewählt';
 $wb['caa_exists_error'] = 'Eintrag bereits vorhanden';
 $wb['ca_option_error'] = 'Ungültiges Format für zusätzliche Angaben. OPTION=WERT';
 $wb['ttl_range_error'] = 'Min. TTL ist 60 Sekunden.';
+$wb['name_error_regex'] = 'Der Hostname hat ein ungültiges Format.';
 ?>

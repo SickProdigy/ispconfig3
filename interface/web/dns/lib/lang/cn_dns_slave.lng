@@ -14,4 +14,5 @@ $wb['origin_error_regex'] = '区域格式无效。';
 $wb['ns_error_regex'] = 'NS格式无效。';
 $wb['eg_domain_tld'] = '例如：domain.tld。';
 $wb['ipv4_form_txt'] = '用逗号分隔多个IP。';
+$wb['xfer_error_regex'] = '区域传输：请使用有效的 IP 范围、一个或多个以逗号分隔的 IP 地址，或使用关键字：any。';
 ?>

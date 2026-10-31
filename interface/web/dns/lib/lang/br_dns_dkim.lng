@@ -11,3 +11,4 @@ $wb['selector_txt'] = 'Seletor DKIM';
 $wb['data_error_empty'] = 'Chave pública ausente.';
 $wb['dkim_selector_empty_txt'] = 'Seletor DKIM está vazio.';
 $wb['DNS DKIM'] = 'Registro DKIM';
+$wb['name_error_regex'] = 'O nome do host possui formato inválido (somente nomes canônicos são suportados).';

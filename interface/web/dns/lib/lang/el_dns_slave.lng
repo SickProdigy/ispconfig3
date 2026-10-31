@@ -14,4 +14,5 @@ $wb['ns_error_regex'] = 'Ο NS δεν έχει έγκυρη μορφοποίησ
 $wb['eg_domain_tld'] = 'π.χ. domain.tld.';
 $wb['ipv4_form_txt'] = 'Separate multiple IPs with commas';
 $wb['secondary_zone_txt'] = 'Secondary DNS Zone';
+$wb['xfer_error_regex'] = 'Zone transfers: Please use a valid IP range, one or more IP addresses separated by a comma or use the keyword: any';
 ?>

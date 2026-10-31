@@ -14,4 +14,5 @@ $wb['server_id_error_empty'] = 'No se ha seleccionado un servidor';
 $wb['server_id_txt'] = 'Servidor';
 $wb['xfer_txt'] = 'Permitir transferencia de zonas a<br />estas IP (lista separada por comas)';
 $wb['limit_dns_slave_zone_txt'] = 'The max. number of Secondary DNS zones for your account is reached.';
+$wb['xfer_error_regex'] = 'Notificar también a: Por favor, usa una dirección IP.';
 ?>

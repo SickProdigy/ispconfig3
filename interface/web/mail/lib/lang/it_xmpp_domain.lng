@@ -59,4 +59,8 @@ $wb['create_certificate_txt'] = 'Creare certificato';
 $wb['delete_certificate_txt'] = 'Cancellare certificato';
 $wb['ssl_error_isemail'] = 'Inserire un indirizzo email valido per generare il certificato SSL';
 $wb['limit_xmppdomain_txt'] = 'Hai raggiunto il massimo numero di domini XMPP per il tuo profilo.';
+$wb['domain_error_empty'] = 'Dominio vuoto.';
+$wb['domain_error_unique'] = 'Dominio duplicato.';
+$wb['domain_error_regex'] = 'Nome dominio non valido.';
+$wb['redirect_error_regex'] = 'Invalid registration URL.';
 ?>

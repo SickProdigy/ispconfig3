@@ -59,4 +59,8 @@ $wb['ssl_request_txt'] = 'Solicitud SSL';
 $wb['ssl_state_error_regex'] = 'Estado SSL inválido. Los caracteres válidos son: a-z, 0-9 y .,-_&äöüÄÖÜ';
 $wb['ssl_state_txt'] = 'Estado';
 $wb['ssl_txt'] = 'SSL';
+$wb['domain_error_empty'] = 'El dominio está vacío.';
+$wb['domain_error_unique'] = 'Dominio duplicado.';
+$wb['domain_error_regex'] = 'Nombre de dominio inválido.';
+$wb['redirect_error_regex'] = 'Invalid registration URL.';
 ?>

@@ -12,4 +12,6 @@ $wb['password_mismatch_txt'] = 'Die Passwörter stimmen nicht überein.';
 $wb['password_match_txt'] = 'Die Passwörter stimmen überein.';
 $wb['no_domain_perm'] = 'Sie haben keine Erlaubnis für diese Domain.';
 $wb['limit_xmpp_user_txt'] = 'Die maximale Anzahl von XMPP-Konten für Ihr Konto ist erreicht.';
+$wb['jid_error_isemail'] = 'Ungültige Jabber ID.';
+$wb['jid_error_unique'] = 'Die Jabber ID existiert bereits.';
 ?>

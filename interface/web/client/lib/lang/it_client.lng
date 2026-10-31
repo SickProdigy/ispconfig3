@@ -207,3 +207,6 @@ $wb['limit_dns_record_error_notint'] = 'Il limite di record DNS deve essere un n
 $wb['Address'] = 'Indirizzo';
 $wb['Limits'] = 'Limiti';
 $wb['language_error_empty'] = 'Language is empty.';
+$wb['limit_web_quota_error_notint'] = 'The web quota limit must be a number.';
+$wb['limit_database_user_notint'] = 'Il numero di utenti database deve essere un numero.';
+$wb['limit_traffic_quota_error_notint'] = 'La quota traffico deve essere un numero.';

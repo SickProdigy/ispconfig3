@@ -16,4 +16,5 @@ $wb['ca_error_txt'] = 'No Certification Authority selected';
 $wb['caa_exists_error'] = 'CAA Record already exists';
 $wb['ca_option_error'] = 'Invalid format for additional options; OPTION=VALUE';
 $wb['ttl_range_error'] = 'Min. TTL time is 60 seconds.';
+$wb['name_error_regex'] = 'El nombre del host tiene un formato incorrecto.';
 ?>

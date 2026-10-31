@@ -209,3 +209,6 @@ $wb['limit_directive_snippets_txt'] = 'Web Sunucu Yapılandırma Seçimi Görün
 $wb['Address'] = 'Address';
 $wb['Limits'] = 'Sınırlar';
 $wb['language_error_empty'] = 'Language is empty.';
+$wb['limit_web_quota_error_notint'] = 'The web quota limit must be a number.';
+$wb['limit_database_user_notint'] = 'Veritabanı kullanıcı sınırı bir sayı olmalıdır.';
+$wb['limit_traffic_quota_error_notint'] = 'Trafik kotası sayı olmak zorunda.';

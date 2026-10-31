@@ -14,4 +14,5 @@ $wb['ns_error_regex'] = 'NS имеет неправильный формат.';
 $wb['eg_domain_tld'] = 'Например, domain.tld.';
 $wb['ipv4_form_txt'] = 'Separate multiple IPs with commas';
 $wb['secondary_zone_txt'] = 'Вторичная DNS-зона';
+$wb['xfer_error_regex'] = 'Also-notify: Пожалуйста, используйте IP-адрес.';
 ?>

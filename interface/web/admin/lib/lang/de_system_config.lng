@@ -117,3 +117,7 @@ $wb['mailbox_show_last_access_txt'] = 'Show last access time for mail accounts';
 $wb['postgresql_database_txt'] = 'PostgreSQL Datenbank';
 $wb['force_password_change_days_txt'] = 'Force password change after X days';
 $wb['force_password_change_days_error_regex'] = 'Invalid value for force password change days';
+$wb['webftp_url_error_regex'] = 'Ungültige WebFTP URL';
+$wb['database_remote_error_ips'] = 'Mindestens eine eingegebene IP-Adresse ist ungültig.';
+$wb['web_php_options_notempty'] = 'Kein PHP Handler ausgewählt.';
+$wb['mailinglist_url_error_regex'] = 'Ungültige Mailinglisten URL';

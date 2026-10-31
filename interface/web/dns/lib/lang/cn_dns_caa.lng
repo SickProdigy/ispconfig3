@@ -15,4 +15,5 @@ $wb['ca_error_txt'] = '未选择认证机构';
 $wb['caa_exists_error'] = 'CAA 记录已存在';
 $wb['ca_option_error'] = '附加选项的格式无效；选项=值';
 $wb['ttl_range_error'] = '最小 TTL 时间为 60 秒。';
+$wb['name_error_regex'] = '主机名格式错误。';
 ?>

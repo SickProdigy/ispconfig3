@@ -44,3 +44,4 @@ $wb['custom_txt'] = 'Configurações personalizadas';
 $wb['bootorder_txt'] = 'Ordem da prioridade do boot';
 $wb['bootorder_error_notpositive'] = 'São permitidos apenas números inteiros, > 0, na ordem da prioridade do boot.';
 $wb['additional_ip_txt'] = 'Additional IP';
+$wb['custom_error'] = 'This parameter is set by the template and can not be used in the custom settings: ';

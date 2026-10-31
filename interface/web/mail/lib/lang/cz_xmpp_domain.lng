@@ -59,3 +59,7 @@ $wb['create_certificate_txt'] = 'Create certificate';
 $wb['delete_certificate_txt'] = 'Delete certificate';
 $wb['ssl_error_isemail'] = 'Please enter a valid email adress for generation of the SSL certificate';
 $wb['limit_xmppdomain_txt'] = 'The max. number of XMPP domains for your account is reached.';
+$wb['domain_error_empty'] = 'Doména je prázdná.';
+$wb['domain_error_unique'] = 'E-mailová doména s tímto doménovým jménem na serveru již existuje.';
+$wb['domain_error_regex'] = 'Chybný název domény.';
+$wb['redirect_error_regex'] = 'Invalid registration URL.';

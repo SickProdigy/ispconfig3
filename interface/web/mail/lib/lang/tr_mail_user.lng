@@ -78,3 +78,5 @@ $wb['imap_prefix_txt'] = 'IMAP prefix';
 $wb['tooltip_imap_prefix_txt'] = 'In most cases this should be left empty.  To allow seamless per-mailbox migration of legacy systems you can specify a prefix followed by the hierarchy separator. e.g.: \'INBOX.\'';
 $wb['used_txt'] = 'Used';
 $wb['mail_addresses_txt'] = 'Receives also mail for';
+$wb['autoresponder_start_date_is_no_date'] = 'Start date is not a valid date.';
+$wb['autoresponder_end_date_is_no_date'] = 'End date is not a valid date.';

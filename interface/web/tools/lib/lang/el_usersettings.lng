@@ -12,4 +12,8 @@ $wb['password_match_txt'] = 'The passwords do match.';
 $wb['startmodule_txt'] = 'Startmodule';
 $wb['app_theme_txt'] = 'Design';
 $wb['otp_auth_txt'] = 'Two Factor Authentication';
+$wb['otp_auth_empty'] = 'No Two Factor Authentication method selected.';
+$wb['otp_auth_regex'] = 'Invalid Two Factor Authentication method.';
+$wb['language_is_empty'] = 'Language is empty.';
+$wb['language_regex_mismatch'] = 'Invalid language.';
 ?>

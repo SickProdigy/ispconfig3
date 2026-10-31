@@ -15,3 +15,4 @@ $wb['ns_error_regex'] = 'O NS possui formato inválido.';
 $wb['eg_domain_tld'] = 'ex.: dominio.com.br.';
 $wb['ipv4_form_txt'] = 'Separar múltiplos IPs com vírgulas.';
 $wb['Secondary DNS Zone'] = 'Zona DNS secundária';
+$wb['xfer_error_regex'] = 'Xfer: Por favor use um ou mais endereço(s) IP, separado por vírgula ou use a palavra reservada: any';

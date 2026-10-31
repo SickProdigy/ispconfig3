@@ -35,4 +35,6 @@ $wb['client_not_admin_err'] = 'A user that belongs to a client can not be set to
 $wb['lost_password_function_txt'] = 'Forgot password function is available';
 $wb['no_user_insert'] = 'CP-Users of type -user- get added and updated automatically when you add a client or reseller.';
 $wb['otp_auth_txt'] = 'Twee-factor authenticatie';
+$wb['otp_auth_empty'] = 'No 2-Factor Authentication method selected.';
+$wb['otp_auth_regex'] = 'Invalid 2-Factor Authentication method.';
 ?>

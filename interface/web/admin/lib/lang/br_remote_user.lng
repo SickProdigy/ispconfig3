@@ -71,3 +71,4 @@ $wb['DNS caa functions'] = 'Funções de registro DNS CAA';
 $wb['DNS dname functions'] = 'Funções de registro DNS DNAME';
 $wb['DNS sshfp functions'] = 'Funções de registro DNS SSHFP';
 $wb['remote_api_notice_txt'] = 'The remote API is an administrator API. Remote users have the same permissions as the administrator (superuser) for the functions enabled for them. Do not give remote API logins to clients or resellers.';
+$wb['username_error_regex'] = 'The username contains invalid characters.';

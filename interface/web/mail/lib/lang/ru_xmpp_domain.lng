@@ -59,4 +59,8 @@ $wb['create_certificate_txt'] = 'Создать сертификат';
 $wb['delete_certificate_txt'] = 'Удалить сертификат';
 $wb['ssl_error_isemail'] = 'Пожалуйста, введите действительный адрес электронной почты для генерации сертификата SSL';
 $wb['limit_xmppdomain_txt'] = 'Макс. количество доменов XMPP для вашей учётной записи достигнуто.';
+$wb['domain_error_empty'] = 'Домен пустой.';
+$wb['domain_error_unique'] = 'Имя должно быть уникальным.';
+$wb['domain_error_regex'] = 'Некорректное имя домена.';
+$wb['redirect_error_regex'] = 'Invalid registration URL.';
 ?>

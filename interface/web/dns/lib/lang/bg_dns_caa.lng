@@ -16,4 +16,5 @@ $wb['ca_error_txt'] = 'Не сте посочили издател на серт
 $wb['caa_exists_error'] = 'CAA Записа вече съществува';
 $wb['ca_option_error'] = 'Грешен формат за допълнителни опции; OPTION=VALUE';
 $wb['ttl_range_error'] = 'Минималния TTL е 60 секунди.';
+$wb['name_error_regex'] = 'The hostname has the wrong format.';
 ?>

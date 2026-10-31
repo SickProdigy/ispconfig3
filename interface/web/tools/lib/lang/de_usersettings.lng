@@ -13,4 +13,8 @@ $wb['language_txt'] = 'Sprache';
 $wb['startmodule_txt'] = 'Startmodul';
 $wb['app_theme_txt'] = 'Design';
 $wb['otp_auth_txt'] = 'Zwei-Faktor-Authentifizierung';
+$wb['otp_auth_empty'] = 'Keine Zwei-Faktor-Authentifizierung ausgewählt.';
+$wb['otp_auth_regex'] = 'Ungültige Zwei-Faktor-Authentifizierung.';
+$wb['language_is_empty'] = 'Sprache ist leer.';
+$wb['language_regex_mismatch'] = 'Ungültige Sprache.';
 ?>

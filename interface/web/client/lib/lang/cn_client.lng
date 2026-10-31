@@ -209,3 +209,6 @@ $wb['limit_directive_snippets_txt'] = '显示 Web 服务器配置选择';
 $wb['Address'] = '地址';
 $wb['Limits'] = '限制';
 $wb['language_error_empty'] = 'Language is empty.';
+$wb['limit_web_quota_error_notint'] = 'The web quota limit must be a number.';
+$wb['limit_database_user_notint'] = '数据库用户限制必须是数字。';
+$wb['limit_traffic_quota_error_notint'] = '流量配额必须为数字';

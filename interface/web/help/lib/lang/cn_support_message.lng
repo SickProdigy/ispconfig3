@@ -13,4 +13,6 @@ $wb['answer_to_support_request_sent_txt'] = '您的对支持请求的回复已�
 $wb['support_request_sent_txt'] = '您的支持请求已发送。请不要回复此邮件。';
 $wb['recipient_or_sender_email_address_not_valid_txt'] = '由于收件人和/或发件人的电子邮件地址无效，因此无法发送消息。';
 $wb['subject_is_empty'] = '主题不能为空。';
+$wb['recipient_id_is_not_integer'] = 'Invalid recipient or sender.';
+$wb['message_is_empty'] = 'The message can not be empty.';
 ?>

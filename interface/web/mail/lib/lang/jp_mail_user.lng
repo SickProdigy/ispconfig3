@@ -78,3 +78,5 @@ $wb['imap_prefix_txt'] = 'IMAPプレフィックス';
 $wb['tooltip_imap_prefix_txt'] = '通常は空欄のままで構いません。';
 $wb['used_txt'] = '使用量';
 $wb['mail_addresses_txt'] = '以下のメールも受信する';
+$wb['autoresponder_start_date_is_no_date'] = 'Start date is not a valid date.';
+$wb['autoresponder_end_date_is_no_date'] = 'End date is not a valid date.';

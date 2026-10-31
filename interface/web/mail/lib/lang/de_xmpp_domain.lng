@@ -59,4 +59,8 @@ $wb['create_certificate_txt'] = 'Zertifikat erstlellen';
 $wb['delete_certificate_txt'] = 'Zertifikat löschen';
 $wb['ssl_error_isemail'] = 'Bitte geben Sie eine gültige E-Mail-Adresse für die Generierung des SSL-Zertifikats ein';
 $wb['limit_xmppdomain_txt'] = 'Die maximale Anzahl von XMPP-Domains für Ihr Konto ist erreicht.';
+$wb['domain_error_empty'] = 'Domain ist leer.';
+$wb['domain_error_unique'] = 'Die Domain existiert bereits.';
+$wb['domain_error_regex'] = 'Ungültiger Domainname.';
+$wb['redirect_error_regex'] = 'Ungültige Registrierungs URL.';
 ?>

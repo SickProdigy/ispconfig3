@@ -43,4 +43,5 @@ $wb['bootorder_txt'] = 'Boot order priority';
 $wb['bootorder_error_notpositive'] = 'Only positive integers are allowed for Boot order priority';
 $wb['features_txt'] = 'Features';
 $wb['additional_ip_txt'] = 'Zusätzliche IP';
+$wb['custom_error'] = 'Dieser Parameter wird von der Vorlage gesetzt und kann nicht in den eigenen Einstellungen verwendet werden: ';
 ?>

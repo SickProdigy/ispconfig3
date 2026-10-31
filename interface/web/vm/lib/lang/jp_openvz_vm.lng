@@ -43,3 +43,4 @@ $wb['custom_txt'] = 'カスタム設定';
 $wb['bootorder_txt'] = '起動順位';
 $wb['bootorder_error_notpositive'] = 'Only positive integers are allowed. / 起動順位には正の整数を入力してください。';
 $wb['additional_ip_txt'] = 'Additional IP';
+$wb['custom_error'] = 'This parameter is set by the template and can not be used in the custom settings: ';

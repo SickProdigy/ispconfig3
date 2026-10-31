@@ -50,4 +50,5 @@ $wb['remote_user_error_ips'] = 'Mindestens eine eingegebene IP-Adresse oder ein 
 $wb['remote_access_txt'] = 'Entfernter Zugriff';
 $wb['remote_ips_txt'] = 'Entfernter Zugriff IP / Hostname (Mehrere mit Komma trennen, keine Angabe für <i>alle</i>)';
 $wb['remote_api_notice_txt'] = 'Die Remote-API ist eine Administrator-API. Remote-Benutzer haben für die ihnen freigegebenen Funktionen dieselben Rechte wie der Administrator (Superuser). Geben Sie keine Remote-API-Zugangsdaten an Kunden oder Reseller weiter.';
+$wb['username_error_regex'] = 'Der Benutzername enthält ungültige Zeichen.';
 ?>

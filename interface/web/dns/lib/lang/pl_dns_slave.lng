@@ -14,4 +14,5 @@ $wb['ns_error_regex'] = 'NS ma niepoprawny format.';
 $wb['eg_domain_tld'] = 'np. domena.pl.';
 $wb['ipv4_form_txt'] = 'Separate multiple IPs with commas';
 $wb['secondary_zone_txt'] = 'Zapasowa Strefa DNS';
+$wb['xfer_error_regex'] = 'Także powiadom: Proszę użyć adresu IP';
 ?>

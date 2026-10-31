@@ -6,4 +6,5 @@ $wb['visible_txt'] = 'Näkyvissä';
 $wb['placeholder_txt'] = 'Placeholder';
 $wb['template_error_lines'] = 'The template contains invalid lines (unknown section, unknown setting or record with less than 5 columns): %s';
 $wb['name_error_empty'] = 'Alueen nimi-kenttä on tyhjä.';
+$wb['dkim_domain_error'] = 'The field DKIM requires the field Domain.';
 ?>

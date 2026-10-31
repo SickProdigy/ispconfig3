@@ -10,4 +10,6 @@ $wb['source_ip_txt'] = 'Dirección de origen';
 $wb['state_txt'] = 'Estado';
 $wb['table_txt'] = 'Tabla';
 $wb['target_txt'] = 'Destino';
+$wb['table_error_empty'] = 'Table is empty.';
+$wb['target_error_empty'] = 'Target is empty.';
 ?>

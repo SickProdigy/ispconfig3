@@ -35,4 +35,6 @@ $wb['client_not_admin_err'] = 'Bir müşteriye ait bir kullanıcının türü ad
 $wb['lost_password_function_txt'] = 'Parolamı unuttum özelliği kullanılabilir';
 $wb['no_user_insert'] = 'Bir müşteri ya da bayi eklediğinizde -user- türündeki kontrol panosu kullanıcıları otomatik olarak eklenir ve güncellenir .';
 $wb['otp_auth_txt'] = '2-Factor Authentication';
+$wb['otp_auth_empty'] = 'No 2-Factor Authentication method selected.';
+$wb['otp_auth_regex'] = 'Invalid 2-Factor Authentication method.';
 ?>

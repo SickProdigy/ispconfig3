@@ -78,3 +78,5 @@ $wb['used_txt'] = 'Verwendet';
 $wb['imap_prefix_txt'] = 'IMAP-Präfix';
 $wb['tooltip_imap_prefix_txt'] = 'In den meisten Fällen sollte dies leer gelassen werden. Um eine nahtlose Migration von Altsystemen zu ermöglichen, können Sie ein Präfix, gefolgt vom Hierarchietrennzeichen, angeben, z. B: \'INBOX.\'';
 $wb['mail_addresses_txt'] = 'Receives also mail for';
+$wb['autoresponder_start_date_is_no_date'] = 'Das Startdatum ist kein gültiges Datum.';
+$wb['autoresponder_end_date_is_no_date'] = 'Das Enddatum ist kein gültiges Datum.';

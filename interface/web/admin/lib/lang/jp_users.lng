@@ -39,3 +39,5 @@ $wb['startmodule_regex'] = 'Invalid chars in Startmodule. / 起動モジュー�
 $wb['app_theme_empty'] = 'App theme empty. / デザインが選択されていません。';
 $wb['app_theme_regex'] = 'Invalid chars in App theme. / デザイン名に不正な文字が含まれています。';
 $wb['otp_auth_txt'] = '2要素認証';
+$wb['otp_auth_empty'] = 'No 2-Factor Authentication method selected.';
+$wb['otp_auth_regex'] = 'Invalid 2-Factor Authentication method.';

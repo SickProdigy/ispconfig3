@@ -59,4 +59,8 @@ $wb['create_certificate_txt'] = 'Sertifika Ekle';
 $wb['delete_certificate_txt'] = 'Sertifikayı Sil';
 $wb['ssl_error_isemail'] = 'Lütfen SSL sertifikasının oluşturulması için geçerli bir e-posta adresi yazın';
 $wb['limit_xmppdomain_txt'] = 'Hesabınıza ekleyebileceğiniz en fazla XMPP etki alanı sayısına ulaştınız.';
+$wb['domain_error_empty'] = 'Etki alanı boş olamaz.';
+$wb['domain_error_unique'] = 'Bu etki alanı zaten var.';
+$wb['domain_error_regex'] = 'Etki alanı geçersiz.';
+$wb['redirect_error_regex'] = 'Invalid registration URL.';
 ?>

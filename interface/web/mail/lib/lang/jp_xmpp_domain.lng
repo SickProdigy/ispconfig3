@@ -59,3 +59,7 @@ $wb['create_certificate_txt'] = '証明書を作成';
 $wb['delete_certificate_txt'] = '証明書を削除';
 $wb['ssl_error_isemail'] = 'Please enter a valid email adress / SSL証明書生成用に有効なメールアドレスを入力してください。';
 $wb['limit_xmppdomain_txt'] = 'The max. number of XMPP domains for your account is reached. / XMPPドメインの作成上限に達しました。';
+$wb['domain_error_empty'] = 'Domain is empty. / ドメインを入力してください。';
+$wb['domain_error_unique'] = 'Duplicate Domain. / ドメインが重複しています。';
+$wb['domain_error_regex'] = 'Invalid domain name. / ドメイン名が不正です。';
+$wb['redirect_error_regex'] = 'Invalid registration URL.';

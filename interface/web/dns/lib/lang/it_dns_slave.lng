@@ -14,4 +14,5 @@ $wb['ns_error_regex'] = 'NS ha un formato non valido.';
 $wb['eg_domain_tld'] = 'esempio: domain.tld.';
 $wb['ipv4_form_txt'] = 'Separare più indirizzi IP con virgola';
 $wb['secondary_zone_txt'] = 'Zona DNS Secondaria';
+$wb['xfer_error_regex'] = 'Notifica anche: Per cortesia utilizzare un indirizzo IP.';
 ?>

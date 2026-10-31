@@ -76,3 +76,5 @@ $wb['purge_junk_days_txt'] = 'Esvazia pasta Junk automaticamente após N dias';
 $wb['tooltip_purge_junk_days_txt'] = '0 = desabilitado';
 $wb['used_txt'] = 'Used';
 $wb['mail_addresses_txt'] = 'Receives also mail for';
+$wb['autoresponder_start_date_is_no_date'] = 'Start date is not a valid date.';
+$wb['autoresponder_end_date_is_no_date'] = 'End date is not a valid date.';

@@ -50,3 +50,4 @@ $wb['remote_access_txt'] = 'リモートアクセス';
 $wb['remote_ips_txt'] = 'リモートアクセス許可IP / ホスト名（カンマ区切り、空欄で全許可）';
 $wb['remote_user_error_ips'] = 'At least one of the entered ip addresses or hostnames is invalid. / 入力されたIPアドレスまたはホスト名の中に不正な形式のものがあります。';
 $wb['remote_api_notice_txt'] = 'The remote API is an administrator API. Remote users have the same permissions as the administrator (superuser) for the functions enabled for them. Do not give remote API logins to clients or resellers.';
+$wb['username_error_regex'] = 'The username contains invalid characters.';

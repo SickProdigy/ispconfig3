@@ -17,4 +17,8 @@ $wb['startmodule_regex'] = '起始模块含有无效字符。';
 $wb['app_theme_empty'] = '界面主题为空。';
 $wb['app_theme_regex'] = '界面主题含有无效字符。';
 $wb['otp_auth_txt'] = '双重身份认证';
+$wb['otp_auth_empty'] = 'No Two Factor Authentication method selected.';
+$wb['otp_auth_regex'] = 'Invalid Two Factor Authentication method.';
+$wb['language_is_empty'] = 'Language is empty.';
+$wb['language_regex_mismatch'] = 'Invalid language.';
 ?>

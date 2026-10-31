@@ -43,4 +43,5 @@ $wb['custom_txt'] = 'Özel Ayarlar';
 $wb['bootorder_txt'] = 'Başlatma Önceliği';
 $wb['bootorder_error_notpositive'] = 'Başlatma önceliği değeri yalnız pozitif bir tamsayı olabilir';
 $wb['additional_ip_txt'] = 'Additional IP';
+$wb['custom_error'] = 'This parameter is set by the template and can not be used in the custom settings: ';
 ?>

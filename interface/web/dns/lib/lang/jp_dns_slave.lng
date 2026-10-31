@@ -14,3 +14,4 @@ $wb['origin_error_regex'] = 'Zone has an invalid format. / ゾーン名の形式
 $wb['ns_error_regex'] = 'NS has a invalid format. / ネームサーバーの形式が不正です。';
 $wb['eg_domain_tld'] = '例: domain.tld.';
 $wb['ipv4_form_txt'] = '複数のIPはカンマで区切ってください';
+$wb['xfer_error_regex'] = 'Invalid IP/Range. / ゾーン転送許可IPには正しいIPアドレスまたは "any" を入力してください。';

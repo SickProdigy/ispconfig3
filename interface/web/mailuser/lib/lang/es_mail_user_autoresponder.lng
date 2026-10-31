@@ -11,4 +11,6 @@ $wb['autoresponder_txt'] = 'Habilitado';
 $wb['mailbox_autoresponder_txt'] = 'Auto respuesta';
 $wb['now_txt'] = 'Ahora';
 $wb['autoresponder_start_date_isfuture'] = 'Start date cannot be in the past.';
+$wb['autoresponder_start_date_is_no_date'] = 'Start date is not a valid date.';
+$wb['autoresponder_end_date_is_no_date'] = 'End date is not a valid date.';
 ?>

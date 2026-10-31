@@ -11,3 +11,4 @@ $wb['destination_error_isemail'] = 'Das Ziel ist keine gültige E-Mail Adresse.'
 $wb['greylisting_txt'] = 'Aktiviere Greylisting';
 $wb['send_as_txt'] = 'Senden als';
 $wb['send_as_exp'] = 'Erlaube dem Ziel, von E-Mail-Adressen in dieser Domäne zu senden.';
+$wb['domain_error_empty'] = 'Domain ist leer.';

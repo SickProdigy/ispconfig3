@@ -10,4 +10,6 @@ $wb['destination_ip_txt'] = 'Ziel Adresse';
 $wb['source_ip_txt'] = 'Ausgangs Adresse';
 $wb['active_txt'] = 'Aktiv';
 $wb['iptables_error_unique'] = 'Es besteht bereits eine Firewall Regel für diesen Server.';
+$wb['table_error_empty'] = 'Tabelle ist leer.';
+$wb['target_error_empty'] = 'Ziel ist leer.';
 ?>

@@ -13,4 +13,6 @@ $wb['answer_to_support_request_sent_txt'] = 'Dit svar på support anmodningen er
 $wb['support_request_sent_txt'] = 'Din support anmodning er blevet sendt. Venligst, besvare ikke denne e-mail.';
 $wb['recipient_or_sender_email_address_not_valid_txt'] = 'Meddelelsen kunne ikke sendes, fordi modtageren og/eller afsenderens e-mail adresse ikke er gyldig.';
 $wb['subject_is_empty'] = 'The subject can not be empty.';
+$wb['recipient_id_is_not_integer'] = 'Invalid recipient or sender.';
+$wb['message_is_empty'] = 'The message can not be empty.';
 ?>

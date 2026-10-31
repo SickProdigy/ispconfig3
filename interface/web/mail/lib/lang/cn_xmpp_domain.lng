@@ -59,4 +59,8 @@ $wb['create_certificate_txt'] = '创建证书';
 $wb['delete_certificate_txt'] = '删除证书';
 $wb['ssl_error_isemail'] = '请为SSL证书生成输入一个有效的电子邮件地址';
 $wb['limit_xmppdomain_txt'] = '您的帐户的XMPP域的最大数量已达到。';
+$wb['domain_error_empty'] = '域名为空。';
+$wb['domain_error_unique'] = '重复的域名。';
+$wb['domain_error_regex'] = '无效的域名。';
+$wb['redirect_error_regex'] = 'Invalid registration URL.';
 ?>
