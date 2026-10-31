@@ -141,6 +141,13 @@ class page_action extends tform_actions {
 			$app->db->query($sql, $language, $client_id, $username);
 		}
 
+		//* Reset the counter of wrong second factor codes when the 2FA type changes, a new password is set or the unlock checkbox is checked
+		if((isset($this->dataRecord['otp_type']) && $this->dataRecord['otp_type'] != $this->oldDataRecord['otp_type'])
+			|| (isset($this->dataRecord['passwort']) && $this->dataRecord['passwort'] != '')
+			|| !empty($this->dataRecord['otp_unlock'])) {
+			$app->db->query("UPDATE sys_user SET otp_attempts = 0 WHERE userid = ?", $this->id);
+		}
+
 		parent::onAfterUpdate();
 	}
 

@@ -37,4 +37,5 @@ $wb['no_user_insert'] = 'CP-Users of type -user- get added and updated automatic
 $wb['otp_auth_txt'] = '2-Factor Authentication';
 $wb['otp_auth_empty'] = 'Keine 2-Faktor-Authentifizierung ausgewählt.';
 $wb['otp_auth_regex'] = 'Ungültige 2-Faktor-Authentifizierung.';
+$wb['otp_unlock_txt'] = 'Zweiten Faktor entsperren';
 ?>

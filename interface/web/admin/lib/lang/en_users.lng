@@ -41,4 +41,5 @@ $wb['app_theme_regex'] = 'Invalid chars in App theme.';
 $wb['otp_auth_txt'] = '2-Factor Authentication';
 $wb['otp_auth_empty'] = 'No 2-Factor Authentication method selected.';
 $wb['otp_auth_regex'] = 'Invalid 2-Factor Authentication method.';
+$wb['otp_unlock_txt'] = 'Unlock second factor';
 ?>

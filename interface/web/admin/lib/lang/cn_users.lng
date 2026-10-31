@@ -41,4 +41,5 @@ $wb['app_theme_regex'] = '主题包含无效字符。';
 $wb['otp_auth_txt'] = '多因子身份认证';
 $wb['otp_auth_empty'] = 'No 2-Factor Authentication method selected.';
 $wb['otp_auth_regex'] = 'Invalid 2-Factor Authentication method.';
+$wb['otp_unlock_txt'] = 'Unlock second factor';
 ?>
