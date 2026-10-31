@@ -671,6 +671,10 @@ class remoting_client extends remoting {
 				if(!preg_match('/^\$[156]\$/', $saved_password) || !hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
 					$user = false;
 				}
+				//* the panel user of the client must be active, as for the panel login
+				if($user && !is_array($app->db->queryOneRecord("SELECT userid FROM sys_user WHERE client_id = ? AND active = 1", $user['client_id']))) {
+					$user = false;
+				}
 			} else {
 				// same time as the password check of a known user
 				$app->auth->crypt_password($password);
@@ -693,6 +697,10 @@ class remoting_client extends remoting {
 				//* Only passwords encrypted with crypt are accepted
 				$saved_password = stripslashes($user['passwort']);
 				if(!preg_match('/^\$[156]\$/', $saved_password) || !hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
+					$user = false;
+				}
+				//* only active users, as for the panel login
+				if($user && $user['active'] != 1) {
 					$user = false;
 				}
 			} else {
