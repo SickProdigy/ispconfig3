@@ -724,17 +724,28 @@ class backup
                             case "tar_gzip":
                             case "tar_bzip2":
                             case "tar_xz":
-                                $command = $user_prefix_cmd . ' tar xf ? --directory ?';
-                                $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
-                                $retval = $app->system->last_exec_retcode();
-                                $success = ($retval == 0 || $retval == 2);
+                                //* test the whole archive first, a damaged archive restores nothing
+                                $app->system->exec_safe($user_prefix_cmd . ' tar tf ? > /dev/null 2>&1', $archive_file);
+                                if ($app->system->last_exec_retcode() == 0) {
+                                    $command = $user_prefix_cmd . ' tar xf ? --directory ?';
+                                    $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
+                                    $retval = $app->system->last_exec_retcode();
+                                    $success = ($retval == 0);
+                                } else {
+                                    $app->log('Archive test failed for ' . $full_filename, LOGLEVEL_WARN);
+                                }
                                 break;
                             case "zip":
                             case "zip_bzip2":
-                                $command = $user_prefix_cmd . ' unzip -qq -P ' . escapeshellarg($password) . ' -o ? -d ? 2> /dev/null';
-                                $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
-                                $retval = $app->system->last_exec_retcode();
-                                $success = ($retval == 0 || $retval == 50);
+                                $app->system->exec_safe($user_prefix_cmd . ' unzip -tqq -P ' . escapeshellarg($password) . ' ? > /dev/null 2>&1', $archive_file);
+                                if ($app->system->last_exec_retcode() == 0) {
+                                    $command = $user_prefix_cmd . ' unzip -qq -P ' . escapeshellarg($password) . ' -o ? -d ? 2> /dev/null';
+                                    $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
+                                    $retval = $app->system->last_exec_retcode();
+                                    $success = ($retval == 0);
+                                } else {
+                                    $app->log('Archive test failed for ' . $full_filename, LOGLEVEL_WARN);
+                                }
                                 break;
                             case 'rar':
                                 $options = self::getUnRarOptions($password);
@@ -756,7 +767,7 @@ class backup
                                 $command = $user_prefix_cmd . " 7z x " . $options . " -so ? | tar xf - --directory ?";
                                 $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
                                 $retval = $app->system->last_exec_retcode();
-                                $success = ($retval == 0 || $retval == 2);
+                                $success = ($retval == 0);
                             }
                         }
 
@@ -827,10 +838,16 @@ class backup
                             case "tar_gzip":
                             case "tar_bzip2":
                             case "tar_xz":
-                                $command = 'tar xf ? --directory ?';
-                                $app->system->exec_safe($command, $full_filename, $tmp_files_dir);
-                                $retval = $app->system->last_exec_retcode();
-                                $success = ($retval == 0 || $retval == 2);
+                                //* test the whole archive first, a damaged archive restores nothing
+                                $app->system->exec_safe('tar tf ? > /dev/null 2>&1', $full_filename);
+                                if ($app->system->last_exec_retcode() == 0) {
+                                    $command = 'tar xf ? --directory ?';
+                                    $app->system->exec_safe($command, $full_filename, $tmp_files_dir);
+                                    $retval = $app->system->last_exec_retcode();
+                                    $success = ($retval == 0);
+                                } else {
+                                    $app->log('Archive test failed for ' . $full_filename, LOGLEVEL_WARN);
+                                }
                                 break;
                         }
                         if (strpos($backup_format, "tar_7z_") === 0) {
@@ -842,7 +859,7 @@ class backup
                                 $command = "7z x " . $options . " -so ? | tar xf - --directory ?";
                                 $app->system->exec_safe($command, $full_filename, $tmp_files_dir);
                                 $retval = $app->system->last_exec_retcode();
-                                $success = ($retval == 0 || $retval == 2);
+                                $success = ($retval == 0);
                             } else {
                                 $app->log('Archive test failed for ' . $full_filename, LOGLEVEL_DEBUG);
                             }
