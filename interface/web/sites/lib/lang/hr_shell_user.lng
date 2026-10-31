@@ -21,6 +21,7 @@ $wb['directory_error_empty'] = 'Direktorij je prazan.';
 $wb['limit_shell_user_txt'] = 'Iskorišten je maksimalan broj shell korisnika.';
 $wb['parent_domain_id_error_empty'] = 'Nije izabrana web stranica.';
 $wb['ssh_rsa_txt'] = 'SSH-RSA javni ključ (za logiranje ključevima)';
+$wb['ssh_rsa_error'] = 'The SSH key is not a valid public key. Enter one public key per line (e.g. ssh-ed25519 AAAA...), not a private key.';
 $wb['dir_dot_error'] = 'Nije dozvoljeno koristiti .. u putanji.';
 $wb['dir_slashdot_error'] = 'Nije dozvoljeno koristiti ./ u putanji.';
 $wb['generate_password_txt'] = 'Generiraj šifru';

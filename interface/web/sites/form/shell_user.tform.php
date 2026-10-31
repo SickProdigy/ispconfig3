@@ -160,6 +160,13 @@ $form["tabs"]['shell'] = array (
 		'ssh_rsa' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			'validators' => array (  0 => array (
+					'type' => 'CUSTOM',
+					'class' => 'validate_systemuser',
+					'function' => 'check_ssh_keys',
+					'errmsg' => 'ssh_rsa_error'
+				),
+			),
 			'default' => '',
 			'value'  => '',
 			'maxlength' => '600'

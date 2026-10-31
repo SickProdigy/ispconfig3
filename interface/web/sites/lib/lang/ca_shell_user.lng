@@ -21,6 +21,7 @@ $wb['parent_domain_id_error_empty'] = 'Aucun site web sélectionné.';
 $wb['puser_txt'] = 'Utilisateur web';
 $wb['pgroup_txt'] = 'Groupe web';
 $wb['ssh_rsa_txt'] = 'Clé publique SSH-RSA (pour les authentifications par clé)';
+$wb['ssh_rsa_error'] = 'The SSH key is not a valid public key. Enter one public key per line (e.g. ssh-ed25519 AAAA...), not a private key.';
 $wb['dir_dot_error'] = 'Les .. sont interdits.';
 $wb['dir_slashdot_error'] = 'Les ./ sont interdits.';
 $wb['generate_password_txt'] = 'Générer un mot de passe';

@@ -143,4 +143,16 @@ class validate_systemuser {
 		}
 	}
 
+	/*
+		Validator function to check that every line is a public key in authorized_keys format (options before the key, comment lines).
+	*/
+	function check_ssh_keys($field_name, $field_value, $validator) {
+		if(strpos((string)$field_value, 'PRIVATE KEY') !== false) return $this->get_error($validator['errmsg']);
+		foreach(preg_split('/\R/', (string)$field_value) as $line) {
+			$line = trim($line);
+			if($line == '' || substr($line, 0, 1) == '#') continue;
+			if(!preg_match('/(^|\s)(sk-)?(ssh|ecdsa)-\S+\s+[A-Za-z0-9+\/]+={0,2}(\s|$)/', $line)) return $this->get_error($validator['errmsg']);
+		}
+	}
+
 }
