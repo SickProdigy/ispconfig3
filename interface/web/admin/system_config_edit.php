@@ -75,6 +75,9 @@ class page_action extends tform_actions {
 					$_SESSION['use_domain_module_old_value'] = $this->dataRecord['use_domain_module'];
 				}
 			}
+		} else {
+			//* show the posted values again, as in tform_actions::onShowEdit()
+			$this->dataRecord = $app->tform->encode($this->dataRecord, $this->active_tab, false);
 		}
 
 		$record = $app->tform->getHTML($this->dataRecord, $this->active_tab, 'EDIT');
@@ -130,6 +133,16 @@ class page_action extends tform_actions {
 			if($new_config['smtp_pass'] == '') $new_config['smtp_pass'] = $server_config_array['mail']['smtp_pass'];
 			if($new_config['smtp_enabled'] == 'y' && ($new_config['admin_mail'] == '' || $new_config['admin_name'] == '')) {
 				$app->tform->errorMessage .= $app->tform->lng("smtp_missing_admin_mail_txt");
+			}
+		}
+
+		//* vhost subdomains and alias domains can not be disabled while such websites exist
+		if($section == 'sites') {
+			foreach(array('vhost_subdomains' => 'vhostsubdomain', 'vhost_aliasdomains' => 'vhostalias') as $key => $type) {
+				if((!isset($new_config[$key]) || $new_config[$key] != 'y') && isset($server_config_array['sites'][$key]) && $server_config_array['sites'][$key] == 'y') {
+					$check = $app->db->queryOneRecord("SELECT COUNT(*) as `cnt` FROM `web_domain` WHERE `type` = ?", $type);
+					if($check['cnt'] > 0) $app->tform->errorMessage .= $app->tform->lng($key.'_note_txt')."<br />";
+				}
 			}
 		}
 
