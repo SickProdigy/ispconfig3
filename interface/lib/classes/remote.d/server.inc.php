@@ -57,6 +57,14 @@ class remoting_server extends remoting {
 		}
 		$sql = "SELECT server_id FROM server_ip WHERE ip_address  = ?";
 		$all = $app->db->queryOneRecord($sql, $ipaddress);
+		//* An IPv6 address may be stored in another notation
+		if(!$all && filter_var($ipaddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			$address = inet_pton($ipaddress);
+			$records = $app->db->queryAllRecords("SELECT server_id, ip_address FROM server_ip WHERE ip_type = 'IPv6'");
+			foreach($records as $rec) {
+				if(@inet_pton($rec['ip_address']) === $address) return array('server_id' => $rec['server_id']);
+			}
+		}
 		return $all;
 	}
 
