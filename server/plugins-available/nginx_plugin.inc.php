@@ -1366,6 +1366,8 @@ class nginx_plugin {
 				$final_proxy_directives = false;
 			}
 
+			$rewrite_subdir = '';
+			$exclude_own_hostname = '';
 			switch($data['new']['subdomain']) {
 			case 'www':
 				$exclude_own_hostname = '';
@@ -1675,6 +1677,7 @@ class nginx_plugin {
 						}
 					}
 
+					$rewrite_subdir = '';
 					switch($alias['subdomain']) {
 					case 'www':
 						if($alias['redirect_type'] == 'proxy'){
