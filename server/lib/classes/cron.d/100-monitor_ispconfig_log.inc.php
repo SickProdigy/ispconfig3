@@ -110,9 +110,6 @@ class cronjob_monitor_ispconfig_log extends cronjob {
 		$res['data'] = $data;
 		$res['state'] = $state;
 
-		//* Ensure that output is encoded so that it does not break the serialize
-		if(is_array($res) && isset($res['data'])) $res['data'] = htmlentities($res['data']);
-
 		/*
 		 * Insert the data into the database
 		 */
