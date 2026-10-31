@@ -110,6 +110,12 @@ $form["tabs"]['dns'] = array (
 					'type' => 'NOTEMPTY',
 					'errmsg'=> 'data_error_empty'
 				),
+				//* algorithm, fingerprint type and the hex fingerprint
+				1 => array (
+					'type' => 'REGEX',
+					'regex' => '/^\d{1,3}\s+\d{1,3}\s+[0-9a-fA-F]+(\s+[0-9a-fA-F]+)*$/',
+					'errmsg'=> 'data_error_regex'
+				),
 			),
 			'default' => '',
 			'value'  => '',
@@ -157,9 +163,6 @@ $form["tabs"]['dns'] = array (
 );
 
 if($_SESSION["s"]["user"]["typ"] == 'admin') {
-	unset($form["tabs"]['dns']['fields']['data']['validators']);
-	$form["tabs"]['dns']['fields']['data']['validators'][0]['type'] = 'NOTEMPTY';
-	$form["tabs"]['dns']['fields']['data']['validators'][0]['errmsg'] = 'data_error_empty';
 	$form["tabs"]['dns']['fields']['data']['maxlength'] = 512;
 }
 

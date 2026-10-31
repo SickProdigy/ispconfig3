@@ -109,6 +109,10 @@ $form["tabs"]['dns'] = array (
 			'formtype' => 'TEXT',
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'data_error_empty'),
+				//* CPU and OS, each a quoted string or one word
+				1 => array ( 'type' => 'REGEX',
+					'regex' => '/^("([^"\\\\]|\\\\.)*"|[^\s"();\\\\]+)\s+("([^"\\\\]|\\\\.)*"|[^\s"();\\\\]+)$/',
+					'errmsg'=> 'data_error_regex'),
 			),
 			'default' => '',
 			'value'  => '',

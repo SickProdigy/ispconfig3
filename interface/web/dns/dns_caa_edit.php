@@ -162,7 +162,7 @@ class page_action extends tform_actions {
 			$options=explode(',', $this->dataRecord['options']);
 			foreach($options as $option) {
 				if(trim($option) != '') {
-					if(preg_match('/^(\w+|d\+)=(\w+|d\+)/', $option)) {
+					if(preg_match('/^(\w+|d\+)=(\w+|d\+)$/D', $option)) {
 						$this->dataRecord['data'] = $this->dataRecord['data'] . '; '.$option;
 					} else {
 						$this->error('ca_option_error');
