@@ -172,16 +172,16 @@ class mail_plugin {
 				}
 			}
 
-			if(!is_dir($data['new']['maildir'].'/.Sent')) {
+			if(!is_dir($maildomain_path.'/.Sent')) {
 				$app->system->maildirmake($maildomain_path, $user, 'Sent', $group);
 			}
-			if(!is_dir($data['new']['maildir'].'/.Drafts')) {
+			if(!is_dir($maildomain_path.'/.Drafts')) {
 				$app->system->maildirmake($maildomain_path, $user, 'Drafts', $group);
 			}
-			if(!is_dir($data['new']['maildir'].'/.Trash')) {
+			if(!is_dir($maildomain_path.'/.Trash')) {
 				$app->system->maildirmake($maildomain_path, $user, 'Trash', $group);
 			}
-			if(!is_dir($data['new']['maildir'].'/.Junk')) {
+			if(!is_dir($maildomain_path.'/.Junk')) {
 				$app->system->maildirmake($maildomain_path, $user, 'Junk', $group);
 			}
 
@@ -385,16 +385,16 @@ class mail_plugin {
 				}
 			}
 
-			if(!is_dir($data['new']['maildir'].'/.Sent')) {
+			if(!is_dir($maildomain_path.'/.Sent')) {
 				$app->system->maildirmake($maildomain_path, $user, 'Sent', $group);
 			}
-			if(!is_dir($data['new']['maildir'].'/.Drafts')) {
+			if(!is_dir($maildomain_path.'/.Drafts')) {
 				$app->system->maildirmake($maildomain_path, $user, 'Drafts', $group);
 			}
-			if(!is_dir($data['new']['maildir'].'/.Trash')) {
+			if(!is_dir($maildomain_path.'/.Trash')) {
 				$app->system->maildirmake($maildomain_path, $user, 'Trash', $group);
 			}
-			if(!is_dir($data['new']['maildir'].'/.Junk')) {
+			if(!is_dir($maildomain_path.'/.Junk')) {
 				$app->system->maildirmake($maildomain_path, $user, 'Junk', $group);
 			}
 
