@@ -706,9 +706,9 @@ if(isset($conf['xmpp']['installed']) && $conf['xmpp']['installed'] == true && is
 $inst->create_mount_script();
 
 //* Create md5 filelist
-$md5_filename = '/usr/local/ispconfig/security/data/file_checksums_'.date('Y-m-d_h-i').'.md5';
+$md5_filename = '/usr/local/ispconfig/security/data/file_checksums_'.date('Y-m-d_H-i').'.md5';
 exec('find /usr/local/ispconfig -type f -print0 | xargs -0 md5sum > '.$md5_filename);
-chmod($md5_filename,0700);
+chmod($md5_filename,0600);
 
 
 echo "Installation completed.\n";
