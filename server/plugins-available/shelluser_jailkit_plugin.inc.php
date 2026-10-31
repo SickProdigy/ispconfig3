@@ -90,6 +90,11 @@ class shelluser_jailkit_plugin {
 
 		$this->web = $web;
 
+		if(!is_array($web)) {
+			$app->log('Shell user '.$data['new']['username'].' not processed, the website does not exist.', LOGLEVEL_WARN);
+			return false;
+		}
+
 		if(!$app->system->is_allowed_user($data['new']['username'], false, false)
 			|| !$app->system->is_allowed_user($data['new']['puser'], true, true)
 			|| !$app->system->is_allowed_group($data['new']['pgroup'], true, true)) {
@@ -222,6 +227,11 @@ class shelluser_jailkit_plugin {
           	WHERE web_domain.domain_id = ?", $data["new"]["parent_domain_id"]);
 
 			$this->web = $web;
+
+			if(!is_array($web)) {
+				$app->log('Shell user '.$data['new']['username'].' not processed, the website does not exist.', LOGLEVEL_WARN);
+				return false;
+			}
 
 			// Get the UID of the parent user
 			$uid = intval($app->system->getuid($data['new']['puser']));

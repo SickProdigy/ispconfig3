@@ -89,6 +89,11 @@ class shelluser_base_plugin {
 
 		$this->web = $web;
 
+		if(!is_array($web)) {
+			$app->log('Shell user '.$data['new']['username'].' not processed, the website does not exist.', LOGLEVEL_WARN);
+			return false;
+		}
+
 		if(substr($data['new']['dir'],0,strlen($web['document_root'])) != $web['document_root']) {
 			$app->log('Directory of the shell user is outside of website docroot.',LOGLEVEL_WARN);
 			return false;
@@ -243,6 +248,11 @@ fi
 			WHERE `domain_id` = ?", $data["new"]["parent_domain_id"]);
 
 		$this->web = $web;
+
+		if(!is_array($web)) {
+			$app->log('Shell user '.$data['new']['username'].' not processed, the website does not exist.', LOGLEVEL_WARN);
+			return false;
+		}
 
 		if(substr($data['new']['dir'],0,strlen($web['document_root'])) != $web['document_root']) {
 			$app->log('Directory of the shell user is outside of website docroot.',LOGLEVEL_WARN);
