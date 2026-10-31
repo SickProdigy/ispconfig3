@@ -295,6 +295,7 @@ class modules {
 			"FROM sys_remoteaction " .
 			"WHERE server_id = ? ".
 			" AND  action_id > ? ".
+			" AND  action_state = 'pending' ".
 			"ORDER BY action_id";
 
 		$actions = $app->dbmaster->queryAllRecords($sql, $server_id, $maxid_remote_action);
