@@ -173,7 +173,8 @@ class sysbackup {
         $escapedDbName     = escapeshellarg($dbName);
 
         // Build and execute the restore command.
-        $command = "gunzip -c $escapedBackupFile | mysql --defaults-extra-file=$escapedOptionFile $escapedDbName";
+        // pipefail: a failing gunzip fails the command, not only a failing mysql
+        $command = "bash -c " . escapeshellarg("set -o pipefail; gunzip -c $escapedBackupFile | mysql --defaults-extra-file=$escapedOptionFile $escapedDbName");
         exec($command, $output, $returnVar);
         unlink($optionFile);
         if ($returnVar !== 0) {
