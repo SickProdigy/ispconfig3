@@ -322,6 +322,9 @@ class powerdns_plugin {
 				$content = $text_between_quotes.substr($content, ($quote2 + 2));
 			}
 			break;
+		case "TXT":
+			$content = $this->txt_content($data["new"]["data"]);
+			break;
 		default:
 			$content = $data["new"]["data"];
 		}
@@ -387,6 +390,9 @@ class powerdns_plugin {
 						$text_between_quotes = str_replace(' ', '_', substr($content, ($quote1 + 1), (($quote2 - $quote1))));
 						$content = $text_between_quotes.substr($content, ($quote2 + 2));
 					}
+					break;
+				case "TXT":
+					$content = $this->txt_content($data["new"]["data"]);
 					break;
 				default:
 					$content = $data["new"]["data"];
@@ -687,6 +693,12 @@ class powerdns_plugin {
 			$app->dbmaster->query('UPDATE dns_soa SET dnssec_info=?, dnssec_initialized=? WHERE id=?', $dnssec_info, 'N', intval($data['new']['id']));
 		}
 		$app->db->query('UPDATE dns_soa SET dnssec_info=?, dnssec_initialized=? WHERE id=?', $dnssec_info, 'N', intval($data['new']['id']));
+	}
+
+	//* TXT data as quoted strings of at most 255 characters, as in the BIND zone files
+	function txt_content($data) {
+		if(strlen($data) > 255) $data = implode('" "', str_split($data, 255));
+		return '"'.$data.'"';
 	}
 
 	function rectifyZone($data) {
