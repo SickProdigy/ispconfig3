@@ -266,6 +266,7 @@ class dns_wizard
 
         $app->uses('validate_dns');
         if($vars['origin'] != '' && $app->validate_dns->zone_of_other_owner($vars['origin'])) $error .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['origin_txt']).'<br />';
+        elseif($vars['origin'] != '' && is_array($app->db->queryOneRecord('SELECT id FROM dns_soa WHERE origin = ?', $vars['origin']))) $error .= $app->lng('error_zone_exists').'<br />';
 
         if($error == '') {
             // Insert the soa record
@@ -313,7 +314,8 @@ class dns_wizard
             );
 
             $dns_soa_id = $app->db->datalogInsert('dns_soa', $insert_data, 'id');
-            if($dns_soa_id > 0) $app->plugin->raiseEvent('dns:wizard:on_after_insert', $dns_soa_id);
+            if(!($dns_soa_id > 0)) return $app->lng('error_zone_exists');
+            $app->plugin->raiseEvent('dns:wizard:on_after_insert', $dns_soa_id);
 
             // Insert the dns_rr records
             if(is_array($dns_rr) && $dns_soa_id > 0) {

@@ -45,3 +45,4 @@ $wb['error_not_allowed_server_id'] = 'Vybraný server není pro tento účet pov
 $wb['dnssec_txt'] = 'Podepsat zónu (DNSSEC)';
 $wb['limit_dns_zone_txt'] = 'The max. number of DNS zones for your account is reached.';
 $wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
+$wb['error_zone_exists'] = 'There is already a zone with this name.';

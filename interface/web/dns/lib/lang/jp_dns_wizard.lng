@@ -45,3 +45,4 @@ $wb['error_no_server_id'] = 'No server provided. / サーバーが選択され�
 $wb['error_not_allowed_server_id'] = 'The selected server is not allowed for this account. / このアカウントでは選択されたサーバーの使用は許可されていません。';
 $wb['limit_dns_zone_txt'] = 'The max. number of DNS zones for your account is reached. / DNSゾーンの最大作成数に達しました。';
 $wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
+$wb['error_zone_exists'] = 'There is already a zone with this name.';

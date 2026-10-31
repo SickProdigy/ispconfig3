@@ -45,4 +45,5 @@ $wb['error_not_allowed_server_id'] = 'Выбранный сервер не до�
 $wb['dnssec_txt'] = 'Sign zone (DNSSEC)';
 $wb['limit_dns_zone_txt'] = 'Максимальное число DNS-зон для вашей учетной записи, достигнуто';
 $wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
+$wb['error_zone_exists'] = 'There is already a zone with this name.';
 ?>

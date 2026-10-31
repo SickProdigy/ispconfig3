@@ -45,4 +45,5 @@ $wb['error_not_allowed_server_id'] = 'De geselecteerde server mag niet voor dit 
 $wb['dnssec_txt'] = 'Zone signeren (DNSSEC)';
 $wb['limit_dns_zone_txt'] = 'The max. number of DNS zones for your account is reached.';
 $wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
+$wb['error_zone_exists'] = 'There is already a zone with this name.';
 ?>

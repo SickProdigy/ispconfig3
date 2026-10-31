@@ -45,4 +45,5 @@ $wb['error_no_server_id'] = 'No server provided.';
 $wb['error_not_allowed_server_id'] = 'Der ausgewählte Server ist in diesem Konto nicht verfügbar.';
 $wb['limit_dns_zone_txt'] = 'Die maximale Anzahl an DNS-Zonen für Ihr Konto wurde erreicht.';
 $wb['error_template_lines'] = 'Die Vorlage enthält unbekannte Abschnitte in den Zeilen: %s';
+$wb['error_zone_exists'] = 'Es gibt bereits eine Zone mit diesem Namen.';
 ?>
