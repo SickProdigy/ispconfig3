@@ -2639,6 +2639,9 @@ class system{
 		$cmd = array_shift($args);
 		if(count($args) != substr_count($cmd, '?')) {
 			trigger_error('Placeholder count not matching argument list.', E_USER_WARNING);
+			//* The command does not run: empty output and a failure return code
+			$this->_last_exec_out = array();
+			$this->_last_exec_retcode = 127;
 			return false;
 		}
 		$pos = 0;
