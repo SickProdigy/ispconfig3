@@ -77,6 +77,7 @@ class quota_lib {
 		global $app;
 
 		$traffic_data = array();
+		$lastdays = intval($lastdays);
 
 		// select vhosts (belonging to client)
 		$sql_where = '';
@@ -124,7 +125,7 @@ class quota_lib {
 				$traffic_data[$tmp_rec['hostname']]['last_year'] = $tmp_rec['t'];
 			}
 
-			if (is_int($lastdays)  && ($lastdays > 0)) {
+			if ($lastdays > 0) {
 				// Last xx Days
 				$tmp_recs = $app->db->queryAllRecords("SELECT hostname, SUM(traffic_bytes) as t FROM web_traffic WHERE (traffic_date >= DATE_SUB(NOW(), INTERVAL ? DAY)) AND hostname IN ? GROUP BY hostname", $lastdays, $hostnames);
 				foreach ($tmp_recs as $tmp_rec) {
@@ -140,6 +141,7 @@ class quota_lib {
 		global $app;
 
 		$traffic_data = array();
+		$lastdays = intval($lastdays);
 
 		// select vhosts (belonging to client)
 		$sql_where = '';
@@ -187,7 +189,7 @@ class quota_lib {
 				$traffic_data[$tmp_rec['hostname']]['last_year'] = $tmp_rec['t'];
 			}
 
-			if (is_int($lastdays)  && ($lastdays > 0)) {
+			if ($lastdays > 0) {
 				// Last xx Days
 				$tmp_recs = $app->db->queryAllRecords("SELECT hostname, SUM(in_bytes + out_bytes) AS t FROM ftp_traffic WHERE (traffic_date >= DATE_SUB(NOW(), INTERVAL ? DAY)) AND hostname IN ? GROUP BY hostname", $lastdays, $hostnames);
 				foreach ($tmp_recs as $tmp_rec) {
