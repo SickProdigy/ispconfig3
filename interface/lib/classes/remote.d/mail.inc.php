@@ -683,7 +683,7 @@ class remoting_mail extends remoting {
     //* add relay domain
     public function mail_relay_domain_add($session_id, $client_id, $params)
 	{
-    	if(!$this->checkPerm($session_id, 'mail_relay_add'))
+    	if(!$this->checkPerm($session_id, 'mail_relay_domain_add') && !$this->checkPerm($session_id, 'mail_relay_add'))
 		{
             throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
             return false;
@@ -694,7 +694,7 @@ class remoting_mail extends remoting {
 
     public function mail_relay_domain_delete($session_id, $primary_id)
     {
-        if(!$this->checkPerm($session_id, 'mail_relay_delete'))
+        if(!$this->checkPerm($session_id, 'mail_relay_domain_delete') && !$this->checkPerm($session_id, 'mail_relay_delete'))
         {
             throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
             return false;
@@ -707,7 +707,7 @@ class remoting_mail extends remoting {
     {
         global $app;
 
-        if(!$this->checkPerm($session_id, 'mail_relay_get'))
+        if(!$this->checkPerm($session_id, 'mail_relay_domain_get') && !$this->checkPerm($session_id, 'mail_relay_get'))
         {
             throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
             return false;
@@ -719,7 +719,7 @@ class remoting_mail extends remoting {
 
     public function mail_relay_domain_update($session_id, $client_id, $primary_id, $params)
     {
-        if(!$this->checkPerm($session_id, 'mail_relay_update'))
+        if(!$this->checkPerm($session_id, 'mail_relay_domain_update') && !$this->checkPerm($session_id, 'mail_relay_update'))
         {
             throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
             return false;
