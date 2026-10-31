@@ -1191,10 +1191,11 @@ class remoting_mail extends remoting {
 			} else {
 				$status = 'n';
 			}
-			$sql = "UPDATE mail_domain SET active = ? WHERE domain_id = ?";
-			$app->db->query($sql, $status, $primary_id);
-			$result = $app->db->affectedRows();
-			return $result;
+			//* write the change through the datalog, answer 1 when the status changed
+			$domain = $app->db->queryOneRecord("SELECT active FROM mail_domain WHERE domain_id = ?", $primary_id);
+			if(!is_array($domain) || $domain['active'] == $status) return 0;
+			$app->db->datalogUpdate('mail_domain', array('active' => $status), 'domain_id', $primary_id);
+			return 1;
 		} else {
 			throw new SoapFault('status_undefined', 'The status is not available');
 			return false;
