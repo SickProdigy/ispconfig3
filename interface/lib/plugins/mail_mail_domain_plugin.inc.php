@@ -257,7 +257,7 @@ class mail_mail_domain_plugin {
 			}
 
 			// Spamfilter policy
-			$policy_id = $app->functions->intval($page_form->dataRecord["policy"]);
+			$policy_id = isset($page_form->dataRecord["policy"]) ? $app->functions->intval($page_form->dataRecord["policy"]) : 0;
 
 			// If domain changes, update spamfilter_users
 			// and fire spamfilter_wblist_update events so rspamd files are rewritten
