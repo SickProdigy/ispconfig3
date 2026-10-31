@@ -2517,6 +2517,7 @@ class apache2_plugin {
 						$web_backup_dir = $backup_dir.'/web'.$data['old']['domain_id'];
 						//** do not use rm -rf $web_backup_dir because database(s) may exits
 						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/web'.$data['old']['domain_id'].'_');
+						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/manual-web'.$data['old']['domain_id'].'_');
 						if(is_dir($web_backup_dir.'/borg_web') && !is_link($web_backup_dir.'/borg_web')) $app->system->exec_safe('rm -rf ?', $web_backup_dir.'/borg_web');
 						//* remove the directory when no database backup is left in it
 						@rmdir($web_backup_dir);
