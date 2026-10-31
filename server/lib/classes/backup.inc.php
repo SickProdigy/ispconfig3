@@ -458,6 +458,8 @@ class backup
         $mysql_option_file = $app->system->create_mysql_option_file($clientdb_host, $clientdb_user, $clientdb_password);
         //* the dump is loaded as SQL only, without client commands and local files
         $mysql_load = 'mysql --defaults-extra-file=? --binary-mode --local-infile=0 ?';
+        $success = false;
+        $command = null;
         if (self::backupModeIsRepos($backup_mode)) {
 
             $backup_archive = $filename;
@@ -1023,7 +1025,7 @@ class backup
             if ($backup_type == 'web') {
                 $backup_format = $domain['backup_format_web'];
                 if (empty($backup_format) || $backup_format == 'default') {
-                    $backup_format = self::getDefaultBackupFormat($server_backup_mode, 'web');
+                    $backup_format = self::getDefaultBackupFormat($backup_mode, 'web');
                 }
                 $backup_repos_folder = self::getBackupReposFolder($backup_mode, 'web');
                 $extension = self::getBackupWebExtension($backup_format);
@@ -1032,7 +1034,7 @@ class backup
                     $db_name = $matches['db'];
                     $backup_format = $domain['backup_format_db'];
                     if (empty($backup_format)) {
-                        $backup_format = self::getDefaultBackupFormat($server_backup_mode, $backup_type);
+                        $backup_format = self::getDefaultBackupFormat($backup_mode, $backup_type);
                     }
                     $backup_repos_folder = self::getBackupReposFolder($backup_mode, $backup_type) . '_' . $db_name;
                     $extension = self::getBackupDbExtension($backup_format);
@@ -2722,7 +2724,7 @@ class backup
                         $info['compression'] = $arg;
                         break;
                     }
-                    $prev = $arg;
+                    $prev_arg = $arg;
                 }
         }
         return $info;
