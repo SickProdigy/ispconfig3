@@ -272,6 +272,10 @@ class cronjob_logfiles extends cronjob {
 			$sql =  "DELETE FROM sys_remoteaction WHERE tstamp < ? AND action_state = 'ok' AND action_id < ?";
 			$app->dbmaster->query($sql, $tstamp, $maxId);
 
+			//* Remote actions that ended with a warning or error are kept for 30 days
+			$sql =  "DELETE FROM sys_remoteaction WHERE tstamp < ? AND action_state IN ('warning', 'error') AND action_id < ?";
+			$app->dbmaster->query($sql, time() - (60*60*24*30), $maxId);
+
 			/*
              * The sys_datalog is more difficult.
              * 1) We have to keep ALL entries with
