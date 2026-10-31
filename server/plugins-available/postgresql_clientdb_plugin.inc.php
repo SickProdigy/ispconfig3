@@ -338,7 +338,9 @@ class postgresql_clientdb_plugin {
 			if($this->pg_query($sql)) {
 				$app->log('PostgreSQL username changed: ' . $sql, LOGLEVEL_DEBUG);
 			} else {
-				$app->log('PostgreSQL username changed ' . $this->psql_error, LOGLEVEL_WARN);
+				//* the role keeps its old name, so pg_hba.conf keeps the lines of the old name
+				$app->log('PostgreSQL username not changed: ' . $data['old']['database_user'] . ' ' . ($this->link ? pg_last_error($this->link) : ''), LOGLEVEL_WARN);
+				return;
 			}
 			// get database name
 			$databases = $app->db->queryAllRecords("SELECT * FROM `web_database` WHERE (`database_user_id` = ? OR `database_ro_user_id` = ?) AND `type` = 'postgresql' AND `server_id` = ?", $data['new']['database_user_id'], $data['new']['database_user_id'], $conf['server_id']);
