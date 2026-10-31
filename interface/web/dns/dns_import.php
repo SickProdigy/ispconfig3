@@ -367,10 +367,12 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 			$owner = fqdn_name( $parts[0], $origin );
 		}
 
-		// make elements lowercase
+		// make owner, TTL, class and type lowercase, the record data keeps its case
 		$new_parts = array();
-		foreach($parts as $part){
+		$is_data = false;
+		foreach($parts as $k => $part){
 		if(
+			!$is_data &&
 			(strpos($part, ';') === false) &&
 			(!preg_match("/^\"/", $part)) &&
 			(!preg_match("/\"$/", $part))
@@ -379,6 +381,8 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 			} else {
 				$new_parts[] = $part;
 			}
+			// the first part after the owner that is not a TTL or class is the type (or the value of a $ directive)
+			if($k > 0 && !is_numeric($part) && !in_array(strtolower($part), array('in', 'ch', 'hs'))) $is_data = true;
 		}
 		unset($parts);
 		$parts = $new_parts;
