@@ -192,7 +192,7 @@ $form["tabs"]['server'] = array(
 		'backup_tmp' => array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
-			'default' => '/tmp/',
+			'default' => '/tmp',
 			'validators' => array(	0 => array('type' => 'NOTEMPTY',
 										'errmsg' => 'tmpdir_path_error_empty'),
 									1 => array ( 	'type' => 'REGEX',
@@ -206,13 +206,13 @@ $form["tabs"]['server'] = array(
 		'backup_dir_is_mount' => array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'CHECKBOX',
-			'default' => 'y',
+			'default' => 'n',
 			'value' => array(0 => 'n', 1 => 'y')
 		),
 		'backup_mode' => array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
-			'default' => 'userzip',
+			'default' => 'rootgz',
 			'value' => array('userzip' => 'backup_mode_userzip', 'rootgz' => 'backup_mode_rootgz', 'borg' => 'backup_mode_borg_txt'),
 			'width' => '40',
 			'maxlength' => '255'
@@ -324,7 +324,7 @@ $form["tabs"]['server'] = array(
 		'backup_delete' => array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'CHECKBOX',
-			'default' => 'y',
+			'default' => 'n',
 			'value' => array(0 => 'n', 1 => 'y')
 		),
 		'backup_mysqldump_single_transaction' => array(
