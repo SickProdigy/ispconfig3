@@ -330,6 +330,11 @@ function onSubmit() {
 
 		//* Check if soa, ns and mbox have a dot at the end
 		if(strlen($this->dataRecord["origin"]) > 0 && substr($this->dataRecord["origin"], -1, 1) != '.') $this->dataRecord["origin"] .= '.';
+		//* A one-label ns or mbox is a name in the zone, as BIND reads it
+		if(strlen($this->dataRecord["origin"]) > 0) {
+			if(strlen($this->dataRecord["ns"]) > 0 && strpos($this->dataRecord["ns"], '.') === false) $this->dataRecord["ns"] .= '.'.$this->dataRecord["origin"];
+			if(strlen($this->dataRecord["mbox"]) > 0 && strpos($this->dataRecord["mbox"], '.') === false && strpos($this->dataRecord["mbox"], '@') === false) $this->dataRecord["mbox"] .= '.'.$this->dataRecord["origin"];
+		}
 		if(strlen($this->dataRecord["ns"]) > 0 && substr($this->dataRecord["ns"], -1, 1) != '.') $this->dataRecord["ns"] .= '.';
 		if(strlen($this->dataRecord["mbox"]) > 0 && substr($this->dataRecord["mbox"], -1, 1) != '.') $this->dataRecord["mbox"] .= '.';
 
