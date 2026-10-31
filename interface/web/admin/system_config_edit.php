@@ -70,11 +70,6 @@ class page_action extends tform_actions {
 			if (is_null($this->dataRecord)) {
 				$this->dataRecord = array();
 			}
-			if ($section == 'domains'){
-				if (isset($this->dataRecord['use_domain_module'])){
-					$_SESSION['use_domain_module_old_value'] = $this->dataRecord['use_domain_module'];
-				}
-			}
 		} else {
 			//* show the posted values again, as in tform_actions::onShowEdit()
 			$this->dataRecord = $app->tform->encode($this->dataRecord, $this->active_tab, false);
@@ -215,6 +210,7 @@ class page_action extends tform_actions {
 				$new_config['vhost_aliasdomains'] = 'y';
 			}
 		}
+		$domain_module_switched_on = ($section == 'domains' && (!isset($server_config_array['domains']['use_domain_module']) || $server_config_array['domains']['use_domain_module'] != 'y') && $new_config['use_domain_module'] == 'y');
 		$server_config_array[$section] = $new_config;
 		$server_config_str = $app->ini_parser->get_ini_string($server_config_array);
 
@@ -222,22 +218,20 @@ class page_action extends tform_actions {
 
 		/*
 		 * If we should use the domain-module, we have to insert all existing domains into the table
-		 * (only the first time!)
+		 * (only when it is switched on; existing entries are kept, the first source wins for new ones)
 		 */
-		if (($section == 'domains') &&
-			($_SESSION['use_domain_module_old_value'] == '' || $_SESSION['use_domain_module_old_value'] == 'n') &&
-			($server_config_array['domains']['use_domain_module'] == 'y')){
-			$sql = "REPLACE INTO domain (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, domain ) " .
-				"SELECT sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, domain " .
-				"FROM mail_domain";
+		if ($domain_module_switched_on){
+			$sql = "INSERT IGNORE INTO domain (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, domain ) " .
+				"SELECT sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, TRIM(TRAILING '.' FROM origin) " .
+				"FROM dns_soa";
 			$app->db->query($sql);
-			$sql = "REPLACE INTO domain (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, domain ) " .
+			$sql = "INSERT IGNORE INTO domain (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, domain ) " .
 				"SELECT sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, domain " .
 				"FROM web_domain WHERE type NOT IN ('subdomain','vhostsubdomain')";
 			$app->db->query($sql);
-			$sql = "REPLACE INTO domain (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, domain ) " .
-				"SELECT sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, SUBSTRING(origin, 1, CHAR_LENGTH(origin) - 1) " .
-				"FROM dns_soa";
+			$sql = "INSERT IGNORE INTO domain (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, domain ) " .
+				"SELECT sys_userid, sys_groupid, sys_perm_user, sys_perm_group, sys_perm_other, domain " .
+				"FROM mail_domain";
 			$app->db->query($sql);
 		}
 
