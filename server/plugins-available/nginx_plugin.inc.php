@@ -2021,7 +2021,7 @@ class nginx_plugin {
 			$nginx_online_status_before_restart = $this->_checkTcp('localhost', 80);
 			$app->log('nginx status is: '.($nginx_online_status_before_restart === true? 'running' : 'down'), LOGLEVEL_DEBUG);
 
-			$retval = $app->services->restartService('httpd', 'restart'); // $retval['retval'] is 0 on success and > 0 on failure
+			$retval = $app->services->restartService('httpd', 'force-reload'); // $retval['retval'] is 0 on success and > 0 on failure
 			$app->log('nginx restart return value is: '.$retval['retval'], LOGLEVEL_DEBUG);
 
 			// wait a few seconds, before we test the apache status again
