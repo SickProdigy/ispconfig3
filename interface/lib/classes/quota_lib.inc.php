@@ -309,7 +309,7 @@ class quota_lib {
 					// colours
 					$databases[$i]['display_colour'] = '#000000';
 					if($databases[$i]['database_quota'] > 0){
-						$used_ratio = $databases[$i]['used'] / $databases[$i]['database_quota'];
+						$used_ratio = $databases[$i]['used_raw'] / $databases[$i]['database_quota_raw'];
 					} else {
 						$used_ratio = 0;
 					}
