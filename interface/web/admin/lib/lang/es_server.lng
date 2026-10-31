@@ -14,4 +14,5 @@ $wb['vserver_server_txt'] = 'Servidor VServer';
 $wb['web_server_txt'] = 'Servidor web';
 $wb['xmpp_server_txt'] = 'Servidor XMPP';
 $wb['server_name_error_regex'] = 'Nombre de servidor inválido. Solo se permiten letras, números, espacios, guiones, puntos, guiones bajos y paréntesis.';
+$wb['server_in_use_error'] = 'The server can not be deleted as long as websites, databases, mail domains, mailboxes, DNS zones, secondary DNS zones, XMPP domains or mirrors use it.';
 ?>
