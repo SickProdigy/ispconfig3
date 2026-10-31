@@ -48,7 +48,7 @@ $databaseId = $app->functions->intval($_GET['id']);
 $dbData = $app->db->queryOneRecord("SELECT server_id, database_name, type FROM web_database WHERE database_id = ?", $databaseId);
 
 //* Check if this is a PostgreSQL database
-if($dbData['type'] != 'pgsql') {
+if($dbData['type'] != 'postgresql') {
 	die ("This is not a PostgreSQL database!");
 }
 

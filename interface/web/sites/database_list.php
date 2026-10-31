@@ -76,7 +76,7 @@ class list_action extends listform_actions {
 		}
 
 		//* Show phpPgAdmin link only for PostgreSQL databases and only if URL is configured
-		if(strtolower($db_type) == 'pgsql' && !empty($this->global_config['phppgadmin_url'])) {
+		if(strtolower($db_type) == 'postgresql' && !empty($this->global_config['phppgadmin_url'])) {
 			$rec['show_phppgadmin_link'] = 1;
 		} else {
 			$rec['show_phppgadmin_link'] = 0;
