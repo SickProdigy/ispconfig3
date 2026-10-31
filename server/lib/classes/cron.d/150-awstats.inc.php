@@ -62,6 +62,13 @@ class cronjob_awstats extends cronjob {
 
 		$web_config = $app->getconf->get_server_config($conf['server_id'], 'web');
 
+		//* AWStats is not installed on this server
+		if(!empty($records) && (!is_file($web_config['awstats_pl']) || !is_file($web_config['awstats_buildstaticpages_pl']))) {
+			$app->log('No awstats statistics created, '.$web_config['awstats_pl'].' or '.$web_config['awstats_buildstaticpages_pl'].' does not exist.', LOGLEVEL_WARN);
+			parent::onRunJob();
+			return;
+		}
+
 		foreach($records as $rec) {
 			$yesterday = date('Ymd', strtotime("-1 day", time()));
 
