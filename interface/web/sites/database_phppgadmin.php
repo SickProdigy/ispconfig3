@@ -45,7 +45,11 @@ $databaseId = $app->functions->intval($_GET['id']);
 /*
  * Get the data to connect to the database
  */
-$dbData = $app->db->queryOneRecord("SELECT server_id, database_name, type FROM web_database WHERE database_id = ?", $databaseId);
+$app->uses('tform');
+$dbData = $app->db->queryOneRecord("SELECT server_id, database_name, type FROM web_database WHERE database_id = ? AND ".$app->tform->getAuthSQL('r'), $databaseId);
+if(!is_array($dbData)) {
+	die ("No DB selected!");
+}
 
 //* Check if this is a PostgreSQL database
 if($dbData['type'] != 'postgresql') {
