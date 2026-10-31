@@ -229,7 +229,8 @@ class modules {
 
 
 					if($replication_error == false) {
-						$this->raiseTableHook($d['dbtable'], $d['action'], $data);
+						//* A failed hook stops the run at this entry, the next run repeats it
+						if($this->raiseTableHook($d['dbtable'], $d['action'], $data) === false) return;
 						$app->db->query("UPDATE server SET updated = ? WHERE server_id = ?", $d["datalog_id"], $conf['server_id']);
 						$app->dbmaster->query("UPDATE server SET updated = ? WHERE server_id = ?", $d["datalog_id"], $conf['server_id']);
 						$app->log('Processed datalog_id '.$d['datalog_id'], LOGLEVEL_DEBUG);
@@ -263,7 +264,8 @@ class modules {
 
 				$this->current_datalog_id = $d['datalog_id'];
 				if(is_array($data['old'] ?? null) || is_array($data['new'] ?? null)) {
-					$this->raiseTableHook($d['dbtable'], $d['action'], $data);
+					//* A failed hook stops the run at this entry, the next run repeats it
+					if($this->raiseTableHook($d['dbtable'], $d['action'], $data) === false) return;
 				} else {
 					//* An entry without old and new record can not be applied, it is skipped
 					$app->log('The data of datalog_id '.$d['datalog_id'].' has no old or new record, the entry is skipped.', LOGLEVEL_ERROR);
@@ -338,6 +340,7 @@ class modules {
 
 	}
 
+	//* Calls the hooks of the table, returns false when a hook failed
 	function raiseTableHook($table_name, $action, $data) {
 		global $app;
 
@@ -352,13 +355,27 @@ class modules {
 				// Call the processing function of the module
 				if($this->debug) $app->log("Call function '$function_name' in module '$module_name' raised by TableHook '$table_name'.", LOGLEVEL_DEBUG);
 				// call_user_method($function_name,$app->loaded_modules[$module_name],$table_name,$action,$data);
-				call_user_func(array($app->loaded_modules[$module_name], $function_name), $table_name, $action, $data);
+				try {
+					call_user_func(array($app->loaded_modules[$module_name], $function_name), $table_name, $action, $data);
+				} catch(Throwable $e) {
+					//* The innermost plugin in the call stack, if any
+					$plugin_name = '';
+					foreach($e->getTrace() as $frame) {
+						if(isset($frame['class']) && isset($app->loaded_plugins[$frame['class']])) {
+							$plugin_name = " (plugin '".$frame['class']."')";
+							break;
+						}
+					}
+					$app->log("Function '$function_name' of module '$module_name'$plugin_name failed on action '$action' of table '$table_name' (datalog_id ".$this->current_datalog_id.'): '.$e->getMessage().' in '.$e->getFile().':'.$e->getLine().'. The datalog processing stops at this entry.', LOGLEVEL_ERROR);
+					return false;
+				}
 				unset($module_name);
 				unset($function_name);
 			}
 		}
 		unset($hook);
 		unset($hooks);
+		return true;
 	}
 
 }
