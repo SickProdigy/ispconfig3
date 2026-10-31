@@ -108,7 +108,8 @@ class upd_dev_collection extends installer_patch_update {
 			'interface/web/mail/templates/spamfilter_config_list.htm',
 			'interface/web/mail/templates/spamfilter_config_mail_edit.htm',
 			'interface/web/mail/templates/spamfilter_config_server_edit.htm',
-			'interface/web/admin/form/dbsync.tform.php'
+			'interface/web/admin/form/dbsync.tform.php',
+			'server/lib/classes/cron.d/100-monitor_mongodb.inc.php~'
 		);
 
 		$curpath = dirname(dirname(realpath(dirname(__FILE__))));
