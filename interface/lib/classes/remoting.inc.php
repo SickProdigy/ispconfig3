@@ -362,6 +362,10 @@ class remoting {
 
 		foreach ($app->remoting_lib->formDef['fields'] as $fieldName => $fieldConf)
         {
+            //* the stored hash sent back unchanged keeps the password, it is not hashed again
+            if ($fieldConf['formtype'] === 'PASSWORD' && isset($params[$fieldName], $old_rec[$fieldName]) && $params[$fieldName] !== '' && $params[$fieldName] === $old_rec[$fieldName]) {
+                unset($params[$fieldName]);
+            }
             if ($fieldConf['formtype'] === 'PASSWORD' && empty($params[$fieldName])) {
                 unset($old_rec[$fieldName]);
             }
