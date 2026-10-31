@@ -227,17 +227,20 @@ class resync_cli extends cli {
     public function client($arg) {
         global $app, $conf;
 
-        // if server_id is 1 and we have multiple servers, use provided server_id
-        if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
-        } else {
-            $server_id = $conf['server_id'];
-        }
-        
         $this->swriteln("Resyncing client services...");
-        
-        $this->do_resync('client', 'client_id', 'client', $server_id, '', 'Clients');
-        
+
+        // clients belong to no server, resync all of them
+        $records = $app->db->queryAllRecords("SELECT * FROM `client`");
+        if(!empty($records)) {
+            foreach($records as $rec) {
+                $app->db->datalogUpdate('client', $rec, 'client_id', $rec['client_id'], true);
+                $this->swriteln("  " . $rec['contact_name']);
+            }
+            $this->swriteln("  " . count($records) . " Clients resynced.");
+        } else {
+            $this->swriteln("  No Clients found to resync.");
+        }
+
         $this->swriteln("Client services resynced successfully.");
     }
     
