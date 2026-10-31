@@ -501,7 +501,7 @@ class remoting_sites extends remoting {
 			return false;
 		}
 		$this->check_web_domain_type($primary_id, 'vhost');
-		unset($params['type']);
+		$params['type'] = 'vhost';
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
@@ -618,7 +618,7 @@ class remoting_sites extends remoting {
 			return false;
 		}
 		$this->check_web_domain_type($primary_id, 'vhostalias');
-		unset($params['type']);
+		$params['type'] = 'vhostalias';
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
@@ -697,7 +697,7 @@ class remoting_sites extends remoting {
 			return false;
 		}
 		$this->check_web_domain_type($primary_id, 'vhostsubdomain');
-		unset($params['type']);
+		$params['type'] = 'vhostsubdomain';
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
@@ -759,7 +759,7 @@ class remoting_sites extends remoting {
 			return false;
 		}
 		$this->check_web_domain_type($primary_id, 'alias');
-		unset($params['type']);
+		$params['type'] = 'alias';
 		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $this->child_client_id($client_id), $primary_id, $params);
 		$this->child_domain_parent_group($primary_id);
 		return $affected_rows;
@@ -808,7 +808,7 @@ class remoting_sites extends remoting {
 			return false;
 		}
 		$this->check_web_domain_type($primary_id, 'subdomain');
-		unset($params['type']);
+		$params['type'] = 'subdomain';
 		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $this->child_client_id($client_id), $primary_id, $params);
 		$this->child_domain_parent_group($primary_id);
 		return $affected_rows;
