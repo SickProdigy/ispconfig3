@@ -250,9 +250,11 @@ class maildeliver_plugin {
 	function delete($event_name, $data) {
 		global $app, $conf;
 
+		if(empty($data["old"]["maildir"])) return;
+
 		$sieve_file = $data["old"]["maildir"].'/.sieve';
 		$sieve_file_svbin = $data["old"]["maildir"].'/.sieve.svbin';
-		$old_sieve_file_isp = $data["new"]["maildir"].'/sieve/ispconfig.sieve';
+		$old_sieve_file_isp = $data["old"]["maildir"].'/sieve/ispconfig.sieve';
 		$sieve_file_isp_before = $data["old"]["maildir"].'/.ispconfig-before.sieve';
 		$sieve_file_isp_before_svbin = $data["old"]["maildir"].'/.ispconfig-before.svbin';
 		$sieve_file_isp_after = $data["old"]["maildir"].'/.ispconfig.sieve';
