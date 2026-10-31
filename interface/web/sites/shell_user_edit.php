@@ -51,9 +51,15 @@ $app->load('tform_actions');
 class page_action extends tform_actions {
 
 	function onShowNew() {
-		global $app, $conf;
+		$this->checkLimits();
 
-		// we will check only users, not admins
+		parent::onShowNew();
+	}
+
+	//* Checks the client and reseller limits, only for users, not admins
+	function checkLimits() {
+		global $app;
+
 		if($_SESSION["s"]["user"]["typ"] == 'user') {
 			if(!$app->tform->checkClientLimit('limit_shell_user')) {
 				$app->error($app->tform->wordbook["limit_shell_user_txt"]);
@@ -62,8 +68,6 @@ class page_action extends tform_actions {
 				$app->error('Reseller: '.$app->tform->wordbook["limit_shell_user_txt"]);
 			}
 		}
-
-		parent::onShowNew();
 	}
 
 	function onShowEnd() {
@@ -104,6 +108,8 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app, $conf;
+
+		if($this->id == 0) $this->checkLimits();
 
 		// Get the record of the parent domain
 		if(isset($this->dataRecord["parent_domain_id"])) {
