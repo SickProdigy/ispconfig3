@@ -553,15 +553,17 @@ class remoting_client extends remoting {
 	 * @return Array of all client_id's
 	 */
 	public function client_get_all($session_id) {
-		global $app;
+		global $app, $conf;
 		if(!$this->checkPerm($session_id, 'client_get_all')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
 		$result = $app->db->queryAllRecords("SELECT client_id FROM client WHERE 1");
 		if(!$result) {
-			return false;
+			//* API version 1 returns false without clients
+			return (isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) ? false : array();
 		}
+		$rarrary = array();
 		foreach( $result as $record) {
 			$rarrary[] = $record['client_id'];
 		}
