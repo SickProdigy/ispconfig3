@@ -342,6 +342,45 @@ class nginx_plugin {
 	}
 
 
+	//* Writes and loads a server block that serves the Let's Encrypt challenge for the names of the website, returns its file or ''
+	private function letsencrypt_challenge_vhost($data, $web_config) {
+		global $app;
+
+		//* names the loaded vhost of the website already serves stay there (an exact name here would win over its wildcard)
+		$served = array();
+		$vhost_file = $web_config['nginx_vhost_conf_dir'].'/'.$data['new']['domain'].'.vhost';
+		if(is_file($vhost_file) && preg_match_all('/^\s*server_name\s+([^;]+);/m', file_get_contents($vhost_file), $matches)) {
+			$served = preg_split('/\s+/', trim(implode(' ', $matches[1])));
+		}
+		$names = array();
+		foreach($app->letsencrypt->assemble_domains_to_request($data, $data['new']['ssl_domain'], false) as $name) {
+			if(!preg_match('/^[a-z0-9.\-]+$/i', $name)) continue;
+			foreach($served as $word) {
+				if($word == $name || (substr($word, 0, 2) == '*.' && substr($name, -strlen($word) + 1) == substr($word, 1))) continue 2;
+			}
+			$names[] = $name;
+		}
+		if(empty($names)) return '';
+
+		$listen = "\tlisten ".$data['new']['ip_address'].":80;\n";
+		if($data['new']['ipv6_address'] != '') $listen .= "\tlisten [".$data['new']['ipv6_address']."]:80;\n";
+		elseif($data['new']['ip_address'] == '*') $listen .= "\tlisten [::]:80;\n";
+		$file = $web_config['nginx_vhost_conf_enabled_dir'].'/999-acme-challenge.vhost';
+		$app->system->file_put_contents($file, "server {\n".$listen."\tserver_name ".implode(' ', $names).";\n"
+			."\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot /usr/local/ispconfig/interface/acme/;\n\t\ttry_files \$uri =404;\n\t}\n"
+			."\tlocation / {\n\t\treturn 404;\n\t}\n}\n");
+		exec('nginx -t 2>&1', $output, $retval);
+		if($retval != 0) {
+			$app->system->unlink($file);
+			$app->log('The temporary Let\'s Encrypt server block was not loaded: '.implode(' ', $output), LOGLEVEL_WARN);
+			return '';
+		}
+		$app->services->restartService('httpd', 'reload');
+		//* shortcut: the reload returns before the new workers run, 1s is enough on a normal server; poll the challenge URL if reports come in
+		sleep(1);
+		return $file;
+	}
+
 	function update($event_name, $data) {
 		global $app, $conf;
 
@@ -1314,7 +1353,10 @@ class nginx_plugin {
 			|| $this->update_letsencrypt == true
 		)) {
 
+			//* the vhost of this website is written after the request, so a new name is served by a temporary server block
+			$challenge_vhost = $this->letsencrypt_challenge_vhost($data, $web_config);
 			$success = $app->letsencrypt->request_certificates($data, 'nginx');
+			if($challenge_vhost != '') $app->system->unlink($challenge_vhost);
 			if($success) {
 				/* we don't need to store it.
 				/* Update the DB of the (local) Server */

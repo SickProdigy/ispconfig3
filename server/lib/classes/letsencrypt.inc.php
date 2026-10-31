@@ -343,7 +343,7 @@ class letsencrypt {
 	}
 
 
-	private function assemble_domains_to_request($data, $main_domain, $do_check) {
+	public function assemble_domains_to_request($data, $main_domain, $do_check) {
 		global $app, $conf;
 
 		$certificate_domains = array($main_domain);
