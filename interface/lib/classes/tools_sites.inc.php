@@ -187,6 +187,18 @@ class tools_sites {
 		if(!$domain || !$domain['domain_id']) return false;
 		return $domain['domain'];
 	}
+
+	//* Returns the client module lang key of the first record that uses a domain of the domain list, or '' when no record uses it
+	function domain_usage($domain) {
+		global $app;
+
+		if(is_array($app->db->queryOneRecord("SELECT id FROM dns_soa WHERE origin = ?", $domain.'.'))) return 'error_domain_in dnsuse';
+		if(is_array($app->db->queryOneRecord("SELECT id FROM dns_slave WHERE origin = ?", $domain.'.'))) return 'error_domain_in dnsslaveuse';
+		if(is_array($app->db->queryOneRecord("SELECT domain_id FROM mail_domain WHERE domain = ?", $domain))) return 'error_domain_in mailuse';
+		$sql = "SELECT domain_id FROM web_domain WHERE (domain = ? AND type IN ('alias', 'vhost', 'vhostalias')) OR (domain LIKE ? AND type IN ('subdomain', 'vhostsubdomain'))";
+		if(is_array($app->db->queryOneRecord($sql, $domain, '%.'.$domain))) return 'error_domain_in webuse';
+		return '';
+	}
 	
 	//* Deletes the records that belong to a website (vhost) or to a vhost subdomain / alias domain, before the record itself is deleted
 	function delete_web_domain_children($domain_id) {

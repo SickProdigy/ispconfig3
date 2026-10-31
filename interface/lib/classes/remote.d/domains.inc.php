@@ -68,9 +68,16 @@ class remoting_domains extends remoting {
 	//* Update a record
 	public function domains_domain_update($session_id, $client_id, $primary_id, $params)
 	{
+		global $app, $conf;
+
 		if(!$this->checkPerm($session_id, 'domains_domain_update')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
+		}
+		//* A domain that is in use can not be renamed
+		if(isset($params['domain']) && !(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2)) {
+			$old = $app->db->queryOneRecord("SELECT domain FROM domain WHERE domain_id = ?", $primary_id);
+			if(is_array($old) && strtolower($app->functions->idn_encode($params['domain'])) != $old['domain']) $this->_check_domain_usage($old['domain']);
 		}
 		return $this->updateQuery('../client/form/domain.tform.php', $client_id, $primary_id, $params);
 	}
@@ -78,12 +85,31 @@ class remoting_domains extends remoting {
 	//* Delete a record
 	public function domains_domain_delete($session_id, $primary_id)
 	{
+		global $app, $conf;
+
 		if(!$this->checkPerm($session_id, 'domains_domain_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		if(!(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2)) {
+			$old = $app->db->queryOneRecord("SELECT domain FROM domain WHERE domain_id = ?", $primary_id);
+			if(is_array($old)) $this->_check_domain_usage($old['domain']);
+		}
 		$affected_rows = $this->deleteQuery('../client/form/domain.tform.php', $primary_id);
 		return $affected_rows;
+	}
+
+	//* Throws a SoapFault when a website, mail domain or DNS zone uses the domain
+	private function _check_domain_usage($domain) {
+		global $app;
+
+		$app->uses('tools_sites');
+		$usage = $app->tools_sites->domain_usage($domain);
+		if($usage != '') {
+			$wb = array();
+			include ISPC_WEB_PATH.'/client/lib/lang/en.lng';
+			throw new SoapFault('domain_in_use', $wb[$usage]);
+		}
 	}
 
 	// -----------------------------------------------------------------------------------------------
