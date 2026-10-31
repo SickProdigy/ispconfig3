@@ -443,7 +443,7 @@ class letsencrypt {
 		$server_config = $app->getconf->get_server_config($conf['server_id'], 'server');
 
 		if(!in_array($desired_signature_type, ['RSA', 'ECDSA'])) {
-			$desired_signature_type = $web_config['le_signature_type'] ?: 'RSA';
+			$desired_signature_type = !empty($web_config['le_signature_type']) ? $web_config['le_signature_type'] : 'ECDSA';
 		}
 
 		$certificate_paths = $this->get_website_certificate_paths($data);
