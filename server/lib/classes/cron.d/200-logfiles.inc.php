@@ -231,6 +231,9 @@ class cronjob_logfiles extends cronjob {
 			}
 		}
 
+		//* Delete monitor data of this server that was not updated for 2 days (e.g. of a service that was switched off)
+		$app->dbmaster->query('DELETE FROM `monitor_data` WHERE `server_id` = ? AND `created` < UNIX_TIMESTAMP() - 172800', $conf['server_id']);
+
 		//######################################################################################################
 		// Cleanup logs in master database (only the "master-server")
 		//######################################################################################################
