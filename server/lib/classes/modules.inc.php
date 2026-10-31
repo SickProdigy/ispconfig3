@@ -302,8 +302,13 @@ class modules {
 		if(is_array($actions)) {
 			foreach($actions as $action) {
 
-				//* Raise the action
-				$state = $app->plugins->raiseAction($action['action_type'], $action['action_param']);
+				//* Raise the action; an action type without subscribed plugin did not run
+				if(isset($app->plugins->subscribed_actions[$action['action_type']])) {
+					$state = $app->plugins->raiseAction($action['action_type'], $action['action_param']);
+				} else {
+					$app->log('No plugin handles the remote action type '.$action['action_type'].' (action_id '.$action['action_id'].').', LOGLEVEL_WARN);
+					$state = 'error';
+				}
 
 				//* Update the action state
 				$sql = "UPDATE sys_remoteaction " .
