@@ -83,11 +83,11 @@ if(isset($_POST['new_password']) && isset($_POST['confirm_password'])) {
 		$current_user = $app->db->queryOneRecord('SELECT `passwort` FROM `sys_user` WHERE `userid` = ?', $_SESSION['s_pending']['user']['userid']);
 		
 		// Use ISPConfig's password verification method
-		if(crypt($new_password, $current_user['passwort']) === $current_user['passwort']) {
+		if(crypt(stripslashes($new_password), $current_user['passwort']) === $current_user['passwort']) {
 			$error = $wb['error_password_same_as_current'];
 		} else {
 			// Hash the new password using ISPConfig's method and update the database
-			$hashed_password = $app->auth->crypt_password($new_password);
+			$hashed_password = $app->auth->crypt_password(stripslashes($new_password));
 			$app->db->query('UPDATE `sys_user` SET `passwort` = ?, `last_password_change` = CURDATE() WHERE `userid` = ?', 
 				$hashed_password, $_SESSION['s_pending']['user']['userid']);
 			
