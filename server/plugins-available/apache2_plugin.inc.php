@@ -2102,14 +2102,16 @@ class apache2_plugin {
 							}
 						}
 					}
-					if($webserver_binary != ''){
-						exec($webserver_binary.' -t 2>&1', $tmp_output, $tmp_retval);
-						if($tmp_retval > 0 && is_array($tmp_output) && !empty($tmp_output)){
-							$app->log('Reason for Apache restart failure: '.implode("\n", $tmp_output), LOGLEVEL_WARN);
-							$app->dbmaster->datalogError(implode("\n", $tmp_output));
-						}
-						unset($tmp_output, $tmp_retval);
+					$tmp_output = array();
+					$tmp_retval = 0;
+					if($webserver_binary != '') exec($webserver_binary.' -t 2>&1', $tmp_output, $tmp_retval);
+					if($tmp_retval > 0 && !empty($tmp_output)){
+						$app->log('Reason for Apache restart failure: '.implode("\n", $tmp_output), LOGLEVEL_WARN);
+						$app->dbmaster->datalogError(implode("\n", $tmp_output));
+					} else {
+						$app->dbmaster->datalogError('Apache did not restart after the configuration change, the previous configuration was restored.');
 					}
+					unset($tmp_output, $tmp_retval);
 				}
 				$app->system->copy($vhost_file, $vhost_file.'.err');
 				if(is_file($vhost_file.'~')) {

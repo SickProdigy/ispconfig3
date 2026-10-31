@@ -1974,6 +1974,8 @@ class nginx_plugin {
 					if($tmp_retval > 0 && is_array($tmp_output) && !empty($tmp_output)){
 						$app->log('Reason for nginx restart failure: '.implode("\n", $tmp_output), LOGLEVEL_WARN);
 						$app->dbmaster->datalogError(implode("\n", $tmp_output));
+					} else {
+						$app->dbmaster->datalogError('nginx did not restart after the configuration change, the previous configuration was restored.');
 					}
 					unset($tmp_output, $tmp_retval);
 				}
