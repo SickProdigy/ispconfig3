@@ -489,10 +489,11 @@ class letsencrypt {
 
 				$app->log("Create Let's Encrypt SSL Cert for " . $main_domain . ' (' . $desired_signature_type . ') via acme.sh, domains to include: ' . join(', ', $certificate_domains), LOGLEVEL_DEBUG);
 				$old_umask = umask(0022);  # work around acme.sh permission bug, see #6015
-				$success = $letsencrypt_cmd && $app->system->_exec($letsencrypt_cmd, [2]);
+				$output = '';
+				$success = $letsencrypt_cmd && $this->exec_client($letsencrypt_cmd, $output, [2]);
 				umask($old_umask);
 				if(!$success) {
-					$app->log("Let's Encrypt SSL Cert for " . $main_domain . ' via acme.sh could not be issued. Used command: ' . $letsencrypt_cmd, LOGLEVEL_WARN);
+					$app->log("Let's Encrypt SSL Cert for " . $main_domain . ' via acme.sh could not be issued. Used command: ' . $letsencrypt_cmd . "\nOutput (last lines):\n" . $output, LOGLEVEL_WARN);
 					return false;
 				}
 				if($server_cert) {
@@ -507,9 +508,10 @@ class letsencrypt {
 				$letsencrypt_cmd = $this->get_certbot_command($certificate_domains, $desired_signature_type);
 				// get_certbot_command sets $this->certbot_use_certcommand
 				$app->log("Create Let's Encrypt SSL Cert for " . $main_domain . ' (' . $desired_signature_type . ') via certbot, domains to include: ' . join(', ', $certificate_domains), LOGLEVEL_DEBUG);
-				$success = $letsencrypt_cmd && $app->system->_exec($letsencrypt_cmd);
+				$output = '';
+				$success = $letsencrypt_cmd && $this->exec_client($letsencrypt_cmd, $output);
 				if(!$success) {
-					$app->log("Let's Encrypt SSL Cert for " . $main_domain . ' via certbot could not be issued. Used command: ' . $letsencrypt_cmd, LOGLEVEL_WARN);
+					$app->log("Let's Encrypt SSL Cert for " . $main_domain . ' via certbot could not be issued. Used command: ' . $letsencrypt_cmd . "\nOutput (last lines):\n" . $output, LOGLEVEL_WARN);
 					return false;
 				}
 			}
@@ -528,6 +530,18 @@ class letsencrypt {
 			}
 			return true;
 		}
+	}
+
+	//* runs a Let's Encrypt client command, $output gets the last 10 lines of its stdout and stderr
+	private function exec_client($cmd, &$output, $allow_return_codes = []) {
+		global $app;
+
+		$out = [];
+		$ret = 0;
+		$app->log('exec: ' . $cmd, LOGLEVEL_DEBUG);
+		exec('(' . $cmd . ') 2>&1', $out, $ret);
+		$output = implode("\n", array_slice($out, -10));
+		return $ret == 0 || in_array($ret, $allow_return_codes);
 	}
 
 	/**
