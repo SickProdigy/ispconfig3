@@ -325,7 +325,7 @@ class app extends stdClass {
 
 				$datalog_id = (isset($this->modules->current_datalog_id) && $this->modules->current_datalog_id > 0) ? $this->modules->current_datalog_id : 0;
 				if($datalog_id > 0) {
-					$tmp_rec = $this->dbmaster->queryOneRecord("SELECT count(syslog_id) as number FROM sys_log WHERE datalog_id = ? AND loglevel = ?", $datalog_id, LOGLEVEL_ERROR);
+					$tmp_rec = $this->dbmaster->queryOneRecord("SELECT count(syslog_id) as number FROM sys_log WHERE datalog_id = ? AND server_id = ? AND loglevel = ?", $datalog_id, $server_id, LOGLEVEL_ERROR);
 					if($tmp_rec['number'] == 0) {
 						$sql = "INSERT INTO sys_log (server_id,datalog_id,loglevel,tstamp,message) VALUES (?, ?, ?, UNIX_TIMESTAMP(), ?)";
 						$this->dbmaster->query($sql, $server_id, $datalog_id, $loglevel, $db_message);
