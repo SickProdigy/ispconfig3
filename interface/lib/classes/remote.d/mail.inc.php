@@ -360,8 +360,8 @@ class remoting_mail extends remoting {
 		}
 
 		$params = array();
-		if ($site_id != null) {
-			$params[] = $site_id;
+		if ($primary_id != null) {
+			$params[] = $app->functions->intval($primary_id);
 			$sql  = "SELECT * FROM mail_backup WHERE parent_domain_id = ?";
 		}
 		else {
