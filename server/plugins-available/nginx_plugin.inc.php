@@ -1400,6 +1400,9 @@ class nginx_plugin {
 		$own_rewrite_rules = array();
 		$rewrite_rules = array();
 		$local_rewrite_rules = array();
+		//* Apache RewriteRule flags as nginx redirect types
+		$redirect_type_map = array('R' => 'redirect', 'R,L' => 'redirect', 'R=301,L' => 'permanent', 'L' => 'last');
+		if(isset($data['new']['redirect_type'], $redirect_type_map[$data['new']['redirect_type']])) $data['new']['redirect_type'] = $redirect_type_map[$data['new']['redirect_type']];
 		if($data['new']['redirect_type'] != '' && $data['new']['redirect_path'] != '') {
 			//if(substr($data['new']['redirect_path'], -1) != '/') $data['new']['redirect_path'] .= '/';
 			if(substr($data['new']['redirect_path'], 0, 8) == '[scheme]'){
@@ -1650,6 +1653,7 @@ class nginx_plugin {
 		}
 		if(is_array($aliases)) {
 			foreach($aliases as $alias) {
+				if(isset($alias['redirect_type'], $redirect_type_map[$alias['redirect_type']])) $alias['redirect_type'] = $redirect_type_map[$alias['redirect_type']];
 
 				// Custom proxy directives
 				if($alias['redirect_type'] == 'proxy' && trim($alias['proxy_directives'] != '')){

@@ -1401,6 +1401,9 @@ class apache2_plugin {
 		// Rewrite rules
 		$rewrite_rules = array();
 		$rewrite_wildcard_rules = array();
+		//* nginx redirect types as Apache RewriteRule flags
+		$redirect_type_map = array('break' => 'L', 'permanent' => 'R=301,L', 'last' => 'L', 'redirect' => 'R');
+		if(isset($data['new']['redirect_type'], $redirect_type_map[$data['new']['redirect_type']])) $data['new']['redirect_type'] = $redirect_type_map[$data['new']['redirect_type']];
 		if($data['new']['redirect_type'] != '' && $data['new']['redirect_path'] != '') {
 			if(substr($data['new']['redirect_path'], -1) != '/' && !preg_match('/^(https?|\[scheme\]):\/\//', $data['new']['redirect_path'])) $data['new']['redirect_path'] .= '/';
 			if(substr($data['new']['redirect_path'], 0, 8) == '[scheme]'){
@@ -1502,6 +1505,7 @@ class apache2_plugin {
 				}
 
 				// Rewriting
+				if(isset($alias['redirect_type'], $redirect_type_map[$alias['redirect_type']])) $alias['redirect_type'] = $redirect_type_map[$alias['redirect_type']];
 				if($alias['redirect_type'] != '' && $alias['redirect_path'] != '') {
 					if(substr($alias['redirect_path'], -1) != '/' && !preg_match('/^(https?|\[scheme\]):\/\//', $alias['redirect_path'])) $alias['redirect_path'] .= '/';
 					if(substr($alias['redirect_path'], 0, 8) == '[scheme]'){
