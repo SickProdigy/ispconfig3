@@ -481,6 +481,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->check_web_domain_type($primary_id, 'vhost');
+		unset($params['type']);
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
@@ -515,6 +517,13 @@ class remoting_sites extends remoting {
 		global $app;
 		$rec = $app->db->queryOneRecord('SELECT type FROM web_domain WHERE domain_id = ?', $app->functions->intval($primary_id));
 		return is_array($rec) ? $rec['type'] : '';
+	}
+
+	//* Refuses the id of a web_domain record of another type
+	private function check_web_domain_type($primary_id, $type) {
+		if($this->web_domain_type($primary_id) !== $type) {
+			throw new SoapFault('invalid_id', 'The ID is not the ID of a web domain record of the type '.$type.'.');
+		}
 	}
 
 	//* Returns only web_domain records of the given type (remote API v1: records of any type)
@@ -580,6 +589,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->check_web_domain_type($primary_id, 'vhostalias');
+		unset($params['type']);
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
@@ -657,6 +668,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->check_web_domain_type($primary_id, 'vhostsubdomain');
+		unset($params['type']);
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
@@ -717,6 +730,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->check_web_domain_type($primary_id, 'alias');
+		unset($params['type']);
 		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -763,6 +778,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->check_web_domain_type($primary_id, 'subdomain');
+		unset($params['type']);
 		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
