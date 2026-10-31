@@ -39,6 +39,8 @@ class system{
 
 	private $_last_exec_out = null;
 	private $_last_exec_retcode = null;
+	//* shared lock of this process on the backup directory, held from mount_backup_dir() until umount_backup_dir()
+	private static $_backup_dir_lock = null;
 
 	/**
 	 * Construct for this class
@@ -2128,6 +2130,11 @@ class system{
 	function mount_backup_dir($backup_dir, $mount_cmd = '/usr/local/ispconfig/server/scripts/backup_dir_mount.sh'){
 		global $app, $conf;
 
+		if(self::$_backup_dir_lock === null) {
+			$lock = @fopen($conf['temppath'].'/backup_dir.lock', 'c');
+			if($lock && flock($lock, LOCK_SH)) self::$_backup_dir_lock = $lock;
+		}
+
 		if($this->is_mounted($backup_dir)) return true;
 
 		$mounted = true;
@@ -2160,6 +2167,16 @@ class system{
 		//* Initialize $unmounted status variable
 		$unmounted = true;
 
+		//* unmount only when no other process holds a shared lock on the backup directory
+		$lock = self::$_backup_dir_lock;
+		self::$_backup_dir_lock = null;
+		if(!$lock) $lock = @fopen($conf['temppath'].'/backup_dir.lock', 'c');
+		if($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
+			fclose($lock);
+			$app->log('Backup directory '.$backup_dir.' is in use by another process, not unmounted.', LOGLEVEL_DEBUG);
+			return $unmounted;
+		}
+
 		if ( 	is_file($mount_cmd) &&
 				is_executable($mount_cmd) &&
 				fileowner($mount_cmd) === 0
@@ -2180,6 +2197,7 @@ class system{
 				}
 			}
 		}
+		if($lock) fclose($lock);
 
 		return $unmounted;
 
