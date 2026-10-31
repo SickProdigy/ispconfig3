@@ -466,7 +466,9 @@ class page_action extends tform_actions {
 		unset($temp);
 
 		$sql = "SELECT * FROM ??";
-		if ($db_table != "mail_user_filter" && $db_table != "spamfilter_policy") $sql .= " WHERE server_id IN (".$server_id.") ";
+		//* mail user filters belong to the server of their mailbox, spamfilter policies to no server
+		if ($db_table == "mail_user_filter") $sql .= " WHERE mailuser_id IN (SELECT mailuser_id FROM mail_user WHERE server_id IN (".$server_id.")) ";
+		elseif ($db_table != "spamfilter_policy") $sql .= " WHERE server_id IN (".$server_id.") ";
 		$sql .= $opt;
 		if ($active) $sql .= " AND active = 'y'"; 
 		$records = $app->db->queryAllRecords($sql, $db_table);
@@ -526,6 +528,11 @@ class page_action extends tform_actions {
 			$this->dataRecord['db_server_id'] = $this->dataRecord['all_server_id'];
 			$this->dataRecord['mail_server_id'] = $this->dataRecord['all_server_id'];
 			$this->dataRecord['mailbox_server_id'] = $this->dataRecord['all_server_id'];
+			$this->dataRecord['mailget_server_id'] = $this->dataRecord['all_server_id'];
+			$this->dataRecord['mailfilter_server_id'] = $this->dataRecord['all_server_id'];
+			$this->dataRecord['mailinglist_server_id'] = $this->dataRecord['all_server_id'];
+			$this->dataRecord['mailtransport_server_id'] = $this->dataRecord['all_server_id'];
+			$this->dataRecord['mailrelay_server_id'] = $this->dataRecord['all_server_id'];
 			$this->dataRecord['vserver_server_id'] = $this->dataRecord['all_server_id'];
 			$this->dataRecord['dns_server_id'] = $this->dataRecord['all_server_id'];
 		}
@@ -564,7 +571,7 @@ class page_action extends tform_actions {
 
 		//* mailget
 		if($this->dataRecord['resync_mailget'] == 1) {
-			$msg .= $this->do_resync('mail_get', 'mailget_id', 'mail', $this->dataRecord['mail_server_id'], 'source_username',  $app->tform->wordbook['do_mailget_txt']);
+			$msg .= $this->do_resync('mail_get', 'mailget_id', 'mail', $this->dataRecord['mailget_server_id'], 'source_username',  $app->tform->wordbook['do_mailget_txt']);
 		}
 
 		//* mailbox
@@ -575,25 +582,25 @@ class page_action extends tform_actions {
 
 		//* mailfilter
 		if($this->dataRecord['resync_mailfilter'] == 1) {
-			$msg .= $this->do_resync('mail_access', 'access_id', 'mail', $this->dataRecord['mailbox_server_id'], '',  $app->tform->wordbook['do_mail_access_txt']);
-			$msg .= $this->do_resync('mail_content_filter', 'content_filter_id', 'mail', $this->dataRecord['mailbox_server_id'], '',  $app->tform->wordbook['do_mail_contentfilter_txt']);
-			$msg .= $this->do_resync('mail_user_filter', 'filter_id', 'mail', $this->dataRecord['mailbox_server_id'], '',  $app->tform->wordbook['do_mail_userfilter_txt'], false);
+			$msg .= $this->do_resync('mail_access', 'access_id', 'mail', $this->dataRecord['mailfilter_server_id'], '',  $app->tform->wordbook['do_mail_access_txt']);
+			$msg .= $this->do_resync('mail_content_filter', 'content_filter_id', 'mail', $this->dataRecord['mailfilter_server_id'], '',  $app->tform->wordbook['do_mail_contentfilter_txt']);
+			$msg .= $this->do_resync('mail_user_filter', 'filter_id', 'mail', $this->dataRecord['mailfilter_server_id'], '',  $app->tform->wordbook['do_mail_userfilter_txt'], false);
 			//* spam
-			$msg .= $this->do_resync('spamfilter_users', 'id', 'mail', $this->dataRecord['mailbox_server_id'], '',  $app->tform->wordbook['do_mail_spamfilter_txt'], false);
-			$msg .= $this->do_resync('spamfilter_wblist', 'wblist_id', 'mail', $this->dataRecord['mailbox_server_id'], '',  $app->tform->wordbook['do_mail_spamfilter_txt']) 	;
+			$msg .= $this->do_resync('spamfilter_users', 'id', 'mail', $this->dataRecord['mailfilter_server_id'], '',  $app->tform->wordbook['do_mail_spamfilter_txt'], false);
+			$msg .= $this->do_resync('spamfilter_wblist', 'wblist_id', 'mail', $this->dataRecord['mailfilter_server_id'], '',  $app->tform->wordbook['do_mail_spamfilter_txt']) 	;
 		}
 
 		//* mailinglists
 		if($this->dataRecord['resync_mailinglist'] == 1) 
-			$msg .= $this->do_resync('mail_mailinglist', 'mailinglist_id', 'mail', $this->dataRecord['mail_server_id'], 'listname',  $app->tform->wordbook['do_mailinglist_txt'], false);
+			$msg .= $this->do_resync('mail_mailinglist', 'mailinglist_id', 'mail', $this->dataRecord['mailinglist_server_id'], 'listname',  $app->tform->wordbook['do_mailinglist_txt'], false);
 
 		//* mailtransport
 		if($this->dataRecord['resync_mailtransport'] == 1) 
-			$msg .= $this->do_resync('mail_transport', 'transport_id', 'mail', $this->dataRecord['mail_server_id'], 'domain',  $app->tform->wordbook['do_mailtransport_txt'], false);
+			$msg .= $this->do_resync('mail_transport', 'transport_id', 'mail', $this->dataRecord['mailtransport_server_id'], 'domain',  $app->tform->wordbook['do_mailtransport_txt'], false);
 
 		//* mailrelay
 		if($this->dataRecord['resync_mailrelay'] == 1) 
-			$msg .= $this->do_resync('mail_relay_recipient', 'relay_recipient_id', 'mail', $this->dataRecord['mail_server_id'], 'source',  $app->tform->wordbook['do_mailrelay_txt'], false);
+			$msg .= $this->do_resync('mail_relay_recipient', 'relay_recipient_id', 'mail', $this->dataRecord['mailrelay_server_id'], 'source',  $app->tform->wordbook['do_mailrelay_txt'], false);
 
 		//* vserver
 		if($this->dataRecord['resync_vserver'] == 1) 
