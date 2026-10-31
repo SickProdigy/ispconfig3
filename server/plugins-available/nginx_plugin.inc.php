@@ -1312,10 +1312,10 @@ class nginx_plugin {
 			if($success) {
 				/* we don't need to store it.
 				/* Update the DB of the (local) Server */
-				$app->db->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+				$app->db->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain_id = ? AND server_id = ? AND ssl_letsencrypt = 'y'", $data['new']['domain_id'], $data['new']['server_id']);
 				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 				/* Update also the master-DB of the Server-Farm */
-				$app->dbmaster->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+				$app->dbmaster->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain_id = ? AND server_id = ? AND ssl_letsencrypt = 'y'", $data['new']['domain_id'], $data['new']['server_id']);
 				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			} else {
 				$data['new']['ssl_letsencrypt'] = 'n';
