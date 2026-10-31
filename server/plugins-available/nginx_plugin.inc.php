@@ -581,7 +581,7 @@ class nginx_plugin {
 				$app->system->replaceLine('/etc/fstab', $fstab_line_old, $fstab_line, 0, 1);
 			}
 
-			$app->system->exec_safe('mount --bind ? ?', '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
+			$app->system->exec_safe('mountpoint -q ? || mount --bind ? ?', $data['new']['document_root'].'/'.$log_folder, '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
 
 		}
 
@@ -724,7 +724,7 @@ class nginx_plugin {
 			$app->system->chown($data['new']['document_root'].'/'.$log_folder, 'root');
 			$app->system->chgrp($data['new']['document_root'].'/'.$log_folder, $data['new']['system_group']);
 			$app->system->chmod($data['new']['document_root'].'/'.$log_folder, 0750);
-			$app->system->exec_safe('mount --bind ? ?', '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
+			$app->system->exec_safe('mountpoint -q ? || mount --bind ? ?', $data['new']['document_root'].'/'.$log_folder, '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
 			//* add mountpoint to fstab
 			$fstab_line = '/var/log/ispconfig/httpd/'.$data['new']['domain'].' '.$data['new']['document_root'].'/'.$log_folder.'    none    bind,nofail';
 			$fstab_line .= @($web_config['network_filesystem'] == 'y')?',_netdev    0 0':'    0 0';
