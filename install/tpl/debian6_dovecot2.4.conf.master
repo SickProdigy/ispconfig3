@@ -27,8 +27,8 @@ passdb sql {
   sql_driver = mysql
   passdb_default_password_scheme = CRYPT
  
-  passdb_sql_query = SELECT email as user, password, maildir as userdb_home, CONCAT( maildir_format, ':', maildir, '/', \
-		IF(maildir_format='maildir','Maildir',maildir_format)) as userdb_mail, uid as userdb_uid, gid as userdb_gid, \
+  passdb_sql_query = SELECT email as user, password, maildir as userdb_home, maildir_format as userdb_mail_driver, \
+		CONCAT(maildir, '/', IF(maildir_format='maildir','Maildir',maildir_format)) as userdb_mail_path, uid as userdb_uid, gid as userdb_gid, \
 		CONCAT(quota, 'B') AS userdb_quota_storage_size, CONCAT(maildir, '/.sieve') as userdb_sieve, NULLIF(imap_prefix, '') as "userdb_namespace/inbox/prefix" \
 	FROM mail_user \
 	WHERE (login = '%{user}' OR email = '%{user}') \
@@ -40,7 +40,8 @@ passdb sql {
 userdb sql {
   sql_driver = mysql
 
-  userdb_sql_query = SELECT email as user, maildir as home, CONCAT( maildir_format, ':', maildir, '/', IF(maildir_format='maildir','Maildir',maildir_format)) as mail, \
+  userdb_sql_query = SELECT email as user, maildir as home, maildir_format as mail_driver, \
+		CONCAT(maildir, '/', IF(maildir_format='maildir','Maildir',maildir_format)) as mail_path, \
 		uid, gid, CONCAT(quota, 'B') AS quota_storage_size, CONCAT(maildir, '/.sieve') as sieve, NULLIF(imap_prefix, '') as "namespace/inbox/prefix" \
 	FROM mail_user \
 	WHERE (login = '%{user}' OR email = '%{user}') \
