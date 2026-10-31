@@ -138,16 +138,12 @@ class mail_plugin {
 
 		if ($data['new']['maildir_format'] == 'mdbox') {
 			$app->system->exec_safe('doveadm mailbox create -u ? INBOX', $data["new"]["email"]);
-			$app->system->exec_safe('doveadm mailbox create -u ? Sent', $data["new"]["email"]);
-			$app->system->exec_safe('doveadm mailbox create -u ? Trash', $data["new"]["email"]);
-			$app->system->exec_safe('doveadm mailbox create -u ? Junk', $data["new"]["email"]);
-			$app->system->exec_safe('doveadm mailbox create -u ? Drafts', $data["new"]["email"]);
-
 			$app->system->exec_safe('doveadm mailbox subscribe -u ? INBOX', $data["new"]["email"]);
-			$app->system->exec_safe('doveadm mailbox subscribe -u ? Sent', $data["new"]["email"]);
-			$app->system->exec_safe('doveadm mailbox subscribe -u ? Trash', $data["new"]["email"]);
-			$app->system->exec_safe('doveadm mailbox subscribe -u ? Junk', $data["new"]["email"]);
-			$app->system->exec_safe('doveadm mailbox subscribe -u ? Drafts', $data["new"]["email"]);
+			//* the default folders get the IMAP prefix of the mailbox (e.g. INBOX.)
+			foreach(array('Sent', 'Trash', 'Junk', 'Drafts') as $folder) {
+				$app->system->exec_safe('doveadm mailbox create -u ? ?', $data["new"]["email"], $data['new']['imap_prefix'].$folder);
+				$app->system->exec_safe('doveadm mailbox subscribe -u ? ?', $data["new"]["email"], $data['new']['imap_prefix'].$folder);
+			}
 		}
 		else {
 			// Dovecot uses a different mail layout with a separate 'Maildir' subdirectory.
@@ -350,16 +346,12 @@ class mail_plugin {
 			//* Create the maildir, if it doesn not exist, set permissions, set quota.
 			if(!is_dir($data['new']['maildir'].'/mdbox')) {
 				$app->system->exec_safe('doveadm mailbox create -u ? INBOX', $data["new"]["email"]);
-				$app->system->exec_safe('doveadm mailbox create -u ? Sent', $data["new"]["email"]);
-				$app->system->exec_safe('doveadm mailbox create -u ? Trash', $data["new"]["email"]);
-				$app->system->exec_safe('doveadm mailbox create -u ? Junk', $data["new"]["email"]);
-				$app->system->exec_safe('doveadm mailbox create -u ? Drafts', $data["new"]["email"]);
-
 				$app->system->exec_safe('doveadm mailbox subscribe -u ? INBOX', $data["new"]["email"]);
-				$app->system->exec_safe('doveadm mailbox subscribe -u ? Sent', $data["new"]["email"]);
-				$app->system->exec_safe('doveadm mailbox subscribe -u ? Trash', $data["new"]["email"]);
-				$app->system->exec_safe('doveadm mailbox subscribe -u ? Junk', $data["new"]["email"]);
-				$app->system->exec_safe('doveadm mailbox subscribe -u ? Drafts', $data["new"]["email"]);
+				//* the default folders get the IMAP prefix of the mailbox (e.g. INBOX.)
+				foreach(array('Sent', 'Trash', 'Junk', 'Drafts') as $folder) {
+					$app->system->exec_safe('doveadm mailbox create -u ? ?', $data["new"]["email"], $data['new']['imap_prefix'].$folder);
+					$app->system->exec_safe('doveadm mailbox subscribe -u ? ?', $data["new"]["email"], $data['new']['imap_prefix'].$folder);
+				}
 			}
 		}
 		else {
