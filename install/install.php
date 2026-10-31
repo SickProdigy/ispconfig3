@@ -109,6 +109,15 @@ error_reporting(E_ALL ^ E_NOTICE);
 //** Get commandline options
 $cmd_opt = getopt('', array('autoinstall::'));
 
+//** A relative autoinstall path is looked up in the directory the installer was started from first, a missing or unusable file stops the installer
+if(isset($cmd_opt['autoinstall'])) {
+	if(is_string($cmd_opt['autoinstall']) && $cmd_opt['autoinstall'] != '' && substr($cmd_opt['autoinstall'], 0, 1) != '/' && is_file($cur_dir.'/'.$cmd_opt['autoinstall'])) $cmd_opt['autoinstall'] = $cur_dir.'/'.$cmd_opt['autoinstall'];
+	if(!is_string($cmd_opt['autoinstall']) || !is_file($cmd_opt['autoinstall']) || !in_array(pathinfo($cmd_opt['autoinstall'], PATHINFO_EXTENSION), array('php', 'ini'))) {
+		echo "Autoinstall file not found or not a .php or .ini file. Use --autoinstall=<path to the .ini or .php file>\n";
+		exit(1);
+	}
+}
+
 //** Load autoinstall file
 if(isset($cmd_opt['autoinstall']) && is_file($cmd_opt['autoinstall'])) {
 	$path_parts = pathinfo($cmd_opt['autoinstall']);
