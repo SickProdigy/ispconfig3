@@ -236,10 +236,18 @@ class remoting_mail extends remoting {
 
 		//* Check if mail domain exists
 		$email_parts = explode('@', $params['email']);
-		$tmp = $app->db->queryOneRecord("SELECT domain FROM mail_domain WHERE domain = ? AND domain NOT IN (SELECT SUBSTR(source,2) FROM mail_forwarding WHERE type = 'aliasdomain')", $email_parts[1]);
+		$tmp = $app->db->queryOneRecord("SELECT domain, server_id FROM mail_domain WHERE domain = ? AND domain NOT IN (SELECT SUBSTR(source,2) FROM mail_forwarding WHERE type = 'aliasdomain')", $email_parts[1]);
 		if($tmp['domain'] != $email_parts[1]) {
 			throw new SoapFault('mail_domain_does_not_exist', 'Mail domain - '.$email_parts[1].' - does not exist as primary.');
 			return false;
+		}
+
+		//* Maildir and home directory from the mail server settings when not sent, as in the mailbox form
+		if(empty($params['maildir']) || empty($params['homedir'])) {
+			$app->uses('getconf');
+			$mail_config = $app->getconf->get_server_config($tmp['server_id'], 'mail');
+			if(empty($params['maildir'])) $params['maildir'] = str_replace(array('[domain]', '[localpart]'), array(strtolower($email_parts[1]), strtolower($email_parts[0])), $mail_config['maildir_path']);
+			if(empty($params['homedir'])) $params['homedir'] = $mail_config['homedir_path'];
 		}
 
 		//* Set a few params to non empty values that will be overwritten by mail_plugin
