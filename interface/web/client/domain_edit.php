@@ -65,8 +65,9 @@ class page_action extends tform_actions {
 		parent::onShowNew();
 	}
 
-	function onShowEnd() {
-		global $app, $conf, $wb;
+	//* Stops with the message of the domain module when the user has reached the domain limit
+	private function checkDomainLimit() {
+		global $app;
 
 		if($_SESSION["s"]["user"]["typ"] != 'admin' && $this->id == 0) {
 			if(!$app->tform->checkClientLimit('limit_domainmodule')) {
@@ -77,6 +78,12 @@ class page_action extends tform_actions {
 				}
 			}
 		}
+	}
+
+	function onShowEnd() {
+		global $app, $conf, $wb;
+
+		$this->checkDomainLimit();
 
 		if($_SESSION["s"]["user"]["typ"] == 'admin') {
 			// Getting Clients of the user
@@ -149,6 +156,8 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app, $conf, $wb;
+
+		$this->checkDomainLimit();
 
 		//* A reseller may only assign a record to himself or to one of his sub clients,
 		//* so a client group that was sent with the form but may not be used is discarded here.
