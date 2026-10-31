@@ -2766,9 +2766,10 @@ class backup
         $backup_username = 'root';
         $backup_group = 'root';
 
+        //* root stays the owner when the website user or group does not exist on this server
         if ($global_config['backups_include_into_web_quota'] == 'y') {
-            $backup_username = $domain_data['system_user'];
-            $backup_group = $domain_data['system_group'];
+            if ($app->system->is_user($domain_data['system_user'])) $backup_username = $domain_data['system_user'];
+            if ($app->system->is_group($domain_data['system_group'])) $backup_group = $domain_data['system_group'];
         }
         chown($web_backup_dir, $backup_username);
         chgrp($web_backup_dir, $backup_group);
