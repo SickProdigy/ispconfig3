@@ -35,7 +35,9 @@ class sites_web_database_user_plugin {
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($page_form->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($page_form->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE web_database_user SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'riud' WHERE database_user_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $page_form->id);
+			//* on update the permissions of the group stay as they are
+			$perm_group = ($event_name == 'sites:web_database_user:on_after_insert') ? ", sys_perm_group = 'riud'" : '';
+			$app->db->query("UPDATE web_database_user SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?" . $perm_group . " WHERE database_user_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $page_form->id);
 		}
 	}
 

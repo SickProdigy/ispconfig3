@@ -55,7 +55,9 @@ class dns_dns_soa_plugin {
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($page_form->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($page_form->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE dns_soa SET sys_groupid = ?, sys_perm_group = 'riud' WHERE id = ?", $client_group_id, $page_form->id);
+			//* on update the permissions of the group stay as they are
+			$perm_group = ($event_name == 'dns:dns_soa:on_after_insert') ? ", sys_perm_group = 'riud'" : '';
+			$app->db->query("UPDATE dns_soa SET sys_groupid = ?" . $perm_group . " WHERE id = ?", $client_group_id, $page_form->id);
 			// And we want to update all rr records too, that belong to this record
 			$app->db->query("UPDATE dns_rr SET sys_groupid = ? WHERE zone = ?", $client_group_id, $page_form->id);
 		}

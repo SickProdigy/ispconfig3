@@ -47,13 +47,16 @@ class mail_mail_domain_plugin {
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($page_form->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($page_form->dataRecord["client_group_id"]);
-			$updates = "sys_groupid = ?, sys_perm_group = 'riud'";
+			$updates = "sys_groupid = ?";
 			$update_params = array($client_group_id);
+			//* on update the permissions of the group stay as they are
 			if ($event_name == 'mail:mail_domain:on_after_update') {
 				$tmp = $app->db->queryOneRecord("SELECT userid FROM sys_user WHERE default_group = ?", $client_group_id);
 				$client_user_id = ($tmp['userid'] > 0)?$tmp['userid']:1;
 				$updates .= ", sys_userid = ?";
 				$update_params[] = $client_user_id;
+			} else {
+				$updates .= ", sys_perm_group = 'riud'";
 			}
 			$update_params[] = $page_form->id;
 			$app->db->query("UPDATE mail_domain SET " . $updates . " WHERE domain_id = ?", true, $update_params);
