@@ -572,6 +572,7 @@ class rspamd_plugin {
 			if(!isset($mail_config['rspamd_redis_bayes_password'])) $mail_config['rspamd_redis_bayes_password'] = '';
 
 			$tpl->setVar('dkim_path', $mail_config['dkim_path']);
+			$tpl->setVar('dkim_allow_username_mismatch', (isset($mail_config['reject_sender_login_mismatch']) && $mail_config['reject_sender_login_mismatch'] == 'y') ? 1 : 0);
 			$tpl->setVar('rspamd_redis_servers', $mail_config['rspamd_redis_servers']);
 			$tpl->setVar('rspamd_redis_password', $mail_config['rspamd_redis_password']);
 			$tpl->setVar('rspamd_redis_bayes_servers', $mail_config['rspamd_redis_bayes_servers']);

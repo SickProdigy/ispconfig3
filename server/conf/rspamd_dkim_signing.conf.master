@@ -1,4 +1,8 @@
 try_fallback = false;
 use_esld = false;
+<tmpl_if name="dkim_allow_username_mismatch">
+# sender authorization (incl. "send as" aliases) is enforced by postfix smtpd_sender_login_maps
+allow_username_mismatch = true;
+</tmpl_if>
 path_map = "/etc/rspamd/local.d/dkim_domains.map";
 selector_map = "/etc/rspamd/local.d/dkim_selectors.map";

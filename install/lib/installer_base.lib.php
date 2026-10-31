@@ -2246,7 +2246,7 @@ class installer_base extends stdClass {
 		# local.d templates with template tags
 		# note: ensure these template files are in server/conf/ and symlinked in install/tpl/
 		$local_d = array(
-			'dkim_signing.conf',	# dkim_signing.conf no longer uses template tags, could move below
+			'dkim_signing.conf',
 			'options.inc',
 			'redis.conf',
 			'classifier-bayes.conf',
@@ -2260,6 +2260,7 @@ class installer_base extends stdClass {
 			}
 
 			$tpl->setVar('dkim_path', $mail_config['dkim_path']);
+			$tpl->setVar('dkim_allow_username_mismatch', (isset($mail_config['reject_sender_login_mismatch']) && $mail_config['reject_sender_login_mismatch'] == 'y') ? 1 : 0);
 			$tpl->setVar('rspamd_redis_servers', (isset($mail_config['rspamd_redis_servers']) ? $mail_config['rspamd_redis_servers'] : ''));
 			$tpl->setVar('rspamd_redis_password', (isset($mail_config['rspamd_redis_password']) ? $mail_config['rspamd_redis_password'] : ''));
 			$tpl->setVar('rspamd_redis_bayes_servers', (isset($mail_config['rspamd_redis_bayes_servers']) ? $mail_config['rspamd_redis_bayes_servers'] : ''));
