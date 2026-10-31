@@ -77,35 +77,38 @@ class extension_plugin {
 
         switch($action_name) {
             case 'extension_install':
-                $app->extension_installer->install_extension($extension_name, null, true, $allow_unsigned);
+                $result = $app->extension_installer->install_extension($extension_name, null, true, $allow_unsigned);
                 $app->extension_installer->scan_extensions();
                 break;
             case 'extension_update':
-                $app->extension_installer->update_extension($extension_name, null, $allow_unsigned);
+                $result = $app->extension_installer->update_extension($extension_name, null, $allow_unsigned);
                 $app->extension_installer->scan_extensions();
                 break;
             case 'extension_uninstall':
-                $app->extension_installer->uninstall_extension($extension_name);
+                $result = $app->extension_installer->uninstall_extension($extension_name);
                 $app->extension_installer->scan_extensions();
                 break;
             case 'extension_enable':
-                $app->extension_installer->enable_extension($extension_name);
+                $result = $app->extension_installer->enable_extension($extension_name);
                 $app->extension_installer->scan_extensions();
                 break;
             case 'extension_disable':
-                $app->extension_installer->disable_extension($extension_name);
+                $result = $app->extension_installer->disable_extension($extension_name);
                 $app->extension_installer->scan_extensions();
                 break;
             case 'extension_license_update':
                 // decode json
                 $data = json_decode($data, true);
-                $app->extension_installer->updateLicense($data['name'], $conf['server_id'], $data['license']);
+                $result = $app->extension_installer->updateLicense($data['name'], $conf['server_id'], $data['license']);
                 break;
             default:
                 return 'Error: Invalid action';
         }
 
         // handle errors
+        if($result === false && empty($app->extension_installer->getErrors())) {
+            $app->extension_installer->addError('Extension action ' . $action_name . ' failed.');
+        }
         $error_txt = '';
         if(!empty($app->extension_installer->getErrors())) {
             foreach($app->extension_installer->getErrors() as $error) {
