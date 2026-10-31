@@ -4280,7 +4280,7 @@ class installer_base extends stdClass {
 		$command = "chmod +x $install_dir/server/scripts/*.sh";
 		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
-		if ($this->install_ispconfig_interface == true && isset($conf['interface_password']) && $conf['interface_password']!='admin') {
+		if ($this->install_ispconfig_interface == true && isset($conf['interface_password'])) {
 			$sql = "UPDATE sys_user SET passwort = ? WHERE username = 'admin';";
 			$this->db->query($sql, $this->crypt_password($conf['interface_password']));
 		}
