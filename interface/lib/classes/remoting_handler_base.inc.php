@@ -75,6 +75,8 @@ class ISPConfigRemotingHandlerBase
 			if(class_exists($class_name, false)) {
 				$this->classes[$class_name] = new $class_name();
 				foreach(get_class_methods($this->classes[$class_name]) as $method) {
+					//* magic methods like __construct are no API functions
+					if(substr($method, 0, 2) == '__') continue;
 					$this->methods[$method] = $class_name;
 				}
 			}
