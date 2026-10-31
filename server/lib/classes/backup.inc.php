@@ -559,7 +559,7 @@ class backup
                         break;
                     case "zip":
                     case "zip_bzip2":
-                        $command = "unzip -qq -p -P " . escapeshellarg($password) . " ? | " . $mysql_load;
+                        $command = "unzip -qq -p -P " . self::getShellPassword($password) . " ? | " . $mysql_load;
                         break;
                     case "bzip2":
                         $command = "bunzip2 -q -c ? | " . $mysql_load;
@@ -769,9 +769,9 @@ class backup
                                 break;
                             case "zip":
                             case "zip_bzip2":
-                                $app->system->exec_safe($user_prefix_cmd . ' unzip -tqq -P ' . escapeshellarg($password) . ' ? > /dev/null 2>&1', $archive_file);
+                                $app->system->exec_safe($user_prefix_cmd . ' unzip -tqq -P ' . self::getShellPassword($password) . ' ? > /dev/null 2>&1', $archive_file);
                                 if ($app->system->last_exec_retcode() == 0) {
-                                    $command = $user_prefix_cmd . ' unzip -qq -P ' . escapeshellarg($password) . ' -o ? -d ? 2> /dev/null';
+                                    $command = $user_prefix_cmd . ' unzip -qq -P ' . self::getShellPassword($password) . ' -o ? -d ? 2> /dev/null';
                                     $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
                                     $retval = $app->system->last_exec_retcode();
                                     $success = ($retval == 0);
@@ -1306,7 +1306,7 @@ class backup
              * Encrypt both file data and headers
              * https://documentation.help/WinRAR/HELPSwHP.htm
              */
-            $options .= ' -HP' . escapeshellarg($password);
+            $options .= ' -HP' . self::getShellPassword($password);
         }
         return $options;
     }
@@ -1375,7 +1375,7 @@ class backup
         $options = implode(" ", $options);
 
         if (!empty($password)) {
-            $options .= ' -P' . escapeshellarg($password);
+            $options .= ' -P' . self::getShellPassword($password);
         }
         return $options;
     }
@@ -1457,7 +1457,7 @@ class backup
                 break;
         }
         if (!empty($password)) {
-            $options .= ' -mhe=on -p' . escapeshellarg($password);
+            $options .= ' -mhe=on -p' . self::getShellPassword($password);
         }
         return $options;
     }
@@ -1494,7 +1494,7 @@ class backup
         );
         $options = implode(" ", $options);
         if (!empty($password)) {
-            $options .= ' -p' . escapeshellarg($password);
+            $options .= ' -p' . self::getShellPassword($password);
         }
         return $options;
     }
@@ -1508,11 +1508,20 @@ class backup
     protected static function getBorgCommand($command, $password, $is_new = false)
     {
         if ($password) {
-            // base64 has no characters that the shell or exec_safe() placeholders interpret
-            $passphrase = '"$(echo ' . base64_encode($password) . ' | base64 -d)"';
-            return ($is_new ? 'BORG_NEW_PASSPHRASE=' : 'BORG_PASSPHRASE=') . $passphrase . ' ' . $command;
+            return ($is_new ? 'BORG_NEW_PASSPHRASE=' : 'BORG_PASSPHRASE=') . self::getShellPassword($password) . ' ' . $command;
         }
         return $command;
+    }
+
+    /**
+     * Returns a shell expression that expands to the password
+     * @param string $password
+     * @return string
+     */
+    protected static function getShellPassword($password)
+    {
+        // base64 has no characters that the shell or exec_safe() placeholders interpret
+        return '"$(echo ' . base64_encode($password) . ' | base64 -d)"';
     }
     /**
      * Obtains command line options for "borg create" command.
@@ -2058,7 +2067,7 @@ class backup
             case 'zip_bzip2':
                 $zip_options = ($format === 'zip_bzip2') ? ' -Z bzip2 ' : '';
                 if (!empty($password)) {
-                    $zip_options .= ' --password ' . escapeshellarg($password);
+                    $zip_options .= ' --password ' . self::getShellPassword($password);
                 }
                 $excludes = self::generateExcludeList($backup_excludes, '-x ');
                 $excludes .= " " . self::generateExcludeList($backup_excludes, '-x ', '', '/*');
@@ -2129,7 +2138,7 @@ class backup
             case 'zip_bzip2':
                 $zip_options = ($format === 'zip_bzip2') ? ' -Z bzip2 ' : '';
                 if (!empty($password)) {
-                    $zip_options .= ' --password ' . escapeshellarg($password);
+                    $zip_options .= ' --password ' . self::getShellPassword($password);
                 }
                 $app->system->exec_safe('zip ' . $zip_options . ' -j -b ? ? ?', $backup_tmp, $db_backup_dir . '/' . $compressed_backup_file, $db_backup_dir . '/' . $db_backup_file);
                 $exit_code = $app->system->last_exec_retcode();
