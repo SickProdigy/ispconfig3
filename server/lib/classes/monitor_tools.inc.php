@@ -553,13 +553,16 @@ class monitor_tools {
 		return $res;
 	}
 
-	public function _getLogData($log, $max_lines = 100) {
+	//* returns the log file, the journalctl match (used when there is no log file) and the allowed log files outside of /var/log/
+	public function getLogSource($log) {
 		global $conf;
 
 		$dist = '';
 		$logfile = '';
 		$journalmatch = '';
 		$fixed_logfiles = array();
+		//* journalctl match for a log type whose log file does not exist (no rsyslog)
+		$journal_fallback = array('log_mail' => 'SYSLOG_FACILITY=2', 'log_mail_warn' => 'SYSLOG_FACILITY=2 -p warning', 'log_mail_err' => 'SYSLOG_FACILITY=2 -p err', 'log_messages' => ' ');
 
 		if (@is_file('/etc/debian_version')) {
 			$dist = 'debian';
@@ -587,7 +590,8 @@ class monitor_tools {
 			if ($dist == 'debian') {
 				$logfile = '/var/log/mail.warn';
 			} elseif ($dist == 'redhat') {
-				$logfile = '/var/log/maillog';
+				//* maillog has all priorities
+				$journalmatch = $journal_fallback[$log];
 			} elseif ($dist == 'suse') {
 				$logfile = '/var/log/mail.warn';
 			} elseif ($dist == 'gentoo') {
@@ -598,7 +602,8 @@ class monitor_tools {
 			if ($dist == 'debian') {
 				$logfile = '/var/log/mail.err';
 			} elseif ($dist == 'redhat') {
-				$logfile = '/var/log/maillog';
+				//* maillog has all priorities
+				$journalmatch = $journal_fallback[$log];
 			} elseif ($dist == 'suse') {
 				$logfile = '/var/log/mail.err';
 			} elseif ($dist == 'gentoo') {
@@ -706,6 +711,17 @@ class monitor_tools {
 			$logfile = '';
 			break;
 		}
+
+		if ($logfile != '' && isset($journal_fallback[$log]) && !file_exists($logfile)) {
+			$logfile = '';
+			$journalmatch = $journal_fallback[$log];
+		}
+
+		return array($logfile, $journalmatch, $fixed_logfiles);
+	}
+
+	public function _getLogData($log, $max_lines = 100) {
+		list($logfile, $journalmatch, $fixed_logfiles) = $this->getLogSource($log);
 
 		// Getting the logfile content
 		if ($logfile != '') {
