@@ -83,7 +83,11 @@ class page_action extends tform_actions {
 		$sender = $this->mail_sender;
 		$subject = $app->tform->lng('support_request_subject_txt').': '.$this->dataRecord['subject'];
 		$text = "\n\n".$app->tform->lng('message_txt').": \"".$this->dataRecord['message']."\"";
-		$text .= "\n\nISPConfig: ".($_SERVER['HTTPS'] == 'on' ? 'https://' : 'http://').$_SERVER['HTTP_HOST'];
+		//* panel link from the server name and port, nginx passes the server name "_"
+		$https = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] == 'on';
+		$host = (isset($_SERVER['SERVER_NAME']) && $_SERVER['SERVER_NAME'] != '' && $_SERVER['SERVER_NAME'] != '_') ? $_SERVER['SERVER_NAME'] : preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST']);
+		$port = (int)$_SERVER['SERVER_PORT'];
+		$text .= "\n\nISPConfig: ".($https ? 'https://' : 'http://').$host.($port == ($https ? 443 : 80) ? '' : ':'.$port);
 
 		if($recipient['email'] != '' && $sender['from'] != '') {
 			$message = $app->tform->lng($recipient['is_client'] ? 'answer_to_support_request_txt' : 'support_request_txt').$text;
