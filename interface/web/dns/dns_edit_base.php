@@ -48,6 +48,29 @@ class dns_page_action extends tform_actions {
 		return false;
 	}
 
+	//* Returns the name with a trailing dot when it is the zone or a name in the zone, typed without the dot
+	protected function zoneNameDot( $name, $origin ) {
+		global $app;
+		$zone = strtolower(rtrim($origin, '.'));
+		$lname = strtolower($app->functions->idn_encode($name));
+		if($zone != '' && ($lname == $zone || substr($lname, -strlen($zone) - 1) == '.' . $zone)) return $name . '.';
+		return $name;
+	}
+
+	//* Stores full names of the zone and host name targets absolute, a PTR target is always absolute
+	protected function addZoneDots( $origin ) {
+		global $app;
+		$type = $app->tform->formDef['tabs']['dns']['fields']['type']['default'];
+		if(isset($this->dataRecord['name'])) $this->dataRecord['name'] = $this->zoneNameDot($this->dataRecord['name'], $origin);
+		$field = ($type == 'SRV') ? 'target' : 'data';
+		if(!isset($this->dataRecord[$field])) return;
+		if(in_array($type, array('ALIAS', 'CNAME', 'DNAME', 'MX', 'NS', 'SRV'))) {
+			$this->dataRecord[$field] = $this->zoneNameDot($this->dataRecord[$field], $origin);
+		} elseif($type == 'PTR' && $this->dataRecord[$field] != '' && substr($this->dataRecord[$field], -1) != '.') {
+			$this->dataRecord[$field] .= '.';
+		}
+	}
+
 	protected function zoneFileEscape( $str ) {
 		// escape backslash and double quotes
 		$ret = str_replace( '\\', '\\\\', $str );
@@ -128,6 +151,8 @@ class dns_page_action extends tform_actions {
 		if($this->dataRecord["name"] === '*') {
 			$this->dataRecord["name"] = '*.' . $soa['origin'];
 		}
+
+		if(is_array($soa)) $this->addZoneDots($soa['origin']);
 
 		if($this->checkDuplicate()) $app->tform->errorMessage .= $app->tform->lng("cname_conflict_txt")."<br>";
 
