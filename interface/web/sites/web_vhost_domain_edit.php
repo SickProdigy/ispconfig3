@@ -906,18 +906,17 @@ class page_action extends tform_actions {
 				$this->dataRecord['system_user'] = $tmp['system_user'];
 				$this->dataRecord['system_group'] = $tmp['system_group'];
 
-				// set the settings to current if not provided (or cleared due to limits)
-				if($this->dataRecord['cgi'] == 'n') $this->dataRecord['cgi'] = $tmp['cgi'];
-				if($this->dataRecord['ssi'] == 'n') $this->dataRecord['ssi'] = $tmp['ssi'];
-				if($this->dataRecord['perl'] == 'n') $this->dataRecord['perl'] = $tmp['perl'];
-				if($this->dataRecord['ruby'] == 'n') $this->dataRecord['ruby'] = $tmp['ruby'];
-				if($this->dataRecord['python'] == 'n') $this->dataRecord['python'] = $tmp['python'];
-				if($this->dataRecord['suexec'] == 'n') $this->dataRecord['suexec'] = $tmp['suexec'];
-				if($this->dataRecord['errordocs'] == 'n') $this->dataRecord['errordocs'] = $tmp['errordocs'];
+				// keep the current settings that the limits of the client hide from the form
+				if($client['limit_cgi'] != 'y') $this->dataRecord['cgi'] = $tmp['cgi'];
+				if($client['limit_ssi'] != 'y') $this->dataRecord['ssi'] = $tmp['ssi'];
+				if($client['limit_perl'] != 'y') $this->dataRecord['perl'] = $tmp['perl'];
+				if($client['limit_ruby'] != 'y') $this->dataRecord['ruby'] = $tmp['ruby'];
+				if($client['limit_python'] != 'y') $this->dataRecord['python'] = $tmp['python'];
+				if($client['limit_hterror'] != 'y') $this->dataRecord['errordocs'] = $tmp['errordocs'];
 				if($this->dataRecord['subdomain'] == 'n') $this->dataRecord['subdomain'] = $tmp['subdomain'];
-				if($this->dataRecord['ssl'] == 'n') $this->dataRecord['ssl'] = $tmp['ssl'];
-				if($this->dataRecord['ssl_letsencrypt'] == 'n') $this->dataRecord['ssl_letsencrypt'] = $tmp['ssl_letsencrypt'];
-				if($this->dataRecord['directive_snippets_id'] == 0) $this->dataRecord['directive_snippets_id'] = $tmp['directive_snippets_id'];
+				if($client['limit_ssl'] != 'y') $this->dataRecord['ssl'] = $tmp['ssl'];
+				if($client['limit_ssl'] != 'y' || $client['limit_ssl_letsencrypt'] != 'y') $this->dataRecord['ssl_letsencrypt'] = $tmp['ssl_letsencrypt'];
+				if($client['limit_directive_snippets'] != 'y') $this->dataRecord['directive_snippets_id'] = $tmp['directive_snippets_id'];
 
 				unset($tmp);
 				// When the record is inserted
