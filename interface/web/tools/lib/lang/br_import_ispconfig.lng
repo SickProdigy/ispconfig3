@@ -18,6 +18,7 @@ $wb['import_mailbox_txt'] = 'Importar contas de email';
 $wb['import_aliasdomain_txt'] = 'Importar alias de domínios';
 $wb['import_alias_txt'] = 'Importar alias de email';
 $wb['import_forward_txt'] = 'Importar encaminhamentos de email';
+$wb['import_catchall_txt'] = 'Import catch-all';
 $wb['import_user_filter_txt'] = 'Importar filtros de email';
 $wb['import_spamfilter_txt'] = 'Importar filtros anti-spam';
 $wb['local_server_txt'] = 'Servidor de emails local';

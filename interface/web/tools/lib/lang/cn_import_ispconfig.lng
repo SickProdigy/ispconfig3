@@ -18,6 +18,7 @@ $wb['import_mailbox_txt'] = '导入邮箱';
 $wb['import_aliasdomain_txt'] = '导入别名域';
 $wb['import_alias_txt'] = '导入电子邮件别名';
 $wb['import_forward_txt'] = '导入转发';
+$wb['import_catchall_txt'] = 'Import catch-all';
 $wb['import_user_filter_txt'] = '导入用户过滤器';
 $wb['import_spamfilter_txt'] = '导入垃圾邮件过滤器';
 $wb['local_server_txt'] = '本地邮件服务器';

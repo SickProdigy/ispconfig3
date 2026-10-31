@@ -132,7 +132,7 @@ if(isset($_POST['connected'])) {
 			}
 
 			//* Get all email domains
-			$mail_domains = $client->mail_domain_get($remote_session_id, array('active' => 'y'));
+			$mail_domains = $client->mail_domain_get($remote_session_id, array());
 			$mail_domain_select = '<option value="">-- select domain --</option>';
 			if(is_array($mail_domains)) {
 				foreach( $mail_domains as $mail_domain) {
@@ -143,8 +143,13 @@ if(isset($_POST['connected'])) {
 			}
 			$app->tpl->setVar("mail_domain", $mail_domain_select);
 
-			//* Do the import
-			if($_POST['mail_domain'] != '') start_domain_import($_POST['mail_domain']);
+			//* Do the import, then end the remote session
+			if($_POST['mail_domain'] != '') {
+				start_domain_import($_POST['mail_domain']);
+				$client->logout($remote_session_id);
+				unset($_SESSION['s']['import_ispconfig']);
+				$connected = 0;
+			}
 
 
 
@@ -231,7 +236,9 @@ function start_domain_import($mail_domain) {
 						$mail_user['server_id'] = $server_id;
 						$remote_mailuser_id = $mail_user['mailuser_id'];
 						unset($mail_user['mailuser_id']);
+						//* the filter rules of the remote filters are created again for the imported filters
 						if(!isset($_POST['import_user_filter'])) $mail_user['custom_mailfilter'] = '';
+						$mail_user['custom_mailfilter'] = preg_replace('/^### BEGIN FILTER_ID:(\d+)\r?$.*?^### END FILTER_ID:\1\r?$\R?/ms', '', (string)$mail_user['custom_mailfilter']);
 
 						//* Insert record in DB
 						$local_mailuser_id = $app->db->datalogInsert('mail_user', $mail_user, 'mailuser_id');
@@ -252,8 +259,9 @@ function start_domain_import($mail_domain) {
 									$mail_user_filter['server_id'] = $server_id;
 									unset($mail_user_filter['filter_id']);
 
-									//* Insert record in DB
-									$app->db->datalogInsert('mail_user_filter', $mail_user_filter, 'filter_id');
+									//* Insert record in DB and add its rule to the custom mail filter of the mailbox
+									$filter_id = $app->db->datalogInsert('mail_user_filter', $mail_user_filter, 'filter_id');
+									if($filter_id > 0) $app->plugin->raiseEvent('mail:mail_user_filter:on_after_insert', (object)array('id' => $filter_id, 'dataRecord' => $mail_user_filter));
 									$msg .= "Imported mailbox filter ".$app->functions->htmlentities($mail_user['email'].": ".$mail_user_filter['rulename'])."<br />";
 								}
 							}
@@ -268,7 +276,7 @@ function start_domain_import($mail_domain) {
 
 		//* Import email aliases
 		if(isset($_POST['import_alias']) && $_POST['import_alias'] == 1) {
-			$mail_aliases = $client->mail_alias_get($remote_session_id, array('type' => 'alias', 'destination' => '%@'.$mail_domain));
+			$mail_aliases = $client->mail_alias_get($remote_session_id, array('type' => 'alias', 'source' => '%@'.$mail_domain));
 			if(is_array($mail_aliases)) {
 				foreach($mail_aliases as $mail_alias) {
 					$tmp = $app->db->queryOneRecord("SELECT count(forwarding_id) as number FROM mail_forwarding WHERE `type` = 'alias' AND source = ? AND destination = ?", $mail_alias['source'], $mail_alias['destination']);
@@ -292,6 +300,12 @@ function start_domain_import($mail_domain) {
 			$mail_aliases = $client->mail_alias_get($remote_session_id, array('type' => 'aliasdomain', 'destination' => '@'.$mail_domain));
 			if(is_array($mail_aliases)) {
 				foreach($mail_aliases as $mail_alias) {
+					//* the source domain of the alias domain must exist locally
+					$source_domain = $app->db->queryOneRecord("SELECT domain_id FROM mail_domain WHERE domain = ?", ltrim($mail_alias['source'], '@'));
+					if(!$source_domain) {
+						$error .= "Email aliasdomain ".$app->functions->htmlentities($mail_alias['source'])." skipped, the domain does not exist in local database.<br />";
+						continue;
+					}
 					$tmp = $app->db->queryOneRecord("SELECT count(forwarding_id) as number FROM mail_forwarding WHERE `type` = 'aliasdomain' AND source = ? AND destination = ?", $mail_alias['source'], $mail_alias['destination']);
 					if($tmp['number'] == 0) {
 						$mail_alias['sys_userid'] = $sys_userid;
@@ -323,6 +337,27 @@ function start_domain_import($mail_domain) {
 						$msg .= "Imported email forward ".$app->functions->htmlentities($mail_forward['source'])."<br />";
 					} else {
 						$error .= "Email forward ".$app->functions->htmlentities($mail_forward['source'])." exists in local database. Skipped import.<br />";
+					}
+
+				}
+			}
+		}
+
+		//* Import catch-all
+		if(isset($_POST['import_catchall']) && $_POST['import_catchall'] == 1) {
+			$mail_catchalls = $client->mail_catchall_get($remote_session_id, array('type' => 'catchall', 'source' => '@'.$mail_domain));
+			if(is_array($mail_catchalls)) {
+				foreach($mail_catchalls as $mail_catchall) {
+					$tmp = $app->db->queryOneRecord("SELECT count(forwarding_id) as number FROM mail_forwarding WHERE `type` = 'catchall' AND source = ?", $mail_catchall['source']);
+					if($tmp['number'] == 0) {
+						$mail_catchall['sys_userid'] = $sys_userid;
+						$mail_catchall['sys_groupid'] = $sys_groupid;
+						$mail_catchall['server_id'] = $server_id;
+						unset($mail_catchall['forwarding_id']);
+						$app->db->datalogInsert('mail_forwarding', $mail_catchall, 'forwarding_id');
+						$msg .= "Imported email catch-all ".$app->functions->htmlentities($mail_catchall['source'])."<br />";
+					} else {
+						$error .= "Email catch-all ".$app->functions->htmlentities($mail_catchall['source'])." exists in local database. Skipped import.<br />";
 					}
 
 				}
