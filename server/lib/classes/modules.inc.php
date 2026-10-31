@@ -206,6 +206,8 @@ class modules {
 						$idx = explode(':', $d['dbidx']);
 						$sql = "DELETE FROM ?? ";
 						$sql .= " WHERE ?? = ?";
+						$app->db->errorNumber = 0;
+						$app->db->errorMessage = '';
 						$app->db->query($sql, $d['dbtable'], $idx[0], $idx[1]);
 						if($app->db->errorNumber > 0) {
 							$replication_error = true;
