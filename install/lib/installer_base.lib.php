@@ -2696,15 +2696,16 @@ class installer_base extends stdClass {
 	public function configure_powerdns() {
 		global $conf;
 
-		//* Create the database
-		if(!$this->db->query('CREATE DATABASE IF NOT EXISTS ?? DEFAULT CHARACTER SET ?', $conf['powerdns']['database'], $conf['mysql']['charset'])) {
+		//* Create the database and the grant with the MySQL admin account (on update $this->db uses the ISPConfig account)
+		$admin_db = new db();
+		if(!$admin_db->query('CREATE DATABASE IF NOT EXISTS ?? DEFAULT CHARACTER SET ?', $conf['powerdns']['database'], $conf['mysql']['charset'])) {
 			$this->error('Unable to create MySQL database: '.$conf['powerdns']['database'].'.');
 		}
 
 		//* Create the ISPConfig database user in the local database
 		$query = "GRANT ALL ON ??.* TO ?@?";
-		if(!$this->db->query($query, $conf['powerdns']['database'], $conf['mysql']['ispconfig_user'], 'localhost')) {
-			$this->error('Unable to create user for powerdns database Error: '.$this->db->errorMessage);
+		if(!$admin_db->query($query, $conf['powerdns']['database'], $conf['mysql']['ispconfig_user'], 'localhost')) {
+			$this->error('Unable to create user for powerdns database Error: '.$admin_db->errorMessage);
 		}
 
 		//* load the powerdns databse dump
