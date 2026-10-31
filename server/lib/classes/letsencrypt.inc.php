@@ -371,6 +371,15 @@ class letsencrypt {
 		// prevent duplicate
 		$certificate_domains = array_values(array_unique($certificate_domains));
 
+		//* wildcard names can not be validated with the http challenge, so they are left out
+		foreach($certificate_domains as $key => $certificate_domain) {
+			if(strpos($certificate_domain, '*') !== false) {
+				$app->log("Wildcard domain " . $certificate_domain . " is not supported by the let's encrypt http challenge, so excluding it from let's encrypt request.", LOGLEVEL_WARN);
+				unset($certificate_domains[$key]);
+			}
+		}
+		$certificate_domains = array_values($certificate_domains);
+
 		// check if domains are reachable to avoid let's encrypt verification errors
 		if($do_check) {
 			$le_rnd_file = uniqid('le-', true) . '.txt';
