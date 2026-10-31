@@ -1195,6 +1195,8 @@ class tform_base {
 				}
 				break;
 			case 'ISV6PREFIX':
+				//* the prefix is optional
+				if($field_value == '') break;
 				$v6_prefix_ok=0;
 				$explode_field_value = explode(':',$field_value);
 				if ($explode_field_value[count($explode_field_value)-1]=='' && $explode_field_value[count($explode_field_value)-2]=='' ){
