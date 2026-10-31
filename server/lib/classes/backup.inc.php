@@ -2006,32 +2006,20 @@ class backup
     {
         global $app;
 
-        $find_user_files = 'cd ? && sudo -u ? find . -group ? -or -user ? -print 2> /dev/null';
         $excludes = self::generateExcludeList($backup_excludes, '--exclude=');
         $tar_dir = 'tar pcf - ' . $excludes . ' --directory ? .';
-        $tar_input = 'tar pcf --null -T -';
 
         $app->log('Performing web files backup of ' . $web_path . ' in format ' . $format . ', mode ' . $backup_mode, LOGLEVEL_DEBUG);
         switch ($format) {
             case 'tar_gzip':
                 if ($app->system->is_installed('pigz')) {
                     //use pigz
-                    if ($backup_mode == 'user_zip') {
-                        $app->system->exec_safe($find_user_files . ' | ' . $tar_input . ' | pigz > ?', $web_path, $web_user, $web_group, $http_server_user, $web_path, $web_backup_dir . '/' . $web_backup_file);
-                    } else {
-                        //Standard casual behaviour of ISPConfig
-                        $app->system->exec_safe($tar_dir . ' | pigz > ?', $web_path, $web_backup_dir . '/' . $web_backup_file);
-                    }
+                    $app->system->exec_safe($tar_dir . ' | pigz > ?', $web_path, $web_backup_dir . '/' . $web_backup_file);
                     $exit_code = $app->system->last_exec_retcode();
                     return $exit_code == 0;
                 } else {
                     //use gzip
-                    if ($backup_mode == 'user_zip') {
-                        $app->system->exec_safe($find_user_files . ' | tar pczf ? --null -T -', $web_path, $web_user, $web_group, $http_server_user, $web_backup_dir . '/' . $web_backup_file);
-                    } else {
-                        //Standard casual behaviour of ISPConfig
-                        $app->system->exec_safe('tar pczf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
-                    }
+                    $app->system->exec_safe('tar pczf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
                     $exit_code = $app->system->last_exec_retcode();
                     // tar can return 1 and still create valid backups
                     return ($exit_code == 0 || $exit_code == 1);
@@ -2044,58 +2032,34 @@ class backup
                 }
                 $excludes = self::generateExcludeList($backup_excludes, '-x ');
                 $excludes .= " " . self::generateExcludeList($backup_excludes, '-x ', '', '/*');
-                if ($backup_mode == 'user_zip') {
-                    //Standard casual behaviour of ISPConfig
-                    $app->system->exec_safe($find_user_files . ' | zip ' . $zip_options . ' -b ? --symlinks ? -@ ' . $excludes, $web_path, $web_user, $web_group, $http_server_user, $backup_tmp, $web_backup_dir . '/' . $web_backup_file);
-                } else {
-                    //Use cd to have a correct directory structure inside the archive, zip  current directory "." to include hidden (dot) files
-                    $app->system->exec_safe('cd ? && zip ' . $zip_options . ' -b ? --symlinks -r ? . ' . $excludes, $web_path, $backup_tmp, $web_backup_dir . '/' . $web_backup_file);
-                }
+                //Use cd to have a correct directory structure inside the archive, zip  current directory "." to include hidden (dot) files
+                $app->system->exec_safe('cd ? && zip ' . $zip_options . ' -b ? --symlinks -r ? . ' . $excludes, $web_path, $backup_tmp, $web_backup_dir . '/' . $web_backup_file);
                 $exit_code = $app->system->last_exec_retcode();
                 // zip can return 12(due to harmless warnings) and still create valid backups
                 return ($exit_code == 0 || $exit_code == 12);
             case 'tar_bzip2':
-                if ($backup_mode == 'user_zip') {
-                    $app->system->exec_safe($find_user_files . ' | tar pcjf ? --null -T -', $web_path, $web_user, $web_group, $http_server_user, $web_backup_dir . '/' . $web_backup_file);
-                } else {
-                    $app->system->exec_safe('tar pcjf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
-                }
+                $app->system->exec_safe('tar pcjf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
                 $exit_code = $app->system->last_exec_retcode();
                 // tar can return 1 and still create valid backups
                 return ($exit_code == 0 || $exit_code == 1);
             case 'tar_xz':
-                if ($backup_mode == 'user_zip') {
-                    $app->system->exec_safe($find_user_files . ' | tar pcJf ? --null -T -', $web_path, $web_user, $web_group, $http_server_user, $web_backup_dir . '/' . $web_backup_file);
-                } else {
-                    $app->system->exec_safe('tar pcJf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
-                }
+                $app->system->exec_safe('tar pcJf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
                 $exit_code = $app->system->last_exec_retcode();
                 // tar can return 1 and still create valid backups
                 return ($exit_code == 0 || $exit_code == 1);
             case 'rar':
-                $options = self::getRarOptions($backup_tmp,$password);
-                if ($backup_mode != 'user_zip') {
-                    //Recurse subfolders, otherwise we will pass a list of files to compress
-                    $options .= ' -r';
-                }
+                //Recurse subfolders
+                $options = self::getRarOptions($backup_tmp,$password) . ' -r';
                 $excludes = self::generateExcludeList($backup_excludes, '-x');
                 $zip_command = 'rar a ' . $options . ' '.$excludes.' ?';
-                if ($backup_mode == 'user_zip') {
-                    $app->system->exec_safe($find_user_files . ' | ' . $zip_command . ' ? @', $web_path, $web_user, $web_group, $http_server_user, $web_path, $web_backup_dir . '/' . $web_backup_file);
-                } else {
-                    $app->system->exec_safe('cd ? && ' . $zip_command . ' .', $web_path, $web_backup_dir . '/' . $web_backup_file);
-                }
+                $app->system->exec_safe('cd ? && ' . $zip_command . ' .', $web_path, $web_backup_dir . '/' . $web_backup_file);
                 $exit_code = $app->system->last_exec_retcode();
                 return ($exit_code == 0 || $exit_code == 1);
         }
         if (strpos($format, "tar_7z_") === 0) {
             $options = self::get7zCompressOptions($format, $password);
             $zip_command = '7z a ' . $options . ' -si ?';
-            if ($backup_mode == 'user_zip') {
-                $app->system->exec_safe($find_user_files . ' | ' . $tar_input . ' | '. $zip_command, $web_path, $web_user, $web_group, $http_server_user, $web_path, $web_backup_dir . '/' . $web_backup_file);
-            } else {
-                $app->system->exec_safe($tar_dir . ' | ' . $zip_command, $web_path, $web_backup_dir . '/' . $web_backup_file);
-            }
+            $app->system->exec_safe($tar_dir . ' | ' . $zip_command, $web_path, $web_backup_dir . '/' . $web_backup_file);
             $exit_code = $app->system->last_exec_retcode();
             return $exit_code == 0;
         }
