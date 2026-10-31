@@ -11,3 +11,4 @@ $wb['password_mismatch_txt'] = 'The passwords do not match. / パスワードが
 $wb['password_match_txt'] = 'The passwords do match. / パスワードが一致しました。';
 $wb['no_folder_perm'] = 'You have no permission for this folder. / このフォルダへの権限がありません。';
 $wb['error_user_exists_already_txt'] = 'There is already a record for this user. / このユーザーは既に登録されています。';
+$wb['username_error_regex'] = 'The username is empty or contains characters that are not allowed.';

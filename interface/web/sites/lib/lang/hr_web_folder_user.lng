@@ -11,4 +11,5 @@ $wb['password_mismatch_txt'] = 'Šifre nisu identične.';
 $wb['password_match_txt'] = 'Šifre su identične.';
 $wb['no_folder_perm'] = 'Nemate potrebne dozvole za ovaj direktorij.';
 $wb['error_user_exists_already_txt'] = 'Već postoji zapis za ovog korisnika.';
+$wb['username_error_regex'] = 'The username is empty or contains characters that are not allowed.';
 ?>
