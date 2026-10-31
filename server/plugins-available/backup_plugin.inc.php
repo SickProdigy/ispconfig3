@@ -125,7 +125,13 @@ class backup_plugin {
 
 				//* Restore a web backup
 				if($action_name == 'backup_restore' && $backup['backup_type'] == 'web') {
-					$action_result = backup::restoreBackupWebFiles($backup['backup_format'], trim($backup['backup_password']), $backup_dir, $backup['filename'], $backup['backup_mode'], $backup['backup_type'], $web['document_root'], $web['system_user'], $web['system_group'], $web['domain']);
+					//* The website must still be on this server (or on the server this one mirrors)
+					if(!is_array($web) || ($web['server_id'] != $conf['server_id'] && (empty($conf['mirror_server_id']) || $web['server_id'] != $conf['mirror_server_id']))) {
+						$app->log('Restore of web backup ID '.$backup_id.' refused, the website is not on this server.', LOGLEVEL_ERROR);
+						$action_result = false;
+					} else {
+						$action_result = backup::restoreBackupWebFiles($backup['backup_format'], trim($backup['backup_password']), $backup_dir, $backup['filename'], $backup['backup_mode'], $backup['backup_type'], $web['document_root'], $web['system_user'], $web['system_group'], $web['domain']);
+					}
 				}
 				
 				if($action_name == 'backup_delete') {
