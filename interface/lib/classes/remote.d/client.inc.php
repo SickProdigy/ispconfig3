@@ -191,7 +191,7 @@ class remoting_client extends remoting {
 
 	public function client_update($session_id, $client_id, $reseller_id, $params)
 	{
-		global $app;
+		global $app, $conf;
 
 		if (!$this->checkPerm($session_id, 'client_update'))
 		{
@@ -228,6 +228,8 @@ class remoting_client extends remoting {
 			}
 		}
 
+		if(!(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2)) $this->_check_template_fields($params, $old_rec);
+
 		if($templates_sent) {
 			$this->_check_template_additional($client_id, $params['template_additional']);
 			$templates = explode('/', $params['template_additional']);
@@ -254,6 +256,26 @@ class remoting_client extends remoting {
 		}
 
 		return $affected_rows;
+	}
+
+	//* A client with a master template gets the fields the templates write from the templates, other values are refused
+	private function _check_template_fields($params, $old_rec) {
+		global $app;
+
+		if(!isset($params['template_master']) || $app->functions->intval($params['template_master']) <= 0) return;
+		$template = $app->db->queryOneRecord('SELECT * FROM `client_template` WHERE `template_id` = ?', $app->functions->intval($params['template_master']));
+		if(!is_array($template)) return;
+		$is_reseller = isset($params['limit_client']) && $params['limit_client'] != 0;
+		//* the same fields as client_templates::apply_client_templates() writes
+		foreach($template as $key => $value) {
+			if(strpos($key, 'limit') === false && strpos($key, 'default') === false && strpos($key, '_servers') === false && !in_array($key, array('ssh_chroot', 'web_php_options', 'force_suexec'), true)) continue;
+			if((strpos($key, 'default') !== false && $value == 0) || ($key == 'limit_client' && !$is_reseller)) continue;
+			if(!array_key_exists($key, $params) || !is_array($old_rec) || !array_key_exists($key, $old_rec)) continue;
+			$new_value = is_array($params[$key]) ? implode(',', $params[$key]) : (string)$params[$key];
+			if($new_value !== (string)$old_rec[$key]) {
+				throw new SoapFault('data_processing_error', 'The field '.$key.' is set by the master template of the client.');
+			}
+		}
 	}
 
 	//* The additional templates (format of template_additional) must be additional templates or already assigned to the client
