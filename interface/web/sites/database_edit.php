@@ -158,6 +158,15 @@ class page_action extends tform_actions {
 			$app->tpl->setVar("disable_remote_db", 0);
 		}
 
+		//* the backup interval is shown when backups are in the limits of the client
+		$backup_available = 1;
+		if($_SESSION["s"]["user"]["typ"] != 'admin') {
+			$tmp = $app->db->queryOneRecord("SELECT limit_backup FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.groupid = ?", $_SESSION["s"]["user"]["default_group"]);
+			if(!$tmp || $tmp['limit_backup'] != 'y') $backup_available = 0;
+			unset($tmp);
+		}
+		$app->tpl->setVar("backup_available", $backup_available);
+
 		if($this->id > 0) {
 			//* we are editing a existing record
 			$edit_disabled = @($_SESSION["s"]["user"]["typ"] == 'admin')? 0 : 1; //* admin can change the database-name
@@ -186,7 +195,14 @@ class page_action extends tform_actions {
 		if($_SESSION["s"]["user"]["typ"] != 'admin') {
 			// Get the limits of the client
 			$client_group_id = $_SESSION["s"]["user"]["default_group"];
-			$client = $app->db->queryOneRecord("SELECT db_servers, limit_database, limit_database_postgresql, limit_database_quota, parent_client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.groupid = ?", $client_group_id);
+			$client = $app->db->queryOneRecord("SELECT db_servers, limit_database, limit_database_postgresql, limit_database_quota, limit_backup, parent_client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.groupid = ?", $client_group_id);
+
+			//* without backups in the client limits the backup interval is not changed
+			if($client['limit_backup'] != 'y') {
+				$tmp = ($this->id > 0) ? $app->db->queryOneRecord("SELECT backup_interval FROM web_database WHERE database_id = ?", $this->id) : null;
+				$this->dataRecord['backup_interval'] = $tmp ? $tmp['backup_interval'] : 'none';
+				unset($tmp);
+			}
 
 			// When the record is updated
 			if($this->id > 0) {
