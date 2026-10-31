@@ -450,8 +450,13 @@ class installer_base extends stdClass {
 				$this->error('Unable to load SQL-Dump into database table.');
 			}
 
-			//* Load system.ini into the sys_ini table
+			//* Load system.ini into the sys_ini table, a server that joins a multiserver setup takes it from the master
 			$system_ini = rf('tpl/system.ini.master');
+			if($conf['mysql']['master_slave_setup'] == 'y') {
+				$tmp = $this->dbmaster->queryOneRecord("SELECT config FROM ?? WHERE sysini_id = 1", $conf['mysql']['master_database'] . '.sys_ini');
+				if(is_array($tmp) && $tmp['config'] != '') $system_ini = $tmp['config'];
+				unset($tmp);
+			}
 			$this->db->query("UPDATE sys_ini SET config = ? WHERE sysini_id = 1", $system_ini);
 
 		}

@@ -370,8 +370,14 @@ function updateDbAndIni() {
 	unset($new_ini);
 
 
-	//** Update system ini
-	$tmp_server_rec = $inst->db->queryOneRecord("SELECT config FROM ?? WHERE sysini_id = 1", $conf["mysql"]["database"] . ".sys_ini");
+	//** Update system ini, a slave takes the system settings of the master
+	$tmp_server_rec = false;
+	if($conf['mysql']['master_slave_setup'] == 'y') {
+		$tmp_server_rec = $inst->dbmaster->queryOneRecord("SELECT config FROM ?? WHERE sysini_id = 1", $conf["mysql"]["master_database"] . ".sys_ini");
+	}
+	if(!is_array($tmp_server_rec) || $tmp_server_rec['config'] == '') {
+		$tmp_server_rec = $inst->db->queryOneRecord("SELECT config FROM ?? WHERE sysini_id = 1", $conf["mysql"]["database"] . ".sys_ini");
+	}
 	$old_ini_array = ini_to_array(stripslashes($tmp_server_rec['config']));
 	unset($tmp_server_rec);
 	$tpl_ini_array = ini_to_array(rf('tpl/system.ini.master'));
