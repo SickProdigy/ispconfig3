@@ -461,6 +461,7 @@ $force = @($conf['pureftpd']['installed']) ? true : $inst->force_configure_app('
 if($force) {
 	swriteln('Configuring Pureftpd');
 	$inst->configure_pureftpd();
+	$conf['services']['file'] = true;
 }
 
 //** Configure DNS

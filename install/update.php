@@ -797,6 +797,11 @@ if($conf['mysql']['master_slave_setup'] != 'y') {
 
 $inst->vlogger_perl_module_warning();
 
+//* nginx servers were installed without the file service before
+if($conf['webserver']['server_type'] == 'nginx' && $conf['pureftpd']['installed'] == true && !$conf['services']['file']) {
+	$inst->warning('Pure-FTPd is installed, but the file service of this server is off. Enable it under System > Server Services if this server shall provide FTP.');
+}
+
 echo "Update finished.\n";
 
 ?>
