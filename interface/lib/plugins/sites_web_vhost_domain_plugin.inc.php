@@ -176,6 +176,8 @@ class sites_web_vhost_domain_plugin {
 
 							$update_columns["document_root"] = $document_root;
 							$update_columns["php_open_basedir"] = $php_open_basedir;
+							$update_columns["system_user"] = $system_user;
+							$update_columns["system_group"] = $system_group;
 						}
 						$app->db->datalogUpdate('web_domain', $update_columns, 'domain_id', $rec['domain_id']);
 					}
