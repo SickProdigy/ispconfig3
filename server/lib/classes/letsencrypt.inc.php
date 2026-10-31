@@ -161,7 +161,7 @@ class letsencrypt {
 
 		if($cert_type == 'ECDSA' && version_compare($letsencrypt_version, '2.0', '>=')) {
 			$app->log('LE version is ' . $letsencrypt_version . ', so using --elliptic-curve secp256r1 instead of --rsa-key-size 4096', LOGLEVEL_DEBUG);
-			$certificate_type_arg = "--elliptic-curve secp256r1";
+			$certificate_type_arg = "--key-type ecdsa --elliptic-curve secp256r1";
 			$name_suffix = '_ecc';
 		} else {
 			$certificate_type_arg = "--rsa-key-size 4096";
@@ -169,6 +169,10 @@ class letsencrypt {
 			if($cert_type != 'RSA') {
 				$cert_type = 'RSA';
 				$app->log($cert_type . ' was requested by we use RSA because certbot version is ' . $letsencrypt_version, LOGLEVEL_DEBUG);
+			}
+			//* --key-type (certbot 1.10+) overrides a key type set in the certbot cli.ini
+			if(version_compare($letsencrypt_version, '1.10', '>=')) {
+				$certificate_type_arg = "--key-type rsa " . $certificate_type_arg;
 			}
 		}
 
