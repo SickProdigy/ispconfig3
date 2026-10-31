@@ -2854,8 +2854,6 @@ class system{
 		$app->log("update_jailkit_chroot called for $home_dir with options ".print_r($options, true), LOGLEVEL_DEBUG);
 		$app->log("update_jailkit_chroot called for $home_dir with sections ".print_r($sections, true), LOGLEVEL_DEBUG);
 
-		$app->uses('ini_parser');
-
 		// Disallow operating on root directory
 		if(realpath($home_dir) == '/') {
 			$app->log("update_jailkit_chroot: invalid home_dir: $home_dir", LOGLEVEL_WARN);
@@ -3143,21 +3141,9 @@ class system{
 		$this->chmod($home_dir . '/bin', 0755, true);  // was chmod g-w $CHROOT_HOMEDIR/bin
 
 		// remove non-existent jails from /etc/jailkit/jk_socketd.ini
-		if (is_file('/etc/jailkit/jk_socketd.ini')) {
-			$rewrite = false;
-			$jk_socketd_ini = $app->ini_parser->parse_ini_file('/etc/jailkit/jk_socketd.ini');
-			foreach ($jk_socketd_ini as $log => $settings) {
-				$jail = preg_replace('@/dev/log$@', '', $log);
-				if ($jail != $log && !is_dir($jail)) {
-					unset($jk_socketd_ini[$log]);
-					$rewrite=true;
-				}
-			}
-			if ($rewrite) {
-				$app->log('update_jailkit_chroot: writing /etc/jailkit/jk_socketd.ini', LOGLEVEL_DEBUG);
-				$app->ini_parse->write_ini_file($jk_socketd_ini, '/etc/jailkit/jk_socketd.ini');
-			}
-		}
+		$this->remove_jk_socketd_jails(function($jail) {
+			return !is_dir($jail);
+		});
 
 		return true;
 	}
@@ -3166,7 +3152,6 @@ class system{
 		global $app;
 
 		$app->log("delete_jailkit_chroot called for $home_dir with options ".print_r($options, true), LOGLEVEL_DEBUG);
-		$app->uses('ini_parser');
 
 		// Disallow operating on root directory
 		if(realpath($home_dir) == '/') {
@@ -3236,17 +3221,29 @@ class system{
 		}
 
 		// remove $home_dir from /etc/jailkit/jk_socketd.ini
-		if (is_file('/etc/jailkit/jk_socketd.ini')) {
-			$jk_socketd_ini = $app->ini_parser->parse_ini_file('/etc/jailkit/jk_socketd.ini');
-			$log = $home . '/dev/log';
-			if (isset($jk_socketd_ini[$log])) {
-				unset($jk_socketd_ini[$log]);
-				$app->log('delete_jailkit_chroot: writing /etc/jailkit/jk_socketd.ini', LOGLEVEL_DEBUG);
-				$app->ini_parse->write_ini_file($jk_socketd_ini, '/etc/jailkit/jk_socketd.ini');
-			}
-		}
+		$jail_dir = rtrim($home_dir, '/');
+		$this->remove_jk_socketd_jails(function($jail) use ($jail_dir) {
+			return $jail == $jail_dir;
+		});
 
 		return true;
+	}
+
+	//* Removes the [<jail>/dev/log] sections of /etc/jailkit/jk_socketd.ini for which $remove($jail) returns true
+	private function remove_jk_socketd_jails($remove) {
+		global $app;
+
+		$ini_file = '/etc/jailkit/jk_socketd.ini';
+		if(!is_file($ini_file)) return;
+
+		$content = file_get_contents($ini_file);
+		$new_content = preg_replace_callback('@^\[([^\]\n]+)/dev/log\][^\n]*\n?.*?(?=^\[|\z)@ms', function($matches) use ($remove) {
+			return $remove($matches[1]) ? '' : $matches[0];
+		}, $content);
+		if($new_content !== null && $new_content !== $content) {
+			$app->log('writing '.$ini_file, LOGLEVEL_DEBUG);
+			file_put_contents($ini_file, $new_content);
+		}
 	}
 
 
