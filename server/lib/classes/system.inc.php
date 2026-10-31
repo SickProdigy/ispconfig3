@@ -3318,7 +3318,7 @@ class system{
 
 		$php_binaries = [];
 
-		if($handle = opendir($bin_directory)) {
+		if(is_dir($bin_directory) && $handle = opendir($bin_directory)) {
 			while(false !== ($entry = readdir($handle))) {
 			$full_path = $bin_directory . '/' . $entry;
 				// Check if the filename matches a pattern for commonly available PHP CLI binaries
