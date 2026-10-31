@@ -753,6 +753,7 @@ $clientdb_password              = \''.$clientdb_password.'\';
 					return true;
 				} else {
 					$app->log("Minimum PostgreSQL version is: ".$this->pg_min_version, LOGLEVEL_WARN);
+					$this->pg_disconnect();
 					return false;
 				}
 			}
