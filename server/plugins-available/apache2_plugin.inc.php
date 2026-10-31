@@ -574,6 +574,15 @@ class apache2_plugin {
 			$app->log('Problem with website user or group.  Websites cannot be owned by root or an existing user/group. User: '.$data['new']['system_user'].' Group: '.$data['new']['system_group'], LOGLEVEL_WARN);
 			return 0;
 		}
+		//* Subdomains and alias domains need their parent website and its existing system user
+		if($data['new']['type'] == 'vhostsubdomain' || $data['new']['type'] == 'vhostalias') {
+			$tmp = $app->db->queryOneRecord('SELECT `domain_id` FROM web_domain WHERE domain_id = ?', $data['new']['parent_domain_id']);
+			if(!is_array($tmp) || !$app->system->is_user($data['new']['system_user'])) {
+				$app->log('Parent website '.$data['new']['parent_domain_id'].' or its user '.$data['new']['system_user'].' does not exist, '.$data['new']['domain'].' not updated.', LOGLEVEL_WARN);
+				return 0;
+			}
+			unset($tmp);
+		}
 		if(trim($data['new']['domain']) == '') {
 			$app->log('domain is empty', LOGLEVEL_WARN);
 			return 0;
