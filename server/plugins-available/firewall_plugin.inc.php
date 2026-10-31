@@ -148,9 +148,9 @@ class firewall_plugin {
 
 		//* Basic firewall setup when the firewall is added the first time
 		if($event_name == 'firewall_insert') {
-			exec('ufw --force disable');
-			exec('ufw default deny incoming');
-			exec('ufw default allow outgoing');
+			$this->ufw_exec('ufw --force disable');
+			$this->ufw_exec('ufw default deny incoming');
+			$this->ufw_exec('ufw default allow outgoing');
 		}
 
 		$tcp_ports_new = $this->clean_ports($data['new']['tcp_port'], ',');
@@ -166,42 +166,34 @@ class firewall_plugin {
 		//* add tcp ports
 		foreach($tcp_ports_new_array as $port) {
 			if(!in_array($port, $tcp_ports_old_array) && $port > 0) {
-				$app->system->exec_safe('ufw allow ?', $port.'/tcp');
-				$app->log('ufw allow '.$port.'/tcp', LOGLEVEL_DEBUG);
-				sleep(1);
+				$this->ufw_exec('ufw allow ?', $port.'/tcp');
 			}
 		}
 
 		//* remove tcp ports
 		foreach($tcp_ports_old_array as $port) {
 			if(!in_array($port, $tcp_ports_new_array) && $port > 0) {
-				$app->system->exec_safe('ufw delete allow ?', $port.'/tcp');
-				$app->log('ufw delete allow '.$port.'/tcp', LOGLEVEL_DEBUG);
-				sleep(1);
+				$this->ufw_exec('ufw delete allow ?', $port.'/tcp');
 			}
 		}
 
 		//* add udp ports
 		foreach($udp_ports_new_array as $port) {
 			if(!in_array($port, $udp_ports_old_array) && $port > 0) {
-				$app->system->exec_safe('ufw allow ?', $port.'/udp');
-				$app->log('ufw allow '.$port.'/udp', LOGLEVEL_DEBUG);
-				sleep(1);
+				$this->ufw_exec('ufw allow ?', $port.'/udp');
 			}
 		}
 
 		//* remove udp ports
 		foreach($udp_ports_old_array as $port) {
 			if(!in_array($port, $udp_ports_new_array) && $port > 0) {
-				$app->system->exec_safe('ufw delete allow ?', $port.'/udp');
-				$app->log('ufw delete allow '.$port.'/udp', LOGLEVEL_DEBUG);
-				sleep(1);
+				$this->ufw_exec('ufw delete allow ?', $port.'/udp');
 			}
 		}
 
 		if($data['new']['active'] == 'y') {
 			if($data['new']['active'] == $data['old']['active']) {
-				exec('ufw reload');
+				$this->ufw_exec('ufw reload');
 				$app->log('Reloading the firewall', LOGLEVEL_DEBUG);
 			} else {
 				//* Ensure that bastille firewall is stopped
@@ -209,12 +201,27 @@ class firewall_plugin {
 				if(@is_file('/etc/debian_version')) exec('update-rc.d -f bastille-firewall remove');
 
 				//* Start ufw firewall
-				exec('ufw --force enable');
+				$this->ufw_exec('ufw --force enable');
 				$app->log('Starting the firewall', LOGLEVEL_DEBUG);
 			}
 		} else {
-			exec('ufw disable');
+			$this->ufw_exec('ufw disable');
 			$app->log('Stopping the firewall', LOGLEVEL_DEBUG);
+		}
+	}
+
+	//* Runs a ufw command, a non-zero exit code is logged as warning with the command and its output
+	private function ufw_exec($cmd, $arg = null) {
+		global $app;
+
+		if($arg === null) {
+			$app->system->exec_safe($cmd);
+		} else {
+			$app->system->exec_safe($cmd, $arg);
+			$cmd = str_replace('?', $arg, $cmd);
+		}
+		if($app->system->last_exec_retcode() != 0) {
+			$app->log('Firewall command failed (exit code '.$app->system->last_exec_retcode().'): '.$cmd.': '.implode(' ', (array)$app->system->last_exec_out()), LOGLEVEL_WARN);
 		}
 	}
 
