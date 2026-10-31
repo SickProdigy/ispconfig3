@@ -86,7 +86,7 @@ class system_config_dns_ca_plugin {
 				if(is_array($caa)) {
 					$records = array();
 					$records[] = $domain.'.';;
-					if($subdomain != '' && $subdomain != 'www' && $subdomain != 'none') $records[] = $subdomain.'.'.$domain;
+					if($subdomain != '' && $subdomain != 'www' && $subdomain != 'none') $records[] = $subdomain.'.'.$domain.'.';
 					foreach($records as $record) {
 						$new_rr = array(
 							'sys_userid' => $soa['sys_userid'],
