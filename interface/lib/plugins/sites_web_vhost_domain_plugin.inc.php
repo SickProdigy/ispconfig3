@@ -27,6 +27,23 @@ class sites_web_vhost_domain_plugin {
 		return $hash;
 	}
 
+	//* Path below the old document root moved below the new one, null when the path is not below the old document root
+	private function move_document_root($path, $old_root, $new_root) {
+		if($old_root == '' || strpos('/'.$path.'/', '/../') !== false) return null;
+		if($path == $old_root || strpos($path, $old_root.'/') === 0) return $new_root.substr($path, strlen($old_root));
+		return null;
+	}
+
+	//* Moves every path of a ':' separated list that is below the old document root
+	private function move_document_root_list($paths, $old_root, $new_root) {
+		$list = explode(':', $paths);
+		foreach($list as $i => $path) {
+			$moved = $this->move_document_root($path, $old_root, $new_root);
+			if($moved !== null) $list[$i] = $moved;
+		}
+		return implode(':', $list);
+	}
+
 	/*
             This function is called when the plugin is loaded
     */
@@ -117,9 +134,10 @@ class sites_web_vhost_domain_plugin {
 					$app->db->query($sql, $system_user, $system_group, $document_root, $page_form->id);
 
 					// Update the FTP user(s) too
-					$records = $app->db->queryAllRecords("SELECT ftp_user_id FROM ftp_user WHERE parent_domain_id = ?", $page_form->id);
+					$records = $app->db->queryAllRecords("SELECT ftp_user_id, dir FROM ftp_user WHERE parent_domain_id = ?", $page_form->id);
 					foreach($records as $rec) {
-						$app->db->datalogUpdate('ftp_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid'], "uid" => $system_user, "gid" => $system_group, "dir" => $document_root), 'ftp_user_id', $app->functions->intval($rec['ftp_user_id']));
+						$dir = $this->move_document_root($rec['dir'], $page_form->oldDataRecord['document_root'], $document_root) ?? $document_root;
+						$app->db->datalogUpdate('ftp_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid'], "uid" => $system_user, "gid" => $system_group, "dir" => $dir), 'ftp_user_id', $app->functions->intval($rec['ftp_user_id']));
 					}
 					unset($records);
 					unset($rec);
@@ -149,9 +167,10 @@ class sites_web_vhost_domain_plugin {
 					unset($rec);
 
 					// Update the Shell user(s) too
-					$records = $app->db->queryAllRecords("SELECT shell_user_id FROM shell_user WHERE parent_domain_id = ?", $page_form->id);
+					$records = $app->db->queryAllRecords("SELECT shell_user_id, dir FROM shell_user WHERE parent_domain_id = ?", $page_form->id);
 					foreach($records as $rec) {
-						$app->db->datalogUpdate('shell_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid'], "puser" => $system_user, "pgroup" => $system_group, "dir" => $document_root), 'shell_user_id', $app->functions->intval($rec['shell_user_id']));
+						$dir = $this->move_document_root($rec['dir'], $page_form->oldDataRecord['document_root'], $document_root) ?? $document_root;
+						$app->db->datalogUpdate('shell_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid'], "puser" => $system_user, "pgroup" => $system_group, "dir" => $dir), 'shell_user_id', $app->functions->intval($rec['shell_user_id']));
 					}
 					unset($records);
 					unset($rec);
@@ -257,8 +276,13 @@ class sites_web_vhost_domain_plugin {
 				if(empty($web_rec['php_open_basedir']) ||
 					(isset($page_form->dataRecord["client_group_id"]) && $page_form->dataRecord["client_group_id"] != $page_form->oldDataRecord["sys_groupid"])) {
 					$document_root = str_replace("[client_id]", $client_id, $document_root);
-					$php_open_basedir = str_replace("[website_path]", $document_root, $web_config["php_open_basedir"]);
-					$php_open_basedir = str_replace("[website_domain]", $web_rec['domain'], $php_open_basedir);
+					$tmp = $app->db->queryOneRecord("SELECT php_open_basedir FROM web_domain WHERE domain_id = ?", $page_form->id);
+					if(!empty($tmp['php_open_basedir'])) {
+						$php_open_basedir = $this->move_document_root_list($tmp['php_open_basedir'], $page_form->oldDataRecord['document_root'], $document_root);
+					} else {
+						$php_open_basedir = str_replace("[website_path]", $document_root, $web_config["php_open_basedir"]);
+						$php_open_basedir = str_replace("[website_domain]", $web_rec['domain'], $php_open_basedir);
+					}
 					$sql = "UPDATE web_domain SET php_open_basedir = ? WHERE domain_id = ?";
 					$app->db->query($sql, $php_open_basedir, $page_form->id);
 				}
