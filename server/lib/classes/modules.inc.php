@@ -56,8 +56,8 @@ class modules {
 		$loaded = false;
 		$modules_dir = $conf['rootpath'].$conf['fs_div'].$subPath.$conf['fs_div'];
 		if (is_dir($modules_dir)) {
-			if ($dh = opendir($modules_dir)) {
-				while (($file = readdir($dh)) !== false) {
+			if (($files = scandir($modules_dir)) !== false) {
+				foreach($files as $file) {
 					if($file != '.' && $file != '..' && substr($file, -8, 8) == '.inc.php') {
 						$module_name = substr($file, 0, -8);
 						if($type && $type !== 'core' && $type != $module_name) {
