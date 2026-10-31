@@ -605,9 +605,8 @@ class nginx_plugin {
 				$command .= ' --gid ?';
 				$command .= ' ? 2>/dev/null';
 				$app->system->exec_safe($command, $data['new']['system_user'], $data['new']['document_root'], $data['new']['system_group'], $data['new']['system_user']);
+				if($nginx_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'killall -u '.escapeshellarg($data['new']['system_user']).' ; usermod --home '.escapeshellarg($data['new']['document_root']).' --gid '.escapeshellarg($data['new']['system_group']).' '.escapeshellarg($data['new']['system_user']).' 2>/dev/null');
 			}
-
-			if($nginx_chrooted) $app->system->exec_safe('chroot ? ?', $web_config['website_basedir'], $command);
 
 			//* Change the log mount
 			$fstab_line_old = '/var/log/ispconfig/httpd/'.$data['old']['domain'].' '.$data['old']['document_root'].'/'.$old_log_folder.'    none    bind';
@@ -984,12 +983,11 @@ class nginx_plugin {
 					$command .= ' --groups sshusers';
 					$command .= ' ? 2>/dev/null';
 					$app->system->exec_safe($command, $data['new']['system_user']);
+					if($nginx_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'usermod --groups sshusers '.escapeshellarg($data['new']['system_user']).' 2>/dev/null');
 				}
 
 				//* if we have a chrooted nginx environment
 				if($nginx_chrooted) {
-					$app->system->exec_safe('chroot ? ?', $web_config['website_basedir'], $command);
-
 					//* add the nginx user to the client group in the chroot environment
 					$tmp_groupfile = $app->system->server_conf['group_datei'];
 					$app->system->server_conf['group_datei'] = $web_config['website_basedir'].'/etc/group';
@@ -2396,7 +2394,7 @@ class nginx_plugin {
 				$command = 'killall -u ? ; userdel';
 				$command .= ' ?';
 				$app->system->exec_safe($command, $data['old']['system_user'], $data['old']['system_user']);
-				if($nginx_chrooted) $app->system->exec_safe('chroot ? ?', $web_config['website_basedir'], $command);
+				if($nginx_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'killall -u '.escapeshellarg($data['old']['system_user']).' ; userdel '.escapeshellarg($data['old']['system_user']));
 
 			}
 
