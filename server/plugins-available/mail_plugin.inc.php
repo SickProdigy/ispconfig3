@@ -478,7 +478,7 @@ class mail_plugin {
 				unset($tmp);
 				if (is_array($domain_rec)) {
 					$mail_backup_dir = $backup_dir.'/mail'.$domain_rec['domain_id'];
-					$mail_backup_files = 'mail'.$data['old']['mailuser_id'];
+					$mail_backup_files = 'mail'.$data['old']['mailuser_id'].'_';
 					$app->system->exec_safe('rm -f ?*', $mail_backup_dir.'/'.$mail_backup_files);
 					//* cleanup database
 					$sql = "DELETE FROM mail_backup WHERE server_id = ? AND parent_domain_id = ? AND mailuser_id = ?";
