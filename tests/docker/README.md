@@ -231,9 +231,7 @@ inside the container also works (`git` is in the image):
 **Run update.php non-interactively.** `update.php` reads the `[install]`, `[ssl_cert]`, `[expert]`
 and `[update]` sections of an answer file and merges them (for a key in more than one section the
 first section wins). Keep all four sections. A missing key falls back to a prompt, which reads an
-empty answer (= the default) when stdin is not a terminal. Write the file outside the `install`
-directory: `update.php` prefers a file named `autoinstall.ini` in its current directory over the one
-given on the command line.
+empty answer (= the default) when stdin is not a terminal.
 
 [`ispc3-auto.ini`](ispc3-auto.ini) is the answer file for a single server or master with Apache
 (`http_server=nginx` for nginx). For a slave set `join_multiserver_setup=y`,
@@ -527,8 +525,7 @@ docker volume rm ispc3-test-www
   Check `Installation ready` (autoinstaller), `Installation completed.` (install.php),
   `Update finished.` (update.php) and no `Exception occurred`.
 - **Answer files:** keep all four sections; a missing key falls back to the default only when stdin
-  is not a terminal (use `</dev/null` and no `docker exec -i` or `-t` for `update.php`). An
-  `autoinstall.ini` in the `install` directory overrides `--autoinstall=`.
+  is not a terminal (use `</dev/null` and no `docker exec -i` or `-t` for `update.php`).
 - **Admin password:** never use `admin`; the test password here is `ispc3admin`.
 - **MariaDB root:** the autoinstaller sets a random password and removes all root accounts except
   localhost; root keeps the socket login (`docker exec <c> mysql` works without password).
