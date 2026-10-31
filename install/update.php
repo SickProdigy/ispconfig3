@@ -83,6 +83,17 @@ require_once 'lib/update.lib.php';
 //** Include the base class of the installer class
 require_once 'lib/installer_base.lib.php';
 
+//** Allow only one update run at a time, the lock is released when this process ends
+$update_lock = @fopen('/run/lock/ispconfig-update.lock', 'ce');
+if($update_lock && !flock($update_lock, LOCK_EX | LOCK_NB)) {
+	die('Another ISPConfig update is running on this server (PID '.trim((string)@file_get_contents('/run/lock/ispconfig-update.lock')).').'."\n");
+}
+if($update_lock) {
+	ftruncate($update_lock, 0);
+	fwrite($update_lock, getmypid());
+	fflush($update_lock);
+}
+
 //** Ensure that current working directory is install directory
 $cur_dir = getcwd();
 if(realpath(dirname(__FILE__)) != $cur_dir) die("Please run installation/update from _inside_ the install directory!\n");
