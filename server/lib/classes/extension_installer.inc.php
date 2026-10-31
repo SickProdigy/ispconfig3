@@ -1330,11 +1330,13 @@ class extension_installer {
 		}
 
 		// download extension if not already downloaded
+		$downloaded = false;
         if(!is_dir($this->extension_basedir.'/'.$name)) {
             if(!$this->download_extension($name,$version,false,$allow_unsigned)) {
                 $this->addError("Failed to download extension {$name}");
                 return false;
             }
+            $downloaded = true;
         }
 
 		// check if installer.php exists
@@ -1353,8 +1355,13 @@ class extension_installer {
             return false;
         }
 
-        // Install extension
-        $installer->install($name);
+        // Install extension, the installer class stops the install by returning false or throwing an exception
+        $error = $this->runInstallerStep($installer, 'install', $name);
+        if($error != '') {
+            $this->addError($error);
+            if($downloaded) $this->remove_extension_dir($this->extension_basedir.'/'.$name);
+            return false;
+        }
 
         // Load install SQL (node part on every server, master part only where the master database is local)
         if(!$this->load_install_sql($name)) {
@@ -1403,8 +1410,12 @@ class extension_installer {
             return false;
         }
 
-        // Update extension
-        $installer->update($name);
+        // Update extension, the installer class stops the update by returning false or throwing an exception
+        $error = $this->runInstallerStep($installer, 'update', $name);
+        if($error != '') {
+            $this->addError($error);
+            return false;
+        }
 
         // Apply pending schema migrations
         if(!$this->run_sql_migrations($name)) {
@@ -1755,6 +1766,22 @@ class extension_installer {
 		} else {
 			return null;
 		}
+	}
+
+	/**
+	 * Run install() or update() of the installer class of an extension
+	 * @return string error message, empty on success (any return value except false)
+	 */
+	private function runInstallerStep($installer, $method, $name) {
+		global $app;
+
+		try {
+			$error = ($installer->$method($name) === false) ? 'The installer of extension '.$name.' stopped the '.$method.'.' : '';
+		} catch(Throwable $e) {
+			$error = 'The '.$method.' of extension '.$name.' failed: '.$e->getMessage();
+		}
+		if($error != '') $app->log($error, LOGLEVEL_WARN);
+		return $error;
 	}
 
 	/**
