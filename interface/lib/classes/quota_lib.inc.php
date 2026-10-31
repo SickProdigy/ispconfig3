@@ -4,11 +4,12 @@ class quota_lib {
 	public function get_quota_data($clientid = null, $readable = true) {
 		global $app;
 
-		$tmp_rec =  $app->db->queryAllRecords("SELECT data from monitor_data WHERE type = 'harddisk_quota' ORDER BY created DESC");
+		$tmp_rec =  $app->db->queryAllRecords("SELECT server_id, data from monitor_data WHERE type = 'harddisk_quota' ORDER BY created DESC");
 		$monitor_data = array();
 		if(is_array($tmp_rec)) {
 			foreach ($tmp_rec as $tmp_mon) {
-				$monitor_data = array_merge_recursive($monitor_data, unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]));
+				//* Only the newest data of each server
+				if(!isset($monitor_data[$tmp_mon['server_id']])) $monitor_data[$tmp_mon['server_id']] = unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]);
 			}
 		}
 		//print_r($monitor_data);
@@ -23,10 +24,11 @@ class quota_lib {
 		if(is_array($sites) && !empty($sites)){
 			for($i=0;$i<sizeof($sites);$i++){
 				$username = $sites[$i]['system_user'];
-				$sites[$i]['used'] = $monitor_data['user'][$username]['used'];
-				$sites[$i]['soft'] = $monitor_data['user'][$username]['soft'];
-				$sites[$i]['hard'] = $monitor_data['user'][$username]['hard'];
-				$sites[$i]['files'] = $monitor_data['user'][$username]['files'];
+				$user_data = isset($monitor_data[$sites[$i]['server_id']]['user'][$username]) ? $monitor_data[$sites[$i]['server_id']]['user'][$username] : array();
+				$sites[$i]['used'] = isset($user_data['used']) ? $user_data['used'] : null;
+				$sites[$i]['soft'] = isset($user_data['soft']) ? $user_data['soft'] : null;
+				$sites[$i]['hard'] = isset($user_data['hard']) ? $user_data['hard'] : null;
+				$sites[$i]['files'] = isset($user_data['files']) ? $user_data['files'] : null;
 
 				if (!is_numeric($sites[$i]['used'])){
 					if ($sites[$i]['used'][0] > $sites[$i]['used'][1]){

@@ -166,15 +166,16 @@ class cronjob_quota_notify extends cronjob {
 			$global_config = $app->getconf->get_global_config('mail');
 
 			//* Check website disk quota
-			$sql = "SELECT domain_id,sys_groupid,domain,system_user,last_quota_notification,DATEDIFF(CURDATE(), last_quota_notification) as `notified_before` FROM web_domain WHERE (type = 'vhost' OR type = 'vhostsubdomain' OR type = 'vhostalias')";
+			$sql = "SELECT domain_id,server_id,sys_groupid,domain,system_user,last_quota_notification,DATEDIFF(CURDATE(), last_quota_notification) as `notified_before` FROM web_domain WHERE (type = 'vhost' OR type = 'vhostsubdomain' OR type = 'vhostalias')";
 			$records = $app->db->queryAllRecords($sql);
 			if(is_array($records) && !empty($records)) {
 
-				$tmp_rec =  $app->db->queryAllRecords("SELECT data from monitor_data WHERE type = 'harddisk_quota' ORDER BY created DESC");
+				$tmp_rec =  $app->db->queryAllRecords("SELECT server_id, data from monitor_data WHERE type = 'harddisk_quota' ORDER BY created DESC");
 				$monitor_data = array();
 				if(is_array($tmp_rec)) {
 					foreach ($tmp_rec as $tmp_mon) {
-						$monitor_data = array_merge_recursive($monitor_data, unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]));
+						//* Only the newest data of each server
+						if(!isset($monitor_data[$tmp_mon['server_id']])) $monitor_data[$tmp_mon['server_id']] = unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]);
 					}
 				}
 
@@ -184,10 +185,11 @@ class cronjob_quota_notify extends cronjob {
 					$domain = $rec['domain'];
 
 					$username = $rec['system_user'];
-					$rec['used'] = isset($monitor_data['user'][$username]['used']) ? $monitor_data['user'][$username]['used'] : 0;
-					$rec['soft'] = isset($monitor_data['user'][$username]['soft']) ? $monitor_data['user'][$username]['soft'] : 0;
-					$rec['hard'] = isset($monitor_data['user'][$username]['hard']) ? $monitor_data['user'][$username]['hard'] : 0;
-					$rec['files'] = isset($monitor_data['user'][$username]['files']) ? $monitor_data['user'][$username]['files'] : 0;
+					$user_data = isset($monitor_data[$rec['server_id']]['user'][$username]) ? $monitor_data[$rec['server_id']]['user'][$username] : array();
+					$rec['used'] = isset($user_data['used']) ? $user_data['used'] : 0;
+					$rec['soft'] = isset($user_data['soft']) ? $user_data['soft'] : 0;
+					$rec['hard'] = isset($user_data['hard']) ? $user_data['hard'] : 0;
+					$rec['files'] = isset($user_data['files']) ? $user_data['files'] : 0;
 
 					if (!is_numeric($rec['used'])){
 						if ($rec['used'][0] > $rec['used'][1]){
