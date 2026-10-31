@@ -204,7 +204,7 @@ class quota_lib {
 	}
 
        public function get_mailquota_data($clientid = null, $readable = true, $email = null) {
-		global $app;
+		global $app, $conf;
 
 		$tmp_rec =  $app->db->queryAllRecords("SELECT data from monitor_data WHERE type = 'email_quota' ORDER BY created DESC");
 		$monitor_data = array();
@@ -241,14 +241,17 @@ class quota_lib {
 			for($i=0;$i<sizeof($emails);$i++){
 				$email = $emails[$i]['email'];
 
-				if (empty($emails[$i]['last_access'])) {
-					$emails[$i]['last_access'] = $app->lng('never_accessed_txt');
-				}
-				else {
-					$emails[$i]['last_access'] = date($app->lng('conf_format_dateshort'), $emails[$i]['last_access']);
-				}
+				//* the remote API (version 2) gets the raw values
+				if ($readable || (isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2)) {
+					if (empty($emails[$i]['last_access'])) {
+						$emails[$i]['last_access'] = $app->lng('never_accessed_txt');
+					}
+					else {
+						$emails[$i]['last_access'] = date($app->lng('conf_format_dateshort'), $emails[$i]['last_access']);
+					}
 
-				$emails[$i]['name'] = $app->functions->htmlentities($emails[$i]['name']);
+					$emails[$i]['name'] = $app->functions->htmlentities($emails[$i]['name']);
+				}
 				$emails[$i]['used'] = isset($monitor_data[$email]['used']) ? $monitor_data[$email]['used'] : array(1 => 0);
 
 				if (!is_numeric($emails[$i]['used'])) $emails[$i]['used']=$emails[$i]['used'][1];
