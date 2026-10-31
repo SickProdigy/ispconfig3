@@ -1752,7 +1752,7 @@ class backup
     }
 
     /**
-     * Garbage collection: deletes records from database about files that do not exist and deletes untracked files and cleans up backup download directories.
+     * Garbage collection: deletes records from database about files that do not exist and cleans up backup download directories.
      * The backup directory must be mounted before calling this method.
      * @param int $server_id
      * @param string|null $backup_type if defined then process only backups of this type
@@ -1767,27 +1767,21 @@ class backup
         //First check that all records in database have related files and delete records without files on disk
         $args_sql = array();
         $args_sql_domains = array();
-        $args_sql_domains_with_backups = array();
         $server_config = $app->getconf->get_server_config($server_id, 'server');
         $backup_dir = trim($server_config['backup_dir']);
         $sql = "SELECT * FROM web_backup WHERE server_id = ? AND backup_mode != 'borg'";
         $sql_domains = "SELECT domain_id,document_root,system_user,system_group,backup_interval FROM web_domain WHERE server_id = ? AND (type = 'vhost' OR type = 'vhostsubdomain' OR type = 'vhostalias')";
-        $sql_domains_with_backups = "SELECT domain_id,document_root,system_user,system_group,backup_interval FROM web_domain WHERE domain_id in (SELECT parent_domain_id FROM web_backup WHERE server_id = ?" . ((!empty($backup_type)) ? " AND backup_type = ?" : "") . ") AND (type = 'vhost' OR type = 'vhostsubdomain' OR type = 'vhostalias')";
         array_push($args_sql, $server_id);
         array_push($args_sql_domains, $server_id);
-        array_push($args_sql_domains_with_backups, $server_id);
         if (!empty($backup_type)) {
             $sql .= " AND backup_type = ?";
             array_push($args_sql, $backup_type);
-            array_push($args_sql_domains_with_backups, $backup_type);
         }
         if (!empty($domain_id)) {
             $sql .= " AND parent_domain_id = ?";
             $sql_domains .= " AND domain_id = ?";
-            $sql_domains_with_backups .= " AND domain_id = ?";
             array_push($args_sql, $domain_id);
             array_push($args_sql_domains, $domain_id);
-            array_push($args_sql_domains_with_backups, $domain_id);
         }
 
         $db_list = array($app->db);
@@ -1796,41 +1790,12 @@ class backup
 
         // Cleanup web_backup entries for non-existent backup files
         foreach ($db_list as $db) {
-            $backups = $app->db->queryAllRecords($sql, true, $args_sql);
+            $backups = $db->queryAllRecords($sql, true, $args_sql);
             foreach ($backups as $backup) {
                 $backup_file = $backup_dir . '/web' . $backup['parent_domain_id'] . '/' . $backup['filename'];
                 if (!is_file($backup_file)) {
                     $app->log('Backup file ' . $backup_file . ' does not exist on disk, deleting this entry from database', LOGLEVEL_DEBUG);
-                    $sql = "DELETE FROM web_backup WHERE backup_id = ?";
-                    $db->query($sql, $backup['backup_id']);
-                }
-            }
-        }
-
-        // Cleanup backup files with missing web_backup entries (runs on all servers)
-        $domains = $app->dbmaster->queryAllRecords($sql_domains_with_backups, true, $args_sql_domains_with_backups);
-        foreach ($domains as $rec) {
-            $domain_id = $rec['domain_id'];
-            $domain_backup_dir = $backup_dir . '/web' . $domain_id;
-            $files = self::get_files($domain_backup_dir);
-
-            if (!empty($files)) {
-                // leave out server_id here, in case backup storage is shared between servers
-                $sql = "SELECT backup_id, filename FROM web_backup WHERE parent_domain_id = ?";
-                $untracked_backup_files = array();
-                foreach ($db_list as $db) {
-                    $backups = $db->queryAllRecords($sql, $domain_id);
-                    foreach ($backups as $backup) {
-                        if (!in_array($backup['filename'],$files)) {
-                            $untracked_backup_files[] = $backup['filename'];
-                        }
-                    }
-                }
-                $unique_untracked_backup_files = array_unique( $untracked_backup_files );
-                foreach ($unique_untracked_backup_files as $f) {
-                    $backup_file = $backup_dir . '/web' . $domain_id . '/' . $f;
-                    $app->log('Backup file ' . $backup_file . ' is not contained in database, deleting this file from disk', LOGLEVEL_DEBUG);
-                    @unlink($backup_file);
+                    $db->query("DELETE FROM web_backup WHERE backup_id = ?", $backup['backup_id']);
                 }
             }
         }
