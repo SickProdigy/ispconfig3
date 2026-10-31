@@ -968,6 +968,12 @@ class remoting_sites extends remoting {
 			return false;
 		}
 
+		if(!preg_match('/^\d+$/', (string)$primary_id)) {
+			throw new SoapFault('invalid_backup_id', 'Invalid backup_id');
+			return false;
+		}
+		$primary_id = (int)$primary_id;
+
 		//*Set variables
 		$backup_record = $app->db->queryOneRecord("SELECT * FROM `web_backup` WHERE `backup_id`= ?", $primary_id);
 		$server_id = $backup_record['server_id'];
