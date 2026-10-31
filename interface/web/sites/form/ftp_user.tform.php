@@ -219,7 +219,7 @@ if($app->auth->is_admin()) {
 			'quota_files' => array (
 				'datatype'  => 'INTEGER',
 				'formtype'  => 'TEXT',
-				'default'   => '0',
+				'default'   => '-1',
 				'value'     => '',
 				'width'     => '7',
 				'maxlength' => '7'
@@ -227,7 +227,7 @@ if($app->auth->is_admin()) {
 			'ul_ratio' => array (
 				'datatype'  => 'INTEGER',
 				'formtype'  => 'TEXT',
-				'default'   => '0',
+				'default'   => '-1',
 				'value'     => '',
 				'width'     => '7',
 				'maxlength' => '7'
@@ -235,7 +235,7 @@ if($app->auth->is_admin()) {
 			'dl_ratio' => array (
 				'datatype'  => 'INTEGER',
 				'formtype'  => 'TEXT',
-				'default'   => '0',
+				'default'   => '-1',
 				'value'     => '',
 				'width'     => '7',
 				'maxlength' => '7'
@@ -243,7 +243,7 @@ if($app->auth->is_admin()) {
 			'ul_bandwidth' => array (
 				'datatype'  => 'INTEGER',
 				'formtype'  => 'TEXT',
-				'default'   => '0',
+				'default'   => '-1',
 				'value'     => '',
 				'width'     => '7',
 				'maxlength' => '7'
@@ -251,7 +251,7 @@ if($app->auth->is_admin()) {
 			'dl_bandwidth' => array (
 				'datatype'  => 'INTEGER',
 				'formtype'  => 'TEXT',
-				'default'   => '0',
+				'default'   => '-1',
 				'value'     => '',
 				'width'     => '7',
 				'maxlength' => '7'
