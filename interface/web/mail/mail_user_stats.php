@@ -47,7 +47,7 @@ class list_action extends listform_actions {
 		if ($rec['this_year'] == 'NAN') $rec['this_year'] = '0 KB';
 
 		//** Traffic of the last month
-		$tmp_date = date('Y-m', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
+		$tmp_date = date('Y-m', mktime(0, 0, 0, date("m")-1, 1, date("Y")));
 		$tmp_rec = $app->db->queryOneRecord("SELECT traffic as t FROM mail_traffic WHERE mailuser_id = ? AND month = ?", $rec['mailuser_id'], $tmp_date);
 //		$rec['last_month'] = number_format($app->functions->intval($tmp_rec['t'])/1024/1024, 0, '.', ' ');
 		$rec['last_month'] = $app->functions->formatBytes($tmp_rec['t']);
@@ -99,7 +99,7 @@ class list_action extends listform_actions {
 			$order = str_replace(' DESC', '', $_SESSION['search'][$_SESSION['s']['module']['name'].$app->listform->listDef["name"].$app->listform->listDef['table']]['order']);
 			list($tmp_table, $order) = explode('.', $order);
 			if($order == 'mail_traffic_last_month'){
-				$tmp_date = date('Y-m', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
+				$tmp_date = date('Y-m', mktime(0, 0, 0, date("m")-1, 1, date("Y")));
 				$join .= ' INNER JOIN mail_traffic as mt ON '.$app->listform->listDef['table'].'.mailuser_id = mt.mailuser_id ';
 				$sql_where .= " AND mt.month like '$tmp_date%'";
 				$order_by_sql = str_replace($app->listform->listDef['table'].'.mail_traffic_last_month', 'traffic', $order_by_sql);
@@ -109,7 +109,7 @@ class list_action extends listform_actions {
 				$sql_where .= " AND mt.month like '$tmp_date%'";
 				$order_by_sql = str_replace($app->listform->listDef['table'].'.mail_traffic_this_month', 'traffic', $order_by_sql);
 			} elseif($order == 'mail_traffic_last_year'){
-				$tmp_date = date('Y', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
+				$tmp_date = date('Y') - 1;
 				$extselect .= ', SUM(mt.traffic) as calctraffic';
 				$join .= ' INNER JOIN mail_traffic as mt ON '.$app->listform->listDef['table'].'.mailuser_id = mt.mailuser_id ';
 				$sql_where .= " AND mt.month like '$tmp_date%'";;

@@ -105,8 +105,8 @@ class quota_lib {
 				$traffic_data[$tmp_rec['hostname']]['this_year'] = $tmp_rec['t'];
 			}
 
-			$tmp_year = date('Y', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
-			$tmp_month = date('m', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
+			$tmp_year = date('Y', mktime(0, 0, 0, date("m")-1, 1, date("Y")));
+			$tmp_month = date('m', mktime(0, 0, 0, date("m")-1, 1, date("Y")));
 			// Last Month
 			$tmp_recs = $app->db->queryAllRecords("SELECT hostname, SUM(traffic_bytes) as t FROM web_traffic WHERE YEAR(traffic_date) = ? AND MONTH(traffic_date) = ? AND hostname IN ? GROUP BY hostname", $tmp_year, $tmp_month, $hostnames);
 			foreach ($tmp_recs as $tmp_rec) {
@@ -166,8 +166,8 @@ class quota_lib {
 				$traffic_data[$tmp_rec['hostname']]['this_year'] = $tmp_rec['t'];
 			}
 
-			$tmp_year = date('Y', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
-			$tmp_month = date('m', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
+			$tmp_year = date('Y', mktime(0, 0, 0, date("m")-1, 1, date("Y")));
+			$tmp_month = date('m', mktime(0, 0, 0, date("m")-1, 1, date("Y")));
 			// Last Month
 			$tmp_recs = $app->db->queryAllRecords("SELECT hostname, SUM(in_bytes) AS ftp_in, SUM(out_bytes) AS ftp_out FROM ftp_traffic WHERE YEAR(traffic_date) = ? AND MONTH(traffic_date) = ? AND hostname IN ? GROUP BY hostname", $tmp_year, $tmp_month, $hostnames);
 			foreach ($tmp_recs as $tmp_rec) {
