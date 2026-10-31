@@ -79,6 +79,11 @@ class page_action extends tform_actions {
 		// Remove leading dots
 		if(substr($this->dataRecord['target'], 0, 1) == '.') $this->dataRecord['target'] = substr($this->dataRecord['target'], 1);
 
+		//* The size is a number of MB, optionally followed by the unit k or m
+		if(isset($this->dataRecord['source']) && $this->dataRecord['source'] == 'Size' && !preg_match('/^\d+[kKmM]?$/', $this->dataRecord['searchterm'] ?? '')) {
+			$app->tform->errorMessage .= $app->tform->lng('searchterm_size_error').'<br>';
+		}
+
 		//* Dovecot does not run the Sieve script of the mailbox when one of its regular expressions is invalid
 		if(isset($this->dataRecord['op']) && $this->dataRecord['op'] == 'regex' && !$app->functions->is_valid_sieve_regex($this->dataRecord['searchterm'] ?? '')) {
 			$app->tform->errorMessage .= $app->tform->lng('searchterm_regex_error').'<br>';

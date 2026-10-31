@@ -6,6 +6,7 @@ $wb['active_txt'] = 'Attivo';
 $wb['rulename_error_empty'] = 'Nome vuoto.';
 $wb['searchterm_is_empty'] = 'Termine di ricerca vuoto.';
 $wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
+$wb['searchterm_size_error'] = 'The email size must be a number, optionally followed by k (KB) or m (MB).';
 $wb['source_txt'] = 'Sorgente';
 $wb['target_error_regex'] = 'Il target può contenere solo i seguenti caratteri: a-z, 0-9, -, ., _, &, /, e {space}';
 $wb['limit_mailfilter_txt'] = 'Numero filtri mail raggiunto.';
@@ -21,6 +22,6 @@ $wb['regex_txt'] = 'Matches Regex';
 $wb['delete_txt'] = 'Elimina';
 $wb['mailbox_filter_txt'] = 'Mailbox filtro';
 $wb['header_txt'] = 'Intestazione';
-$wb['size_over_txt'] = 'dimensione Email sopra (KB)';
+$wb['size_over_txt'] = 'dimensione Email sopra (MB)';
 $wb['size_under_txt'] = 'dimensione Email sotto (KB)';
 ?>

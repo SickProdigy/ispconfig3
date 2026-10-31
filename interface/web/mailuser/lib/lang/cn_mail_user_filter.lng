@@ -6,6 +6,7 @@ $wb['active_txt'] = '启用';
 $wb['rulename_error_empty'] = '规则名称为空。';
 $wb['searchterm_is_empty'] = '搜索条件为空。';
 $wb['searchterm_regex_error'] = 'The search term is not a valid regular expression.';
+$wb['searchterm_size_error'] = 'The email size must be a number, optionally followed by k (KB) or m (MB).';
 $wb['source_txt'] = '来源';
 $wb['target_error_regex'] = '目标文件夹只能包含以下字符：a-z、0-9、-、.、_、&、/ 和{space}';
 $wb['limit_mailfilter_txt'] = '已达到最大邮箱过滤器数量。';
@@ -22,6 +23,6 @@ $wb['move_to_txt'] = '移动到';
 $wb['regex_txt'] = '正则匹配';
 $wb['delete_txt'] = '删除';
 $wb['header_txt'] = '邮件头';
-$wb['size_over_txt'] = '邮件大小超过（KB）';
+$wb['size_over_txt'] = '邮件大小超过（MB）';
 $wb['size_under_txt'] = '邮件大小小于（KB）';
 ?>
