@@ -346,7 +346,7 @@ class cli {
 		if(!is_array($options)) {
 			$options = [];
 		}
-		if(!is_array($options['min_lengths'])) {
+		if(!isset($options['min_lengths']) || !is_array($options['min_lengths'])) {
 			$options['min_lengths'] = [];
 		}
 
@@ -367,7 +367,7 @@ class cli {
 				$max = 0;
 				foreach(explode("\n", $value_as_string) as $line) {
 					$len = $this->stringWidth($line);
-					$max = max($max, max($options['min_lengths'][$index] ?: 0, $len));
+					$max = max($max, max($options['min_lengths'][$index] ?? 0, $len));
 				}
 				if(!isset($columns[$index])) {
 					$columns[$index] = ['length' => 0, 'first' => $index == 0, 'last' => $index == $num_columns - 1];
@@ -406,7 +406,7 @@ class cli {
 					$new_length = $columns[$index]['length'] - $diff_per_column[$i];
 					$columns[$index]['length'] = max($minimum_variable_column_width, $new_length);
 				}
-			} elseif(count($expand_variable_columns) > 0 && $options['expand'] && $table_width < $terminal_width) {
+			} elseif(count($expand_variable_columns) > 0 && !empty($options['expand']) && $table_width < $terminal_width) {
 				$diff = $terminal_width - $table_width;
 				$diff_per_column = $this->getDiscreetDistribution($diff, count($expand_variable_columns));
 				foreach($expand_variable_columns as $i => $index) {
