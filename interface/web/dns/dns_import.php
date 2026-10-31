@@ -257,6 +257,36 @@ function origin_name( $owner, $origin ) {
 
 }
 
+/** Removes the comment, parentheses and repeated blanks outside of quoted strings, $depth counts the open parentheses */
+function dns_import_clean_line( $line, &$depth ) {
+	$out = '';
+	$quoted = false;
+	$len = strlen($line);
+	for ($i = 0; $i < $len; $i++) {
+		$c = $line[$i];
+		if ($c == '\\') {
+			$out .= substr($line, $i, 2);
+			$i++;
+			continue;
+		}
+		if ($quoted) {
+			$out .= $c;
+			if ($c == '"') $quoted = false;
+			continue;
+		}
+		if ($c == ';') break;
+		if ($c == '(') $depth++;
+		if ($c == ')') $depth--;
+		if ($c == '(' || $c == ')' || ctype_space($c)) {
+			if (substr($out, -1) != ' ') $out .= ' ';
+			continue;
+		}
+		if ($c == '"') $quoted = true;
+		$out .= $c;
+	}
+	return rtrim($out);
+}
+
 /** Returns full name for an owner with given $origin in effect */
 function fqdn_name( $owner, $origin ) {
 	if (substr($owner, -1) == ".") {
@@ -290,43 +320,29 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 
 	$lines = file($_FILES['file']['tmp_name']);
 
-	// Remove empty lines, comments, whitespace, tabs, etc.
+	// Remove empty lines, comments, parentheses and repeated blanks outside of quoted strings
+	// and join a record written over several lines in parentheses into one line (the SOA record is read line by line)
 	$new_lines = array();
+	$open_line = '';
+	$depth = 0;
 	foreach($lines as $line){
 		$line = rtrim($line);
 		$line = preg_replace('/^\s+/', ' ', $line);
-		if ($line != '' && substr($line, 0, 1) != ';'){
-			if(preg_match("/\sNAPTR\s/i", $line)) {
-				// NAPTR contains regex strings, there's not much we can safely clean up.
-				// remove a comment if found after the ending period (and comment doesn't contain period)
-				$line = preg_replace( '/^(.+\.)(\s*;[^\.]*)$/', '\1', $line );
-			} else {
-				if(strpos($line, ";") !== FALSE) {
-					if(!preg_match("/\"[^\"]+;[^\"]*\"/", $line)) {
-						$line = substr($line, 0, strpos($line, ";"));
-					}
-				}
-				if(strpos($line, "(") !== FALSE ) {
-					if (!preg_match("/v=DKIM/",$line)) {
-						$line = substr($line, 0, strpos($line, "("));
-					}
-				}
-				if(strpos($line, ")") !== FALSE ) {
-					if (!preg_match("/v=DKIM/",$line)) {
-						$line = substr($line, 0, strpos($line, ")"));
-					}
-				}
-			}
-			
-			$line = rtrim($line);
-			if ($line != ''){
-				// this of course breaks TXT when it includes whitespace
-				$sPattern = '/\s+/m';
-				$sReplace = ' ';
-				$new_lines[] = preg_replace($sPattern, $sReplace, $line);
-			}
+		if ($line == '' || substr($line, 0, 1) == ';') continue;
+		$line = dns_import_clean_line($line, $depth);
+		if ($open_line != '') {
+			if (trim($line) != '') $open_line .= ' ' . ltrim($line);
+			if ($depth > 0) continue;
+			$line = $open_line;
+			$open_line = '';
+		} elseif ($depth > 0 && $line != '' && !in_array('soa', explode(' ', strtolower($line)))) {
+			$open_line = $line;
+			continue;
 		}
+		$depth = 0;
+		if ($line != '') $new_lines[] = $line;
 	}
+	if ($open_line != '') $new_lines[] = $open_line;
 	unset($lines);
 	$lines = $new_lines;
 	unset($new_lines);
