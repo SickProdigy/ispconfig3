@@ -16,12 +16,13 @@ class sites_web_vhost_domain_plugin {
 	//  from the main code.
 	// Returna a "3/2/1" path hash from a numeric id '123'
 	function id_hash($id, $levels) {
+		$id = intval($id);
 		$hash = "" . $id % 10 ;
-		$id /= 10 ;
+		$id = intdiv($id, 10);
 		$levels -- ;
 		while ( $levels > 0 ) {
 			$hash .= "/" . $id % 10 ;
-			$id /= 10 ;
+			$id = intdiv($id, 10);
 			$levels-- ;
 		}
 		return $hash;
@@ -95,9 +96,9 @@ class sites_web_vhost_domain_plugin {
 		if($vhostdomain_type == 'domain') {
 			$document_root = str_replace("[website_id]", $page_form->id, $web_config["website_path"]);
 			$document_root = str_replace("[website_idhash_1]", $this->id_hash($page_form->id, 1), $document_root);
-			$document_root = str_replace("[website_idhash_2]", $this->id_hash($page_form->id, 1), $document_root);
-			$document_root = str_replace("[website_idhash_3]", $this->id_hash($page_form->id, 1), $document_root);
-			$document_root = str_replace("[website_idhash_4]", $this->id_hash($page_form->id, 1), $document_root);
+			$document_root = str_replace("[website_idhash_2]", $this->id_hash($page_form->id, 2), $document_root);
+			$document_root = str_replace("[website_idhash_3]", $this->id_hash($page_form->id, 3), $document_root);
+			$document_root = str_replace("[website_idhash_4]", $this->id_hash($page_form->id, 4), $document_root);
 
 			// get the ID of the client
 			if($_SESSION["s"]["user"]["typ"] != 'admin' && !$app->auth->has_clients($_SESSION['s']['user']['userid'])) {

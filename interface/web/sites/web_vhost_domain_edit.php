@@ -54,12 +54,13 @@ class page_action extends tform_actions {
 
 	//* Returna a "3/2/1" path hash from a numeric id '123'
 	function id_hash($id, $levels) {
+		$id = intval($id);
 		$hash = "" . $id % 10 ;
-		$id /= 10 ;
+		$id = intdiv($id, 10);
 		$levels -- ;
 		while ( $levels > 0 ) {
 			$hash .= "/" . $id % 10 ;
-			$id /= 10 ;
+			$id = intdiv($id, 10);
 			$levels-- ;
 		}
 		return $hash;
