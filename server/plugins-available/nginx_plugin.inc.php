@@ -645,6 +645,12 @@ class nginx_plugin {
 
 			$app->system->exec_safe('mountpoint -q ? || mount --bind ? ?', $data['new']['document_root'].'/'.$log_folder, '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
 
+		} elseif($this->action == 'update' && $data['new']['type'] == 'vhost' && $data['new']['system_group'] != $data['old']['system_group']) {
+			//* Same document root with a new client: change the group of the website files and of the website user
+			$app->system->web_folder_protection($data['new']['document_root'], false);
+			$app->system->exec_safe('chown --recursive --from=:? :? ?', $data['old']['system_group'], $data['new']['system_group'], $data['new']['document_root']);
+			$app->system->exec_safe('usermod --gid ? ? 2>/dev/null', $data['new']['system_group'], $data['new']['system_user']);
+			if($nginx_chrooted) $app->system->exec_safe('chroot ? usermod --gid ? ? 2>/dev/null', $web_config['website_basedir'], $data['new']['system_group'], $data['new']['system_user']);
 		}
 
 		// Check if the directories are there and create them if necessary.
