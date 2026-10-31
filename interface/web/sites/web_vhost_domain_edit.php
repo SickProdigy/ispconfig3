@@ -700,6 +700,9 @@ class page_action extends tform_actions {
 	function onSubmit() {
 		global $app, $conf;
 
+		//* The main tab is saved under the same rule as it is shown in onShowEdit()
+		if($this->id > 0 && $app->tform->checkPerm($this->id, 'riud')) $app->tform->formDef['tabs']['domain']['readonly'] = false;
+
 		//* A reseller may only assign a record to himself or to one of his sub clients,
 		//* so a client group that was sent with the form but may not be used is discarded here.
 		if($_SESSION["s"]["user"]["typ"] != 'admin' && isset($this->dataRecord["client_group_id"]) && !$app->auth->is_allowed_client_group_id($this->dataRecord["client_group_id"])) {
