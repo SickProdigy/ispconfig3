@@ -262,12 +262,14 @@ class remoting_mail extends remoting {
 			return false;
 		}
 
-		//* Check if mail domain exists, and is not used as aliasdomain
-		$email_parts = explode('@', $params['email']);
-		$tmp = $app->db->queryOneRecord("SELECT domain FROM mail_domain WHERE domain = ? AND domain NOT IN (SELECT SUBSTR(source,2) FROM mail_forwarding WHERE type = 'aliasdomain')", $email_parts[1]);
-		if($tmp['domain'] != $email_parts[1]) {
-			throw new SoapFault('mail_domain_does_not_exist', 'Mail domain - '.$email_parts[1].' - does not exist as primary.');
-			return false;
+		//* Check if mail domain exists, and is not used as aliasdomain (only when the address is changed)
+		if(isset($params['email'])) {
+			$email_parts = explode('@', $params['email']);
+			$tmp = $app->db->queryOneRecord("SELECT domain FROM mail_domain WHERE domain = ? AND domain NOT IN (SELECT SUBSTR(source,2) FROM mail_forwarding WHERE type = 'aliasdomain')", $email_parts[1]);
+			if($tmp['domain'] != $email_parts[1]) {
+				throw new SoapFault('mail_domain_does_not_exist', 'Mail domain - '.$email_parts[1].' - does not exist as primary.');
+				return false;
+			}
 		}
 
 		$affected_rows = $this->updateQuery('../mail/form/mail_user.tform.php', $client_id, $primary_id, $params, 'mail:mail_user:on_after_update');
