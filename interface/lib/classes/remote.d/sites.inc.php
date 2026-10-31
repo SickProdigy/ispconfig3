@@ -456,6 +456,7 @@ class remoting_sites extends remoting {
 		if($params['system_user'] == '') $params['system_user'] = '-';
 		if($params['system_group'] == '') $params['system_group'] = '-';
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		if($params['vhost_type'] == '') $params['vhost_type'] = 'name';
 		if($params['ip_address'] == '') $params['ip_address'] = '*';
@@ -482,6 +483,7 @@ class remoting_sites extends remoting {
 		}
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		//* Set a few defaults for nginx servers
 		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
@@ -538,6 +540,7 @@ class remoting_sites extends remoting {
 		if($params['system_user'] == '') $params['system_user'] = '-';
 		if($params['system_group'] == '') $params['system_group'] = '-';
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		//* Set a few defaults for nginx servers
 		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
@@ -559,6 +562,7 @@ class remoting_sites extends remoting {
 		}
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		//* Set a few defaults for nginx servers
 		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
@@ -615,6 +619,7 @@ class remoting_sites extends remoting {
 		if($params['system_user'] == '') $params['system_user'] = '-';
 		if($params['system_group'] == '') $params['system_group'] = '-';
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		//* Set a few defaults for nginx servers
 		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
@@ -636,6 +641,7 @@ class remoting_sites extends remoting {
 		}
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		//* Set a few defaults for nginx servers
 		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
