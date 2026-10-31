@@ -143,7 +143,7 @@ if(isset($cmd_opt['autoinstall'])) {
 		if(!is_array($tmp['ssl_cert'])) $tmp['ssl_cert'] = array();
 		if(!is_array($tmp['expert'])) $tmp['expert'] = array();
 		if(!is_array($tmp['update'])) $tmp['update'] = array();
-		$autoinstall = $tmp['install'] + $tmp['ssl_cert'] + $tmp['expert'] + $tmp['update'];
+		$autoinstall = $tmp['update'] + $tmp['install'] + $tmp['ssl_cert'] + $tmp['expert'];
 		unset($tmp);
 	}
 	unset($path_parts);
