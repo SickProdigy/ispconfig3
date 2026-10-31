@@ -192,7 +192,7 @@ class letsencrypt {
 			$cert_selection_command = "--expand";
 		}
 
-		return $letsencrypt . " certonly -n --text --agree-tos $cert_selection_command --authenticator webroot --server $acme_version $certificate_type_arg --email " . escapeshellarg('webmaster@' . $primary_domain) . " $webroot_args";
+		return $letsencrypt . " certonly -n --text --agree-tos $cert_selection_command --authenticator webroot --server $acme_version $certificate_type_arg --register-unsafely-without-email $webroot_args";
 	}
 
 	private function get_reload_command($server_type) {
