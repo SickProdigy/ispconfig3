@@ -219,3 +219,4 @@ $wb['sysuser_error_empty'] = 'System user is empty.';
 $wb['sysgroup_error_empty'] = 'System group is empty.';
 $wb['allow_override_error_empty'] = 'Apache AllowOverride is empty.';
 $wb['invalid_system_user_or_group_txt'] = '无效的系统用户或组';
+$wb['error_parent_server_change_not_possible'] = 'The new website must be on the same server as the current one.';

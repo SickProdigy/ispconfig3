@@ -724,6 +724,12 @@ class page_action extends tform_actions {
 
 			$parent_domain = $app->db->queryOneRecord("select * FROM web_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('r'), @$this->dataRecord["parent_domain_id"]);
 			if(!$parent_domain || $parent_domain['domain_id'] != @$this->dataRecord['parent_domain_id']) $app->tform->errorMessage .= $app->tform->lng("no_domain_perm");
+			//* The new parent website must be on the server of the current one
+			if($this->id > 0 && $parent_domain) {
+				$tmp = $app->db->queryOneRecord("SELECT server_id FROM web_domain WHERE domain_id = ?", $this->id);
+				if(is_array($tmp) && $tmp['server_id'] != $parent_domain['server_id']) $app->tform->errorMessage .= $app->tform->lng('error_parent_server_change_not_possible');
+				unset($tmp);
+			}
 
 			if($this->_vhostdomain_type == 'subdomain') {
 				$this->dataRecord["type"] = 'vhostsubdomain';

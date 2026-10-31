@@ -606,6 +606,28 @@ class nginx_plugin {
 				$command .= ' ? 2>/dev/null';
 				$app->system->exec_safe($command, $data['new']['system_user'], $data['new']['document_root'], $data['new']['system_group'], $data['new']['system_user']);
 				if($nginx_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'killall -u '.escapeshellarg($data['new']['system_user']).' ; usermod --home '.escapeshellarg($data['new']['document_root']).' --gid '.escapeshellarg($data['new']['system_group']).' '.escapeshellarg($data['new']['system_user']).' 2>/dev/null');
+			} elseif($data['new']['parent_domain_id'] != $data['old']['parent_domain_id']) {
+				//* Move the folder of the subdomain or alias domain to the new website, unless the old website or another of its domains uses it too
+				$old_web_path = $data['old']['document_root'].'/'.$old_web_folder;
+				$new_web_path = $data['new']['document_root'].'/'.$web_folder;
+				$folder_in_use = in_array(explode('/', $old_web_folder)[0], array('web', 'private', 'tmp', 'webdav', 'backup', '.ssh', '.composer'));
+				$records = $app->db->queryAllRecords("SELECT web_folder FROM web_domain WHERE document_root = ? AND domain_id != ? AND (type = 'vhostsubdomain' OR type = 'vhostalias')", $data['old']['document_root'], $data['new']['domain_id']);
+				foreach($records as $rec) {
+					if(strpos($rec['web_folder'].'/', $old_web_folder.'/') === 0 || strpos($old_web_folder.'/', $rec['web_folder'].'/') === 0) $folder_in_use = true;
+				}
+				unset($records, $rec);
+				if(is_dir($old_web_path)) {
+					if($folder_in_use || !$app->system->checkpath($old_web_path) || !$app->system->checkpath($new_web_path) || file_exists($new_web_path)) {
+						$app->log('Folder '.$old_web_path.' not moved to '.$new_web_path.': the folder is used by the old website or the target exists.', LOGLEVEL_WARN);
+					} else {
+						$app->system->web_folder_protection($data['new']['document_root'], false);
+						if(!is_dir(dirname($new_web_path))) $app->system->mkdirpath(dirname($new_web_path), 0755, $username, $groupname);
+						$app->system->exec_safe('mv ? ?', $old_web_path, $new_web_path);
+						$app->log('Moving the folder to the new website: mv '.$old_web_path.' '.$new_web_path, LOGLEVEL_DEBUG);
+					}
+				}
+				//* Protect the document root of the old website again
+				$app->system->web_folder_protection($data['old']['document_root'], true);
 			}
 
 			//* Change the log mount
