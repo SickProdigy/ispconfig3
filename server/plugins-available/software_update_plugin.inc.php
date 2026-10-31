@@ -55,16 +55,20 @@ class software_update_plugin {
 	public function os_update($action_name, $data) {
 		global $app;
 
+		$app->uses('system');
+		$state = 'ok';
+
 		//** Debian and compatible Linux distributions
 		if(file_exists('/etc/debian_version')) {
-			exec("apt-get update");
-			exec("apt-get upgrade -y");
+			if(!$this->run_update_command('apt-get update')) $state = 'error';
+			//* no questions, changed configuration files are kept
+			if(!$this->run_update_command('DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade')) $state = 'error';
 			$app->log('Execeuted Debian / Ubuntu update', LOGLEVEL_DEBUG);
 		}
 
 		//** Redhat, CentOS, Fedora
 		if(file_exists('/etc/redhat-release')) {
-			exec("which dnf > /dev/null 2>&1 && dnf -y update || yum -y update");
+			if(!$this->run_update_command($app->system->is_installed('dnf') ? 'dnf -y update' : 'yum -y update')) $state = 'error';
 		}
 
 		//** Gentoo Linux
@@ -73,7 +77,19 @@ class software_update_plugin {
 			$app->log('Execeuted Gentoo update', LOGLEVEL_DEBUG);
 		}
 
-		return 'ok';
+		return $state;
+	}
+
+	//* Runs an update command, logs a warning with the last output lines when it fails
+	private function run_update_command($cmd) {
+		global $app;
+
+		$app->system->exec_safe($cmd.' 2>&1');
+		if($app->system->last_exec_retcode() != 0) {
+			$app->log('OS update command failed (exit code '.$app->system->last_exec_retcode().'): '.$cmd."\n".implode("\n", array_slice((array)$app->system->last_exec_out(), -10)), LOGLEVEL_WARN);
+			return false;
+		}
+		return true;
 	}
 
 } // end class
