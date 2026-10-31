@@ -1902,13 +1902,7 @@ class apache2_plugin {
 			//* rewrite ipv6 on mirrors
 			if (isset($conf['serverconfig']['web']['vhost_rewrite_v6']) && $conf['serverconfig']['web']['vhost_rewrite_v6'] == 'y') {
 				if (isset($conf['serverconfig']['server']['v6_prefix']) && $conf['serverconfig']['server']['v6_prefix'] <> '') {
-					$explode_v6prefix=explode(':', $conf['serverconfig']['server']['v6_prefix']);
-					$explode_v6=explode(':', $data['new']['ipv6_address']);
-
-					for ( $i = 0; $i <= count($explode_v6prefix)-1; $i++ ) {
-						$explode_v6[$i] = $explode_v6prefix[$i];
-					}
-					$data['new']['ipv6_address'] = implode(':', $explode_v6);
+					$data['new']['ipv6_address'] = $app->functions->ipv6_replace_prefix($data['new']['ipv6_address'], $conf['serverconfig']['server']['v6_prefix']);
 				}
 			}
 			if($data['new']['ipv6_address'] == '*') $data['new']['ipv6_address'] = '::';

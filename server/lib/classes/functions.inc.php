@@ -469,6 +469,16 @@ class functions {
 		return implode("\n", $domains);
 	}
 
+	//* Replaces the leading 16-bit groups of an IPv6 address by the groups before '::' of the prefix
+	public function ipv6_replace_prefix($address, $prefix) {
+		$addr = @inet_pton($address);
+		$pfx = @inet_pton($prefix);
+		if($addr === false || $pfx === false || strlen($addr) != 16 || strlen($pfx) != 16) return $address;
+		$head = strstr($prefix, '::', true);
+		$groups = ($head === false) ? 8 : ($head === '' ? 0 : count(explode(':', $head)));
+		return inet_ntop(substr($pfx, 0, $groups * 2).substr($addr, $groups * 2));
+	}
+
 	public function generate_ssh_key($client_id, $username = ''){
 		global $app;
 

@@ -1181,14 +1181,13 @@ class tform_base {
 				}
 				break;
 			case 'V6PREFIXLENGTH':
-				// find shortes ipv6 subnet can`t be longer
-				$sql_v6 = $app->db->queryOneRecord("SELECT ip_address FROM server_ip WHERE ip_type = 'IPv6' AND virtualhost = 'y' ORDER BY CHAR_LENGTH(ip_address) ASC LIMIT 0,1");
-				$sql_v6_explode=explode(':',$sql_v6['ip_address']);
-				$explode_field_value = explode(':',$field_value);
-				if (count($sql_v6_explode) < count($explode_field_value) && isset($sql_v6['ip_address'])) {
+				//* the groups before '::' replace the leading groups of the vhost IPv6 addresses, at least one group must remain
+				if($field_value == '') break;
+				$head = strstr($field_value, '::', true);
+				if(@inet_pton($field_value) === false || $head === false || ($head !== '' && count(explode(':', $head)) >= 8)) {
 					$errmsg = $validator['errmsg'];
 					if(isset($this->wordbook[$errmsg])) {
-						$this->errorMessage .= $this->wordbook[$errmsg].$sql_v6['ip_address']."<br />\r\n";
+						$this->errorMessage .= $this->wordbook[$errmsg]."<br />\r\n";
 					} else {
 						$this->errorMessage .= $errmsg."<br />\r\n";
 					}

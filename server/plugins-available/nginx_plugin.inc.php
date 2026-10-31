@@ -1143,13 +1143,7 @@ class nginx_plugin {
 			$tpl->setVar('ipv6_enabled', 1);
 			if ($conf['serverconfig']['web']['vhost_rewrite_v6'] == 'y') {
 				if (isset($conf['serverconfig']['server']['v6_prefix']) && $conf['serverconfig']['server']['v6_prefix'] <> '') {
-					$explode_v6prefix=explode(':', $conf['serverconfig']['server']['v6_prefix']);
-					$explode_v6=explode(':', $data['new']['ipv6_address']);
-
-					for ( $i = 0; $i <= count($explode_v6prefix)-1; $i++ ) {
-						$explode_v6[$i] = $explode_v6prefix[$i];
-					}
-					$data['new']['ipv6_address'] = implode(':', $explode_v6);
+					$data['new']['ipv6_address'] = $app->functions->ipv6_replace_prefix($data['new']['ipv6_address'], $conf['serverconfig']['server']['v6_prefix']);
 					$vhost_data['ipv6_address'] = $data['new']['ipv6_address'];
 				}
 			}
