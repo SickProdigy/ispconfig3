@@ -493,7 +493,7 @@ class backup
                 }
             }
             if (!empty($command)) {
-                $app->system->exec_safe($command, $full_archive_path, $mysql_option_file, $db_name);
+                $app->system->exec_safe_pipefail($command, $full_archive_path, $mysql_option_file, $db_name);
                 $retval = $app->system->last_exec_retcode();
                 if ($retval == 0) {
                     $app->log('Restored database backup ' . $full_archive_path, LOGLEVEL_DEBUG);
@@ -569,7 +569,7 @@ class backup
                 }
             }
             if (!empty($command)) {
-                $app->system->exec_safe($command, $full_filename, $mysql_option_file, $db_name);
+                $app->system->exec_safe_pipefail($command, $full_filename, $mysql_option_file, $db_name);
                 $retval = $app->system->last_exec_retcode();
                 if ($retval == 0) {
                     $app->log('Restored MySQL backup ' . $full_filename, LOGLEVEL_DEBUG);
@@ -777,7 +777,7 @@ class backup
                             $app->system->exec_safe($command, $archive_file);
                             if ($app->system->last_exec_retcode() == 0) {
                                 $command = $user_prefix_cmd . " 7z x " . $options . " -so ? | tar xf - --directory ?";
-                                $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
+                                $app->system->exec_safe_pipefail($command, $archive_file, $tmp_restore_dir);
                                 $retval = $app->system->last_exec_retcode();
                                 $success = ($retval == 0);
                             }
@@ -868,7 +868,7 @@ class backup
                             if ($app->system->last_exec_retcode() == 0) {
                                 $app->log('Archive test passed for ' . $full_filename, LOGLEVEL_DEBUG);
                                 $command = "7z x " . $options . " -so ? | tar xf - --directory ?";
-                                $app->system->exec_safe($command, $full_filename, $tmp_files_dir);
+                                $app->system->exec_safe_pipefail($command, $full_filename, $tmp_files_dir);
                                 $retval = $app->system->last_exec_retcode();
                                 $success = ($retval == 0);
                             } else {
@@ -1076,7 +1076,8 @@ class backup
                                     //* .sql.gz and .sql.bz2 don't need a source file, so we can just pipe through the compression command
                                     $ccmd = strpos($extension, '.sql.gz') === 0 ? 'gzip' : 'bzip2';
                                     $command = self::getBorgCommand('borg extract', $repos_password) . ' --stdout ? stdin | ' . $ccmd . ' -c > ?';
-                                    $success = $app->system->exec_safe($command, $full_archive_path, $domain['document_root'].'/backup/'.$filename) == 0;
+                                    $app->system->exec_safe_pipefail($command, $full_archive_path, $domain['document_root'].'/backup/'.$filename);
+                                    $success = $app->system->last_exec_retcode() == 0;
                                 } else {
                                     $tmp_extract = $tmp_dir . '/' . $backup_archive . '.sql';
                                     $command = self::getBorgCommand('borg extract', $repos_password) . ' --stdout ? stdin > ?';
@@ -2022,9 +2023,10 @@ class backup
             case 'tar_gzip':
                 if ($app->system->is_installed('pigz')) {
                     //use pigz
-                    $app->system->exec_safe($tar_dir . ' | pigz > ?', $web_path, $web_backup_dir . '/' . $web_backup_file);
+                    $app->system->exec_safe_pipefail($tar_dir . ' | pigz > ?', $web_path, $web_backup_dir . '/' . $web_backup_file);
                     $exit_code = $app->system->last_exec_retcode();
-                    return $exit_code == 0;
+                    // tar can return 1 and still create valid backups
+                    return ($exit_code == 0 || $exit_code == 1);
                 } else {
                     //use gzip
                     $app->system->exec_safe('tar pczf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
@@ -2067,9 +2069,10 @@ class backup
         if (strpos($format, "tar_7z_") === 0) {
             $options = self::get7zCompressOptions($format, $password);
             $zip_command = '7z a ' . $options . ' -si ?';
-            $app->system->exec_safe($tar_dir . ' | ' . $zip_command, $web_path, $web_backup_dir . '/' . $web_backup_file);
+            $app->system->exec_safe_pipefail($tar_dir . ' | ' . $zip_command, $web_path, $web_backup_dir . '/' . $web_backup_file);
             $exit_code = $app->system->last_exec_retcode();
-            return $exit_code == 0;
+            // tar can return 1 and still create valid backups
+            return ($exit_code == 0 || $exit_code == 1);
         }
         return false;
     }
@@ -2289,7 +2292,7 @@ class backup
                             $borg_cmd = self::getBorgCommand('borg create', $repos_password);
                             $borg_options = self::getBorgCreateOptions($compression);
                             $command = $dump_command . ' | ' . $borg_cmd . ' ' . $borg_options . ' ? -';
-                            $app->system->exec_safe($command,
+                            $app->system->exec_safe_pipefail($command,
                                 $mysql_option_file, $db_name, #mysqldump command part
                                 $full_archive_path #borg command part
                             );
@@ -2313,8 +2316,9 @@ class backup
                             return false;
                         }
                     } else {
-                        rename($backup_repos_path, $new_path = $backup_repos_path . '_failed_' . uniqid());
-                        $app->log('Failed to process mysql backup format ' . $backup_format_db . ' for database ' . $rec['database_name'] . ' repos renamed to ' . $new_path, LOGLEVEL_ERROR);
+                        //* remove only the new, incomplete archive, the older archives of the repository stay
+                        self::deleteArchive($backup_mode, $backup_repos_path, $db_backup_archive, $repos_password);
+                        $app->log('Failed to make backup of database ' . $rec['database_name'] . ' into ' . $full_archive_path . ', exit code ' . $exit_code, LOGLEVEL_ERROR);
                     }
                 } else {
                     $app->log('Failed to initialize repository for database ' . $rec['database_name'] . ', folder ' . $backup_repos_path . ', backup mode ' . $backup_mode . '.', LOGLEVEL_ERROR);

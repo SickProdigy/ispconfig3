@@ -2616,32 +2616,31 @@ class system{
 		return $this->_last_exec_retcode;
 	}
 
-	public function exec_safe($cmd) {
-		global $app;
-
-		$args = func_get_args();
-		$arg_count = func_num_args();
-		if($arg_count != substr_count($cmd, '?') + 1) {
+	//* Replaces each ? in the command ($args[0]) with the next argument, shell-quoted
+	private function fill_placeholders($args) {
+		$cmd = array_shift($args);
+		if(count($args) != substr_count($cmd, '?')) {
 			trigger_error('Placeholder count not matching argument list.', E_USER_WARNING);
 			return false;
 		}
-		if($arg_count > 1) {
-			array_shift($args);
-
-			$pos = 0;
-			$a = 0;
-			foreach($args as $value) {
-				$a++;
-
-				$pos = strpos($cmd, '?', $pos);
-				if($pos === false) {
-					break;
-				}
-				$value = escapeshellarg($value);
-				$cmd = substr_replace($cmd, $value, $pos, 1);
-				$pos += strlen($value);
+		$pos = 0;
+		foreach($args as $value) {
+			$pos = strpos($cmd, '?', $pos);
+			if($pos === false) {
+				break;
 			}
+			$value = escapeshellarg($value);
+			$cmd = substr_replace($cmd, $value, $pos, 1);
+			$pos += strlen($value);
 		}
+		return $cmd;
+	}
+
+	public function exec_safe($cmd) {
+		global $app;
+
+		$cmd = $this->fill_placeholders(func_get_args());
+		if($cmd === false) return false;
 
 		$this->_last_exec_out = null;
 		$this->_last_exec_retcode = null;
@@ -2650,6 +2649,13 @@ class system{
 		$app->log("safe_exec cmd: " . $cmd . " - return code: " . $this->_last_exec_retcode, LOGLEVEL_DEBUG);
 
 		return $ret;
+	}
+
+	//* Like exec_safe(), but runs the command in bash with pipefail: a pipe fails when any of its commands fails
+	public function exec_safe_pipefail($cmd) {
+		$cmd = $this->fill_placeholders(func_get_args());
+		if($cmd === false) return false;
+		return $this->exec_safe('bash -c ?', 'set -o pipefail; ' . $cmd);
 	}
 
 	public function system_safe($cmd) {
