@@ -10,10 +10,6 @@ if($app->auth->is_admin()) {
 		'target'  => 'content',
 		'link' => 'tools/import_ispconfig.php');
 
-	$items[] = array( 'title'  => 'PDNS Tupa',
-		'target'  => 'content',
-		'link' => 'tools/dns_import_tupa.php');
-
 	/* not yet complete
 $items[] = array( 'title' 	=> 'Plesk',
 				  'target' 	=> 'content',

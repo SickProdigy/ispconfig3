@@ -8,6 +8,5 @@ $wb['Resync'] = 'Ресинхронизация';
 $wb['Sync Tools'] = 'Инструменты синхронизации';
 $wb['Import'] = 'Импорт';
 $wb['ISPConfig 3 mail'] = 'Почта ISPConfig 3';
-$wb['PDNS Tupa'] = 'PowerDNS Tupa';
 $wb['Interface'] = 'Интерфейс';
 ?>

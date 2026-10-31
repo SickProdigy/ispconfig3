@@ -109,6 +109,8 @@ class upd_dev_collection extends installer_patch_update {
 			'interface/web/mail/templates/spamfilter_config_mail_edit.htm',
 			'interface/web/mail/templates/spamfilter_config_server_edit.htm',
 			'interface/web/admin/form/dbsync.tform.php',
+			'interface/web/tools/dns_import_tupa.php',
+			'interface/web/tools/templates/dns_import_tupa.htm',
 			'server/lib/classes/cron.d/100-monitor_mongodb.inc.php~'
 		);
 
