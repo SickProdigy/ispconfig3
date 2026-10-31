@@ -364,6 +364,9 @@ class functions {
 			$leading_dot = false;
 		}
 
+		//* nothing to convert, e.g. the record name @
+		if($domain === '') return ($user_part !== false ? $user_part.'@' : '').($leading_dot ? '.' : '');
+
 		if($encode == true) {
 			if(function_exists('idn_to_ascii')) {
 				if(defined('IDNA_NONTRANSITIONAL_TO_ASCII') && defined('INTL_IDNA_VARIANT_UTS46') && constant('IDNA_NONTRANSITIONAL_TO_ASCII')) {
