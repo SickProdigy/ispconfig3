@@ -262,11 +262,19 @@ class remoting_dns extends remoting {
 		}
 		$params['type'] = strtoupper($rr_type);
 		$params['server_id'] = $this->dns_rr_zone_server(isset($params['zone']) ? $params['zone'] : 0);
+		$params = $this->dns_rr_stamp($params);
 		$primary_id = $this->insertQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $params);
 		if($update_serial) {
 			$this->increase_serial($session_id, $client_id, $params);
 		}
 		return $primary_id;
+	}
+
+	//* The change time of a record: the current time unless a valid date time is sent
+	private function dns_rr_stamp($params) {
+		$stamp = (isset($params['stamp']) && is_string($params['stamp'])) ? date_create_from_format('Y-m-d H:i:s', $params['stamp']) : false;
+		if($stamp === false || $stamp->format('Y-m-d H:i:s') !== $params['stamp']) $params['stamp'] = date('Y-m-d H:i:s');
+		return $params;
 	}
 
 	//* Update a record
@@ -283,6 +291,7 @@ class remoting_dns extends remoting {
 		$rec = $this->dns_rr_check_type($primary_id, $rr_type);
 		$params['type'] = strtoupper($rr_type);
 		if(is_array($rec)) $params['server_id'] = $this->dns_rr_zone_server(isset($params['zone']) ? $params['zone'] : $rec['zone']);
+		$params = $this->dns_rr_stamp($params);
 		$affected_rows = $this->updateQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $primary_id, $params);
 		if($update_serial) {
 			$this->increase_serial($session_id, $client_id, array('dns_rr_id' => $primary_id));
