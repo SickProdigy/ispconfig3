@@ -510,6 +510,28 @@ class remoting_sites extends remoting {
 		return $affected_rows;
 	}
 
+	//* The stored type of a web_domain record, '' when it does not exist
+	private function web_domain_type($primary_id) {
+		global $app;
+		$rec = $app->db->queryOneRecord('SELECT type FROM web_domain WHERE domain_id = ?', $app->functions->intval($primary_id));
+		return is_array($rec) ? $rec['type'] : '';
+	}
+
+	//* Returns only web_domain records of the given type (remote API v1: records of any type)
+	private function web_domain_get_type($formdef_file, $primary_id, $type) {
+		global $app, $conf;
+
+		$app->uses('remoting_lib');
+		$app->remoting_lib->loadFormDef($formdef_file);
+		if(!isset($conf['remote_api_version']) || $conf['remote_api_version'] >= 2) {
+			if(is_object($primary_id)) $primary_id = get_object_vars($primary_id);
+			if(is_array($primary_id)) $primary_id['type'] = $type;
+			elseif(is_numeric($primary_id) && $primary_id == -1) $primary_id = array('type' => $type);
+			elseif(is_numeric($primary_id) && $primary_id > 0 && $this->web_domain_type($primary_id) !== $type) return array();
+		}
+		return $app->remoting_lib->getDataRecord($primary_id);
+	}
+
 	// ----------------------------------------------------------------------------------------------------------
 
 	//* Get record details
@@ -521,9 +543,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../sites/form/web_vhost_domain.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->web_domain_get_type('../sites/form/web_vhost_domain.tform.php', $primary_id, 'vhostalias');
 	}
 
 	//* Add a record
@@ -600,9 +620,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../sites/form/web_vhost_domain.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->web_domain_get_type('../sites/form/web_vhost_domain.tform.php', $primary_id, 'vhostsubdomain');
 	}
 
 	//* Add a record
@@ -679,9 +697,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../sites/form/web_childdomain.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->web_domain_get_type('../sites/form/web_childdomain.tform.php', $primary_id, 'alias');
 	}
 
 	//* Add a record
@@ -727,9 +743,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../sites/form/web_childdomain.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->web_domain_get_type('../sites/form/web_childdomain.tform.php', $primary_id, 'subdomain');
 	}
 
 	//* Add a record
