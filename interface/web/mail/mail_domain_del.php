@@ -94,7 +94,7 @@ class page_action extends tform_actions {
 		// Delete all mailinglists that belong to this domain
 		$records = $app->db->queryAllRecords("SELECT mailinglist_id FROM mail_mailinglist WHERE domain = ?", $domain);
 		foreach($records as $rec) {
-			$app->db->datalogDelete('mail_mailinglist', 'mailinglist_id', $rec['id']);
+			$app->db->datalogDelete('mail_mailinglist', 'mailinglist_id', $rec['mailinglist_id']);
 		}
 
 	}
