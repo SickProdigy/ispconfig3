@@ -35,4 +35,5 @@ $wb['password_match_txt'] = 'Adgangskoderne stemmer overens.';
 $wb['expires_txt'] = 'Expire at';
 $wb['directory_error_regex'] = 'Ugyldigt mappe';
 $wb['invalid_system_user_or_group_txt'] = 'Ugyldigt system bruger eller gruppe';
+$wb['server_change_error_txt'] = 'The FTP user can not be moved to a website on another server.';
 ?>

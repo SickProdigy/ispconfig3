@@ -60,6 +60,12 @@ class page_action extends tform_actions {
 
 		// Set a few fixed values
 		$this->dataRecord["server_id"] = $folder["server_id"];
+
+		//* A new parent on another server is not allowed
+		if($this->id > 0 && is_array($folder)) {
+			$stored = $app->db->queryOneRecord("SELECT server_id, web_folder_id FROM web_folder_user WHERE web_folder_user_id = ?", $this->id);
+			if(is_array($stored) && $stored['web_folder_id'] != $folder['web_folder_id'] && $stored['server_id'] != $folder['server_id']) $app->tform->errorMessage .= $app->tform->lng('server_change_error_txt').'<br />';
+		}
 		
 		// make sure this folder/user combination does not exist already
 		if($this->id > 0){

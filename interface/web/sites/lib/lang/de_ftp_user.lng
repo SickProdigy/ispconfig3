@@ -35,4 +35,5 @@ $wb['password_match_txt'] = 'Die Passwörter stimmen überein.';
 $wb['expires_txt'] = 'Zugang läuft ab';
 $wb['directory_error_regex'] = 'Ungültiges Verzeichnis';
 $wb['invalid_system_user_or_group_txt'] = 'Ungültiger Web-Benutzername oder Gruppe';
+$wb['server_change_error_txt'] = 'Der FTP-Benutzer kann nicht zu einer Webseite auf einem anderen Server verschoben werden.';
 ?>

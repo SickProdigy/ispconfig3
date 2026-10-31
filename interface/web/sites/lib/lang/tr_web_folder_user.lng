@@ -12,4 +12,5 @@ $wb['password_match_txt'] = 'Parola ile onayı aynı.';
 $wb['no_folder_perm'] = 'Bu klasör için izniniz yok.';
 $wb['error_user_exists_already_txt'] = 'Bu kullanıcı için zaten bir kayıt var.';
 $wb['username_error_regex'] = 'The username is empty or contains characters that are not allowed.';
+$wb['server_change_error_txt'] = 'The folder user can not be moved to a folder on another server.';
 ?>

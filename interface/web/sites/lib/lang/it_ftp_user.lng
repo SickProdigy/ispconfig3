@@ -35,4 +35,5 @@ $wb['password_match_txt'] = 'Le password coincidono.';
 $wb['expires_txt'] = 'Scade il';
 $wb['directory_error_regex'] = 'Percorso cartelle non valida';
 $wb['invalid_system_user_or_group_txt'] = 'Utenti di sistema o gruppo non valido';
+$wb['server_change_error_txt'] = 'The FTP user can not be moved to a website on another server.';
 ?>

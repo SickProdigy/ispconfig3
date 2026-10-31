@@ -35,4 +35,5 @@ $wb['password_match_txt'] = 'Parola ile onayı aynı.';
 $wb['expires_txt'] = 'Sona Erme Zamanı';
 $wb['directory_error_regex'] = 'Klasör geçersiz';
 $wb['invalid_system_user_or_group_txt'] = 'Sistem kullanıcısı ya da grubu geçersiz.';
+$wb['server_change_error_txt'] = 'The FTP user can not be moved to a website on another server.';
 ?>

@@ -12,4 +12,5 @@ $wb['password_match_txt'] = 'Le password coincidono.';
 $wb['no_folder_perm'] = 'Non hai i diritti per questa cartella.';
 $wb['error_user_exists_already_txt'] = 'Esiste già un record per questo utente.';
 $wb['username_error_regex'] = 'The username is empty or contains characters that are not allowed.';
+$wb['server_change_error_txt'] = 'The folder user can not be moved to a folder on another server.';
 ?>

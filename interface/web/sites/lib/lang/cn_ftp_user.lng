@@ -35,4 +35,5 @@ $wb['password_match_txt'] = '密码匹配。';
 $wb['expires_txt'] = '过期时间';
 $wb['directory_error_regex'] = '无效的目录。';
 $wb['invalid_system_user_or_group_txt'] = '无效的系统用户或用户组。';
+$wb['server_change_error_txt'] = 'The FTP user can not be moved to a website on another server.';
 ?>

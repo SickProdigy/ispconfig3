@@ -35,4 +35,5 @@ $wb['password_match_txt'] = 'Las contraseñas coinciden.';
 $wb['expires_txt'] = 'Expire at';
 $wb['directory_error_regex'] = 'Directorio inválido';
 $wb['invalid_system_user_or_group_txt'] = 'Usuario o grupo de sistema inválido';
+$wb['server_change_error_txt'] = 'The FTP user can not be moved to a website on another server.';
 ?>

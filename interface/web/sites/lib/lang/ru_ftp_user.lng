@@ -35,4 +35,5 @@ $wb['password_match_txt'] = 'Эти пароли совпадают.';
 $wb['expires_txt'] = 'Истекает в';
 $wb['directory_error_regex'] = 'Директория некорректна';
 $wb['invalid_system_user_or_group_txt'] = 'Некорректны системный пользователь или группа.';
+$wb['server_change_error_txt'] = 'The FTP user can not be moved to a website on another server.';
 ?>

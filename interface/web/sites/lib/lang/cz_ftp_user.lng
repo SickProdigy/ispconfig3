@@ -35,3 +35,4 @@ $wb['password_match_txt'] = 'Hesla se shodují.';
 $wb['expires_txt'] = 'Vyprší v';
 $wb['directory_error_regex'] = 'Neplatný adresář';
 $wb['invalid_system_user_or_group_txt'] = 'Neplatný systémový uživatel nebo skupina';
+$wb['server_change_error_txt'] = 'The FTP user can not be moved to a website on another server.';

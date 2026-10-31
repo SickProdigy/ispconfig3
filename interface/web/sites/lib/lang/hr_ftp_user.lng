@@ -35,4 +35,5 @@ $wb['password_match_txt'] = 'Šifre su identične.';
 $wb['expires_txt'] = 'Expire at';
 $wb['directory_error_regex'] = 'Neispravan direktorij';
 $wb['invalid_system_user_or_group_txt'] = 'Neispravan sistemski korisnik ili grupa';
+$wb['server_change_error_txt'] = 'The FTP user can not be moved to a website on another server.';
 ?>

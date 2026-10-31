@@ -12,4 +12,5 @@ $wb['password_match_txt'] = 'Adgangskoderne stemmer overens.';
 $wb['no_folder_perm'] = 'You have no permission for this folder.';
 $wb['error_user_exists_already_txt'] = 'There is already a post for this bruger.';
 $wb['username_error_regex'] = 'The username is empty or contains characters that are not allowed.';
+$wb['server_change_error_txt'] = 'The folder user can not be moved to a folder on another server.';
 ?>

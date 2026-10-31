@@ -5,4 +5,5 @@ $wb['path_txt'] = 'Yol';
 $wb['active_txt'] = 'Etkin';
 $wb['path_error_regex'] = 'Klasör yolu geçersiz.';
 $wb['error_folder_already_protected_txt'] = 'Bu klasör için zaten bir kayıt var.';
+$wb['server_change_error_txt'] = 'The folder can not be moved to a website on another server.';
 ?>

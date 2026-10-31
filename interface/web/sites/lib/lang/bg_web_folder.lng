@@ -5,4 +5,5 @@ $wb['path_txt'] = 'Път';
 $wb['active_txt'] = 'Активен';
 $wb['path_error_regex'] = 'Грешен път на директорията.';
 $wb['error_folder_already_protected_txt'] = 'There is already a record for this folder.';
+$wb['server_change_error_txt'] = 'The folder can not be moved to a website on another server.';
 ?>
