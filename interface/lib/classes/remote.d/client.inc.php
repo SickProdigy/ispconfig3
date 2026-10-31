@@ -245,13 +245,12 @@ class remoting_client extends remoting {
 
 		$app->remoting_lib->ispconfig_sysuser_update($params, $client_id);
 
-		// if canceled
-        if ($params['canceled']) {
-        	$result = $app->functions->func_client_cancel($client_id, $params['canceled']);
-        }
-        // if locked
-        if ($params['locked']) {
-        	$result = $app->functions->func_client_lock($client_id, $params['locked']);
+		//* cancel and lock only when the value changes, as the client form does
+		if(isset($params['canceled']) && $params['canceled'] != $old_rec['canceled']) {
+			$result = $app->functions->func_client_cancel($client_id, $params['canceled']);
+		}
+		if(isset($params['locked']) && $params['locked'] != $old_rec['locked']) {
+			$result = $app->functions->func_client_lock($client_id, $params['locked']);
 		}
 
 		return $affected_rows;
