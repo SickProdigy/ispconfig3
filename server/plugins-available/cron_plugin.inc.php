@@ -149,10 +149,7 @@ class cron_plugin {
               $app->system->exec_safe('setquota -T -u ? 604800 604800 -a > /dev/null 2>&1', $username);
             } elseif ($file_system == 'xfs') {
 
-              $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=$mb_soft" . 'm'. " bhard=$mb_hard" . 'm'. " $username", $primitive_root);
-
-              // xfs only supports timers globally, not per user.
-              $app->system->exec_safe("xfs_quota -x -c 'timer -bir -i 604800' ?", $primitive_root);
+              $app->system->set_xfs_user_quota($username, $mb_soft, $mb_hard, $primitive_root);
 
               unset($project_uid, $username_position, $xfs_projects);
               unset($primitive_root, $df_output, $mb_hard, $mb_soft);

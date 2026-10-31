@@ -1657,6 +1657,19 @@ class system{
 		}
 	}
 
+	//* Sets the XFS block limits (in MB) of a user and the grace time of the file system; false when xfs_quota failed
+	public function set_xfs_user_quota($username, $mb_soft, $mb_hard, $root) {
+		global $app;
+		$this->exec_safe('xfs_quota -x -c ? ? 2>&1', 'limit -u bsoft='.$mb_soft.'m bhard='.$mb_hard.'m '.$username, $root);
+		if($this->last_exec_retcode() != 0) {
+			$app->log('Setting the XFS quota of user '.$username.' on '.$root.' failed: '.implode(' ', (array)$this->last_exec_out()), LOGLEVEL_WARN);
+			return false;
+		}
+		//* xfs only supports timers globally, not per user
+		$this->exec_safe("xfs_quota -x -c 'timer -bir -i 604800' ?", $root);
+		return true;
+	}
+
 
 
 
