@@ -105,10 +105,12 @@ class sysbackup {
         $escapedBackupFile = escapeshellarg($backupFile);
 
         // Build and execute the backup command.
-        $command = "mysqldump --defaults-extra-file=$escapedOptionFile --single-transaction $escapedDbName | gzip > $escapedBackupFile";
+        // pipefail: a failing mysqldump fails the command, not only a failing gzip
+        $command = "bash -c " . escapeshellarg("set -o pipefail; mysqldump --defaults-extra-file=$escapedOptionFile --single-transaction $escapedDbName | gzip > $escapedBackupFile");
         exec($command, $output, $returnVar);
         unlink($optionFile);
         if ($returnVar !== 0) {
+            if (is_file($backupFile)) unlink($backupFile);
             throw new Exception("Database backup failed with error code: $returnVar");
         }
 
