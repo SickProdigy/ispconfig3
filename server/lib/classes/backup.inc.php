@@ -600,16 +600,27 @@ class backup
      * @param string $web_user
      * @param string $web_group
      * @param string $domain The domain name (used for log directory remount)
+     * @param string $backup_excludes comma separated backup excludes of the website
      * @return bool true if succeed
      * @see backup_plugin::mount_backup_dir()
      * @author Ramil Valitov <ramilvalitov@gmail.com>
      * @author Jorge Muñoz <elgeorge2k@gmail.com>
      */
-    public static function restoreBackupWebFiles($backup_format, $password, $backup_dir, $filename, $backup_mode, $backup_type, $web_root, $web_user, $web_group, $domain = '')
+    public static function restoreBackupWebFiles($backup_format, $password, $backup_dir, $filename, $backup_mode, $backup_type, $web_root, $web_user, $web_group, $domain = '', $backup_excludes = '')
     {
         global $app;
 
         $result = false;
+
+        //* The restore leaves alone what the backups exclude: system and jail directories, /backup* and the excludes of the website
+        $rsync_excludes = "--exclude='/backup*' --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run";
+        foreach (explode(',', $backup_excludes) as $exclude) {
+            $exclude = trim($exclude);
+            if ($exclude == '') continue;
+            //* tar patterns start with ./, rsync anchors them with /
+            if (substr($exclude, 0, 2) == './') $exclude = substr($exclude, 1);
+            $rsync_excludes .= ' --exclude=' . escapeshellarg($exclude);
+        }
 
         $app->system->web_folder_protection($web_root, false);
 
@@ -664,7 +675,6 @@ class backup
                         //* Use --safe-links to ignore symlinks pointing outside the tree
                         //* Exclude system directories that are not part of the backup but managed by ISPConfig
                         //* Also exclude chroot jail directories (bin, dev, etc, lib, usr, var, etc.)
-                        $rsync_excludes = '--exclude=/backup --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run';
                         $app->system->exec_safe('rsync -a --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_mount_dir, $web_root);
                         $rsync_retval = $app->system->last_exec_retcode();
                         if ($rsync_retval == 0) {
@@ -784,7 +794,6 @@ class backup
                             //* Run as web user to prevent deleting root-owned directories
                             //* Note: rsync exit code 23 means some files/attrs couldn't be transferred (expected for
                             //* permission errors on root-owned dirs when running as web user) - treat as success
-                            $rsync_excludes = '--exclude=/backup --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run';
                             $app->system->exec_safe($user_prefix_cmd . ' rsync -a --safe-links ' . $rsync_excludes . ' ?/ ?/', $tmp_restore_dir, $web_root);
                             $rsync_retval = $app->system->last_exec_retcode();
                             if ($rsync_retval == 0 || $rsync_retval == 23) {
@@ -875,7 +884,6 @@ class backup
                             //* Use --safe-links to ignore symlinks pointing outside the tree
                             //* Exclude system directories that are not part of the backup but managed by ISPConfig
                             //* Also exclude chroot jail directories (bin, dev, etc, lib, usr, var, etc.)
-                            $rsync_excludes = '--exclude=/backup --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run';
                             $app->system->exec_safe('rsync -a --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_files_dir, $web_root);
                             $rsync_retval = $app->system->last_exec_retcode();
                             if ($rsync_retval == 0) {

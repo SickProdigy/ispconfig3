@@ -104,7 +104,7 @@ class backup_plugin {
 						$app->log('Restore of web backup ID '.$backup_id.' refused, the website is not on this server.', LOGLEVEL_ERROR);
 						$action_result = false;
 					} else {
-						$action_result = backup::restoreBackupWebFiles($backup['backup_format'], trim($backup['backup_password']), $backup_dir, $backup['filename'], $backup['backup_mode'], $backup['backup_type'], $web['document_root'], $web['system_user'], $web['system_group'], $web['domain']);
+						$action_result = backup::restoreBackupWebFiles($backup['backup_format'], trim($backup['backup_password']), $backup_dir, $backup['filename'], $backup['backup_mode'], $backup['backup_type'], $web['document_root'], $web['system_user'], $web['system_group'], $web['domain'], $web['backup_excludes']);
 					}
 				}
 				
