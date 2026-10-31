@@ -131,7 +131,13 @@ foreach($files as $f) {
 		}
 		if($conf['log_priority'] <= LOGLEVEL_DEBUG) print 'Included ' . $class_name . ' from ' . $path . '/' . $f . ' -> will now run job.' . "\n";
 
-		$cronjob->run();
+		//* a failing job does not stop the jobs after it
+		try {
+			$cronjob->run();
+		} catch(Throwable $e) {
+			$app->log('Cron job ' . $class_name . ' failed: ' . get_class($e) . ': ' . $e->getMessage(), LOGLEVEL_ERROR);
+			cronjob::releaseRunningJobOnShutdown();
+		}
 
 		if($conf['log_priority'] <= LOGLEVEL_DEBUG) print 'run job (' . $class_name . ') done.' . "\n";
 
