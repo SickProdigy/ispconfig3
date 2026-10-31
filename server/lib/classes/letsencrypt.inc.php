@@ -923,9 +923,11 @@ class letsencrypt {
 		$now = new DateTime();
 		$is_valid = $valid_from <= $now && $now <= $valid_to;
 		$is_revoked = null;
+		//* the type is the type of the certificate key, not the one the CA signed it with
 		$signature_type = 'RSA';
-		$long_type = strtolower(isset($info['signatureTypeLN']) ? $info['signatureTypeLN'] : '?');
-		if(strpos($long_type, 'ecdsa') !== false) {
+		$public_key = openssl_pkey_get_public($cert_file_or_contents);
+		$key_details = $public_key ? openssl_pkey_get_details($public_key) : false;
+		if($key_details && $key_details['type'] == OPENSSL_KEYTYPE_EC) {
 			$signature_type = 'ECDSA';
 		}
 		return [
