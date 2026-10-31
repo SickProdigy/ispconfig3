@@ -392,6 +392,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		//* no chroot is stored as 'no'
+		if(!isset($params['chroot']) || $params['chroot'] == '') $params['chroot'] = 'no';
 		return $this->insertQuery('../sites/form/shell_user.tform.php', $client_id, $params);
 	}
 
@@ -402,6 +404,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		//* no chroot is stored as 'no'
+		if(isset($params['chroot']) && $params['chroot'] == '') $params['chroot'] = 'no';
 		$affected_rows = $this->updateQuery('../sites/form/shell_user.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
