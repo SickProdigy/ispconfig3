@@ -63,7 +63,7 @@ class remoting_dns extends remoting {
 		$app->uses('remoting_lib,dns_wizard');
 		$app->remoting_lib->loadUserProfile($client_id);
 
-		$create = $app->dns_wizard->create([
+		$data = [
 			'client_group_id' => $client_group_id,
 			'template_id' => $template_id,
 			'domain' => $domain,
@@ -72,7 +72,14 @@ class remoting_dns extends remoting {
 			'ns2' => $ns2,
 			'email' => $email,
 			'ipv6' => $ipv6,
-		]);
+		];
+		//* The zone goes to the default DNS server of the client when it is one of the client's DNS servers
+		$client = $app->db->queryOneRecord('SELECT default_dnsserver, dns_servers FROM client WHERE client_id = ?', $client_id);
+		if(!$this->api_v1() && is_array($client) && in_array($client['default_dnsserver'], explode(',', (string)$client['dns_servers']))) {
+			$data['server_id'] = $client['default_dnsserver'];
+		}
+
+		$create = $app->dns_wizard->create($data);
 
 		if ($create == 'ok') {
 			return true;
