@@ -35,8 +35,8 @@ class cronjob_mailbox_stats extends cronjob {
 	protected $mailbox_traffic = array();
 	protected $mail_boxes = array();
 	protected $mail_rewrites = array();
-	// log files with traffic lines (Amavisd in the mail log, Rspamd task lines) and the file names of their parser state
-	protected $log_files = array('/var/log/mail.log' => 'mail_log_parser.state', '/var/log/rspamd/rspamd.log' => 'rspamd_log_parser.state');
+	// log files with traffic lines (Amavisd in the mail log, Rspamd task lines) and the file names of their parser state; log_mail is the mail log of the distribution or the journal
+	protected $log_files = array('log_mail' => 'mail_log_parser.state', '/var/log/rspamd/rspamd.log' => 'rspamd_log_parser.state');
 	protected $state_dir = __DIR__;
 
 	/* this function is optional if it contains no custom code */
@@ -172,6 +172,8 @@ class cronjob_mailbox_stats extends cronjob {
 	
 	/* Count the traffic of the lines of $log_file and of the rotated $log_file.1 that are newer than the line in $state_file */
 	private function parse_log_file($log_file, $state_file) {
+		global $app;
+
 		$prev_line = false;
 		$last_line = false;
 		$last_rotated_line = false;
@@ -181,10 +183,28 @@ class cronjob_mailbox_stats extends cronjob {
 			$prev_line = $this->parse_mail_log_line(trim(file_get_contents($state_file)));
 		}
 
-		foreach(array($log_file, $log_file.'.1') as $rotated => $file) {
-			// the rotated log is only read when the current log does not reach back to the last run
-			if(!file_exists($file) || ($rotated && !$read_rotated)) continue;
-			$fp = fopen($file, 'r');
+		$journalmatch = '';
+		if($log_file == 'log_mail') {
+			$app->load('monitor_tools');
+			$tools = new monitor_tools();
+			list($log_file, $journalmatch) = $tools->getLogSource('log_mail');
+		}
+		$sources = array($log_file, $log_file.'.1');
+		if($log_file == '') {
+			if($journalmatch == '') return;
+			// the journal from the time of the last processed line on
+			$sources = array('journalctl --no-pager '.($prev_line && is_int($prev_line['timestamp']) ? '--since=@'.$prev_line['timestamp'].' ' : '').escapeshellcmd($journalmatch));
+		}
+
+		foreach($sources as $rotated => $file) {
+			if($log_file == '') {
+				$fp = popen($file, 'r');
+			} else {
+				// the rotated log is only read when the current log does not reach back to the last run
+				if(!file_exists($file) || ($rotated && !$read_rotated)) continue;
+				$fp = fopen($file, 'r');
+			}
+			if(!$fp) continue;
 			while($line = fgets($fp)) {
 				$cur_line = $this->parse_mail_log_line($line);
 				if(!$cur_line) continue;
@@ -208,7 +228,8 @@ class cronjob_mailbox_stats extends cronjob {
 				if($rotated) $last_rotated_line = $line;
 				else $last_line = $line;
 			}
-			fclose($fp);
+			if($log_file == '') pclose($fp);
+			else fclose($fp);
 		}
 
 		// store the newest processed line
