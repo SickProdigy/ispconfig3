@@ -222,7 +222,7 @@ class page_action extends tform_actions {
 					$global_config = $app->getconf->get_global_config('sites');
 					$dbname_prefix = $app->tools_sites->replacePrefix($global_config['dbname_prefix'], $this->dataRecord);
 					//* get quota from other databases
-					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database WHERE sys_groupid = ? AND database_name <> ?", $client_group_id, $dbname_prefix.$this->dataRecord['database_name']);
+					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database WHERE sys_groupid = ? AND database_name <> ? AND database_quota > 0", $client_group_id, $dbname_prefix.$this->dataRecord['database_name']);
 					$used_quota = $app->functions->intval($tmp['db_quota']);
 					$new_db_quota = $app->functions->intval($this->dataRecord["database_quota"]);
 					if(($used_quota + $new_db_quota > $client['limit_database_quota']) || ($new_db_quota < 0 && $client['limit_database_quota'] >= 0)) {
@@ -249,7 +249,7 @@ class page_action extends tform_actions {
 						$global_config = $app->getconf->get_global_config('sites');
 						$dbname_prefix = $app->tools_sites->replacePrefix($global_config['dbname_prefix'], $this->dataRecord);
 						//* get quota from other databases
-						$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database, sys_group, client WHERE web_database.sys_groupid=sys_group.groupid AND sys_group.client_id=client.client_id AND ? IN (client.parent_client_id, client.client_id) AND database_name <> ?", $client['parent_client_id'], $dbname_prefix.$this->dataRecord['database_name']);
+						$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database, sys_group, client WHERE web_database.sys_groupid=sys_group.groupid AND sys_group.client_id=client.client_id AND ? IN (client.parent_client_id, client.client_id) AND database_name <> ? AND database_quota > 0", $client['parent_client_id'], $dbname_prefix.$this->dataRecord['database_name']);
 
 						$used_quota = $app->functions->intval($tmp['db_quota']);
 						$new_db_quota = $app->functions->intval($this->dataRecord["database_quota"]);
@@ -296,7 +296,7 @@ class page_action extends tform_actions {
 
 				//* Check client quota
 				if ($client['limit_database_quota'] >= 0) {
-					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database WHERE sys_groupid = ?", $client_group_id);
+					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database WHERE sys_groupid = ? AND database_quota > 0", $client_group_id);
 					$db_quota = $tmp['db_quota'];
 					$new_db_quota = $app->functions->intval($this->dataRecord["database_quota"]);
 					if(($db_quota + $new_db_quota > $client['limit_database_quota']) || ($new_db_quota < 0 && $client['limit_database_quota'] >= 0)) {
