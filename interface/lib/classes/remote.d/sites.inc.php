@@ -249,7 +249,18 @@ class remoting_sites extends remoting {
 			return false;
 		}
 
+		$params = $this->database_user_password_hashes($params);
 		return $this->insertQuery('../sites/form/database_user.tform.php', $client_id, $params);
+	}
+
+	//* Copy a sent plain password into the SHA2 and PostgreSQL password fields, as the panel form does (not the stored hash sent back)
+	private function database_user_password_hashes($params, $old_rec = array()) {
+		if(isset($params['database_password']) && $params['database_password'] !== '' && (!isset($params['_ispconfig_pw_crypted']) || $params['_ispconfig_pw_crypted'] != 1)
+			&& (!isset($old_rec['database_password']) || $params['database_password'] !== $old_rec['database_password'])) {
+			$params['database_password_sha2'] = $params['database_password'];
+			$params['database_password_postgres'] = $params['database_password'];
+		}
+		return $params;
 	}
 
 	//* Update a record
@@ -265,6 +276,7 @@ class remoting_sites extends remoting {
 		$app->remoting_lib->loadFormDef('../sites/form/database_user.tform.php');
 		$old_rec = $app->remoting_lib->getDataRecord($primary_id);
 
+		$params = $this->database_user_password_hashes($params, $old_rec);
 		$result = $this->updateQuery('../sites/form/database_user.tform.php', $client_id, $primary_id, $params);
 
 		$new_rec = $app->remoting_lib->getDataRecord($primary_id);
