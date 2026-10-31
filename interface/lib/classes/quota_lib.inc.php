@@ -16,7 +16,9 @@ class quota_lib {
 
 		// select all websites or websites belonging to client
 		$q = "SELECT * FROM web_domain WHERE type = 'vhost' AND ";
-		$q .= $app->tform->getAuthSQL('r', '', '', $app->functions->clientid_to_groups_list($clientid));
+		$groups = $app->functions->clientid_to_groups_list($clientid);
+		//* with a client only the records of its groups, without the records readable by all users
+		$q .= $groups ? "sys_groupid IN (".$groups.")" : $app->tform->getAuthSQL('r', '', '', $groups);
 		$q .= " ORDER BY domain";
 		$sites = $app->db->queryAllRecords($q, $clientid);
 
@@ -228,8 +230,9 @@ class quota_lib {
                        
                }
 		// select all email accounts or email accounts belonging to client
-		$q = "SELECT * FROM mail_user WHERE";
-		$q .= $app->tform->getAuthSQL('r', '', '', $app->functions->clientid_to_groups_list($clientid));
+		$q = "SELECT * FROM mail_user WHERE ";
+		$groups = $app->functions->clientid_to_groups_list($clientid);
+		$q .= $groups ? "sys_groupid IN (".$groups.")" : $app->tform->getAuthSQL('r', '', '', $groups);
 		$q .= " ORDER BY email";
 		$emails = $app->db->queryAllRecords($q, $clientid);
 
@@ -295,8 +298,9 @@ class quota_lib {
 		//print_r($monitor_data);
 
 		// select all databases belonging to client
-		$q = "SELECT * FROM web_database WHERE";
-		$q .= $app->tform->getAuthSQL('r', '', '', $app->functions->clientid_to_groups_list($clientid));
+		$q = "SELECT * FROM web_database WHERE ";
+		$groups = $app->functions->clientid_to_groups_list($clientid);
+		$q .= $groups ? "sys_groupid IN (".$groups.")" : $app->tform->getAuthSQL('r', '', '', $groups);
 		$q .= " ORDER BY database_name";
 		$databases = $app->db->queryAllRecords($q);
 
