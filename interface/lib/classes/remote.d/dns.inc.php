@@ -179,12 +179,17 @@ class remoting_dns extends remoting {
 
 	//* Update a record
 	public function dns_zone_update($session_id, $client_id, $primary_id, $params) {
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'dns_zone_update')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
 		$params = $this->dns_zone_origin_dot($params);
+		$old = $app->db->queryOneRecord('SELECT sys_userid, sys_groupid FROM dns_soa WHERE id = ?', $app->functions->intval($primary_id));
 		$affected_rows = $this->updateQuery('../dns/form/dns_soa.tform.php', $client_id, $primary_id, $params);
+		$new = $app->db->queryOneRecord('SELECT sys_userid, sys_groupid FROM dns_soa WHERE id = ?', $app->functions->intval($primary_id));
+		if(is_array($old) && is_array($new) && ($old['sys_userid'] != $new['sys_userid'] || $old['sys_groupid'] != $new['sys_groupid'])) $this->dns_rr_zone_owner('zone', $primary_id);
 		return $affected_rows;
 	}
 
@@ -250,6 +255,20 @@ class remoting_dns extends remoting {
 		return $soa['server_id'];
 	}
 
+	//* Remote API v1: records keep the owner given by client_id
+	private function api_v1() {
+		global $conf;
+		return isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2;
+	}
+
+	//* Records belong to the owner of their zone, as in the panel; $column 'id' for one record, 'zone' for all records of a zone
+	private function dns_rr_zone_owner($column, $id) {
+		global $app;
+
+		if($this->api_v1()) return;
+		$app->db->query('UPDATE dns_rr r, dns_soa s SET r.sys_userid = s.sys_userid, r.sys_groupid = s.sys_groupid WHERE r.?? = ? AND s.id = r.zone', $column, $app->functions->intval($id));
+	}
+
 	//* Add a record
 	private function dns_rr_add($session_id, $client_id, $params, $update_serial=false, $rr_type = 'A') {
 		$rr_type = strtolower($rr_type);
@@ -264,6 +283,7 @@ class remoting_dns extends remoting {
 		$params['server_id'] = $this->dns_rr_zone_server(isset($params['zone']) ? $params['zone'] : 0);
 		$params = $this->dns_rr_stamp($params);
 		$primary_id = $this->insertQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $params);
+		$this->dns_rr_zone_owner('id', $primary_id);
 		if($update_serial) {
 			$this->increase_serial($session_id, $client_id, $params);
 		}
@@ -292,7 +312,8 @@ class remoting_dns extends remoting {
 		$params['type'] = strtoupper($rr_type);
 		if(is_array($rec)) $params['server_id'] = $this->dns_rr_zone_server(isset($params['zone']) ? $params['zone'] : $rec['zone']);
 		$params = $this->dns_rr_stamp($params);
-		$affected_rows = $this->updateQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $primary_id, $params);
+		$affected_rows = $this->updateQuery('../dns/form/dns_' . $rr_type . '.tform.php', $this->api_v1() ? $client_id : 0, $primary_id, $params);
+		$this->dns_rr_zone_owner('id', $primary_id);
 		if($update_serial) {
 			$this->increase_serial($session_id, $client_id, array('dns_rr_id' => $primary_id));
 		}
