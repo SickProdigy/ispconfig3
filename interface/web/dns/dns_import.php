@@ -431,9 +431,8 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 				$soa_domain = fqdn_name( $parts[0], $origin );
 
 				if ($domain !== NULL){
-					// domain was given, check that domain and SOA domain share some root
-					if (    ( strpos( $soa_domain, origin_name( $domain, '.' ) ) !== FALSE )
-					     || ( strpos( origin_name( $domain, '.' ), $soa_domain ) !== FALSE ) ) {
+					// domain was given, the SOA must be the one of this domain
+					if (strtolower($soa_domain) === strtolower(origin_name( $domain, '.' ))) {
 						$valid_zone_file = TRUE;
 					}
 				} else {
