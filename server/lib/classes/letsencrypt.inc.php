@@ -561,128 +561,11 @@ class letsencrypt {
 
 		$candidates = [];
 		if($use_acme) {
-			// Use an inline shell script to get the configured acme.sh certificate home.
-			// We use a shell script because acme.sh config file is a shell script itself - to support even dynamic configs, we will evaluate the config file.
-			// The used --info command was not always there, so we try to auto-upgrade acme.sh when the command fails
-			$home_extract_cmd = join(' ; ', [
-				'_info() { :',
-				'  _info_stdout=$(' . escapeshellarg($shell_script) . ' --info 2>/dev/null)',
-				'  _info_ret=$?',
-				'}',
-				'_echo_home() { :',
-				'  eval "$_info_stdout"',
-				'  _info_ret=$?',
-				'  if [ $_info_ret -eq 0 ]; then :',
-				'    if [ -z "$CERT_HOME" ]',
-				'      then echo "$LE_CONFIG_HOME"',
-				'      else echo "$CERT_HOME"',
-				'    fi',
-				'   else :',
-				'     echo "Error eval-ing --info output (exit code $_info_ret). stdout was: $_info_stdout"',
-				'     exit 1',
-				'  fi',
-				'}',
-				'_info',
-				'if [ $_info_ret -eq 0 ]; then :',
-				'  _echo_home',
-				'else :',
-				'  if ' . escapeshellarg($shell_script) . ' --upgrade 2>&1; then :',
-				'    _info',
-				'    if [ $_info_ret -eq 0 ]; then :',
-				'      _echo_home',
-				'    else :',
-				'      echo "--info failed (exit code $_info_ret). stdout was: $_info_stdout"',
-				'      exit 1',
-				'    fi',
-				'  else :',
-				'    echo "--info failed (exit code $_info_ret) and auto-upgrade failed, too. Initial info stdout was: $_info_stdout"',
-				'    exit 1',
-				'  fi',
-				'fi',
-			]);
-			$ret = 0;
-			$cert_home = [];
-			exec($home_extract_cmd, $cert_home, $ret);
-			$cert_home = trim(implode("\n", $cert_home));
-			if($ret != 0 || empty($cert_home) || !is_dir($cert_home)) {
-				$app->log('get_certificate_list: could not find certificate home. Error: ' . $cert_home . '. Command used: ' . $home_extract_cmd, LOGLEVEL_ERROR);
-				return [];
-			}
-			$app->log('get_certificate_list: discovered cert home as ' . $cert_home . '. Command used: ' . $home_extract_cmd, LOGLEVEL_DEBUG);
-			$dir = opendir($cert_home);
-			if(!$dir) {
-				$app->log('get_certificate_list: could not open certificate home ' . $cert_home, LOGLEVEL_ERROR);
-				return [];
-			}
-			while($path = readdir($dir)) {
-				$full_path = $cert_home . '/' . $path;
-				// valid conf dirs have a . in them
-				if($path === '.' || $path === '..' || strpos($path, '.') === false || !is_dir($full_path)) {
-					continue;
-				}
-				$domain = $path;
-				if(preg_match('/_ecc$/', $path)) {
-					$domain = substr($path, 0, -4);
-				}
-				if(!$this->is_readable_link_or_file($full_path . '/' . $domain . '.conf')) {
-					$app->log('get_certificate_list: skip ' . $full_path . '/' . $domain . '.conf because it is not readable', LOGLEVEL_DEBUG);
-					continue;
-				}
-				$candidates[] = [
-					'source' => 'acme.sh',
-					'id' => $path,
-					'conf' => $full_path,
-					'cert_paths' => [
-						'cert' => "$full_path/$domain.cer",
-						'privkey' => "$full_path/$domain.key",
-						'chain' => "$full_path/ca.cer",
-						'fullchain' => "$full_path/fullchain.cer",
-					]
-				];
-			}
-		} else {
-			if(!is_dir($this->renew_config_path)) {
-				$app->log('get_certificate_list: certbot renew dir not found: ' . $this->renew_config_path, LOGLEVEL_ERROR);
-				return [];
-			}
-			$dir = opendir($this->renew_config_path);
-			if(!$dir) {
-				$app->log('get_certificate_list: could not open certbot renew dir', LOGLEVEL_ERROR);
-				return [];
-			}
-			while($file = readdir($dir)) {
-				$file_path = $this->renew_config_path . $conf['fs_div'] . $file;
-				if($file === '.' || $file === '..' || substr($file, -5) !== '.conf' || !$this->is_readable_link_or_file($file_path)) {
-					continue;
-				}
-				$fp = fopen($file_path, 'r');
-				if(!$fp) continue;
-				$certificate = [
-					'source' => 'certbot',
-					'id' => substr($file, 0, -5),
-					'conf' => $file_path,
-					'cert_paths' => [
-						'cert' => '',
-						'privkey' => '',
-						'chain' => '',
-						'fullchain' => ''
-					]
-				];
-				while(!feof($fp) && $line = fgets($fp)) {
-					$line = trim($line);
-					if($line === '') continue;
-					if($line == '[[webroot_map]]') break;
-					$tmp = explode('=', $line, 2);
-					if(count($tmp) != 2) continue;
-					$key = trim($tmp[0]);
-					if($key == 'cert' || $key == 'privkey' || $key == 'chain' || $key == 'fullchain') {
-						$certificate['cert_paths'][$key] = trim($tmp[1]);
-					}
-				}
-				fclose($fp);
-				$candidates[] = $certificate;
-			}
-			closedir($dir);
+			$candidates = $this->get_acme_certificate_candidates($shell_script);
+		}
+		//* certbot certificates are listed also when acme.sh is used, so they can still be removed
+		if(!$use_acme || ($this->get_certbot_script() && is_dir($this->renew_config_path))) {
+			$candidates = array_merge($candidates, $this->get_certbot_certificate_candidates());
 		}
 
 		$certificates = [];
@@ -704,6 +587,141 @@ class letsencrypt {
 			}
 		}
 		return $certificates;
+	}
+
+	private function get_acme_certificate_candidates($shell_script) {
+		global $app;
+
+		$candidates = [];
+		// Use an inline shell script to get the configured acme.sh certificate home.
+		// We use a shell script because acme.sh config file is a shell script itself - to support even dynamic configs, we will evaluate the config file.
+		// The used --info command was not always there, so we try to auto-upgrade acme.sh when the command fails
+		$home_extract_cmd = join(' ; ', [
+			'_info() { :',
+			'  _info_stdout=$(' . escapeshellarg($shell_script) . ' --info 2>/dev/null)',
+			'  _info_ret=$?',
+			'}',
+			'_echo_home() { :',
+			'  eval "$_info_stdout"',
+			'  _info_ret=$?',
+			'  if [ $_info_ret -eq 0 ]; then :',
+			'    if [ -z "$CERT_HOME" ]',
+			'      then echo "$LE_CONFIG_HOME"',
+			'      else echo "$CERT_HOME"',
+			'    fi',
+			'   else :',
+			'     echo "Error eval-ing --info output (exit code $_info_ret). stdout was: $_info_stdout"',
+			'     exit 1',
+			'  fi',
+			'}',
+			'_info',
+			'if [ $_info_ret -eq 0 ]; then :',
+			'  _echo_home',
+			'else :',
+			'  if ' . escapeshellarg($shell_script) . ' --upgrade 2>&1; then :',
+			'    _info',
+			'    if [ $_info_ret -eq 0 ]; then :',
+			'      _echo_home',
+			'    else :',
+			'      echo "--info failed (exit code $_info_ret). stdout was: $_info_stdout"',
+			'      exit 1',
+			'    fi',
+			'  else :',
+			'    echo "--info failed (exit code $_info_ret) and auto-upgrade failed, too. Initial info stdout was: $_info_stdout"',
+			'    exit 1',
+			'  fi',
+			'fi',
+		]);
+		$ret = 0;
+		$cert_home = [];
+		exec($home_extract_cmd, $cert_home, $ret);
+		$cert_home = trim(implode("\n", $cert_home));
+		if($ret != 0 || empty($cert_home) || !is_dir($cert_home)) {
+			$app->log('get_certificate_list: could not find certificate home. Error: ' . $cert_home . '. Command used: ' . $home_extract_cmd, LOGLEVEL_ERROR);
+			return [];
+		}
+		$app->log('get_certificate_list: discovered cert home as ' . $cert_home . '. Command used: ' . $home_extract_cmd, LOGLEVEL_DEBUG);
+		$dir = opendir($cert_home);
+		if(!$dir) {
+			$app->log('get_certificate_list: could not open certificate home ' . $cert_home, LOGLEVEL_ERROR);
+			return [];
+		}
+		while($path = readdir($dir)) {
+			$full_path = $cert_home . '/' . $path;
+			// valid conf dirs have a . in them
+			if($path === '.' || $path === '..' || strpos($path, '.') === false || !is_dir($full_path)) {
+				continue;
+			}
+			$domain = $path;
+			if(preg_match('/_ecc$/', $path)) {
+				$domain = substr($path, 0, -4);
+			}
+			if(!$this->is_readable_link_or_file($full_path . '/' . $domain . '.conf')) {
+				$app->log('get_certificate_list: skip ' . $full_path . '/' . $domain . '.conf because it is not readable', LOGLEVEL_DEBUG);
+				continue;
+			}
+			$candidates[] = [
+				'source' => 'acme.sh',
+				'id' => $path,
+				'conf' => $full_path,
+				'cert_paths' => [
+					'cert' => "$full_path/$domain.cer",
+					'privkey' => "$full_path/$domain.key",
+					'chain' => "$full_path/ca.cer",
+					'fullchain' => "$full_path/fullchain.cer",
+				]
+			];
+		}
+		return $candidates;
+	}
+
+	private function get_certbot_certificate_candidates() {
+		global $app, $conf;
+
+		$candidates = [];
+		if(!is_dir($this->renew_config_path)) {
+			$app->log('get_certificate_list: certbot renew dir not found: ' . $this->renew_config_path, LOGLEVEL_ERROR);
+			return [];
+		}
+		$dir = opendir($this->renew_config_path);
+		if(!$dir) {
+			$app->log('get_certificate_list: could not open certbot renew dir', LOGLEVEL_ERROR);
+			return [];
+		}
+		while($file = readdir($dir)) {
+			$file_path = $this->renew_config_path . $conf['fs_div'] . $file;
+			if($file === '.' || $file === '..' || substr($file, -5) !== '.conf' || !$this->is_readable_link_or_file($file_path)) {
+				continue;
+			}
+			$fp = fopen($file_path, 'r');
+			if(!$fp) continue;
+			$certificate = [
+				'source' => 'certbot',
+				'id' => substr($file, 0, -5),
+				'conf' => $file_path,
+				'cert_paths' => [
+					'cert' => '',
+					'privkey' => '',
+					'chain' => '',
+					'fullchain' => ''
+				]
+			];
+			while(!feof($fp) && $line = fgets($fp)) {
+				$line = trim($line);
+				if($line === '') continue;
+				if($line == '[[webroot_map]]') break;
+				$tmp = explode('=', $line, 2);
+				if(count($tmp) != 2) continue;
+				$key = trim($tmp[0]);
+				if($key == 'cert' || $key == 'privkey' || $key == 'chain' || $key == 'fullchain') {
+					$certificate['cert_paths'][$key] = trim($tmp[1]);
+				}
+			}
+			fclose($fp);
+			$candidates[] = $certificate;
+		}
+		closedir($dir);
+		return $candidates;
 	}
 
 	/** @var array|null */
