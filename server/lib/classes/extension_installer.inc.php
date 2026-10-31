@@ -1307,10 +1307,10 @@ class extension_installer {
 			$parents[] = $name;
 			$repo_extension = $this->getRepoExtension($name);
 			if(!empty($repo_extension['dependencies'])) {
-				// split dependencies by ","
-				$dependencies = explode(',', $repo_extension['dependencies']);
+				// a list or a string separated by ","
+				$dependencies = is_array($repo_extension['dependencies']) ? $repo_extension['dependencies'] : explode(',', (string)$repo_extension['dependencies']);
 				foreach($dependencies as $dependency) {
-					$dependency = trim($dependency);
+					$dependency = trim((string)$dependency);
 					if($dependency == $name) {
 						continue;
 					}
