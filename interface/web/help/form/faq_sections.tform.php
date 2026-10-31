@@ -24,7 +24,7 @@ $form['db_table_idx'] = 'hfs_id';
 $form['db_history']  = 'no';
 
 // The name of the tab that is shown when the form is opened
-$form['tab_default'] = 'message';
+$form['tab_default'] = 'faq_section';
 
 // The name of the default list file of this form
 $form['list_default'] = 'faq_sections_list.php';
@@ -43,12 +43,12 @@ $form['auth_preset']['groupid'] = 0;
 
 // Permissions with the following codes: r = read, i = insert, u = update, d = delete
 $form['auth_preset']['perm_user'] = 'riud';
-$form['auth_preset']['perm_group'] = 'riud';
+$form['auth_preset']['perm_group'] = '';
 $form['auth_preset']['perm_other'] = '';
 
-// The form definition of the first tab. The name of the tab is called 'message'. We refer
+// The form definition of the first tab. The name of the tab is called 'faq_section'. We refer
 // to this name in the $form['tab_default'] setting above.
-$form['tabs']['message'] = array(
+$form['tabs']['faq_section'] = array(
 	'title'  => 'FAQ', // Title of the Tab
 	'width'  => 100,       // Tab width
 	'template'  => 'templates/faq_sections_edit.htm', // Template file name
@@ -60,7 +60,7 @@ $form['tabs']['message'] = array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
 			'validators'=> array( 0 => array(  'type' => 'NOTEMPTY',
-					'errmsg'=> 'subject_is_empty'
+					'errmsg'=> 'faq_section_name_is_empty'
 				),
 			),
 			'filters'   => array(
