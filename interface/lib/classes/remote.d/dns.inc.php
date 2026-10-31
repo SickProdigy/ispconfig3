@@ -167,7 +167,14 @@ class remoting_dns extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$params = $this->dns_zone_origin_dot($params);
 		return $this->insertQuery('../dns/form/dns_soa.tform.php', $client_id, $params);
+	}
+
+	//* The zone name is stored with a trailing dot, as in the zone form
+	private function dns_zone_origin_dot($params) {
+		if(isset($params['origin']) && is_string($params['origin']) && $params['origin'] !== '' && substr($params['origin'], -1) != '.') $params['origin'] .= '.';
+		return $params;
 	}
 
 	//* Update a record
@@ -176,6 +183,7 @@ class remoting_dns extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$params = $this->dns_zone_origin_dot($params);
 		$affected_rows = $this->updateQuery('../dns/form/dns_soa.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
