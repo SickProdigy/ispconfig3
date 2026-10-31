@@ -42,7 +42,8 @@ $type = $_GET["type"];
 
 /* TODO: change sql queries */
 if($type == 'globalsearch'){
-	$q = $app->db->quote(trim($_GET["q"]));
+	//* the search text is matched literally, % and _ are no wildcards
+	$q = $app->db->quote(addcslashes(trim($_GET["q"]), '\\%_'));
 	$authsql = " AND ".$app->tform->getAuthSQL('r');
 	$modules = explode(',', $_SESSION['s']['user']['modules']);
 
