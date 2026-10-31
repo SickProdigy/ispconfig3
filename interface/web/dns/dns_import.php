@@ -381,8 +381,8 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 			} else {
 				$new_parts[] = $part;
 			}
-			// the first part after the owner that is not a TTL or class is the type (or the value of a $ directive)
-			if($k > 0 && !is_numeric($part) && !in_array(strtolower($part), array('in', 'ch', 'hs'))) $is_data = true;
+			// the first part after the owner that is not a TTL (with or without unit) or class is the type (or the value of a $ directive)
+			if($k > 0 && !preg_match('/^\d+[smhdw]?$/i', $part) && !in_array(strtolower($part), array('in', 'ch', 'hs'))) $is_data = true;
 		}
 		unset($parts);
 		$parts = $new_parts;
