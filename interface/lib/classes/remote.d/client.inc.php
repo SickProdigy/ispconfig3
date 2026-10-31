@@ -165,6 +165,7 @@ class remoting_client extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->_check_crypted_password($params);
 		if(!isset($params['usertheme'])) $params['usertheme'] = 'default';
 		if(!isset($params['limit_cron_type'])) $params['limit_cron_type'] = 'url';
 		if(!isset($params['parent_client_id']) || $params['parent_client_id'] == 0) $params['parent_client_id'] = $reseller_id;
@@ -223,6 +224,7 @@ class remoting_client extends remoting {
 		//* without a new password the stored one stays, the hash must not be hashed again
 		if(isset($params['password'], $old_rec['password']) && $params['password'] !== '' && $params['password'] === $old_rec['password']) unset($params['password']);
 		unset($old_rec['password']);
+		$this->_check_crypted_password($params);
 
 		//* the templates are only changed when the caller sent them
 		$templates_sent = isset($params['template_additional']);
@@ -274,6 +276,16 @@ class remoting_client extends remoting {
 		}
 
 		return $affected_rows;
+	}
+
+	//* A password sent as hash must be a hash that PHP crypt() can verify, as the panel login does
+	private function _check_crypted_password($params) {
+		if(!isset($params['_ispconfig_pw_crypted']) || $params['_ispconfig_pw_crypted'] != 1 || !isset($params['password']) || $params['password'] === '') return;
+		$hash = (string)$params['password'];
+		$test = crypt('x', $hash);
+		if(substr($hash, 0, 1) !== '$' || $test === '*0' || $test === '*1') {
+			throw new SoapFault('data_processing_error', 'The password hash has a format that can not be verified.');
+		}
 	}
 
 	//* A client with a master template gets the fields the templates write from the templates, other values are refused
