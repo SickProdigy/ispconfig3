@@ -34,4 +34,5 @@ $wb['directory_error_regex'] = 'Percorso cartelle non valida';
 $wb['shell_error_regex'] = 'shell non valida';
 $wb['invalid_username_txt'] = 'Nome utente non valido';
 $wb['directory_error_notinweb'] = 'La cartella deve essere all\'interno della cartella del sito .';
+$wb['shell_error_empty'] = 'Shell is empty.';
 ?>

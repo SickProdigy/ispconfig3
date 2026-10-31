@@ -33,4 +33,6 @@ $wb['repeat_password_txt'] = 'Upprepa lösenord';
 $wb['password_mismatch_txt'] = 'Lösenorden matchar inte';
 $wb['password_match_txt'] = 'Lösenorden matchar';
 $wb['expires_txt'] = 'Expire at';
+$wb['directory_error_regex'] = 'Invalid directory';
+$wb['invalid_system_user_or_group_txt'] = 'Invalid system user or group';
 ?>

@@ -33,4 +33,6 @@ $wb['repeat_password_txt'] = '重复密码';
 $wb['password_mismatch_txt'] = '密码不匹配。';
 $wb['password_match_txt'] = '密码匹配。';
 $wb['expires_txt'] = '过期时间';
+$wb['directory_error_regex'] = '无效的目录。';
+$wb['invalid_system_user_or_group_txt'] = '无效的系统用户或用户组。';
 ?>

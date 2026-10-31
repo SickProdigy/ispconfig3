@@ -34,4 +34,5 @@ $wb['directory_error_regex'] = 'Ungültiges Verzeichnis';
 $wb['shell_error_regex'] = 'Ungültige Shell';
 $wb['invalid_username_txt'] = 'Ungültiger Benutzername';
 $wb['directory_error_notinweb'] = 'Das Verzeichnis muss innerhalb des Web-Verzeichnisses liegen.';
+$wb['shell_error_empty'] = 'Shell is empty.';
 ?>

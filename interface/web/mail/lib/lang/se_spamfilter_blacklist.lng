@@ -11,4 +11,5 @@ $wb['5 - medium'] = '5 - medium';
 $wb['1 - lowest'] = '1 - lägsta';
 $wb['no_spamfilter_user_perm'] = 'You have no permission for this spamfilter user.';
 $wb['email_error_invalid'] = 'Invalid email address.';
+$wb['email_error_notempty'] = 'Fältet för epostadress kan inte vara tomt..';
 ?>

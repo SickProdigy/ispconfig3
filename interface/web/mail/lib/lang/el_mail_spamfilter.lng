@@ -14,4 +14,5 @@ $wb['email_error_isemail'] = 'Η διεύθυνση Email δεν είναι έγ
 $wb['email_error_unique'] = 'Υπάρχει ήδη μια εγγραφή φίλτρου spam για αυτό το email.';
 $wb['spam_redirect_maildir_purge_txt'] = 'Εκκαθάριση φακέλου mail μετά';
 $wb['days_txt'] = 'Ημέρες.';
+$wb['email_error_notempty'] = 'The email address must not be empty.';
 ?>

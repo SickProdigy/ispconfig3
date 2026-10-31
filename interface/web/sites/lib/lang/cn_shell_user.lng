@@ -34,4 +34,5 @@ $wb['directory_error_regex'] = '无效的目录。';
 $wb['shell_error_regex'] = '无效的 shell。';
 $wb['invalid_username_txt'] = '无效的用户名。';
 $wb['directory_error_notinweb'] = '目录必须在 web 根目录内。';
+$wb['shell_error_empty'] = 'Shell is empty.';
 ?>

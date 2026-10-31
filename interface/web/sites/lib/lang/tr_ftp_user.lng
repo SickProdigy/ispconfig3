@@ -33,4 +33,6 @@ $wb['repeat_password_txt'] = 'Parola Onayı';
 $wb['password_mismatch_txt'] = 'Parola ile onayı aynı değil.';
 $wb['password_match_txt'] = 'Parola ile onayı aynı.';
 $wb['expires_txt'] = 'Sona Erme Zamanı';
+$wb['directory_error_regex'] = 'Klasör geçersiz';
+$wb['invalid_system_user_or_group_txt'] = 'Sistem kullanıcısı ya da grubu geçersiz.';
 ?>

@@ -48,3 +48,4 @@ $wb['amavis_quarantine_txt'] = 'Karanténa';
 $wb['amavis_other_txt'] = 'Další';
 $wb['add_header_txt'] = 'Přidat záhlaví';
 $wb['rewrite_subject_txt'] = 'Přepsat předmět';
+$wb['policyname_error_notempty'] = 'Policy name is empty.';

@@ -5,4 +5,5 @@ $wb['template_txt'] = 'Szablon';
 $wb['visible_txt'] = 'Widoczność';
 $wb['placeholder_txt'] = 'Placeholder';
 $wb['template_error_lines'] = 'The template contains invalid lines (unknown section, unknown setting or record with less than 5 columns): %s';
+$wb['name_error_empty'] = 'Nazwa jest pusta.';
 ?>

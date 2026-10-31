@@ -33,3 +33,5 @@ $wb['repeat_password_txt'] = 'パスワード再入力';
 $wb['password_mismatch_txt'] = 'The passwords do not match. / パスワードが一致しません。';
 $wb['password_match_txt'] = 'The passwords match. / パスワードが一致しました。';
 $wb['expires_txt'] = '有効期限';
+$wb['directory_error_regex'] = 'Invalid directory. / ディレクトリの形式が不正です。';
+$wb['invalid_system_user_or_group_txt'] = 'Invalid system user or group. / システムユーザーまたはグループが不正です。';

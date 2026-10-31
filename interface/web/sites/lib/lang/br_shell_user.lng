@@ -35,3 +35,4 @@ $wb['shell_error_regex'] = 'Shell inválido.';
 $wb['invalid_username_txt'] = 'Usuário inválido.';
 $wb['directory_error_notinweb'] = 'O diretório deve estar dentro do diretório root web.';
 $wb['Shell User'] = 'Usuário Shell';
+$wb['shell_error_empty'] = 'Shell is empty.';

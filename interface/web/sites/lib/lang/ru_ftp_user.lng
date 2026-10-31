@@ -33,4 +33,6 @@ $wb['repeat_password_txt'] = 'Повторить пароль';
 $wb['password_mismatch_txt'] = 'Пароли не совпадают.';
 $wb['password_match_txt'] = 'Эти пароли совпадают.';
 $wb['expires_txt'] = 'Истекает в';
+$wb['directory_error_regex'] = 'Директория некорректна';
+$wb['invalid_system_user_or_group_txt'] = 'Некорректны системный пользователь или группа.';
 ?>

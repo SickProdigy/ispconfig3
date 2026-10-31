@@ -34,3 +34,5 @@ $wb['password_mismatch_txt'] = 'As senhas não coincidem.';
 $wb['password_match_txt'] = 'As senhas coincidem.';
 $wb['expires_txt'] = 'Expirar em';
 $wb['FTP User'] = 'Usuário FTP';
+$wb['directory_error_regex'] = 'Diretório inválido.';
+$wb['invalid_system_user_or_group_txt'] = 'Usuário ou grupo inválido.';

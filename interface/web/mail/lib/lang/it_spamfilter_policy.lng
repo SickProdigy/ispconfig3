@@ -48,4 +48,5 @@ $wb['amavis_quarantine_txt'] = 'Quarantena';
 $wb['amavis_other_txt'] = 'Altri';
 $wb['add_header_txt'] = 'Aggiungi intestazione';
 $wb['rewrite_subject_txt'] = 'Riscrivi oggett0';
+$wb['policyname_error_notempty'] = 'Policy name is empty.';
 ?>

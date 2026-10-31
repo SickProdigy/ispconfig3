@@ -33,4 +33,6 @@ $wb['repeat_password_txt'] = 'Vérification du mot de passe';
 $wb['password_mismatch_txt'] = 'Les mots de passe ne correspondent pas.';
 $wb['password_match_txt'] = 'Les mots de passe correspondent.';
 $wb['expires_txt'] = 'Expire at';
+$wb['directory_error_regex'] = 'Invalid directory';
+$wb['invalid_system_user_or_group_txt'] = 'Invalid system user or group';
 ?>

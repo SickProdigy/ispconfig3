@@ -33,4 +33,6 @@ $wb['repeat_password_txt'] = 'Ripeti Password';
 $wb['password_mismatch_txt'] = 'Le password non coincidono.';
 $wb['password_match_txt'] = 'Le password coincidono.';
 $wb['expires_txt'] = 'Scade il';
+$wb['directory_error_regex'] = 'Percorso cartelle non valida';
+$wb['invalid_system_user_or_group_txt'] = 'Utenti di sistema o gruppo non valido';
 ?>

@@ -33,3 +33,5 @@ $wb['repeat_password_txt'] = 'Opakujte heslo';
 $wb['password_mismatch_txt'] = 'Hesla se neshodují.';
 $wb['password_match_txt'] = 'Hesla se shodují.';
 $wb['expires_txt'] = 'Vyprší v';
+$wb['directory_error_regex'] = 'Neplatný adresář';
+$wb['invalid_system_user_or_group_txt'] = 'Neplatný systémový uživatel nebo skupina';

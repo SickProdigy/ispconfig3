@@ -49,3 +49,4 @@ $wb['amavis_quarantine_txt'] = 'Quarantine';
 $wb['amavis_other_txt'] = 'Other';
 $wb['add_header_txt'] = 'Add header';
 $wb['rewrite_subject_txt'] = 'Rewrite subject';
+$wb['policyname_error_notempty'] = 'Policy name is empty.';

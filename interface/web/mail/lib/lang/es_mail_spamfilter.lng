@@ -14,4 +14,5 @@ $wb['spam_redirect_txt'] = 'Si supera esta puntuación, reenviar al buzón selec
 $wb['spam_rewrite_score_int_txt'] = 'Puntuación para reescribir';
 $wb['spam_rewrite_subject_txt'] = 'Asunto al redireccionar';
 $wb['spam_rewrite_txt'] = 'Si supera esta puntuación, reescribir el asunto del correo.';
+$wb['email_error_notempty'] = 'La dirección de correo no puede estar vacía.';
 ?>

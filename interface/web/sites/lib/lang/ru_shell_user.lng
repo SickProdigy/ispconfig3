@@ -34,4 +34,5 @@ $wb['directory_error_regex'] = 'Директория некорректна';
 $wb['shell_error_regex'] = 'Некорректная Shell';
 $wb['invalid_username_txt'] = 'Некорректное имя пользователя.';
 $wb['directory_error_notinweb'] = 'Директория снаружи корневого каталога web.';
+$wb['shell_error_empty'] = 'Shell is empty.';
 ?>

@@ -34,3 +34,4 @@ $wb['directory_error_regex'] = 'Invalid directory. / ディレクトリの形式
 $wb['shell_error_regex'] = 'Invalid shell. / シェルの指定が不正です。';
 $wb['invalid_username_txt'] = 'Invalid Username. / ユーザー名が不正です。';
 $wb['directory_error_notinweb'] = 'The directory has to be inside the web root. / ディレクトリはWebルート内に指定する必要があります。';
+$wb['shell_error_empty'] = 'Shell is empty.';

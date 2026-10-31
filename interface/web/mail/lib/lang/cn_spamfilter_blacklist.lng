@@ -11,4 +11,5 @@ $wb['5 - medium'] = '5 - 中等';
 $wb['1 - lowest'] = '1 - 最低';
 $wb['no_spamfilter_user_perm'] = 'You have no permission for this spamfilter user.';
 $wb['email_error_invalid'] = 'Invalid email address.';
+$wb['email_error_notempty'] = '邮件地址不能为空。';
 ?>

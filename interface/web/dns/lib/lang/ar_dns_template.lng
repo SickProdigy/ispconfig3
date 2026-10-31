@@ -5,4 +5,5 @@ $wb['template_txt'] = 'Template';
 $wb['visible_txt'] = 'Visible';
 $wb['placeholder_txt'] = 'Placeholder';
 $wb['template_error_lines'] = 'The template contains invalid lines (unknown section, unknown setting or record with less than 5 columns): %s';
+$wb['name_error_empty'] = 'The name is empty.';
 ?>

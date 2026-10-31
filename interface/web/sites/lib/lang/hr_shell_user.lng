@@ -34,4 +34,5 @@ $wb['directory_error_regex'] = 'Neispravan direktorij';
 $wb['shell_error_regex'] = 'Neispravan shell';
 $wb['invalid_username_txt'] = 'Neispravno korisničko ime';
 $wb['directory_error_notinweb'] = 'Direktorij treba biti unutar web početne putanje (root).';
+$wb['shell_error_empty'] = 'Shell is empty.';
 ?>

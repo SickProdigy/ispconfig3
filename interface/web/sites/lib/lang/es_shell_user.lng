@@ -34,4 +34,5 @@ $wb['directory_error_regex'] = 'Directorio inválido';
 $wb['shell_error_regex'] = 'Shell inválido';
 $wb['invalid_username_txt'] = 'Nombre de usuario inválido';
 $wb['directory_error_notinweb'] = 'El directorio tiene que estar dentro de la raíz de la web.';
+$wb['shell_error_empty'] = 'Shell is empty.';
 ?>

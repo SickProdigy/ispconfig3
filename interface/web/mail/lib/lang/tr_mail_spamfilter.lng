@@ -14,4 +14,5 @@ $wb['email_error_isemail'] = 'E-posta adresi geçersiz.';
 $wb['email_error_unique'] = 'Bu e-posta adresi için önemiz  e-posta süzgeci kaydı zaten var.';
 $wb['spam_redirect_maildir_purge_txt'] = 'E-posta Klasörü';
 $wb['days_txt'] = ' gün aralıklarla temizlensin.';
+$wb['email_error_notempty'] = 'E-posta adresi boş olamaz.';
 ?>

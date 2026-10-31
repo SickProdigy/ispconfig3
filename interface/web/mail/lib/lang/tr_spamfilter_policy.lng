@@ -35,4 +35,5 @@ $wb['bad_header_admin_txt'] = 'Kötü üst bilgi yönetici';
 $wb['spam_admin_txt'] = 'Önemsiz ileti yönetici';
 $wb['message_size_limit_txt'] = 'İleti boyutu sınırı';
 $wb['banned_rulenames_txt'] = 'Yasak kural adları';
+$wb['policyname_error_notempty'] = 'Policy name is empty.';
 ?>
