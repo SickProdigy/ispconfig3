@@ -34,6 +34,7 @@ class plugins {
 	var $subscribed_events = array();
 	var $subscribed_actions = array();
 	var $debug = false;
+	var $load_failed = false;
 
 	/*
 	 This function is called to load the plugins from the plugins-enabled or the plugins-core folder
@@ -62,10 +63,15 @@ class plugins {
 
 				//** load the plugins
 				foreach($tmp_plugins as $plugin_name => $file) {
-					include_once $plugins_dir.$file;
-					if($this->debug) $app->log('Loading plugin: '.$plugin_name, LOGLEVEL_DEBUG);
-					$app->loaded_plugins[$plugin_name] = new $plugin_name;
-					$app->loaded_plugins[$plugin_name]->onLoad();
+					try {
+						include_once $plugins_dir.$file;
+						if($this->debug) $app->log('Loading plugin: '.$plugin_name, LOGLEVEL_DEBUG);
+						$app->loaded_plugins[$plugin_name] = new $plugin_name;
+						$app->loaded_plugins[$plugin_name]->onLoad();
+					} catch(Throwable $e) {
+						$this->load_failed = true;
+						$app->log('Unable to load the plugin '.$plugins_dir.$file.': '.$e->getMessage().' in '.$e->getFile().':'.$e->getLine(), LOGLEVEL_ERROR);
+					}
 				}
 			} else {
 				$app->log('Unable to open the plugins directory: '.$plugins_dir, LOGLEVEL_ERROR);

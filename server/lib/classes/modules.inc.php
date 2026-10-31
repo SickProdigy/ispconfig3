@@ -34,6 +34,7 @@ class modules {
 	var $current_datalog_id = 0;
 	var $debug = false;
 	var $interface_installed = null;
+	var $load_failed = false;
 
 	/*
 	 This function is called to load the modules from the mods-enabled or the mods-core folder
@@ -64,10 +65,15 @@ class modules {
 							continue;
 						}
 						$loaded = true;
-						include_once $modules_dir.$file;
-						if($this->debug) $app->log('Loading Module: '.$module_name, LOGLEVEL_DEBUG);
-						$app->loaded_modules[$module_name] = new $module_name;
-						$app->loaded_modules[$module_name]->onLoad();
+						try {
+							include_once $modules_dir.$file;
+							if($this->debug) $app->log('Loading Module: '.$module_name, LOGLEVEL_DEBUG);
+							$app->loaded_modules[$module_name] = new $module_name;
+							$app->loaded_modules[$module_name]->onLoad();
+						} catch(Throwable $e) {
+							$this->load_failed = true;
+							$app->log('Unable to load the module '.$modules_dir.$file.': '.$e->getMessage().' in '.$e->getFile().':'.$e->getLine(), LOGLEVEL_ERROR);
+						}
 					}
 				}
 			}

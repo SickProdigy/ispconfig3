@@ -186,7 +186,10 @@ if (is_object($app->db) && $app->db->testConnection() && is_object($app->dbmaste
 
 	$app->plugins->raiseAction('server_plugins_loaded', '');
 
-	if ($tmp_num_records > 0) {
+	if ($tmp_num_records > 0 && ($app->modules->load_failed || $app->plugins->load_failed)) {
+		//* Without all modules and plugins the changes would be applied incompletely, they stay queued
+		$app->log('Not all modules and plugins could be loaded, the '.$tmp_num_records.' queued changes are not processed.', LOGLEVEL_WARN);
+	} elseif ($tmp_num_records > 0) {
 		$app->log("Found $tmp_num_records changes, starting update process.", LOGLEVEL_DEBUG);
 		//** Go through the sys_datalog table and call the processing functions
 		//** from the modules that are hooked on to the table actions
