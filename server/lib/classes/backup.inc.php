@@ -433,6 +433,26 @@ class backup
     }
 
     /**
+     * Returns the sed expression that sets the DEFINER of all objects in a dump to the database user of the database,
+     * or an empty expression (stream unchanged) when the database has no user.
+     * @param string $db_name
+     * @return string
+     */
+    protected static function getRestoreDefinerFilter($db_name)
+    {
+        global $app, $conf;
+
+        $db_user = $app->dbmaster->queryOneRecord("SELECT u.database_user FROM web_database AS d INNER JOIN web_database_user AS u ON (u.database_user_id = d.database_user_id) WHERE d.type = 'mysql' AND d.server_id = ? AND d.database_name = ?", $conf['server_id'], $db_name);
+        if (!is_array($db_user) || $db_user['database_user'] == '') {
+            return '';
+        }
+        $user = addcslashes(str_replace('`', '``', $db_user['database_user']), '\\/&');
+
+        //* the data lines of the dump (INSERT INTO) stay unchanged
+        return '/^INSERT INTO /!s/DEFINER=`[^`]*`@`[^`]*`/DEFINER=`' . $user . '`@`localhost`/g';
+    }
+
+    /**
      * Restores a database backup.
      * The backup directory must be mounted before calling this method.
      * @param string $backup_format
@@ -457,7 +477,7 @@ class backup
         /** @var string $clientdb_password */
         $mysql_option_file = $app->system->create_mysql_option_file($clientdb_host, $clientdb_user, $clientdb_password);
         //* the dump is loaded as SQL only, without client commands and local files
-        $mysql_load = 'mysql --defaults-extra-file=? --binary-mode --local-infile=0 ?';
+        $mysql_load = 'LC_ALL=C sed -E ? | mysql --defaults-extra-file=? --binary-mode --local-infile=0 ?';
         $success = false;
         $command = null;
         if (self::backupModeIsRepos($backup_mode)) {
@@ -493,7 +513,7 @@ class backup
                 }
             }
             if (!empty($command)) {
-                $app->system->exec_safe_pipefail($command, $full_archive_path, $mysql_option_file, $db_name);
+                $app->system->exec_safe_pipefail($command, $full_archive_path, self::getRestoreDefinerFilter($db_name), $mysql_option_file, $db_name);
                 $retval = $app->system->last_exec_retcode();
                 if ($retval == 0) {
                     $app->log('Restored database backup ' . $full_archive_path, LOGLEVEL_DEBUG);
@@ -569,7 +589,7 @@ class backup
                 }
             }
             if (!empty($command)) {
-                $app->system->exec_safe_pipefail($command, $full_filename, $mysql_option_file, $db_name);
+                $app->system->exec_safe_pipefail($command, $full_filename, self::getRestoreDefinerFilter($db_name), $mysql_option_file, $db_name);
                 $retval = $app->system->last_exec_retcode();
                 if ($retval == 0) {
                     $app->log('Restored MySQL backup ' . $full_filename, LOGLEVEL_DEBUG);
