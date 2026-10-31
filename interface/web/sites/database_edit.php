@@ -238,32 +238,6 @@ class page_action extends tform_actions {
 					unset($dbname_prefix);
 				}
 
-				if($client['parent_client_id'] > 0) {
-					// Get the limits of the reseller
-					$reseller = $app->db->queryOneRecord("SELECT limit_database, limit_database_quota FROM client WHERE client_id = ?", $client['parent_client_id']);
-
-					//* Check the database quota of the client
-					if ($reseller['limit_database_quota'] >= 0) {
-						//* get the database prefix
-						$app->uses('getconf,tools_sites');
-						$global_config = $app->getconf->get_global_config('sites');
-						$dbname_prefix = $app->tools_sites->replacePrefix($global_config['dbname_prefix'], $this->dataRecord);
-						//* get quota from other databases
-						$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database, sys_group, client WHERE web_database.sys_groupid=sys_group.groupid AND sys_group.client_id=client.client_id AND ? IN (client.parent_client_id, client.client_id) AND database_name <> ? AND database_quota > 0", $client['parent_client_id'], $dbname_prefix.$this->dataRecord['database_name']);
-
-						$used_quota = $app->functions->intval($tmp['db_quota']);
-						$new_db_quota = $app->functions->intval($this->dataRecord["database_quota"]);
-						if(($used_quota + $new_db_quota > $reseller["limit_database_quota"]) || ($new_db_quota < 0 && $reseller["limit_database_quota"] >= 0)) {
-							$max_free_quota = floor($reseller["limit_database_quota"] - $used_quota);
-							if($max_free_quota < 0) $max_free_quota = 0;
-							$app->tform->errorMessage .= $app->tform->lng("limit_database_quota_free_txt").": ".$max_free_quota." MB<br>";
-							$this->dataRecord["database_quota"] = $max_free_quota;
-						}
-						unset($tmp);
-						unset($global_config);
-						unset($dbname_prefix);
-					}
-				}
 				// When the record is inserted
 			} else {
 				$client['db_servers_ids'] = explode(',', $client['db_servers']);
@@ -306,6 +280,34 @@ class page_action extends tform_actions {
 						$this->dataRecord['database_quota'] = $max_free_quota;
 					}
 					unset($tmp);
+				}
+			}
+
+			//* the database quota of the reseller (new and updated records)
+			if($client['parent_client_id'] > 0) {
+				// Get the limits of the reseller
+				$reseller = $app->db->queryOneRecord("SELECT limit_database, limit_database_quota FROM client WHERE client_id = ?", $client['parent_client_id']);
+
+				//* Check the database quota of the client
+				if ($reseller['limit_database_quota'] >= 0) {
+					//* get the database prefix
+					$app->uses('getconf,tools_sites');
+					$global_config = $app->getconf->get_global_config('sites');
+					$dbname_prefix = $app->tools_sites->replacePrefix($global_config['dbname_prefix'], $this->dataRecord);
+					//* get quota from other databases
+					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database, sys_group, client WHERE web_database.sys_groupid=sys_group.groupid AND sys_group.client_id=client.client_id AND ? IN (client.parent_client_id, client.client_id) AND database_name <> ? AND database_quota > 0", $client['parent_client_id'], $dbname_prefix.$this->dataRecord['database_name']);
+
+					$used_quota = $app->functions->intval($tmp['db_quota']);
+					$new_db_quota = $app->functions->intval($this->dataRecord["database_quota"]);
+					if(($used_quota + $new_db_quota > $reseller["limit_database_quota"]) || ($new_db_quota < 0 && $reseller["limit_database_quota"] >= 0)) {
+						$max_free_quota = floor($reseller["limit_database_quota"] - $used_quota);
+						if($max_free_quota < 0) $max_free_quota = 0;
+						$app->tform->errorMessage .= $app->tform->lng("limit_database_quota_free_txt").": ".$max_free_quota." MB<br>";
+						$this->dataRecord["database_quota"] = $max_free_quota;
+					}
+					unset($tmp);
+					unset($global_config);
+					unset($dbname_prefix);
 				}
 			}
 		}
