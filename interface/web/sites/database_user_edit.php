@@ -51,9 +51,15 @@ $app->load('tform_actions');
 class page_action extends tform_actions {
 
 	function onShowNew() {
+		$this->checkLimits();
+
+		parent::onShowNew();
+	}
+
+	//* Checks the client and reseller limits, only for users, not admins
+	function checkLimits() {
 		global $app;
 
-		// we will check only users, not admins
 		if($_SESSION['s']['user']['typ'] == 'user') {
 			if(!$app->tform->checkClientLimit('limit_database_user')) {
 				$app->error($app->tform->wordbook["limit_database_user_txt"]);
@@ -62,8 +68,6 @@ class page_action extends tform_actions {
 				$app->error('Reseller: '.$app->tform->wordbook["limit_database_user_txt"]);
 			}
 		}
-
-		parent::onShowNew();
 	}
 
 	function onShowEnd() {
@@ -141,6 +145,8 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app;
+
+		if($this->id == 0) $this->checkLimits();
 
 		//* A reseller may only assign a record to himself or to one of his sub clients,
 		//* so a client group that was sent with the form but may not be used is discarded here.

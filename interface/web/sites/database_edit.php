@@ -289,6 +289,11 @@ class page_action extends tform_actions {
 					}
 				}
 
+				// Check the database limit of the reseller
+				if(!$app->tform->checkResellerLimit('limit_database')) {
+					$app->error('Reseller: '.$app->tform->wordbook["limit_database_txt"]);
+				}
+
 				//* Check client quota
 				if ($client['limit_database_quota'] >= 0) {
 					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database WHERE sys_groupid = ?", $client_group_id);
