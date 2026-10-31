@@ -556,7 +556,7 @@ class mail_plugin {
 	function transport_update($event_name, $data) {
 		global $app, $conf;
 
-		exec($conf['init_scripts'] . '/' . 'postfix reload &> /dev/null');
+		exec($conf['init_scripts'] . '/' . 'postfix reload > /dev/null 2>&1');
 		$app->log('Postfix config reloaded ', LOGLEVEL_DEBUG);
 
 	}

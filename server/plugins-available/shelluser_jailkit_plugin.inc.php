@@ -349,7 +349,7 @@ class shelluser_jailkit_plugin {
 
 			$userid = intval($app->system->getuid($data['old']['username']));
 			$command = 'killall -u ? ; ';
-			$command .= 'userdel -f ? &> /dev/null';
+			$command .= 'userdel -f ? > /dev/null 2>&1';
 			$app->system->exec_safe($command, $data['old']['username'], $data['old']['username']);
 
 			// Remove the jailed user from passwd and shadow file inside the jail

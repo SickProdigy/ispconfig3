@@ -64,7 +64,7 @@ class software_update_plugin {
 
 		//** Redhat, CentOS, Fedora
 		if(file_exists('/etc/redhat-release')) {
-			exec("which dnf &> /dev/null && dnf -y update || yum -y update");
+			exec("which dnf > /dev/null 2>&1 && dnf -y update || yum -y update");
 		}
 
 		//** Gentoo Linux

@@ -480,7 +480,7 @@ fi
 							$app->services->restartService('php-fpm', 'stop:'.$conf['init_scripts'].'/'.$web_config['php_fpm_init_script']);
 						}
 					}
-					$command = 'killall -u ? ; userdel -f ? &> /dev/null';
+					$command = 'killall -u ? ; userdel -f ? > /dev/null 2>&1';
 					$app->system->exec_safe($command, $data['old']['username'], $data['old']['username']);
 					$app->log("Deleted shelluser: ".$data['old']['username'], LOGLEVEL_DEBUG);
 					// start PHP-FPM again

@@ -4536,7 +4536,7 @@ class installer_base extends stdClass {
 		);
 
 		if ($conf['nginx']['installed'] == true) {
-			$root_cron_jobs[] = "0 0 * * * ".$install_dir."/server/scripts/create_daily_nginx_access_logs.sh &> /dev/null";
+			$root_cron_jobs[] = "0 0 * * * ".$install_dir."/server/scripts/create_daily_nginx_access_logs.sh > /dev/null 2>&1";
 		}
 
 		foreach($root_cron_jobs as $cron_job) {
@@ -4545,7 +4545,7 @@ class installer_base extends stdClass {
 			}
 		}
 		file_put_contents('crontab.txt', $existing_root_cron_jobs);
-		exec('crontab -u root crontab.txt &> /dev/null');
+		exec('crontab -u root crontab.txt > /dev/null 2>&1');
 		unlink('crontab.txt');
 
 		//* Getmail crontab
@@ -4569,7 +4569,7 @@ class installer_base extends stdClass {
 				}
 			}
 			file_put_contents('crontab.txt', $existing_cron_jobs);
-			exec('crontab -u getmail crontab.txt &> /dev/null');
+			exec('crontab -u getmail crontab.txt > /dev/null 2>&1');
 			unlink('crontab.txt');
 		}
 
