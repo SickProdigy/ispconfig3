@@ -126,9 +126,18 @@ class modules {
 				*/
 
 				$replication_error = false;
+				if(!is_array($data)) $data = array();
 				$data['mirrored'] = false;
 
 				$this->current_datalog_id = $d['datalog_id'];
+
+				//* An entry without old and new record can not be applied, it is skipped
+				if(!is_array($data['old'] ?? null) && !is_array($data['new'] ?? null)) {
+					$app->log('The data of datalog_id '.$d['datalog_id'].' has no old or new record, the entry is skipped.', LOGLEVEL_ERROR);
+					$app->db->query("UPDATE server SET updated = ? WHERE server_id = ?", $d["datalog_id"], $conf['server_id']);
+					$app->dbmaster->query("UPDATE server SET updated = ? WHERE server_id = ?", $d["datalog_id"], $conf['server_id']);
+					continue;
+				}
 
 				/*
 				* If we are in a mirror setup, rewrite the server_id of records that originally
@@ -159,7 +168,7 @@ class modules {
 					}
 				}
 
-				if(count($data['new']) > 0) {
+				if(is_array($data['new'] ?? null) && count($data['new']) > 0) {
 					if(($d['action'] == 'i' || $d['action'] == 'u') && $replicate_record) {
 						//* the jail state of a website is stored only on its server, the local values are kept
 						if($d['dbtable'] == 'web_domain' && isset($data['new']['domain_id'])) {
@@ -220,12 +229,8 @@ class modules {
 
 
 					if($replication_error == false) {
-						if(is_array($data['old']) || is_array($data['new'])) {
-							$app->db->query("UPDATE server SET updated = ? WHERE server_id = ?", $d["datalog_id"], $conf['server_id']);
-							$this->raiseTableHook($d['dbtable'], $d['action'], $data);
-						} else {
-							$app->log('Data array was empty for datalog_id '.$d['datalog_id'], LOGLEVEL_WARN);
-						}
+						$app->db->query("UPDATE server SET updated = ? WHERE server_id = ?", $d["datalog_id"], $conf['server_id']);
+						$this->raiseTableHook($d['dbtable'], $d['action'], $data);
 						$app->dbmaster->query("UPDATE server SET updated = ? WHERE server_id = ?", $d["datalog_id"], $conf['server_id']);
 						$app->log('Processed datalog_id '.$d['datalog_id'], LOGLEVEL_DEBUG);
 					} else {
@@ -253,13 +258,15 @@ class modules {
 				}
 
 				//* Data on a single server is never mirrored
+				if(!is_array($data)) $data = array();
 				$data['mirrored'] = false;
 
 				$this->current_datalog_id = $d['datalog_id'];
-				if(is_array($data['old']) || is_array($data['new'])) {
+				if(is_array($data['old'] ?? null) || is_array($data['new'] ?? null)) {
 					$this->raiseTableHook($d['dbtable'], $d['action'], $data);
 				} else {
-					$app->log('Data array was empty for datalog_id '.$d['datalog_id'], LOGLEVEL_WARN);
+					//* An entry without old and new record can not be applied, it is skipped
+					$app->log('The data of datalog_id '.$d['datalog_id'].' has no old or new record, the entry is skipped.', LOGLEVEL_ERROR);
 				}
 				$app->db->query("UPDATE server SET updated = ? WHERE server_id = ?", $d['datalog_id'], $conf['server_id']);
 				$app->log('Processed datalog_id '.$d['datalog_id'], LOGLEVEL_DEBUG);
