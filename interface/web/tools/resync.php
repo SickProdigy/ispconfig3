@@ -466,8 +466,9 @@ class page_action extends tform_actions {
 		unset($temp);
 
 		$sql = "SELECT * FROM ??";
-		//* mail user filters belong to the server of their mailbox, spamfilter policies to no server
+		//* mail user filters belong to the server of their mailbox, database users to the databases on the servers, spamfilter policies to no server
 		if ($db_table == "mail_user_filter") $sql .= " WHERE mailuser_id IN (SELECT mailuser_id FROM mail_user WHERE server_id IN (".$server_id.")) ";
+		elseif ($db_table == "web_database_user") $sql .= " WHERE database_user_id IN (SELECT database_user_id FROM web_database WHERE server_id IN (".$server_id.") UNION SELECT database_ro_user_id FROM web_database WHERE server_id IN (".$server_id.")) ";
 		elseif ($db_table != "spamfilter_policy") $sql .= " WHERE server_id IN (".$server_id.") ";
 		$sql .= $opt;
 		if ($active) $sql .= " AND active = 'y'"; 
@@ -487,7 +488,7 @@ class page_action extends tform_actions {
 		if(!empty($records)) 
 			foreach($records as $rec) {
 				$app->db->datalogUpdate($db_table, $rec, $index_field, $rec[$index_field], true);
-				if(!empty($rec[$msg_field])) $msg .= '['.$server_name[$rec['server_id']].'] '.$rec[$msg_field].'<br>';
+				if(!empty($rec[$msg_field])) $msg .= (isset($server_name[$rec['server_id']]) ? '['.$server_name[$rec['server_id']].'] ' : '').$rec[$msg_field].'<br>';
 			}
 		else $msg .= $app->tform->wordbook['no_results_txt'].'<br>';
 

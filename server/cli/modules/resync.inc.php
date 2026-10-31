@@ -315,7 +315,9 @@ class resync_cli extends cli {
         unset($temp);
 
         $sql = "SELECT * FROM ??";
-        if ($db_table != "mail_user_filter" && $db_table != "spamfilter_policy") $sql .= " WHERE server_id IN (".$server_id.") ";
+        // database users have no server, take the users of the databases on the servers
+        if ($db_table == "web_database_user") $sql .= " WHERE database_user_id IN (SELECT database_user_id FROM web_database WHERE server_id IN (".$server_id.") UNION SELECT database_ro_user_id FROM web_database WHERE server_id IN (".$server_id.")) ";
+        elseif ($db_table != "mail_user_filter" && $db_table != "spamfilter_policy") $sql .= " WHERE server_id IN (".$server_id.") ";
         $sql .= $opt;
         if ($active) $sql .= " AND `active` = 'y'"; 
         $records = $app->db->queryAllRecords($sql, $db_table);
@@ -348,7 +350,7 @@ class resync_cli extends cli {
             foreach($records as $rec) {
                 $app->db->datalogUpdate($db_table, $rec, $index_field, $rec[$index_field], true);
                 if(!empty($msg_field) && !empty($rec[$msg_field])) {
-                    $this->swriteln("  [" . $server_name[$rec['server_id']] . "] " . $rec[$msg_field]);
+                    $this->swriteln("  " . (isset($server_name[$rec['server_id']]) ? "[" . $server_name[$rec['server_id']] . "] " : "") . $rec[$msg_field]);
                 }
             }
             $this->swriteln("  " . count($records) . " " . $title . " resynced.");
