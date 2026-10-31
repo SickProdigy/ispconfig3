@@ -44,4 +44,5 @@ $wb['globalsearch_suggestions_text_txt'] = '建议';
 $wb['error_no_server_id'] = '未提供服务器。';
 $wb['error_not_allowed_server_id'] = '所选服务器不允许此帐户使用。';
 $wb['limit_dns_zone_txt'] = '已达到您帐户的DNS区域最大数量。';
+$wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
 ?>

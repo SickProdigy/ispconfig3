@@ -32,6 +32,33 @@ EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 class dns_wizard
 {
+	//* Validator of the DNS template text: known sections, known zone settings and records with all columns
+	public function check_template($field_name, $field_value, $validator) {
+		global $app;
+
+		$zone_keys = array('origin', 'ns', 'mbox', 'refresh', 'retry', 'expire', 'minimum', 'ttl', 'xfer', 'also_notify', 'update_acl', 'dnssec_wanted', 'dnssec_algo');
+		$section = '';
+		$error_lines = array();
+		foreach(explode("\n", (string)$field_value) as $line_number => $row) {
+			$row = trim($row);
+			if($row == '') continue;
+			if($row == '[ZONE]') {
+				$section = 'zone';
+			} elseif($row == '[DNS_RECORDS]') {
+				$section = 'dns_records';
+			} elseif(substr($row, 0, 1) == '[') {
+				$section = '';
+				$error_lines[] = $line_number + 1;
+			} elseif($section == 'zone') {
+				$parts = explode('=', $row, 2);
+				if(count($parts) != 2 || !in_array(trim($parts[0]), $zone_keys)) $error_lines[] = $line_number + 1;
+			} elseif($section != 'dns_records' || count(explode('|', $row)) < 5) {
+				$error_lines[] = $line_number + 1;
+			}
+		}
+		if(!empty($error_lines)) return sprintf($app->tform->wordbook[$validator['errmsg']], implode(', ', $error_lines))."<br />\r\n";
+	}
+
 	function create(array $data)
 	{
         global $app;
@@ -179,7 +206,8 @@ class dns_wizard
         $vars['dnssec_wanted'] = isset($data['dnssec']) ? 'Y' : 'N';
         $vars['dnssec_algo']='ECDSAP256SHA256';
         $dns_rr = array();
-        foreach($tpl_rows as $row) {
+        $unknown_sections = array();
+        foreach($tpl_rows as $line_number => $row) {
             $row = trim($row);
             if(substr($row, 0, 1) == '[') {
                 if($row == '[ZONE]') {
@@ -187,7 +215,8 @@ class dns_wizard
                 } elseif($row == '[DNS_RECORDS]') {
                     $section = 'dns_records';
                 } else {
-                    die('Unknown section type');
+                    $section = '';
+                    $unknown_sections[] = $line_number + 1;
                 }
             } else {
                 if($row != '') {
@@ -214,6 +243,7 @@ class dns_wizard
             }
 
         } // end foreach
+        if(!empty($unknown_sections)) $error .= sprintf($app->lng('error_template_lines'), implode(', ', $unknown_sections)).'<br />';
 
         if(isset($data['dkim']) && preg_match('/^[\w\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/D', $data['domain'])) {
             $sql = $app->db->queryOneRecord("SELECT dkim_public, dkim_selector FROM mail_domain WHERE domain = ? AND dkim = 'y' AND ".$app->tform->getAuthSQL('r'), $data['domain']);

@@ -4,4 +4,5 @@ $wb['fields_txt'] = 'Campi';
 $wb['template_txt'] = 'Modello';
 $wb['visible_txt'] = 'Visibile';
 $wb['placeholder_txt'] = 'Segnaposto';
+$wb['template_error_lines'] = 'The template contains invalid lines (unknown section, unknown setting or record with less than 5 columns): %s';
 ?>

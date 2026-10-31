@@ -44,3 +44,4 @@ $wb['globalsearch_suggestions_text_txt'] = 'Sugestões';
 $wb['error_no_server_id'] = 'Nenhum servidor selecionado.';
 $wb['error_not_allowed_server_id'] = 'O servidor selecionado não é permitido para esta conta.';
 $wb['limit_dns_zone_txt'] = 'O limite de zonas DNS para esta conta foi alcançado.';
+$wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';

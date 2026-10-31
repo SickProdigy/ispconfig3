@@ -44,4 +44,5 @@ $wb['error_no_server_id'] = 'Nessun server indicato.';
 $wb['error_not_allowed_server_id'] = 'Il server selezionato non è abilitato per il tuo profilo.';
 $wb['dnssec_txt'] = 'Firma zona (DNSSEC)';
 $wb['limit_dns_zone_txt'] = 'Hai raggiunto il massimo numero di zone DNS per il tuo profilo.';
+$wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
 ?>

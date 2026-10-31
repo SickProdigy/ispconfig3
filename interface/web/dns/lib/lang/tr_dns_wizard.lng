@@ -44,4 +44,5 @@ $wb['globalsearch_suggestions_text_txt'] = 'Öneriler';
 $wb['error_no_server_id'] = 'Bir sunucu belirtilmemiş.';
 $wb['error_not_allowed_server_id'] = 'Seçilmiş sunucuda bu hesap kullanılamaz.';
 $wb['limit_dns_zone_txt'] = 'Hesabınıza ekleyebileceğiniz en fazla DNS bölgesi sayısına ulaştınız.';
+$wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
 ?>

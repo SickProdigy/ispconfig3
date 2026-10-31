@@ -4,4 +4,5 @@ $wb['fields_txt'] = 'Felter';
 $wb['template_txt'] = 'Skabelon';
 $wb['visible_txt'] = 'Synlig';
 $wb['placeholder_txt'] = 'Placeholder';
+$wb['template_error_lines'] = 'The template contains invalid lines (unknown section, unknown setting or record with less than 5 columns): %s';
 ?>
