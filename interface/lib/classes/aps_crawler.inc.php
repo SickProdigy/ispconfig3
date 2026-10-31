@@ -150,7 +150,7 @@ class ApsCrawler extends ApsBase
 		{
 			$ret[$i] = curl_multi_getcontent($conn[$i]);
 			curl_multi_remove_handle($mh, $conn[$i]);
-			curl_close($conn[$i]);
+			if(PHP_VERSION_ID < 80000) curl_close($conn[$i]);
 		}
 		curl_multi_close($mh);
 
@@ -202,7 +202,7 @@ class ApsCrawler extends ApsBase
 		{
 			fclose($fh[$i]);
 			curl_multi_remove_handle($mh, $conn[$i]);
-			curl_close($conn[$i]);
+			if(PHP_VERSION_ID < 80000) curl_close($conn[$i]);
 		}
 		curl_multi_close($mh);
 	}

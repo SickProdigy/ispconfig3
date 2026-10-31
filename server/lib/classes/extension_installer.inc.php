@@ -460,7 +460,7 @@ class extension_installer {
 			$app->log('cURL error when downloading extension '.$name.': '.$error, LOGLEVEL_WARN);
 			$this->addError('Failed to download extension: '.$name.' - '.$error);
 			fclose($fp);
-			curl_close($curl);
+			if(PHP_VERSION_ID < 80000) curl_close($curl);
 			unlink($package_file);
 			if($created_dir) $this->remove_extension_dir($ext_dir);
 			return false;
@@ -468,7 +468,7 @@ class extension_installer {
 		
 		// Get HTTP status code
 		$http_code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-		curl_close($curl);
+		if(PHP_VERSION_ID < 80000) curl_close($curl);
 		fclose($fp);
 		
 		// Check if the file was downloaded successfully
