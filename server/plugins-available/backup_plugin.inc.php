@@ -184,8 +184,8 @@ class backup_plugin {
 				$mail_config = $app->getconf->get_server_config($conf['server_id'], 'mail');
 				$domain_rec = $app->db->queryOneRecord("SELECT * FROM mail_domain WHERE domain_id = ?", $mail_backup['parent_domain_id']);
 			
-				$backup_dir = $server_config['backup_dir'].'/mail'.$domain_rec['domain_id'];
-				$mail_backup_file = $backup_dir.'/'.$mail_backup['filename'];
+				$mail_backup_dir = $server_config['backup_dir'].'/mail'.$domain_rec['domain_id'];
+				$mail_backup_file = $mail_backup_dir.'/'.$mail_backup['filename'];
 			
 				$sql = "SELECT * FROM mail_user WHERE server_id = ? AND mailuser_id = ?";
 				$record = $app->db->queryOneRecord($sql, $conf['server_id'], $mail_backup['mailuser_id']);
@@ -284,7 +284,7 @@ class backup_plugin {
 						$sql = "DELETE FROM mail_backup WHERE server_id = ? AND parent_domain_id = ? AND filename = ?";
 						$app->db->query($sql, $conf['server_id'], $mail_backup['parent_domain_id'], $mail_backup['filename']);
 						if($app->running_on_slaveserver()) $app->dbmaster->query($sql, $conf['server_id'], $mail_backup['parent_domain_id'], $mail_backup['filename']);
-						$app->log('unlink '.$backup_dir.'/'.$mail_backup['filename'], LOGLEVEL_DEBUG);
+						$app->log('unlink '.$mail_backup_file, LOGLEVEL_DEBUG);
 					}
 				}
 				
