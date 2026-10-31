@@ -262,7 +262,7 @@ class mail_mail_domain_plugin {
 			// If domain changes, update spamfilter_users
 			// and fire spamfilter_wblist_update events so rspamd files are rewritten
 			if ($old_domain != $domain) {
-				$tmp_users = $app->db->queryAllRecords("SELECT id,fullname FROM spamfilter_users WHERE email LIKE ?", '%@' . $old_domain);
+				$tmp_users = $app->db->queryAllRecords("SELECT id,fullname FROM spamfilter_users WHERE email = ?", '@' . $old_domain);
 				if(is_array($tmp_users)) {
 					foreach ($tmp_users as $tmp_old) {
 						$tmp_new = $app->db->queryOneRecord("SELECT id,fullname FROM spamfilter_users WHERE email = ?", '@' . $domain);
@@ -286,7 +286,7 @@ class mail_mail_domain_plugin {
 								'sys_userid' => $client_user_id,
 								'sys_groupid' => $sys_groupid,
 							);
-							$app->db->datalogUpdate('spamfilter_users', $update_data, 'id', $tmp_old['id']);
+							$app->db->datalogUpdate('spamfilter_users', $update_data, 'id', $tmp_new['id']);
 						} else {
 							$update_data = array(
 								'sys_userid' => $client_user_id,
@@ -302,10 +302,10 @@ class mail_mail_domain_plugin {
 				}
 			}
 
-			$tmp_user = $app->db->queryOneRecord("SELECT id FROM spamfilter_users WHERE email = ?", '@' . $domain);
+			$tmp_user = $app->db->queryOneRecord("SELECT id, policy_id FROM spamfilter_users WHERE email = ?", '@' . $domain);
 			if(isset($tmp_user['id']) && $tmp_user['id'] > 0) {
-				// There is already a record that we will update
-				if($policy_id != $tmp_user['policy_id']) {
+				// There is already a record that we will update, the policy only when it was submitted
+				if(isset($page_form->dataRecord["policy"]) && $policy_id != $tmp_user['policy_id']) {
 					$update_data = array(
 						'policy_id' => $policy_id,
 					);
