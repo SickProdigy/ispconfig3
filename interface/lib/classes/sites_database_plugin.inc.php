@@ -44,7 +44,13 @@ class sites_database_plugin {
 
 			//* The Database user shall be owned by the same group then the website
 			$sys_groupid = $app->functions->intval($web['sys_groupid']);
-			$backup_interval = $app->db->quote($form_page->dataRecord["backup_interval"]);
+			if(isset($form_page->dataRecord["backup_interval"])) {
+				$backup_interval = $form_page->dataRecord["backup_interval"];
+			} else {
+				//* Keep the stored interval when the update does not contain one
+				$tmp = $app->db->queryOneRecord("SELECT backup_interval FROM web_database WHERE database_id = ?", $form_page->id);
+				$backup_interval = is_array($tmp) ? $tmp['backup_interval'] : 'none';
+			}
 			$backup_format_db = $web['backup_format_db'];
 			$backup_copies = $app->functions->intval($web['backup_copies']);
 
