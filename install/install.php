@@ -188,6 +188,8 @@ if(!$conf['cron']['installed']) {
 }
 
 //** Select the language and set default timezone
+//* an autoinstall file may name the language with its region or encoding (en_US, de-DE, en_US.UTF-8)
+if(isset($autoinstall['language']) && preg_match('/^([a-z]{2})([_-][a-z]{2})?(\.[\w-]+)?$/i', $autoinstall['language'], $lang_match)) $autoinstall['language'] = strtolower($lang_match[1]);
 $conf['language'] = $inst->simple_query('Select language', array('en', 'de'), 'en','language');
 $conf['timezone'] = get_system_timezone();
 
