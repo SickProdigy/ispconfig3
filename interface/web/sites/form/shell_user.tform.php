@@ -202,7 +202,7 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 				'datatype' => 'VARCHAR',
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
-						'errmsg'=> 'uid_error_empty'),
+						'errmsg'=> 'gid_error_empty'),
 						1 => array(
 							'type' => 'CUSTOM',
 							'class' => 'validate_systemuser',

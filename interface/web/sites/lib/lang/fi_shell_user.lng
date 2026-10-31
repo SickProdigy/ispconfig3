@@ -13,6 +13,7 @@ $wb['username_error_unique'] = 'Käyttäjänimen pitää olla yksilöllinen.';
 $wb['username_error_regex'] = 'Käyttäjätunnus sisältää kiellettyjä merkkejä.';
 $wb['quota_size_error_empty'] = 'Levytila-kenttä on tyhjä.';
 $wb['uid_error_empty'] = 'Käyttäjä-ID-kenttä on tyhjä.';
+$wb['gid_error_empty'] = 'Käyttäjäryhmä-kenttä on tyhjä.';
 $wb['directory_error_empty'] = 'Kansio-kenttä on tyhjä.';
 $wb['limit_shell_user_txt'] = 'Shell-käyttäjien määrä on ylitetty.';
 $wb['password_strength_txt'] = 'Salasanan vahvuus';
