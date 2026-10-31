@@ -2245,12 +2245,13 @@ class backup
      * This method is for private use only, don't call this method unless you know what you're doing.
      * @param array $web_domain
      * @param string $backup_job type of backup job: manual or auto
+     * @param array|null $intervals if defined then back up only the active databases with one of these backup intervals
      * @return bool true if success
      * @author Ramil Valitov <ramilvalitov@gmail.com>
      * @author Jorge Muñoz <elgeorge2k@gmail.com>
      * @see backup_plugin::run_backup() recommeneded to use if you need to make backups
      */
-    protected static function make_database_backup($web_domain, $backup_job)
+    protected static function make_database_backup($web_domain, $backup_job, $intervals = null)
     {
         global $app;
 
@@ -2266,7 +2267,13 @@ class backup
         if (empty($backup_job))
             $backup_job = "auto";
 
-        $records = $app->dbmaster->queryAllRecords("SELECT * FROM web_database WHERE type = 'mysql' AND server_id = ? AND parent_domain_id = ?", $server_id, $domain_id);
+        $sql = "SELECT * FROM web_database WHERE type = 'mysql' AND server_id = ? AND parent_domain_id = ?";
+        $args = array($server_id, $domain_id);
+        if (is_array($intervals)) {
+            $sql .= " AND active = 'y' AND backup_interval IN (" . implode(',', array_fill(0, count($intervals), '?')) . ")";
+            $args = array_merge($args, $intervals);
+        }
+        $records = $app->dbmaster->queryAllRecords($sql, true, $args);
         if (empty($records)){
             $app->log('Skipping database backup for domain ' . $web_domain['domain_id'] . ', because no related databases found.', LOGLEVEL_DEBUG);
             return true;
@@ -2766,10 +2773,11 @@ class backup
      * @param string $type backup type: web or mysql
      * @param string $backup_job how the backup is initiated: manual or auto
      * @param bool $mount if true, then the backup dir will be mounted and unmounted automatically
+     * @param array|null $db_intervals mysql only: if defined then back up only the active databases with one of these backup intervals
      * @return bool returns true if success
      * @author Ramil Valitov <ramilvalitov@gmail.com>
      */
-    public static function run_backup($domain_id, $type, $backup_job, $mount = true)
+    public static function run_backup($domain_id, $type, $backup_job, $mount = true, $db_intervals = null)
     {
         global $app, $conf;
 
@@ -2795,7 +2803,7 @@ class backup
                 break;
             case 'mysql':
                 $rec['server_id'] = $server_id;
-                $ok = self::make_database_backup($rec, $backup_job);
+                $ok = self::make_database_backup($rec, $backup_job, $db_intervals);
                 break;
             default:
                 $app->log('Failed to make backup, because backup type is unknown: ' . $type, LOGLEVEL_ERROR);
@@ -2827,21 +2835,23 @@ class backup
         }
         self::backups_garbage_collection($server_id);
 
-        $date_of_week = date('w');
-        $date_of_month = date('d');
+        $due_intervals = array('daily');
+        if (date('w') == 0)
+            $due_intervals[] = 'weekly';
+        if (date('d') == '01')
+            $due_intervals[] = 'monthly';
         foreach ($domains as $domain) {
-            if (($domain['backup_interval'] == 'daily' or ($domain['backup_interval'] == 'weekly' && $date_of_week == 0) or ($domain['backup_interval'] == 'monthly' && $date_of_month == '01'))) {
+            if (in_array($domain['backup_interval'], $due_intervals)) {
                 self::run_backup($domain['domain_id'], 'web', $backup_job, false);
             }
         }
 
-        $sql = "SELECT DISTINCT d.domain_id, db.backup_interval, db.server_id, db.parent_domain_id FROM web_database as db INNER JOIN web_domain as d ON (d.domain_id = db.parent_domain_id) WHERE db.server_id = ? AND db.active = 'y' AND db.backup_interval != 'none' AND db.backup_interval != ''";
-        $databases = $app->dbmaster->queryAllRecords($sql, $server_id);
+        // one run per website, it dumps only the databases that are due
+        $sql = "SELECT DISTINCT d.domain_id FROM web_database as db INNER JOIN web_domain as d ON (d.domain_id = db.parent_domain_id) WHERE db.server_id = ? AND db.active = 'y' AND db.backup_interval IN (" . implode(',', array_fill(0, count($due_intervals), '?')) . ")";
+        $databases = $app->dbmaster->queryAllRecords($sql, true, array_merge(array($server_id), $due_intervals));
 
         foreach ($databases as $database) {
-            if (($database['backup_interval'] == 'daily' or ($database['backup_interval'] == 'weekly' && $date_of_week == 0) or ($database['backup_interval'] == 'monthly' && $date_of_month == '01'))) {
-                self::run_backup($database['domain_id'], 'mysql', $backup_job, false);
-            }
+            self::run_backup($database['domain_id'], 'mysql', $backup_job, false, $due_intervals);
         }
         self::unmount_backup_dir($server_id);
     }
