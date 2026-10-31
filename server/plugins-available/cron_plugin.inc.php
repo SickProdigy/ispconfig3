@@ -237,7 +237,12 @@ class cron_plugin {
 				if($job['run_month'] == '@reboot') {
 					$cron_line = "@reboot";
 				} else {
-					$cron_line = str_replace(" ", "", $job['run_min']) . "\t" . str_replace(" ", "", $job['run_hour']) . "\t" . str_replace(" ", "", $job['run_mday']) . "\t" . str_replace(" ", "", $job['run_month']) . "\t" . str_replace(" ", "", $job['run_wday']);
+					$cron_fields = array();
+					foreach(array('run_min' => 59, 'run_hour' => 23, 'run_mday' => 31, 'run_month' => 12, 'run_wday' => 7) as $field => $max) {
+						//* cron does not accept a step on a single start value (N/s), write it as the range N-max/s
+						$cron_fields[] = preg_replace('/(^|,)(\d+)\/(\d+)/', '${1}${2}-'.$max.'/${3}', str_replace(" ", "", $job[$field]));
+					}
+					$cron_line = implode("\t", $cron_fields);
 				}
 
 				$web_domain = $this->parent_domain['domain'];
