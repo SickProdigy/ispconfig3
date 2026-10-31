@@ -548,7 +548,7 @@ class remoting_client extends remoting {
 
 		$client = $app->db->queryOneRecord("SELECT client_id FROM client WHERE client_id = ?", $client_id);
 		if($client['client_id'] > 0) {
-			$new_password = $app->auth->crypt_password($new_password);
+			$new_password = $app->auth->crypt_password(stripslashes($new_password));
 			$sql = "UPDATE client SET password = ? 	WHERE client_id = ?";
 			$app->db->query($sql, $new_password, $client_id);
 			$sql = "UPDATE sys_user SET passwort = ? 	WHERE client_id = ?";

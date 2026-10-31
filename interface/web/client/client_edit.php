@@ -322,7 +322,7 @@ class page_action extends tform_actions {
 		$type = 'user';
 		$active = 1;
 		$language = $this->dataRecord["language"];
-		$password = $app->auth->crypt_password($password);
+		$password = $app->auth->crypt_password(stripslashes($password));
 
 		// Create the controlpaneluser for the client
 		//Generate ssh-rsa-keys
@@ -480,7 +480,7 @@ class page_action extends tform_actions {
 		// password changed
 		if(isset($conf['demo_mode']) && $conf['demo_mode'] != true && isset($this->dataRecord["password"]) && $this->dataRecord["password"] != '') {
 			$password = $this->dataRecord["password"];
-			$password = $app->auth->crypt_password($password);
+			$password = $app->auth->crypt_password(stripslashes($password));
 			$client_id = $this->id;
 			$sql = "UPDATE sys_user SET passwort = ? WHERE client_id = ?";
 			$app->db->query($sql, $password, $client_id);
