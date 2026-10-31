@@ -562,9 +562,7 @@ function wf($file, $content){
 	if(!$ret_val = mkdirs(dirname($file))) return false;
 	if(!$fp = fopen($file, 'wb')){
 		ilog('WARNING: could not open file '.$file);
-		// implicitly returned false because the following fwrite and fclose both fail,
-		// but to be explicit:
-		$ret_val = false;
+		return false;
 	}
 	fwrite($fp, $content) or $ret_val = false;
 	fclose($fp) or $ret_val = false;
@@ -575,7 +573,7 @@ function af($file, $content){
 	if(!$ret_val = mkdirs(dirname($file))) return false;
 	if(!$fp = fopen($file, 'ab')){
 		ilog('WARNING: could not open file '.$file);
-		$ret_val = false;
+		return false;
 	}
 	fwrite($fp, $content) or $ret_val = false;
 	fclose($fp) or $ret_val = false;
@@ -586,7 +584,7 @@ function aftsl($file, $content){
 	$ret_val = true;
 	if(!$fp = fopen($file, 'ab')){
 		ilog('WARNING: could not open file '.$file);
-		$ret_val = false;
+		return false;
 	}
 	fwrite($fp, $content) or $ret_val = false;
 	fclose($fp) or $ret_val = false;
