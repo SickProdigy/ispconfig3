@@ -736,6 +736,7 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 				// ensure record name is within $soa['name'] zone
 				if(fqdn_name( $rr['name'], $soa['name'] ) != $soa['name']
 				   && (strpos( fqdn_name( $rr['name'], $soa['name'] ), ".".$soa['name'] ) === FALSE ) ){
+					$warn[] = $wb['ignore_record_outside_zone'] . " (" . htmlspecialchars($rr['name'] . ' ' . $rr['type']) . ")";
 					continue;
 				}
 				$insert_data = array(
