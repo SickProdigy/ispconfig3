@@ -776,7 +776,7 @@ class backup
                             $command = $user_prefix_cmd . " 7z t " . $options . " ?";
                             $app->system->exec_safe($command, $archive_file);
                             if ($app->system->last_exec_retcode() == 0) {
-                                $command = $user_prefix_cmd . " 7z x " . $options . " -so ? | tar xf - --directory ?";
+                                $command = $user_prefix_cmd . " 7z x " . $options . " -so ? | " . $user_prefix_cmd . " tar xf - --directory ?";
                                 $app->system->exec_safe_pipefail($command, $archive_file, $tmp_restore_dir);
                                 $retval = $app->system->last_exec_retcode();
                                 $success = ($retval == 0);
