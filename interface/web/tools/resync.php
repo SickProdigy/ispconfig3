@@ -118,7 +118,7 @@ class page_action extends tform_actions {
 					'server_type' => 'mail',
 					'server_id' => $server_id,
 				),
-				'mail_relay' => array (
+				'mail_relay_recipient' => array (
 					'index_field' =>  'relay_recipient_id',
 					'server_type' => 'mail',
 					'server_id' => $server_id,
@@ -314,7 +314,7 @@ class page_action extends tform_actions {
 			}
 
 			//* mailrelay
-			$server_list = $this->create_list($mail_server_rec, 'mail', 'mail_relay');
+			$server_list = $this->create_list($mail_server_rec, 'mail', 'mail_relay_recipient');
 			$options_servers = $server_list[0];$server_count = $server_list[1];
 			unset($server_list);
 			if (isset($options_servers)) {	//* server with data found
