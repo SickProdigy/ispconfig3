@@ -278,6 +278,9 @@ class page_action extends tform_actions {
 				$data->dataRecord = array_merge($data->oldDataRecord, array('client_group_id' => $this->dataRecord["client_group_id"]));
 				$data->id = $data->dataRecord['domain_id'];
 				$app->plugin->raiseEvent("sites:web_vhost_domain:on_after_update", $data);
+				//* the website entry first, then the entries of the records that belong to the website, as in the website form
+				$app->tform->datalogSave('UPDATE', $data->id, $data->oldDataRecord, $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $data->id));
+				$app->plugin->raiseEvent("sites:web_vhost_domain:on_after_datalog_save", $data);
 			}
 
 			$app->tform = $tform;
