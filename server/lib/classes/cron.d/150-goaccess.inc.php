@@ -210,7 +210,7 @@ class cronjob_goaccess extends cronjob {
 					switch($lang_user['language'])
 					{
 						case 'en':
-							$cust_lang = 'en_UK.UTF-8';
+							$cust_lang = 'en_GB.UTF-8';
 							break;
 						case 'br':
 							$cust_lang = 'pt_BR.UTF-8';
@@ -219,13 +219,17 @@ class cronjob_goaccess extends cronjob {
                                                         $cust_lang = 'pt_BR.UTF-8';
                                                         break;
 						case 'ca':
-							$cust_lang = 'en_US.UTF-8';
+							$cust_lang = 'fr_CA.UTF-8';
 							break;
 						case 'ja':
+						case 'jp':
 							$cust_lang = 'ja_JP.UTF-8';
 							break;
+						case 'cn':
+							$cust_lang = 'zh_CN.UTF-8';
+							break;
 						case 'ar':
-							$cust_lang = 'es_ES.UTF-8';
+							$cust_lang = 'ar_SA.UTF-8';
 							break;
 						case 'el':
 							$cust_lang = 'el_GR.UTF-8';
