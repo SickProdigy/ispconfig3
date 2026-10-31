@@ -312,15 +312,7 @@ class powerdns_plugin {
 			}
 			break;
 		case "HINFO":
-			$content = $data["new"]["data"];
-			$quote1 = strpos($content, '"');
-			if($quote1 !== FALSE){
-				$quote2 = strpos(substr($content, ($quote1 + 1)), '"');
-			}
-			if($quote1 !== FALSE && $quote2 !== FALSE){
-				$text_between_quotes = str_replace(' ', '_', substr($content, ($quote1 + 1), (($quote2 - $quote1))));
-				$content = $text_between_quotes.substr($content, ($quote2 + 2));
-			}
+			$content = $this->hinfo_content($data["new"]["data"]);
 			break;
 		case "TXT":
 			$content = $this->txt_content($data["new"]["data"]);
@@ -381,15 +373,7 @@ class powerdns_plugin {
 					}
 					break;
 				case "HINFO":
-					$content = $data["new"]["data"];
-					$quote1 = strpos($content, '"');
-					if($quote1 !== FALSE){
-						$quote2 = strpos(substr($content, ($quote1 + 1)), '"');
-					}
-					if($quote1 !== FALSE && $quote2 !== FALSE){
-						$text_between_quotes = str_replace(' ', '_', substr($content, ($quote1 + 1), (($quote2 - $quote1))));
-						$content = $text_between_quotes.substr($content, ($quote2 + 2));
-					}
+					$content = $this->hinfo_content($data["new"]["data"]);
 					break;
 				case "TXT":
 					$content = $this->txt_content($data["new"]["data"]);
@@ -693,6 +677,13 @@ class powerdns_plugin {
 			$app->dbmaster->query('UPDATE dns_soa SET dnssec_info=?, dnssec_initialized=? WHERE id=?', $dnssec_info, 'N', intval($data['new']['id']));
 		}
 		$app->db->query('UPDATE dns_soa SET dnssec_info=?, dnssec_initialized=? WHERE id=?', $dnssec_info, 'N', intval($data['new']['id']));
+	}
+
+	//* HINFO data as two quoted strings (CPU and OS), data with quotes is written as it is
+	function hinfo_content($data) {
+		if(strpos($data, '"') !== false) return $data;
+		$parts = preg_split('/\s+/', trim($data), 2);
+		return '"'.$parts[0].'" "'.(isset($parts[1]) ? $parts[1] : '').'"';
 	}
 
 	//* TXT data as quoted strings of at most 255 characters, as in the BIND zone files
