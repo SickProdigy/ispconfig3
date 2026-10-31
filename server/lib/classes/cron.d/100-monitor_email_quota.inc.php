@@ -55,7 +55,11 @@ class cronjob_monitor_email_quota extends cronjob {
 
 		$app->uses('getconf');
 		$mail_config = $app->getconf->get_server_config($conf['server_id'], 'mail');
-		if($mail_config['mailbox_quota_stats'] == 'n') return;
+		if($mail_config['mailbox_quota_stats'] == 'n') {
+			//* Remove the last stored data, it would be shown as current
+			$app->dbmaster->query("DELETE FROM monitor_data WHERE type = 'email_quota' AND server_id = ?", intval($conf['server_id']));
+			return;
+		}
 
 		/* used for all monitor cronjobs */
 		$app->load('monitor_tools');

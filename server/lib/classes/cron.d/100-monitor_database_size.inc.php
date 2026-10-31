@@ -130,6 +130,9 @@ class cronjob_monitor_database_size extends cronjob {
 
 			//* The new data is written, now we can delete the old one
 			$this->_tools->delOldRecords($res['type'], $res['server_id']);
+		} else {
+			//* No databases: remove the last stored data, it would be shown as current
+			$app->dbmaster->query('DELETE FROM monitor_data WHERE type = ? AND server_id = ?', $type, $server_id);
 		}
 
 		parent::onRunJob();
