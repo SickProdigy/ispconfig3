@@ -242,10 +242,10 @@ class remoting_mail extends remoting {
 			return false;
 		}
 
-		//* Maildir and home directory from the mail server settings when not sent, as in the mailbox form
+		//* Maildir, home directory and maildir format from the mail server settings when not sent, as in the mailbox form
+		$app->uses('getconf');
+		$mail_config = $app->getconf->get_server_config($tmp['server_id'], 'mail');
 		if(empty($params['maildir']) || empty($params['homedir'])) {
-			$app->uses('getconf');
-			$mail_config = $app->getconf->get_server_config($tmp['server_id'], 'mail');
 			if(empty($params['maildir'])) $params['maildir'] = str_replace(array('[domain]', '[localpart]'), array(strtolower($email_parts[1]), strtolower($email_parts[0])), $mail_config['maildir_path']);
 			if(empty($params['homedir'])) $params['homedir'] = $mail_config['homedir_path'];
 		}
@@ -253,7 +253,7 @@ class remoting_mail extends remoting {
 		//* Set a few params to non empty values that will be overwritten by mail_plugin
 		if (!isset($params['uid'])) $params['uid'] = -1;
 		if (!isset($params['gid'])) $params['gid'] = -1;
-		if (!isset($params['maildir_format'])) $params['maildir_format'] = 'maildir';
+		if (!isset($params['maildir_format'])) $params['maildir_format'] = empty($mail_config['maildir_format']) ? 'maildir' : $mail_config['maildir_format'];
 
 		$mailuser_id = $this->insertQuery('../mail/form/mail_user.tform.php', $client_id, $params, 'mail:mail_user:on_after_insert');
 		$this->mail_domain_owner('mail_user', $mailuser_id);
