@@ -316,9 +316,9 @@ class remoting_admin extends remoting {
         		return false;
 		}
 
-		$tstamp = $app->functions->intval($tstamp);
+		$newer = in_array($newer, array(true, 1, '1', 'true'), true);
 
-		if($datalog_id > 0 && $newer === true)	{
+		if($datalog_id > 0 && $newer)	{
 			$rec = $app->db->queryAllRecords("SELECT datalog_id, server_id, dbtable, dbidx, action, tstamp, user, data, status, error FROM sys_datalog WHERE datalog_id >= ? ORDER BY datalog_id DESC", $datalog_id);
 			return $this->datalog_hide_secrets($rec);
 		} elseif ($datalog_id > 0) {
