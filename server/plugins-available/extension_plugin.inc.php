@@ -74,6 +74,8 @@ class extension_plugin {
 
         $app->uses('extension_installer');
         $app->load('extension_installer_base');
+        //* only the errors of this action count
+        $app->extension_installer->errors = [];
 
         switch($action_name) {
             case 'extension_install':
