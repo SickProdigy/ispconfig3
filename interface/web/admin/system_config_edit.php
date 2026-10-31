@@ -176,10 +176,12 @@ class page_action extends tform_actions {
 
 		$new_config = $app->tform->encode($this->dataRecord, $section);
 		
+		//* Client websites created by an admin user, through the remote API or before added_by was stored
+		$protection_where = "(`added_by` IS NULL OR `added_by` = '' OR `added_by` IN (SELECT `username` FROM `sys_user` WHERE `typ` = 'admin')) AND `sys_groupid` IN (SELECT `groupid` FROM `sys_group` WHERE `client_id` > 0)";
 		if($section == 'sites' && $new_config['client_protection'] != 'y' && $server_config_array['sites']['client_protection'] == 'y') {
-		  $app->db->query("UPDATE `web_domain` SET `sys_userid` = (select `userid` FROM `sys_user` WHERE `default_group` = `web_domain`.`sys_groupid`), `sys_perm_group` = 'riud' WHERE `added_by` = 'admin' and sys_groupid > 0");
+		  $app->db->query("UPDATE `web_domain` SET `sys_userid` = (select `userid` FROM `sys_user` WHERE `default_group` = `web_domain`.`sys_groupid`), `sys_perm_group` = 'riud' WHERE " . $protection_where);
 		} elseif($section == 'sites' && $new_config['client_protection'] != 'n' && $server_config_array['sites']['client_protection'] == 'n') {
-			$app->db->query("UPDATE `web_domain` SET `sys_userid` = 1, `sys_perm_group` = 'ru' WHERE `added_by` = 'admin'");
+			$app->db->query("UPDATE `web_domain` SET `sys_userid` = 1, `sys_perm_group` = 'ru' WHERE " . $protection_where);
 		}
 		
 		if($section == 'sites' && $new_config['vhost_subdomains'] != 'y' && $server_config_array['sites']['vhost_subdomains'] == 'y') {
