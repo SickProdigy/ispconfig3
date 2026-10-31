@@ -533,14 +533,20 @@ class apache2_plugin {
 			// If the parent_domain_id has been changed, we will have to update the old site as well.
 			if($this->action == 'update' && $data['new']['parent_domain_id'] != $data['old']['parent_domain_id']) {
 				$tmp = $app->db->queryOneRecord('SELECT * FROM web_domain WHERE domain_id = ? AND active = ?', $old_parent_domain_id, 'y');
-				$data['new'] = $tmp;
-				$data['old'] = $tmp;
-				$this->action = 'update';
-				$this->update($event_name, $data);
+				if(is_array($tmp)) {
+					$data['new'] = $tmp;
+					$data['old'] = $tmp;
+					$this->action = 'update';
+					$this->update($event_name, $data);
+				}
 			}
 
 			// This is not a vhost, so we need to update the parent record instead.
 			$tmp = $app->db->queryOneRecord('SELECT * FROM web_domain WHERE domain_id = ? AND active = ?', $new_parent_domain_id, 'y');
+			if(!is_array($tmp)) {
+				$app->log('Parent website '.$new_parent_domain_id.' does not exist or is inactive, nothing to update.', LOGLEVEL_DEBUG);
+				return 0;
+			}
 			$data['new'] = $tmp;
 			$data['old'] = $tmp;
 			$this->action = 'update';
@@ -2303,6 +2309,10 @@ class apache2_plugin {
 			//* This is a alias domain or subdomain, so we have to update the website instead
 			$parent_domain_id = intval($data['old']['parent_domain_id']);
 			$tmp = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ? AND active = 'y'", $parent_domain_id);
+			if(!is_array($tmp)) {
+				$app->log('Parent website '.$parent_domain_id.' does not exist or is inactive, nothing to update.', LOGLEVEL_DEBUG);
+				return;
+			}
 			$data['new'] = $tmp;
 			$data['old'] = $tmp;
 			$this->action = 'update';

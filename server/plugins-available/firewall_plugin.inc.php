@@ -275,7 +275,7 @@ class firewall_plugin {
 
 	private function clean_ports($portlist, $spacer) {
 
-		$ports = explode(',', $portlist);
+		$ports = explode(',', (string)$portlist);
 		$ports_out = '';
 
 		if(is_array($ports)) {
