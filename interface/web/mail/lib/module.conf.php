@@ -123,10 +123,6 @@ if($app->auth->is_admin()) {
 		'target'  => 'content',
 		'link'     => 'mail/spamfilter_policy_list.php',
 		'html_id' => 'spamfilter_policy_list');
-
-	// $items[] = array(  'title'  => 'Server Settings',
-	//        'target'  => 'content',
-	//        'link'     => 'mail/spamfilter_config_list.php');
 }
 
 if(count($items)) {
