@@ -274,14 +274,15 @@ class quota_lib {
 	public function get_databasequota_data($clientid = null, $readable = true) {
 		global $app;
 
-		$tmp_rec =  $app->db->queryAllRecords("SELECT data from monitor_data WHERE type = 'database_size' ORDER BY created DESC");
+		$tmp_rec =  $app->db->queryAllRecords("SELECT server_id, data from monitor_data WHERE type = 'database_size' ORDER BY created DESC");
 		$monitor_data = array();
 		if(is_array($tmp_rec)) {
 			foreach ($tmp_rec as $tmp_mon) {
 				$tmp_array = unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]);
 				if(is_array($tmp_array)) {
 					foreach($tmp_array as $key => $data) {
-						if(!isset($monitor_data[$data['database_name']]['size'])) $monitor_data[$data['database_name']]['size'] = $data['size'];
+						//* the same database name can exist on several database servers
+						if(!isset($monitor_data[$tmp_mon['server_id']][$data['database_name']]['size'])) $monitor_data[$tmp_mon['server_id']][$data['database_name']]['size'] = $data['size'];
 					}
 				}
 			}
@@ -299,7 +300,7 @@ class quota_lib {
 			for($i=0;$i<sizeof($databases);$i++){
 				$databasename = $databases[$i]['database_name'];
 
-				$size = isset($monitor_data[$databasename]['size']) ? $monitor_data[$databasename]['size'] : 0;
+				$size = isset($monitor_data[$databases[$i]['server_id']][$databasename]['size']) ? $monitor_data[$databases[$i]['server_id']][$databasename]['size'] : 0;
 
 				$databases[$i]['database_quota_raw'] = ($databases[$i]['database_quota'] == -1) ? -1 : $databases[$i]['database_quota'] * 1000 * 1000;
 				$databases[$i]['used_raw'] = $size; // / 1024 / 1024; //* quota is stored as MB - calculated bytes
