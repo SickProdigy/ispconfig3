@@ -158,7 +158,7 @@ class remoting_client extends remoting {
 
 	public function client_add($session_id, $reseller_id, $params)
 	{
-		global $app;
+		global $app, $conf;
 
 		if (!$this->checkPerm($session_id, 'client_add'))
 		{
@@ -183,7 +183,25 @@ class remoting_client extends remoting {
 
 		if(isset($params['template_additional'])) $this->_check_template_additional(0, $params['template_additional']);
 
-		$affected_rows = $this->klientadd('../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php', $reseller_id, $params);
+		$form_file = '../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php';
+		//* missing checkboxes and server fields get the default of the form, missing counts stay 0
+		if(!(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2)) {
+			$app->uses('remoting_lib');
+			$app->remoting_lib->loadFormDef($form_file);
+			$app->remoting_lib->loadUserProfile($reseller_id);
+			foreach($app->remoting_lib->formDef['fields'] as $key => $field) {
+				if(isset($params[$key]) || !isset($field['default'])) continue;
+				if($field['formtype'] == 'CHECKBOX') {
+					$params[$key] = $field['default'];
+				} elseif(preg_match('/^default_\w+server$|_servers$/', $key)) {
+					//* the default server only when it has this service
+					$options = $app->remoting_lib->getFieldOptions($field, $params, '', true);
+					if(is_array($options) && isset($options[$field['default']])) $params[$key] = $field['default'];
+				}
+			}
+		}
+
+		$affected_rows = $this->klientadd($form_file, $reseller_id, $params);
 
 		return $affected_rows;
 
