@@ -714,12 +714,15 @@ class nginx_plugin {
 		$client_id = (is_array($client)) ? intval($client['client_id']) : 0;
 		unset($client);
 
-		// Remove old symlinks, if site is renamed
-		if($this->action == 'update' && $data['old']['domain'] != '' && $data['new']['domain'] != $data['old']['domain']) {
+		// Remove old symlinks, if site is renamed or moved to another client
+		if($this->action == 'update' && $data['old']['domain'] != '' && ($data['new']['domain'] != $data['old']['domain'] || $data['new']['sys_groupid'] != $data['old']['sys_groupid'])) {
+			$old_client = $app->dbmaster->queryOneRecord('SELECT client_id FROM sys_group WHERE sys_group.groupid = ?', $data['old']['sys_groupid']);
+			$old_client_id = (is_array($old_client)) ? intval($old_client['client_id']) : 0;
+			unset($old_client);
 			$tmp_symlinks_array = explode(':', $web_config['website_symlinks']);
 			if(is_array($tmp_symlinks_array)) {
 				foreach($tmp_symlinks_array as $tmp_symlink) {
-					$tmp_symlink = str_replace('[client_id]', $client_id, $tmp_symlink);
+					$tmp_symlink = str_replace('[client_id]', $old_client_id, $tmp_symlink);
 					$tmp_symlink = str_replace('[website_domain]', $data['old']['domain'], $tmp_symlink);
 					// Remove trailing slash
 					if(substr($tmp_symlink, -1, 1) == '/') $tmp_symlink = substr($tmp_symlink, 0, -1);
