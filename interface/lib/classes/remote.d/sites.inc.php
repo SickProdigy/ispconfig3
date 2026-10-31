@@ -159,7 +159,7 @@ class remoting_sites extends remoting {
 
 		$this->check_database_users($params, $primary_id);
 
-		$sql = $this->updateQueryPrepare('../sites/form/database.tform.php', $client_id, $primary_id, $params);
+		$sql = $this->updateQueryPrepare('../sites/form/database.tform.php', $this->child_client_id($client_id), $primary_id, $params);
 		if($sql !== false) {
 			$app->uses('sites_database_plugin');
 
@@ -179,6 +179,13 @@ class remoting_sites extends remoting {
 		}
 
 		return false;
+	}
+
+	//* Updates of child records keep the owner of the record (remote API v1: the given client becomes the owner)
+	private function child_client_id($client_id) {
+		global $conf;
+
+		return (isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) ? $client_id : 0;
 	}
 
 	//* The database users of a database belong to the client of its website, as in the panel
@@ -512,6 +519,15 @@ class remoting_sites extends remoting {
 		return $affected_rows;
 	}
 
+	//* An alias or subdomain belongs to the group of its website, as in the panel (remote API v1: unchanged)
+	private function child_domain_parent_group($primary_id) {
+		global $app, $conf;
+
+		if(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return;
+		$rec = $app->db->queryOneRecord('SELECT parent.sys_groupid FROM web_domain child, web_domain parent WHERE child.domain_id = ? AND parent.domain_id = child.parent_domain_id', $app->functions->intval($primary_id));
+		if(is_array($rec)) $app->db->query('UPDATE web_domain SET sys_groupid = ? WHERE domain_id = ?', $rec['sys_groupid'], $app->functions->intval($primary_id));
+	}
+
 	//* The stored type of a web_domain record, '' when it does not exist
 	private function web_domain_type($primary_id) {
 		global $app;
@@ -601,7 +617,7 @@ class remoting_sites extends remoting {
 		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
 
-		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $primary_id, $params, 'sites:web_vhost_domain:on_after_update');
+		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'sites:web_vhost_domain:on_after_update');
 		return $affected_rows;
 	}
 
@@ -680,7 +696,7 @@ class remoting_sites extends remoting {
 		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
 
-		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $primary_id, $params, 'sites:web_vhost_domain:on_after_update');
+		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'sites:web_vhost_domain:on_after_update');
 		return $affected_rows;
 	}
 
@@ -732,7 +748,8 @@ class remoting_sites extends remoting {
 		}
 		$this->check_web_domain_type($primary_id, 'alias');
 		unset($params['type']);
-		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $client_id, $primary_id, $params);
+		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $this->child_client_id($client_id), $primary_id, $params);
+		$this->child_domain_parent_group($primary_id);
 		return $affected_rows;
 	}
 
@@ -780,7 +797,8 @@ class remoting_sites extends remoting {
 		}
 		$this->check_web_domain_type($primary_id, 'subdomain');
 		unset($params['type']);
-		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $client_id, $primary_id, $params);
+		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $this->child_client_id($client_id), $primary_id, $params);
+		$this->child_domain_parent_group($primary_id);
 		return $affected_rows;
 	}
 
