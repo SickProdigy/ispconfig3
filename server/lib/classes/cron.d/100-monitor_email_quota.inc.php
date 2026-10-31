@@ -111,10 +111,13 @@ class cronjob_monitor_email_quota extends cronjob {
 					$data[$email]['used'] = $storage_value[1];
 					$app->log("Mail storage $email: " . $data[$email]['used'], LOGLEVEL_DEBUG);
 					unset($quotafile);
+				} elseif(!is_dir($mb['maildir'])) {
+					//* the maildir is created with the first mail
+					$data[$email]['used'] = 0;
 				} else {
 					$app->system->exec_safe('du -s ?', $mb['maildir']);
 					$out = $app->system->last_exec_out();
-					$parts = explode(' ', $out[0]);
+					$parts = explode(' ', isset($out[0]) ? $out[0] : '');
 					$data[$email]['used'] = intval($parts[0])*1024;
 					$app->log("Mail storage $email: " . $data[$email]['used'], LOGLEVEL_DEBUG);
 					unset($out);
