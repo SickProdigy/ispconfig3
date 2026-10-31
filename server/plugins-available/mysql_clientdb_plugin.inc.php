@@ -378,8 +378,11 @@ class mysql_clientdb_plugin {
 		foreach($host_list as $db_host) {
 			if($data['new']['database_user'] != $data['old']['database_user']) {
 				$_db_host = $this->link->escape_string($db_host);
-				$this->link->query("RENAME USER '" . $this->link->escape_string($data['old']['database_user']) . "'@'$_db_host' TO '" . $this->link->escape_string($data['new']['database_user']) . "'@'$_db_host'");
-				$app->log('Renaming MySQL user: ' . $data['old']['database_user'] . ' to ' . $data['new']['database_user'], LOGLEVEL_DEBUG);
+				if($this->link->query("RENAME USER '" . $this->link->escape_string($data['old']['database_user']) . "'@'$_db_host' TO '" . $this->link->escape_string($data['new']['database_user']) . "'@'$_db_host'")) {
+					$app->log('Renaming MySQL user: ' . $data['old']['database_user'] . ' to ' . $data['new']['database_user'], LOGLEVEL_DEBUG);
+				} else {
+					$app->log('Unable to rename MySQL user ' . $data['old']['database_user'] . '@' . $db_host . ' to ' . $data['new']['database_user'] . ': ' . $this->link->error, LOGLEVEL_ERROR);
+				}
 			}
 
 			if($data['new']['database_password'] != $data['old']['database_password'] && $data['new']['database_password'] != '') {
