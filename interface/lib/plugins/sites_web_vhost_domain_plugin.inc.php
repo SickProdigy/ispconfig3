@@ -306,9 +306,14 @@ class sites_web_vhost_domain_plugin {
 		unset($rec);
 
 		// Update the cron(s) too
-		$records = $app->db->queryAllRecords("SELECT id FROM cron WHERE parent_domain_id = ?", $page_form->id);
+		//* Cron type of the new owner, the same rule as cron_edit.php: full for an owner with limit_cron_type full or no client, else chrooted
+		$domain_owner = $app->db->queryOneRecord("SELECT limit_cron_type FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $web_rec['sys_groupid']);
+		$cron_type = (!isset($domain_owner['limit_cron_type']) || $domain_owner['limit_cron_type'] == 'full') ? 'full' : 'chrooted';
+		$records = $app->db->queryAllRecords("SELECT id, `type` FROM cron WHERE parent_domain_id = ?", $page_form->id);
 		foreach($records as $rec) {
-			$app->db->datalogUpdate('cron', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'id', $app->functions->intval($rec['id']));
+			$cron_update = array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']);
+			if($rec['type'] != 'url') $cron_update['type'] = $cron_type;
+			$app->db->datalogUpdate('cron', $cron_update, 'id', $app->functions->intval($rec['id']));
 		}
 		unset($records);
 		unset($rec);
