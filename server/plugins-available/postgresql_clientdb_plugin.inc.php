@@ -289,7 +289,7 @@ class postgresql_clientdb_plugin {
 	}
 
 	function dbUserUpdate($event_name, $data) {
-		global $app;
+		global $app, $conf;
 
 		// nothing to do when username and password are the same. No need to check postgresql password since it is always in sync with database_password
 		if($data['old']['database_user'] == $data['new']['database_user'] && ($data['old']['database_password'] == $data['new']['database_password'] || $data['new']['database_password'] == '')) {
@@ -341,7 +341,7 @@ class postgresql_clientdb_plugin {
 				$app->log('PostgreSQL username changed ' . $this->psql_error, LOGLEVEL_WARN);
 			}
 			// get database name
-			$databases = $app->db->queryAllRecords('SELECT * FROM `web_database` WHERE `database_user_id` = ? OR `database_ro_user_id` = ?',$data['new']['database_user_id'],$data['new']['database_user_id']);
+			$databases = $app->db->queryAllRecords("SELECT * FROM `web_database` WHERE (`database_user_id` = ? OR `database_ro_user_id` = ?) AND `type` = 'postgresql' AND `server_id` = ?", $data['new']['database_user_id'], $data['new']['database_user_id'], $conf['server_id']);
 			if(is_array($databases)) {
 				foreach($databases as $database) {
 					$this->pg_hba_user_del($data['old']['database_user'],$database['database_name']);
