@@ -46,14 +46,14 @@ $app->auth->check_module_permissions('monitor');
 
 $app->uses('listform_actions');
 
-$servers = $app->db->queryAllRecords("SELECT server_id, updated FROM server");
+$servers = $app->db->queryAllRecords("SELECT server_id, mirror_server_id, updated FROM server");
 
-$sql = '(';
+//* Jobs not processed yet by a server: its own, the global ones and, for a mirror, the jobs of its master
+$conditions = array();
 foreach($servers as $sv) {
-	$sql .= " (sys_datalog.datalog_id > ".$sv['updated']." AND sys_datalog.server_id = ".$sv['server_id'].") OR ";
+	$conditions[] = "(sys_datalog.datalog_id > ".intval($sv['updated'])." AND sys_datalog.server_id IN (0, ".intval($sv['server_id']).", ".intval($sv['mirror_server_id'])."))";
 }
-$sql = substr($sql, 0, -4);
-$sql .= ')';
+$sql = empty($conditions) ? '(1 = 0)' : '('.implode(' OR ', $conditions).')';
 
 $app->listform_actions->SQLExtWhere = $sql;
 $app->listform_actions->SQLOrderBy = "ORDER BY sys_datalog.tstamp DESC, sys_datalog.datalog_id DESC";
