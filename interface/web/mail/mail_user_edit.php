@@ -473,10 +473,16 @@ class page_action extends tform_actions {
 			}
 
 			//* Update the aliases
-			$forwardings = $app->db->queryAllRecords("SELECT * FROM mail_forwarding WHERE destination = ?", $this->oldDataRecord['email']);
+			$forwardings = $app->db->queryAllRecords("SELECT * FROM mail_forwarding WHERE destination LIKE ?", '%'.$this->oldDataRecord['email'].'%');
 			if(is_array($forwardings)) {
 				foreach($forwardings as $rec) {
-					$destination = $this->dataRecord['email'];
+					//* replace the old address in the list of targets, keep the other targets
+					$targets = preg_split('/[,;\s]+/', trim($rec['destination']));
+					if(!in_array(strtolower($this->oldDataRecord['email']), array_map('strtolower', $targets), true)) continue;
+					foreach($targets as $key => $target) {
+						if(strtolower($target) == strtolower($this->oldDataRecord['email'])) $targets[$key] = $this->dataRecord['email'];
+					}
+					$destination = implode(', ', array_unique($targets));
 					$update_data = array(
 						'destination' => $destination,
 					);
