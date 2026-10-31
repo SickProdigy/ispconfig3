@@ -266,13 +266,11 @@ class remoting_lib extends tform_base {
 				}
 				if($key == '#OFFSET#') $sql_offset = $app->functions->intval($val);
 				elseif($key == '#LIMIT#') $sql_limit = $app->functions->intval($val);
-				elseif(stristr($val, '%')) {
-					$sql_where .= "?? like ? AND ";
-				} else {
-					$sql_where .= "?? = ? AND ";
+				else {
+					$sql_where .= (stristr($val, '%') ? "?? like ? AND " : "?? = ? AND ");
+					$params[] = (string)$key;
+					$params[] = (string)$val;
 				}
-				$params[] = (string)$key;
-				$params[] = (string)$val;
 			}
 			$sql_where = substr($sql_where, 0, -5);
 			if($sql_where == '') $sql_where = '1';
