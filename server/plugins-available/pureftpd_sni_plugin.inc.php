@@ -47,9 +47,11 @@ class pureftpd_sni_plugin {
 		}
 
 		$domain = $data['new']['domain'];
-		$ssl_dir = $data['new']['document_root'].'/ssl';
-		$key_file = $ssl_dir.'/'.$domain.'.key';
-		$crt_file = $ssl_dir.'/'.$domain.'.crt';
+		//* the certificate files of the website: own certificate (also for another SSL domain) or Let's Encrypt
+		$app->uses('letsencrypt');
+		$cert_paths = $app->letsencrypt->get_website_certificate_paths($data);
+		$key_file = $cert_paths['key'];
+		$crt_file = $cert_paths['crt'];
 		$pem_file = '/etc/ssl/private/'.$domain.'.pem';
 
 		if(@file_exists($key_file) && @file_exists($crt_file)) {
