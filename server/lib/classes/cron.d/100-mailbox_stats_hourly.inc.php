@@ -37,6 +37,7 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 	protected $mail_rewrites = array();
 
 	private $_tools = null;
+	protected $state_file = '/usr/local/ispconfig/server/temp/mailbox_stats_hourly.state';
 
 	/* this function is optional if it contains no custom code */
 	public function onPrepare() {
@@ -85,14 +86,32 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 		$app->load('monitor_tools');
 		$this->_tools = new monitor_tools();
 
-		// Get the data of the log
-		$log_lines = $this->_tools->_getLogData('log_mail', 10000000);
+		list($logfile, $journalmatch) = $this->_tools->getLogSource('log_mail');
+		$fp = false;
+		if ($logfile != '') {
+			$fp = @fopen($logfile, 'r');
+			if ($fp) {
+				//* only the lines that were added since the last run are read
+				$state = @json_decode((string)@file_get_contents($this->state_file), true);
+				$stat = fstat($fp);
+				if(is_array($state) && isset($state['inode'], $state['offset']) && $state['inode'] == $stat['ino'] && $state['offset'] <= $stat['size']) fseek($fp, $state['offset']);
+				$offset = ftell($fp);
+			}
+		} elseif ($journalmatch != '') {
+			//* the job runs every hour
+			$fp = popen('journalctl --no-pager --since=-1h ' . escapeshellcmd($journalmatch), 'r');
+		}
+		if (!$fp) return;
 
 		$updatedUsers = [];
 
 		// Loop over all lines.
-		$line = strtok($log_lines, PHP_EOL);
-		while ($line !== FALSE) {
+		while ($line = fgets($fp)) {
+			if ($logfile != '') {
+				//* a line that is still being written is read in the next run
+				if(substr($line, -1) != "\n") break;
+				$offset += strlen($line);
+			}
 			$matches = [];
 			// Match pop3/imap logins, or alternately smtp logins.
 			if (preg_match('/(.*) (imap|pop3)-login: (?:Login|Logged in): user=\<([\w\.@-]+)\>/', $line, $matches)
@@ -109,9 +128,13 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 					[date/time]	server1 dovecot: imap-login: Logged in: user=<user@example.com>, method=PLAIN, rip=2001:db8::1:10, lip=2001:db8::1:42, mpid=42, TLS, session=<SWiT3r1LEe3mAxAfDAoUDQAAAAUAAAAF>
 				 */
 			}
+		}
 
-			// get the next line
-			$line = strtok(PHP_EOL);
+		if ($logfile != '') {
+			fclose($fp);
+			$app->system->file_put_contents($this->state_file, json_encode(array('inode' => $stat['ino'], 'offset' => $offset)));
+		} else {
+			pclose($fp);
 		}
 
 		$uniqueUsers = array_unique($updatedUsers);
@@ -119,8 +142,7 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 		$app->log('Updating last_access stats for ' . count($uniqueUsers) . ' mail users', LOGLEVEL_DEBUG);
 
 		// Date/time rounded to hours.
-		$now = time() - (time() % (60 * 60 * 24));
-		$nowFormatted = date('Y-m-d H:i:s', $now);
+		$now = time() - (time() % (60 * 60));
 		$sqlStatement = "UPDATE mail_user SET last_access=? WHERE email=?";
 
 		// Save to master db.
