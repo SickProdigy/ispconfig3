@@ -71,6 +71,7 @@ class extension_module {
 					if(file_exists($dir.'/active')) {
 
 						// Include the tables.php file of the ISPConfig extension
+						unset($tables);
 						include $file;
 
 						// Loop trough all tables and register events for them.
