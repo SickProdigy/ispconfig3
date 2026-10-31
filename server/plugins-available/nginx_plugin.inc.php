@@ -276,7 +276,16 @@ class nginx_plugin {
 			//* Write new ssl files
 			if(trim($data["new"]["ssl_request"]) != '') $app->system->file_put_contents($csr_file, $data["new"]["ssl_request"]);
 			if(trim($data["new"]["ssl_cert"]) != '') $app->system->file_put_contents($crt_file, $data["new"]["ssl_cert"]);
-			if(trim($data["new"]["ssl_key"]) != '') $app->system->file_put_contents($key_file, $data["new"]["ssl_key"]);
+			//* Write the key file, if field is empty then import the key into the db
+			if(trim($data["new"]["ssl_key"]) != '') {
+				$app->system->file_put_contents($key_file, $data["new"]["ssl_key"]);
+			} else {
+				$ssl_key = $app->system->file_get_contents($key_file);
+				/* Update the DB of the (local) Server */
+				$app->db->query("UPDATE web_domain SET ssl_key = ? WHERE domain_id = ? AND server_id = ?", $ssl_key, $data['new']['domain_id'], $data['new']['server_id']);
+				/* Update also the master-DB of the Server-Farm */
+				$app->dbmaster->query("UPDATE web_domain SET ssl_key = ? WHERE domain_id = ? AND server_id = ?", $ssl_key, $data['new']['domain_id'], $data['new']['server_id']);
+			}
 			$app->system->chmod($key_file, 0400);
 
 			// for nginx, bundle files have to be appended to the certificate file
