@@ -169,7 +169,12 @@ if ($app->db->testConnection() && $app->dbmaster->testConnection()) {
 		$tmp_rec = $app->dbmaster->queryOneRecord("SELECT count(server_id) as number from sys_datalog WHERE datalog_id > ? AND (server_id = ? OR server_id = 0)", $conf['last_datalog_id'], $conf['server_id']);
 	}
 
-	$tmp_num_records = $tmp_rec['number'];
+	if(is_array($tmp_rec)) {
+		$tmp_num_records = $tmp_rec['number'];
+	} else {
+		$tmp_num_records = 0;
+		$app->log('Unable to read the datalog of the master server, no changes processed.', LOGLEVEL_ERROR);
+	}
 	unset($tmp_rec);
 
 	//** Load required base-classes
