@@ -774,10 +774,11 @@ class remoting_dns extends remoting {
 			} else {
 				$status = 'N';
 			}
-			$sql = "UPDATE dns_soa SET active = ? WHERE id = ?";
-			$app->db->query($sql, $status, $primary_id);
-			$result = $app->db->affectedRows();
-			return $result;
+			//* write the change through the datalog, answer 1 when the status changed
+			$zone = $app->db->queryOneRecord("SELECT active FROM dns_soa WHERE id = ?", $primary_id);
+			if(!is_array($zone) || $zone['active'] == $status) return 0;
+			$app->db->datalogUpdate('dns_soa', array('active' => $status), 'id', $primary_id);
+			return 1;
 		} else {
 			throw new SoapFault('status_undefined', 'The status is not available');
 			return false;
