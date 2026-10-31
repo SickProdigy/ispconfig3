@@ -182,6 +182,8 @@ function is_admin_ip_whitelisted($ip, $conf)
 	if (!file_exists($conf['admin_ip_whitelist_file'])) return true;
 
 	$file_lines = file($conf['admin_ip_whitelist_file']);
+	// an unreadable whitelist allows no address
+	if ($file_lines === false) return false;
 
 	$matches = array_filter($file_lines, function($v) use ($ip) {
 		$line = trim($v);

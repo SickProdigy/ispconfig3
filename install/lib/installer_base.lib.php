@@ -4179,6 +4179,11 @@ class installer_base extends stdClass {
 		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		$command = 'chown root:ispconfig '.$install_dir.'/security/nginx_directives.blacklist';
 		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		//* the panel reads the admin IP whitelist
+		if(is_file($install_dir.'/security/admin_ip.whitelist')) {
+			$command = 'chown root:ispconfig '.$install_dir.'/security/admin_ip.whitelist';
+			caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		}
 
 		//* Make the global language file directory group writable
 		exec("chmod -R 770 $install_dir/interface/lib/lang");
