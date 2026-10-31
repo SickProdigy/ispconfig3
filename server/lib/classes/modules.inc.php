@@ -161,6 +161,15 @@ class modules {
 
 				if(count($data['new']) > 0) {
 					if(($d['action'] == 'i' || $d['action'] == 'u') && $replicate_record) {
+						//* the jail state of a website is stored only on its server, the local values are kept
+						if($d['dbtable'] == 'web_domain' && isset($data['new']['domain_id'])) {
+							$local = $app->db->queryOneRecord('SELECT last_jailkit_update, last_jailkit_hash FROM web_domain WHERE domain_id = ?', $data['new']['domain_id']);
+							foreach(array('last_jailkit_update', 'last_jailkit_hash') as $column) {
+								$data['new'][$column] = is_array($local) ? $local[$column] : null;
+								if(is_array($data['old']) && !empty($data['old'])) $data['old'][$column] = $data['new'][$column];
+							}
+							unset($local);
+						}
 						$idx = explode(':', $d['dbidx']);
 						$tmp_sql1 = '';
 						$tmp_sql2 = '';
