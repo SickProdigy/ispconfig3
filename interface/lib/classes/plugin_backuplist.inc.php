@@ -50,8 +50,13 @@ class plugin_backuplist extends plugin_base {
 		global $app;
 
 		$mode = $_GET['make_backup'];
+		if($mode != 'web' && $mode != 'database') $app->error('Invalid backup type.');
 		$action_type = ($mode == 'web') ? 'backup_web_files' : 'backup_database';
 		$domain_id = intval($this->form->id);
+
+		//* starting a backup needs the update permission on the website
+		$get_domain = $app->db->queryOneRecord("SELECT domain_id FROM web_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('u'), $domain_id);
+		if($domain_id <= 0 || !$get_domain) $app->error($app->tform->lng('no_domain_perm'));
 
 		$sql = "SELECT count(action_id) as number FROM sys_remoteaction WHERE action_state = 'pending' AND action_type = ? AND action_param = ?";
 		$tmp = $app->db->queryOneRecord($sql, $action_type, $domain_id);
