@@ -727,6 +727,8 @@ class apache2_plugin {
 				$app->system->exec_safe($command, $data['new']['system_user'], $data['new']['document_root'], $data['new']['system_group'], $data['new']['system_user']);
 				if($apache_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'killall -u '.escapeshellarg($data['new']['system_user']).' ; usermod --home '.escapeshellarg($data['new']['document_root']).' --gid '.escapeshellarg($data['new']['system_group']).' '.escapeshellarg($data['new']['system_user']).' 2>/dev/null');
 			} elseif($data['new']['parent_domain_id'] != $data['old']['parent_domain_id']) {
+				//* Unmount the old log folder, the fstab line is replaced below
+				$app->system->exec_safe('umount -l ? 2>/dev/null', $data['old']['document_root'].'/'.$old_log_folder);
 				//* Move the folder of the subdomain or alias domain to the new website, unless the old website or another of its domains uses it too
 				$old_web_path = $data['old']['document_root'].'/'.$old_web_folder;
 				$new_web_path = $data['new']['document_root'].'/'.$web_folder;
