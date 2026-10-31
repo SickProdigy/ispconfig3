@@ -59,13 +59,14 @@ class resync_cli extends cli {
         $this->swriteln("- Available commandline option -");
         $this->swriteln("---------------------------------");
         $this->swriteln("ispc resync - Show the ISPConfig resync options.");
-        $this->swriteln("ispc resync all - Resync all services.");
-        $this->swriteln("ispc resync web - Resync web services.");
-        $this->swriteln("ispc resync db - Resync database services.");
-        $this->swriteln("ispc resync mail - Resync mail services.");
-        $this->swriteln("ispc resync mailfilter - Resync mailfilter services.");
+        $this->swriteln("ispc resync all [server_id] - Resync all services.");
+        $this->swriteln("ispc resync web [server_id] - Resync web services.");
+        $this->swriteln("ispc resync db [server_id] - Resync database services.");
+        $this->swriteln("ispc resync mail [server_id] - Resync mail services.");
+        $this->swriteln("ispc resync mailfilter [server_id] - Resync mailfilter services.");
         $this->swriteln("ispc resync client - Resync client services.");
-        $this->swriteln("ispc resync dns - Resync DNS zones.");
+        $this->swriteln("ispc resync dns [server_id] - Resync DNS zones.");
+        $this->swriteln("server_id: only on the master of a multiserver setup, default: all servers.");
         $this->swriteln("---------------------------------");
         $this->swriteln();
     }
@@ -97,7 +98,7 @@ class resync_cli extends cli {
 
         // if server_id is 1 and we have multiple servers, use provided server_id
         if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
+            $server_id = (isset($arg[0])) ? intval($arg[0]) : 0;
         } else {
             $server_id = $conf['server_id'];
         }
@@ -130,7 +131,7 @@ class resync_cli extends cli {
 
         // if server_id is 1 and we have multiple servers, use provided server_id
         if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
+            $server_id = (isset($arg[0])) ? intval($arg[0]) : 0;
         } else {
             $server_id = $conf['server_id'];
         }
@@ -154,7 +155,7 @@ class resync_cli extends cli {
 
         // if server_id is 1 and we have multiple servers, use provided server_id
         if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
+            $server_id = (isset($arg[0])) ? intval($arg[0]) : 0;
         } else {
             $server_id = $conf['server_id'];
         }
@@ -196,7 +197,7 @@ class resync_cli extends cli {
 
         // if server_id is 1 and we have multiple servers, use provided server_id
         if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
+            $server_id = (isset($arg[0])) ? intval($arg[0]) : 0;
         } else {
             $server_id = $conf['server_id'];
         }
@@ -252,7 +253,7 @@ class resync_cli extends cli {
 
         // if server_id is 1 and we have multiple servers, use provided server_id
         if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
+            $server_id = (isset($arg[0])) ? intval($arg[0]) : 0;
         } else {
             $server_id = $conf['server_id'];
         }
