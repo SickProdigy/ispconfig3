@@ -507,102 +507,36 @@ class extension_installer {
 			$this->warnings[] = $signature_problem.' Used with the confirmation of the administrator.';
 		}
 
-		// unpack the zip archive
-		// check if zip extension in PHP is enabled, if not, use unzip command on the shell
+		// unpack into a new directory, then replace the extension directory with it
+		$temp_dir = $this->extension_basedir.'/.'.$name.'.temp';
+		$this->remove_extension_dir($temp_dir);
+		mkdir($temp_dir, 0750, true);
+		// use the unzip command when the zip extension of PHP is not loaded
 		if (!extension_loaded('zip')) {
-			// Create a temporary directory for extraction to avoid nested folders
-			$temp_dir = $ext_dir.'_temp';
-			if(!is_dir($temp_dir)) {
-				mkdir($temp_dir, 0750, true);
-				exec('chown -R root:ispconfig '.escapeshellarg($temp_dir));
-			}
-			
-			// Extract to temp directory (unzip exit code 1: warnings only)
+			// unzip exit code 1: warnings only
 			exec('unzip -o '.escapeshellarg($package_file).' -d '.escapeshellarg($temp_dir), $output, $retval);
 			$unpacked = ($retval <= 1);
-			
-			// Check if we have a nested directory with the same name
-			if($unpacked && is_dir($temp_dir.'/'.$name)) {
-				// Copy the contents of the nested directory to the extension directory
-				// ('/.' also covers dotfiles; a quoted '*' glob would not expand)
-				exec('cp -rf '.escapeshellarg($temp_dir.'/'.$name).'/. '.escapeshellarg($ext_dir.'/'), $output, $retval);
-				$unpacked = ($retval == 0);
-			} elseif($unpacked) {
-				// No nested directory, just copy everything
-				exec('cp -rf '.escapeshellarg($temp_dir).'/. '.escapeshellarg($ext_dir.'/'), $output, $retval);
-				$unpacked = ($retval == 0);
-			}
-			// Remove temporary directory and the downloaded package
-			$this->remove_extension_dir($temp_dir);
-			unlink($package_file);
-			if(!$unpacked) {
-				$app->log('Failed to extract extension '.$name, LOGLEVEL_WARN);
-				$this->addError('Failed to extract extension: '.$name);
-				if($created_dir) $this->remove_extension_dir($ext_dir);
-				return false;
-			}
 		} else {
 			$zip = new ZipArchive();
-			if ($zip->open($package_file) === TRUE) {
-				// Create a temporary directory for extraction to avoid nested folders
-				$temp_dir = $ext_dir.'_temp';
-				if(!is_dir($temp_dir)) {
-					mkdir($temp_dir, 0750, true);
-					exec('chown -R root:ispconfig '.escapeshellarg($temp_dir));
-				}
-				
-				// Extract to temp directory
-				$zip->extractTo($temp_dir);
+			$unpacked = false;
+			if($zip->open($package_file) === true) {
+				$unpacked = $zip->extractTo($temp_dir);
 				$zip->close();
-				
-				// Check if we have a nested directory with the same name
-				if(is_dir($temp_dir.'/'.$name)) {
-					// Get all files and directories in the nested directory
-					$files = scandir($temp_dir.'/'.$name);
-					foreach($files as $file) {
-						if($file != '.' && $file != '..') {
-							$source = $temp_dir.'/'.$name.'/'.$file;
-							$target = $ext_dir.'/'.$file;
-							
-							if(is_dir($source)) {
-								// For directories, use recursive copy
-								$app->system->exec_safe('cp -rf ? ?', $source, $ext_dir);
-							} else {
-								// For files, just copy
-								copy($source, $target);
-							}
-						}
-					}
-				} else {
-					// No nested directory, just move everything
-					$files = scandir($temp_dir);
-					foreach($files as $file) {
-						if($file != '.' && $file != '..') {
-							$source = $temp_dir.'/'.$file;
-							$target = $ext_dir.'/'.$file;
-							
-							if(is_dir($source)) {
-								// For directories, use recursive copy
-								$app->system->exec_safe('cp -rf ? ?', $source, $ext_dir);
-							} else {
-								// For files, just copy
-								copy($source, $target);
-							}
-						}
-					}
-				}
-				
-				// Remove temporary directory
-				$this->remove_extension_dir($temp_dir);
-			} else {
-				$app->log('Failed to extract extension '.$name, LOGLEVEL_WARN);
-				$this->addError('Failed to extract extension: '.$name);
-				unlink($package_file);
-				if($created_dir) $this->remove_extension_dir($ext_dir);
-				return false;
 			}
-			unlink($package_file);
 			unset($zip);
+		}
+		unlink($package_file);
+		// the package may contain a directory with the name of the extension
+		$new_dir = is_dir($temp_dir.'/'.$name) ? $temp_dir.'/'.$name : $temp_dir;
+		if($unpacked) {
+			$unpacked = $this->switch_extension_dir($name, $new_dir);
+		}
+		$this->remove_extension_dir($temp_dir);
+		if(!$unpacked) {
+			$app->log('Failed to extract extension '.$name, LOGLEVEL_WARN);
+			$this->addError('Failed to extract extension: '.$name);
+			if($created_dir) $this->remove_extension_dir($ext_dir);
+			return false;
 		}
 
 		// root owns all extension files, the panel may read them
@@ -1766,6 +1700,41 @@ class extension_installer {
 		} else {
 			return null;
 		}
+	}
+
+	/**
+	 * Replace the directory of an extension by $new_dir. The files active, license and dbversion
+	 * of the installed version are kept, the files of its file.list are disabled first and the files
+	 * of the new file.list are enabled when the extension is active.
+	 * @param string $name
+	 * @param string $new_dir
+	 * @return bool
+	 */
+	private function switch_extension_dir($name, $new_dir) {
+		$ext_dir = $this->extension_basedir.'/'.$name;
+		$old_dir = $this->extension_basedir.'/.'.$name.'.old';
+
+		$active = file_exists($ext_dir.'/active');
+		foreach(array('active', 'license', 'dbversion') as $file) {
+			if(file_exists($ext_dir.'/'.$file) && !copy($ext_dir.'/'.$file, $new_dir.'/'.$file)) return false;
+		}
+		if(file_exists($ext_dir.'/install/file.list')) $this->disable_files($name);
+
+		$this->remove_extension_dir($old_dir);
+		if(!rename($ext_dir, $old_dir)) {
+			if($active) $this->enable_files($name);
+			return false;
+		}
+		if(!rename($new_dir, $ext_dir)) {
+			rename($old_dir, $ext_dir);
+			if($active) $this->enable_files($name);
+			return false;
+		}
+		$this->remove_extension_dir($old_dir);
+		// the extension stays usable when the update stops before enable()
+		if($active) $this->enable_files($name);
+
+		return true;
 	}
 
 	/**
