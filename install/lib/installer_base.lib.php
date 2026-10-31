@@ -3632,16 +3632,15 @@ class installer_base extends stdClass {
 
 		$ip_address_match = false;
 		if(empty($dns_ips)) {
-			swriteln('No public DNS records found for ' . $hostname . ' (only loopback/local IPs from resolver). Skipping DNS check.');
-			ilog('No public DNS records found for ' . $hostname . ' - only loopback/link-local IPs returned by resolver, skipping DNS check');
-			$ip_address_match = true;
+			swriteln('No public DNS records found for ' . $hostname . ' (only loopback/local IPs from resolver).');
+			ilog('No public DNS records found for ' . $hostname . ' - only loopback/link-local IPs returned by resolver');
 		} elseif(!(($svr_ip4 && in_array($svr_ip4, $dns_ips)) || ($svr_ip6 && in_array($svr_ip6, $dns_ips)))) {
 			swriteln('Server\'s public ip(s) (' . implode(', ', array_filter([$svr_ip4, $svr_ip6])) . ') not found in A/AAAA records for ' . $hostname . ': ' . implode(', ', $dns_ips));
 			ilog('DNS mismatch: server IPs (' . implode(', ', array_filter([$svr_ip4, $svr_ip6])) . ') not in A/AAAA records for ' . $hostname . ': ' . implode(', ', $dns_ips));
-			if(strtolower($this->simple_query('Ignore DNS check and continue to request certificate?', array('y', 'n'), 'n', 'ignore_hostname_dns')) == 'y') {
-				$ip_address_match = true;
-			}
 		} else {
+			$ip_address_match = true;
+		}
+		if(!$ip_address_match && strtolower($this->simple_query('Ignore DNS check and continue to request certificate?', array('y', 'n'), 'n', 'ignore_hostname_dns')) == 'y') {
 			$ip_address_match = true;
 		}
 
