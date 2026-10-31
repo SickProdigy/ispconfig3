@@ -756,7 +756,7 @@ $form["tabs"]['mail'] = array(
 		'stress_adaptive' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'CHECKBOX',
-			'default' => 'y',
+			'default' => 'n',
 			'value' => array(0 => 'n', 1 => 'y')
 		),
 		'mailbox_soft_delete' => array (
@@ -1492,7 +1492,7 @@ $form["tabs"]['web'] = array(
 		'php_fpm_incron_reload' => array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'CHECKBOX',
-			'default' => 'y',
+			'default' => 'n',
 			'value' => array(0 => 'n', 1 => 'y')
 		),
 		'nginx_cgi_socket' => array(
