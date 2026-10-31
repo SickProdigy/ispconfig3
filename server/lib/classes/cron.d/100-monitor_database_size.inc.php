@@ -102,19 +102,6 @@ class cronjob_monitor_database_size extends cronjob {
 					}
 				}
 				$data[$i]['sys_groupid'] = $rec['sys_groupid'];
-
-				$quota = $rec['database_quota'] * 1024 * 1024;
-				if(!is_numeric($quota)) continue;
-				
-				if($quota < 1 || $quota > $data[$i]['size']) {
-					//print 'database ' . $rec['database_name'] . ' size does not exceed quota: ' . ($quota < 1 ? 'unlimited' : $quota) . ' (quota) > ' . $data[$i]['size'] . " (used)\n";
-					if($rec['quota_exceeded'] == 'y') {
-						$app->dbmaster->datalogUpdate('web_database', array('quota_exceeded' => 'n'), 'database_id', $rec['database_id']);
-					}
-				} elseif($rec['quota_exceeded'] == 'n') {
-					//print 'database ' . $rec['database_name'] . ' size exceeds quota: ' . $quota . ' (quota) < ' . $data[$i]['size'] . " (used)\n";
-					$app->dbmaster->datalogUpdate('web_database', array('quota_exceeded' => 'y'), 'database_id', $rec['database_id']);
-				}
 			}
 
 			$res = array();
@@ -135,7 +122,40 @@ class cronjob_monitor_database_size extends cronjob {
 			$app->dbmaster->query('DELETE FROM monitor_data WHERE type = ? AND server_id = ?', $type, $server_id);
 		}
 
+		//* The master sets the quota flag of the databases of all servers from their monitor data
+		if($app->running_on_masterserver()) $this->_updateQuotaExceeded($type);
+
 		parent::onRunJob();
+	}
+
+	private function _updateQuotaExceeded($type) {
+		global $app;
+
+		//* Newest database sizes of each server
+		$sizes = array();
+		$records = $app->db->queryAllRecords('SELECT `server_id`, `data` FROM `monitor_data` WHERE `type` = ? ORDER BY `created` DESC', $type);
+		if(is_array($records)) {
+			foreach($records as $rec) {
+				if(isset($sizes[$rec['server_id']])) continue;
+				$sizes[$rec['server_id']] = array();
+				$data = unserialize($rec['data'], ['allowed_classes' => false]);
+				if(!is_array($data)) continue;
+				foreach($data as $db) {
+					if(is_array($db) && isset($db['database_name'], $db['size'])) $sizes[$rec['server_id']][$db['database_name']] = $db['size'];
+				}
+			}
+		}
+
+		$databases = $app->db->queryAllRecords('SELECT `database_id`, `server_id`, `database_name`, `database_quota`, `quota_exceeded` FROM `web_database`');
+		if(!is_array($databases)) return;
+		foreach($databases as $rec) {
+			if(!isset($sizes[$rec['server_id']][$rec['database_name']])) continue;
+			$quota = intval($rec['database_quota']) * 1024 * 1024;
+			$quota_exceeded = ($quota >= 1 && $quota <= $sizes[$rec['server_id']][$rec['database_name']]) ? 'y' : 'n';
+			if($quota_exceeded != $rec['quota_exceeded']) {
+				$app->db->datalogUpdate('web_database', array('quota_exceeded' => $quota_exceeded), 'database_id', $rec['database_id']);
+			}
+		}
 	}
 
 	/* this function is optional if it contains no custom code */

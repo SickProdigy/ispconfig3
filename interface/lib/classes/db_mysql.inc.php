@@ -757,7 +757,7 @@ class db
 			if($action == 'DELETE') $action = 'd';
 			$sql = "INSERT INTO sys_datalog (dbtable,dbidx,server_id,action,tstamp,user,data,session_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 			$log_id = isset($_SESSION['s']['log_id']) ? $_SESSION['s']['log_id'] : '';
-			$app->db->query($sql, $db_table, $dbidx, $server_id, $action, time(), $username, $diffstr, $log_id);
+			$this->query($sql, $db_table, $dbidx, $server_id, $action, time(), $username, $diffstr, $log_id);
 		}
 
 		return true;
