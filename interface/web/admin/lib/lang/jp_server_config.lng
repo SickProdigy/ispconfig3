@@ -384,3 +384,5 @@ $wb['v6_prefix_end'] = 'The IPv6 prefix must end with ::';
 $wb['website_path_error_regex'] = 'Invalid website path.';
 $wb['connect_userid_to_webid_startid_isint'] = 'The start ID for userid/webid connect must be a number.';
 $wb['nginx_cgi_socket_error_regex'] = 'Invalid Nginx CGI Socket.';
+$wb['dkim_path_error_regex'] = 'Invalid DKIM path.';
+$wb['awstats_conf_dir_error_regex'] = 'Invalid awstats conf folder.';

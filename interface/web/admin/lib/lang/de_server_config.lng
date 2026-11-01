@@ -389,3 +389,5 @@ $wb['v6_prefix_end'] = 'Das IPv6 Präfix muss mit :: enden.';
 $wb['website_path_error_regex'] = 'Ungültiger Webseiten Pfad.';
 $wb['connect_userid_to_webid_startid_isint'] = 'Die Start ID für die userid/webid Verknüpfung muss eine Zahl sein.';
 $wb['nginx_cgi_socket_error_regex'] = 'Ungültiger Nginx CGI Socket.';
+$wb['dkim_path_error_regex'] = 'Ungültiger DKIM Pfad.';
+$wb['awstats_conf_dir_error_regex'] = 'Ungültiger awstats Konfigurationsordner.';
