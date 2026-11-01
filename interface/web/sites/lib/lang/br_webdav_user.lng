@@ -19,3 +19,4 @@ $wb['repeat_password_txt'] = 'Repetir Senha';
 $wb['password_mismatch_txt'] = 'As senhas não coincidem.';
 $wb['password_match_txt'] = 'As senhas coincidem.';
 $wb['Webdav User'] = 'Usuário Webdav';
+$wb['dir_error_regex'] = 'Invalid directory. Use letters, digits, _, - and . (not as first character), at most 64 characters.';

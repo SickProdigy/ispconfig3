@@ -162,6 +162,12 @@ if(!empty($messages)) {
 		if($message['message_state'] == 'warning') $warning[] = array('warning_msg' => '<p>'.$app->functions->htmlentities($message['message']).'</p>');
 		if($message['message_state'] == 'error') $error[] = array('error_msg' => '<p>'.$app->functions->htmlentities($message['message']).'</p>');
 	}
+	//* closing a message box hides the messages of its state, each box gets its own token
+	foreach(array_unique(array_column($messages, 'message_state')) as $state) {
+		$csrf = $app->auth->csrf_token_get('message_ack_'.$state);
+		$app->tpl->setVar('_csrf_id_'.$state, $csrf['csrf_id']);
+		$app->tpl->setVar('_csrf_key_'.$state, $csrf['csrf_key']);
+	}
 }
 
 if(!empty($info)) $app->tpl->setloop('info', $info);

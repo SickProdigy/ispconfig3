@@ -43,6 +43,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "webdav";
 $form["list_default"] = "webdav_user_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('dir');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -129,6 +130,9 @@ $form["tabs"]['webdav'] = array (
 			'formtype' => 'TEXT',
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'directory_error_empty'),
+				1 => array ( 'type' => 'REGEX',
+					'regex' => '/^[a-zA-Z0-9_\-][a-zA-Z0-9_.\-]{0,63}$/D',
+					'errmsg'=> 'dir_error_regex'),
 			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',

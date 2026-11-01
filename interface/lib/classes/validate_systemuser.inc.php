@@ -53,7 +53,7 @@ class validate_systemuser {
 		$errmsg = $validator['errmsg'];
 		$check_names = (isset($validator['check_names']) && $validator['check_names'] == true)?true:false;
 
-		if($app->functions->is_allowed_user(trim(strtolower($field_value)),$check_names) == false) {
+		if($app->functions->is_allowed_user(strtolower((string)$field_value),$check_names) == false) {
 			return $this->get_error($errmsg);
 		}
 	}
@@ -70,7 +70,7 @@ class validate_systemuser {
 		$errmsg = $validator['errmsg'];
 		$check_names = (isset($validator['check_names']) && $validator['check_names'] == true)?true:false;
 
-		if($app->functions->is_allowed_group(trim(strtolower($field_value)),$check_names) == false) {
+		if($app->functions->is_allowed_group(strtolower((string)$field_value),$check_names) == false) {
 			return $this->get_error($errmsg);
 		}
 	}

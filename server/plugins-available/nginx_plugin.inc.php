@@ -1670,7 +1670,14 @@ class nginx_plugin {
 			unset($client);
 			unset($aa_search);
 			unset($aa_replace);
-			$server_alias[] .= $auto_alias.' ';
+			//* each name of the auto alias must be a host name, other names are left out
+			foreach(preg_split('/\s+/', trim($auto_alias), -1, PREG_SPLIT_NO_EMPTY) as $alias_name) {
+				if($app->system->is_valid_host_name($alias_name)) {
+					$server_alias[] = $alias_name.' ';
+				} else {
+					$app->log('Invalid auto alias '.$alias_name.' of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), left out of the vhost.', LOGLEVEL_WARN);
+				}
+			}
 		}
 
 		// get alias domains (co-domains and subdomains)

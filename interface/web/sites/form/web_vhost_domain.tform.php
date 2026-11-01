@@ -69,7 +69,7 @@ $form["tab_default"] = "domain";
 $form["list_default"] = "web_vhost_domain_list.php";
 $form["auth"]   = 'yes'; // yes / no
 //* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
-$form["keep_stored_values"] = array('document_root', 'allow_override', 'php_open_basedir');
+$form["keep_stored_values"] = array('document_root', 'allow_override', 'php_open_basedir', 'http_port', 'https_port');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -1064,7 +1064,10 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 				'datatype' => 'INTEGER',
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'REGEX',
-						'regex' => '/^([0-9]{1,5})$/',
+						'regex' => '/^([0-9]{1,5})$/D',
+						'errmsg'=> 'http_port_error_regex'),
+					1 => array ( 'type' => 'RANGE',
+						'range' => '1:65535',
 						'errmsg'=> 'http_port_error_regex'),
 				),
 				'default' => '0',
@@ -1076,7 +1079,10 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 				'datatype' => 'INTEGER',
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'REGEX',
-						'regex' => '/^([0-9]{1,5})$/',
+						'regex' => '/^([0-9]{1,5})$/D',
+						'errmsg'=> 'https_port_error_regex'),
+					1 => array ( 'type' => 'RANGE',
+						'range' => '1:65535',
 						'errmsg'=> 'https_port_error_regex'),
 				),
 				'default' => '0',

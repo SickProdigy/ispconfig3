@@ -49,6 +49,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "ftp";
 $form["list_default"] = "ftp_user_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('quota_files', 'ul_ratio', 'dl_ratio', 'ul_bandwidth', 'dl_bandwidth');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -220,6 +221,10 @@ if($app->auth->is_admin()) {
 				'datatype'  => 'INTEGER',
 				'formtype'  => 'TEXT',
 				'default'   => '-1',
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^(-1|[0-9]{1,9})?$/D',
+						'errmsg'=> 'quota_files_error_regex'),
+				),
 				'value'     => '',
 				'width'     => '7',
 				'maxlength' => '7'
@@ -228,6 +233,10 @@ if($app->auth->is_admin()) {
 				'datatype'  => 'INTEGER',
 				'formtype'  => 'TEXT',
 				'default'   => '-1',
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^(-1|[0-9]{1,9})?$/D',
+						'errmsg'=> 'ul_ratio_error_regex'),
+				),
 				'value'     => '',
 				'width'     => '7',
 				'maxlength' => '7'
@@ -236,6 +245,10 @@ if($app->auth->is_admin()) {
 				'datatype'  => 'INTEGER',
 				'formtype'  => 'TEXT',
 				'default'   => '-1',
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^(-1|[0-9]{1,9})?$/D',
+						'errmsg'=> 'dl_ratio_error_regex'),
+				),
 				'value'     => '',
 				'width'     => '7',
 				'maxlength' => '7'
@@ -244,6 +257,10 @@ if($app->auth->is_admin()) {
 				'datatype'  => 'INTEGER',
 				'formtype'  => 'TEXT',
 				'default'   => '-1',
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^(-1|[0-9]{1,9})?$/D',
+						'errmsg'=> 'ul_bandwidth_error_regex'),
+				),
 				'value'     => '',
 				'width'     => '7',
 				'maxlength' => '7'
@@ -252,6 +269,10 @@ if($app->auth->is_admin()) {
 				'datatype'  => 'INTEGER',
 				'formtype'  => 'TEXT',
 				'default'   => '-1',
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^(-1|[0-9]{1,9})?$/D',
+						'errmsg'=> 'dl_bandwidth_error_regex'),
+				),
 				'value'     => '',
 				'width'     => '7',
 				'maxlength' => '7'

@@ -69,6 +69,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "groups";
 $form["list_default"] = "groups_list.php";
 $form["auth"]   = 'no';
+$form["keep_stored_values"] = array('name');
 
 $form["tabs"]['groups'] = array (
 	'title'  => "Groups",
@@ -87,8 +88,10 @@ $form["tabs"]['groups'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
-			'regex'  => '/^.{1,30}$/',
-			'errmsg' => 'name_err',
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^[\w.\- ]{1,64}$/D',
+					'errmsg'=> 'name_error_regex'),
+			),
 			'default' => '',
 			'value'  => '',
 			'separator' => '',
