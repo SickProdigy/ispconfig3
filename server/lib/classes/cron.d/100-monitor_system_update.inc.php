@@ -73,16 +73,40 @@ class cronjob_monitor_system_update extends cronjob {
 		/* This monitoring is only available on Debian or Ubuntu */
 		if (file_exists('/etc/debian_version')) {
 
+			//* waits at most 60 seconds for the lock files to be released, exits 1 when they are still in use
+			$lock_wait = 'for i in $(seq 30); do fuser %s >/dev/null 2>&1 || exit 0; sleep 2; done; exit 1';
+
 			/*
 			 * first update the "apt database"
 			 */
-			shell_exec('while fuser /var/lib/apt/lists/lock >/dev/null 2>&1 ; do sleep 2; done; apt-get update');
+			exec(sprintf($lock_wait, '/var/lib/apt/lists/lock'), $lock_out, $lock_ret);
+			if($lock_ret != 0) {
+				//* keep the last stored data
+				$app->log('Package update check skipped, apt is in use.', LOGLEVEL_DEBUG);
+				parent::onRunJob();
+				return;
+			}
+			shell_exec('timeout 300 apt-get update');
 
 			/*
 			 * Then test the upgrade.
 			 * if there is any output, then there is a needed update
 			 */
-			$aptData = shell_exec('while fuser /var/lib/dpkg/lock >/dev/null 2>&1 || fuser /var/lib/apt/lists/lock >/dev/null 2>&1 ; do sleep 2; done; apt-get -s -qq dist-upgrade');
+			exec(sprintf($lock_wait, '/var/lib/dpkg/lock /var/lib/apt/lists/lock'), $lock_out, $lock_ret);
+			if($lock_ret != 0) {
+				$app->log('Package update check skipped, apt or dpkg is in use.', LOGLEVEL_DEBUG);
+				parent::onRunJob();
+				return;
+			}
+			$aptOut = array();
+			exec('apt-get -s -qq dist-upgrade', $aptOut, $apt_ret);
+			$aptData = implode("\n", $aptOut);
+			if($apt_ret != 0) {
+				//* keep the last stored data
+				$app->log('Package update check failed, apt-get -s dist-upgrade returned ' . $apt_ret . '.', LOGLEVEL_WARN);
+				parent::onRunJob();
+				return;
+			}
 			if ($aptData == '') {
 				/* There is nothing to update! */
 				$state = 'ok';
@@ -175,7 +199,7 @@ class cronjob_monitor_system_update extends cronjob {
                                 $rhPkgMgr = 'yum';
                         }
 
-			$aptData = shell_exec($rhPkgMgr. ' -q list updates');
+			$aptData = shell_exec('timeout 300 ' . $rhPkgMgr . ' -q list updates');
 
                         if ($aptData == '') {
                                 /* There is nothing to update! */
