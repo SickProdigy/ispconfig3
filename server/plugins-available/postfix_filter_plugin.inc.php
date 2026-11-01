@@ -86,6 +86,11 @@ class postfix_filter_plugin {
 			$rules = $app->db->queryAllRecords($sql, $conf["server_id"], $type);
 			$content = '';
 			foreach($rules as $rule) {
+				//* each rule is one line of the table
+				if(preg_match('/[\r\n]/', $rule['pattern'].$rule['action'].$rule['data'])) {
+					$app->log('Content filter rule '.$rule['content_filter_id'].' contains a line break, the rule is skipped.', LOGLEVEL_WARN);
+					continue;
+				}
 				$content .= $rule["pattern"];
 				$content .= "  ".$rule["action"]." ".$rule["data"]."\n";
 			}
@@ -121,6 +126,11 @@ class postfix_filter_plugin {
 			$rules = $app->db->queryAllRecords($sql, $conf["server_id"], $type);
 			$content = '';
 			foreach($rules as $rule) {
+				//* each rule is one line of the table
+				if(preg_match('/[\r\n]/', $rule['pattern'].$rule['action'].$rule['data'])) {
+					$app->log('Content filter rule '.$rule['content_filter_id'].' contains a line break, the rule is skipped.', LOGLEVEL_WARN);
+					continue;
+				}
 				$content .= $rule["pattern"];
 				$content .= "  ".$rule["action"]." ".$rule["data"]."\n";
 			}

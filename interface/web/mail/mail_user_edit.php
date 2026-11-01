@@ -287,7 +287,7 @@ class page_action extends tform_actions {
 
 		// Set Maildir format
 		if ($this->id == 0) {
-			$this->dataRecord['maildir_format'] = $mail_config['maildir_format'];
+			$this->dataRecord['maildir_format'] = empty($mail_config['maildir_format']) ? 'maildir' : $mail_config['maildir_format'];
 		}
 		else {
 			// restore Maildir format
@@ -359,6 +359,8 @@ class page_action extends tform_actions {
 			$this->dataRecord['autoresponder_start_date'] = '';
 			$this->dataRecord['autoresponder_end_date'] = '';
 		}
+
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}

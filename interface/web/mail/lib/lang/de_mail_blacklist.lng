@@ -11,3 +11,4 @@ $wb['mail_access_unique'] = 'Blacklist-E-Mail-Adresse wird bereits verwendet.';
 $wb['client_txt'] = 'Client';
 $wb['sender_txt'] = 'Sender';
 $wb['access_error_regex'] = 'Ungültige Zugriffsaktion. Erlaubt sind OK, REJECT, DUNNO, DISCARD, HOLD, DEFER, DEFER_IF_REJECT, DEFER_IF_PERMIT oder ein 4xx/5xx-Code, optional gefolgt von einer Zeile Text.';
+$wb['source_error_regex'] = 'Ungültige Adresse: erlaubt sind eine E-Mail-Adresse, user@, @domain oder eine Domain, beim Typ Client ein Hostname oder eine IP-Adresse.';

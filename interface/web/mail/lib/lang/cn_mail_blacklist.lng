@@ -11,3 +11,4 @@ $wb['mail_access_unique'] = '黑名单地址已经在使用中。';
 $wb['client_txt'] = '客户';
 $wb['sender_txt'] = '发件人';
 $wb['access_error_regex'] = 'Invalid access action. Allowed are OK, REJECT, DUNNO, DISCARD, HOLD, DEFER, DEFER_IF_REJECT, DEFER_IF_PERMIT or a 4xx/5xx code, optionally followed by one line of text.';
+$wb['source_error_regex'] = 'Invalid address: use an email address, user@, @domain or a domain, for the type client a host name or IP address.';

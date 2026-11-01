@@ -67,4 +67,7 @@ $wb['domain_admins_error_regex'] = 'Ungültige Domain-Administratoren. Bitte ein
 $wb['muc_admins_error_regex'] = 'Ungültige MUC Admins. Bitte eine durch Kommas getrennte Liste von JIDs (user@domain) eingeben.';
 $wb['muc_name_error_regex'] = 'Ungültiger MUC-Name. Eine Zeile ohne doppelte Anführungszeichen und Backslashes, max. 30 Zeichen.';
 $wb['pastebin_trigger_error_regex'] = 'Ungültiger Pastebin-Trigger. Max. 10 Zeichen ohne Leerzeichen, doppelte Anführungszeichen und Backslashes.';
+$wb['error_ssl_cert_invalid'] = 'Das SSL-Zertifikat kann nicht gelesen werden.';
+$wb['error_ssl_key_invalid'] = 'Der SSL-Schlüssel kann nicht gelesen werden oder passt nicht zum Zertifikat.';
+$wb['error_ssl_request_invalid'] = 'Der SSL-Request kann nicht gelesen werden.';
 ?>

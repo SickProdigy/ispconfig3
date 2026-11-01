@@ -59,6 +59,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "mailuser";
 $form["list_default"] = "mail_user_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('imap_prefix', 'maildir', 'maildir_format', 'homedir', 'uid', 'gid', 'custom_mailfilter');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -183,7 +184,7 @@ $form["tabs"]['mailuser'] = array(
 					'type' => 'TOLOWER')
 			),
 			'validators' => array (  0 => array ( 'type' => 'REGEX',
-					'regex' => '/^(\w+[\w\.\-\+]*\w{0,}@\w+[\w.-]*\.[a-z\-]{2,63}){0,1}(,\s*\w+[\w\.\-\+]*\w{0,}@\w+[\w.-]*\.[a-z\-]{2,63}){0,}$/i',
+					'regex' => '/^(\w+[\w\.\-\+]*\w{0,}@\w+[\w.-]*\.[a-z0-9\-]{2,63}){0,1}(,\s*\w+[\w\.\-\+]*\w{0,}@\w+[\w.-]*\.[a-z0-9\-]{2,63}){0,}$/Di',
 					'errmsg'=> 'cc_error_isemail'),
 			),
 			'default' => '',
@@ -231,6 +232,10 @@ if($app->auth->is_admin()) {
 						1 => array( 'event' => 'SAVE',
 						'type' => 'STRIPNL')
 				),
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^([A-Za-z0-9_-]{1,32}[.\/])?$/D',
+						'errmsg'=> 'imap_prefix_error_regex'),
+				),
 				'default' => '',
 				'value'  => '',
 				'width'  => '30',
@@ -249,6 +254,11 @@ $form["tabs"]['mailuser']['fields'] += array(
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'CUSTOM',
+					'class' => 'validate_mail',
+					'function' => 'maildir',
+					'errmsg'=> 'maildir_error_path'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -262,6 +272,10 @@ $form["tabs"]['mailuser']['fields'] += array(
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^(maildir|mdbox)$/D',
+					'errmsg'=> 'maildir_format_error_regex'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -277,6 +291,11 @@ $form["tabs"]['mailuser']['fields'] += array(
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'CUSTOM',
+					'class' => 'validate_mail',
+					'function' => 'homedir',
+					'errmsg'=> 'homedir_error_path'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -285,6 +304,10 @@ $form["tabs"]['mailuser']['fields'] += array(
 		'uid' => array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'TEXT',
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^(-1|[1-9][0-9]{0,9})$/D',
+					'errmsg'=> 'uid_error_regex'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '10',
@@ -293,6 +316,10 @@ $form["tabs"]['mailuser']['fields'] += array(
 		'gid' => array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'TEXT',
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^(-1|[1-9][0-9]{0,9})$/D',
+					'errmsg'=> 'gid_error_regex'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '10',
@@ -486,6 +513,10 @@ if ($_SESSION["s"]["user"]["typ"] == 'admin' && $global_config['mail']['mailbox_
 			'custom_mailfilter' => array (
 				'datatype' => 'TEXT',
 				'formtype' => 'TEXTAREA',
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$/D',
+						'errmsg'=> 'custom_mailfilter_error_regex'),
+				),
 				'default' => '',
 				'value'  => '',
 				'cols'  => '30',

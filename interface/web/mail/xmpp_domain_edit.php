@@ -374,6 +374,10 @@ class page_action extends tform_actions {
 
             if(isset($this->dataRecord['ssl_action']) && $this->dataRecord['ssl_action'] == 'save') {
                 if(trim($this->dataRecord['ssl_cert']) == '') $app->tform->errorMessage .= $app->tform->lng('error_ssl_cert_empty').'<br />';
+                //* The certificate, key and request must be readable PEM data, the key must match the certificate
+                elseif(($cert = @openssl_x509_read($this->dataRecord['ssl_cert'])) === false) $app->tform->errorMessage .= $app->tform->lng('error_ssl_cert_invalid').'<br />';
+                elseif(trim($this->dataRecord['ssl_key']) != '' && (($key = @openssl_pkey_get_private($this->dataRecord['ssl_key'])) === false || !openssl_x509_check_private_key($cert, $key))) $app->tform->errorMessage .= $app->tform->lng('error_ssl_key_invalid').'<br />';
+                if(trim($this->dataRecord['ssl_request']) != '' && @openssl_csr_get_subject($this->dataRecord['ssl_request']) === false) $app->tform->errorMessage .= $app->tform->lng('error_ssl_request_invalid').'<br />';
             }
         }
 

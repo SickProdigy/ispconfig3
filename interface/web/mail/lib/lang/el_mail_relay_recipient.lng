@@ -6,4 +6,6 @@ $wb['active_txt'] = 'Ενεργό';
 $wb['source_error_notempty'] = 'Η διεύθυνση είναι κενή';
 $wb['type_txt'] = 'Τύπος';
 $wb['limit_mailfilter_txt'] = 'Το μέγιστο πλήθος των φίλτρων email για τον λογαριασμό σας, εξαντλήθηκε.';
+$wb['source_error_regex'] = 'The relay recipient must be an email address or @domain.';
+$wb['access_error_regex'] = 'The access value must be OK.';
 ?>

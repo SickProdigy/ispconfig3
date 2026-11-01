@@ -6,4 +6,6 @@ $wb['data_txt'] = 'Data';
 $wb['action_txt'] = 'Azione';
 $wb['active_txt'] = 'Attivo';
 $wb['pattern_error_empty'] = 'Pattern  vuoto.';
+$wb['pattern_error_regex'] = 'The pattern must be one line without control characters.';
+$wb['data_error_regex'] = 'The data must be one line without control characters.';
 ?>
