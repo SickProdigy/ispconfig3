@@ -426,7 +426,7 @@ class installer_dist extends installer_base {
 
 		//* keep the active lines of these keys from the existing pure-ftpd.conf
 		$old_content = rf("$config_dir/pure-ftpd.conf");
-		foreach(array('TLS', 'CertFile', 'TLSCipherSuite') as $key) {
+		foreach(array('TLS', 'CertFile', 'TLSCipherSuite', 'PassivePortRange', 'ForcePassiveIP') as $key) {
 			if(!preg_match('/^[ \t]*' . $key . '[ \t]+\S.*$/m', $old_content, $matches)) continue;
 			$line = trim($matches[0]);
 			$count = 0;
