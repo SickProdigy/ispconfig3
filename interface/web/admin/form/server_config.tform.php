@@ -962,6 +962,10 @@ $form["tabs"]['web'] = array(
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array(	0 => array ( 	'type' => 'REGEX',
+										'regex' => '/^[A-Za-z0-9.*_\- \[\]]*$/D',
+										'errmsg'=> 'website_autoalias_error_regex'),
+			),
 			'default' => '',
 			'value' => '',
 			'width' => '40',
@@ -997,6 +1001,11 @@ $form["tabs"]['web'] = array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
 			'default' => '880',
+			//* 0 or empty: no PROXY protocol vhost for this port
+			'validators' => array(	0 => array('type' => 'REGEX',
+										'regex' => '/^(0|[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])?$/D',
+										'errmsg' => 'vhost_proxy_protocol_port_error'),
+			),
 			'value' => '',
 			'width' => '40',
 			'maxlength' => '255'
@@ -1005,6 +1014,11 @@ $form["tabs"]['web'] = array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
 			'default' => '8443',
+			//* 0 or empty: no PROXY protocol vhost for this port
+			'validators' => array(	0 => array('type' => 'REGEX',
+										'regex' => '/^(0|[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])?$/D',
+										'errmsg' => 'vhost_proxy_protocol_port_error'),
+			),
 			'value' => '',
 			'width' => '40',
 			'maxlength' => '255'
@@ -1546,6 +1560,9 @@ $form["tabs"]['web'] = array(
 			'default' => '',
 			'validators' => array(	0 => array('type' => 'NOTEMPTY',
 										'errmsg' => 'htaccess_allow_override_error_empty'),
+									1 => array ( 	'type' => 'REGEX',
+										'regex' => '/^[A-Za-z][A-Za-z0-9=, ]*$/D',
+										'errmsg'=> 'htaccess_allow_override_error_regex'),
 			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
@@ -1569,6 +1586,11 @@ $form["tabs"]['web'] = array(
 			'default' => '8081',
 			'validators' => array(0 => array('type' => 'NOTEMPTY',
 					'errmsg' => 'apps_vhost_port_error_empty'),
+					1 => array('type' => 'ISINT',
+					'errmsg' => 'apps_vhost_port_error'),
+					2 => array('type' => 'RANGE',
+					'range' => '1:65535',
+					'errmsg' => 'apps_vhost_port_error'),
 			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
@@ -1586,6 +1608,9 @@ $form["tabs"]['web'] = array(
 			'default' => '_default_',
 			'validators' => array(0 => array('type' => 'NOTEMPTY',
 					'errmsg' => 'apps_vhost_ip_error_empty'),
+					1 => array('type' => 'REGEX',
+					'regex' => '/^(_default_|\*|[0-9.]+|\[?[0-9A-Fa-f:.]+\]?)$/D',
+					'errmsg' => 'apps_vhost_ip_error_regex'),
 			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
@@ -1605,6 +1630,12 @@ $form["tabs"]['web'] = array(
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array(	0 => array ( 	'type' => 'CUSTOM',
+										'class' => 'validate_server_config',
+										'function' => 'host',
+										'allow_empty' => true,
+										'errmsg'=> 'apps_vhost_servername_error'),
 			),
 			'default' => '',
 			'value' => '',
