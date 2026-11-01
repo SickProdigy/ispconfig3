@@ -266,7 +266,7 @@ $form["tabs"]['php_cli'] = array (
 				),
 				1 => array (
 					'type' => 'REGEX',
-					'regex' => '/^\/[a-zA-Z0-9\/\-\_\.\s]*$/',
+					'regex' => '/^\/[a-zA-Z0-9\/\-\_\. ]*$/D',
 					'errmsg'=> 'php_cli_binary_error_regex'
 				),
 			),
@@ -285,7 +285,7 @@ $form["tabs"]['php_cli'] = array (
 				),
 				1 => array (
 					'type' => 'REGEX',
-					'regex' => '/^[a-zA-Z0-9\-\_]*$/',
+					'regex' => '/^[a-zA-Z0-9\-\_]*$/D',
 					'errmsg'=> 'php_cli_jk_section_error_regex'
 				),
 			),

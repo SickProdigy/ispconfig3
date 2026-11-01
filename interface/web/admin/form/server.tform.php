@@ -69,7 +69,7 @@ $form["tabs"]['services'] = array (
 			),
 			'validators' => array(
 					0 => array( 'type' => 'REGEX',
-					'regex' => '/^[a-zA-Z0-9\s\-\._()]+$/',
+					'regex' => '/^[a-zA-Z0-9 \-\._()]+$/D',
 					'errmsg' => 'server_name_error_regex')
 			),
 			'default' => '',
