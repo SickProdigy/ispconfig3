@@ -512,6 +512,41 @@ class remoting {
 		}
 	}
 
+	//* Checks a value for the server or system settings like the settings form does, returns the value to store
+	protected function checkConfigValue($formdef_file, $section, $key, $value, $stored_config, $server_id = 0)
+	{
+		global $app, $conf;
+
+		if(!preg_match('/^\w+$/D', $section) || !preg_match('/^\w+$/D', $key)) {
+			throw new SoapFault('invalid_function_parameter', 'Invalid function parameter.');
+		}
+		if(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return $value;
+
+		//* the fields of the section's own tab (some keys exist in several tabs)
+		include $formdef_file;
+		if(!isset($form['tabs'][$section]['fields'][$key])) return $value;
+		$field = $form['tabs'][$section]['fields'][$key];
+
+		$app->uses('remoting_lib,tform');
+		$app->remoting_lib->errorMessage = '';
+		//* only strings and numbers are stored, anything else is stored as empty string
+		$value = (is_string($value) || is_numeric($value)) ? (string)$value : '';
+		if(isset($field['filters']) && is_array($field['filters'])) $value = $app->remoting_lib->filterField($key, $value, $field['filters'], 'SAVE');
+		if(isset($stored_config[$section][$key]) && $value === (string)$stored_config[$section][$key]) return $value;
+
+		//* custom validators read the edited server from tform
+		$app->tform->primary_id = $server_id;
+		if(isset($field['validators']) && is_array($field['validators'])) $app->remoting_lib->validateField($key, $value, $field['validators']);
+		if(in_array($field['formtype'], array('SELECT', 'RADIO', 'CHECKBOX')) && isset($field['value']) && is_array($field['value'])) {
+			$options = ($field['formtype'] == 'CHECKBOX') ? array_values($field['value']) : array_keys($field['value']);
+			if(!in_array($value, array_map('strval', $options), true)) $app->remoting_lib->errorMessage .= sprintf($app->lng('err_invalid_option'), $key)."\r\n";
+		}
+		if($app->remoting_lib->errorMessage != '') {
+			throw new SoapFault('data_processing_error', $app->remoting_lib->errorMessage);
+		}
+		return $value;
+	}
+
 
 	protected function getSession($session_id)
 	{

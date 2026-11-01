@@ -181,6 +181,7 @@ class remoting_server extends remoting {
 			$this->checkSecurityPermission('admin_allow_server_config');
 			if (!empty($server_id) && $server_id > 0 && $section != '' && $key != '') {
 				$app->uses('remoting_lib,getconf,ini_parser');
+				$value = $this->checkConfigValue('../admin/form/server_config.tform.php', $section, $key, $value, $app->getconf->get_server_config($server_id), $server_id);
 				// Use the raw (escaped) config as base, the modified array is written back to the database below.
 				$server_config_array = $app->getconf->get_server_config_raw($server_id);
 				$server_config_array[$section][$key] = $app->db->quote($value);
