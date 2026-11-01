@@ -402,3 +402,6 @@ $wb['relayhost_user_error_regex'] = 'Der Relayhost Benutzer darf keinen Doppelpu
 $wb['rspamd_redis_servers_error_regex'] = 'Ungültige Redis Server.';
 $wb['mail_size_limit_error_int'] = 'Die Postfach- und Nachrichtengrößenlimits müssen Zahlen ab 0 sein.';
 $wb['overquota_notify_freq_error_int'] = 'Das Intervall der Quota-Warnung muss eine Zahl ab 0 sein.';
+$wb['xmpp_server_admins_error_regex'] = 'Ungültige Server Admins (JIDs).';
+$wb['xmpp_modules_enabled_error_regex'] = 'Ungültige Plugin Namen, erlaubt sind a-z, 0-9 und _, getrennt durch Kommas.';
+$wb['xmpp_port_error'] = 'Die XMPP Ports müssen Zahlen zwischen 1 und 65535 sein.';

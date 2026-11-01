@@ -397,3 +397,6 @@ $wb['relayhost_user_error_regex'] = 'The relayhost user must not contain a colon
 $wb['rspamd_redis_servers_error_regex'] = 'Invalid Redis servers.';
 $wb['mail_size_limit_error_int'] = 'The mailbox and message size limits must be numbers of 0 or more.';
 $wb['overquota_notify_freq_error_int'] = 'The quota warning interval must be a number of 0 or more.';
+$wb['xmpp_server_admins_error_regex'] = 'Invalid server admins (JIDs).';
+$wb['xmpp_modules_enabled_error_regex'] = 'Invalid plugin names, allowed are a-z, 0-9 and _, separated by commas.';
+$wb['xmpp_port_error'] = 'The XMPP ports must be numbers between 1 and 65535.';
