@@ -197,8 +197,9 @@ class dns_wizard
 
         // Parse the template
         $template_id = (isset($data['template_id']))?$app->functions->intval($data['template_id']):0;
-        $template_record = $app->db->queryOneRecord("SELECT * FROM dns_template WHERE template_id = ?", $template_id);
-        $tpl_rows = explode("\n", $template_record['template']);
+        //* clients and resellers can use only the templates that the wizard offers
+        $template_record = $app->db->queryOneRecord("SELECT * FROM dns_template WHERE template_id = ?".($_SESSION['s']['user']['typ'] == 'admin' ? '' : " AND visible = 'Y'"), $template_id);
+        $tpl_rows = explode("\n", is_array($template_record) ? $template_record['template'] : '');
         $section = '';
         $vars = array();
         $vars['xfer']='';

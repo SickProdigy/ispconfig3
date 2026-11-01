@@ -102,7 +102,7 @@ $template_id_option = '';
 $n = 0;
 foreach($records as $rec){
 	$checked = ($rec['template_id'] == $template_id)?' SELECTED':'';
-	$template_id_option .= '<option value="'.$rec['template_id'].'"'.$checked.'>'.$rec['name'].'</option>';
+	$template_id_option .= '<option value="'.$rec['template_id'].'"'.$checked.'>'.htmlspecialchars($rec['name']).'</option>';
 	if($n == 0 && $template_id == 0) $template_id = $rec['template_id'];
 	$n++;
 }
@@ -642,7 +642,7 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 				continue;
 			}
 
-			if(!in_array($dns_rr[$r]['type'],array('A','AAAA','ALIAS','CNAME','DS','HINFO','LOC','MX','NAPTR','NS','PTR','RP','SRV','TXT','TLSA','DNSKEY'))) {
+			if(!in_array($dns_rr[$r]['type'],array('A','AAAA','ALIAS','CNAME','DS','HINFO','LOC','MX','NAPTR','NS','PTR','RP','SRV','TXT','TLSA'))) {
 				$error[] = $wb['ignore_record_unknown_type'] . " (" . htmlspecialchars($dns_rr[$r]['type']) . ")";
 				unset( $dns_rr[$r] );
 				continue;

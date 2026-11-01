@@ -701,8 +701,8 @@ class powerdns_plugin {
 
 	//* TXT data as quoted strings of at most 255 characters, as in the BIND zone files
 	function txt_content($data) {
-		if(strlen($data) > 255) $data = implode('" "', str_split($data, 255));
-		return '"'.$data.'"';
+		global $app;
+		return '"'.$app->functions->dns_txt_split($data).'"';
 	}
 
 	function rectifyZone($data) {

@@ -266,9 +266,10 @@ function onSubmit() {
 		unset($this->dataRecord["client_group_id"]);
 	}
 
-	//* The DNSSEC info is written by the server, the form keeps the stored value
-	$tmp = $this->id > 0 ? $app->db->queryOneRecord("SELECT dnssec_info FROM dns_soa WHERE id = ?", $this->id) : null;
+	//* The DNSSEC info and the rendered zone are written by the server, the form keeps the stored values
+	$tmp = $this->id > 0 ? $app->db->queryOneRecord("SELECT dnssec_info, rendered_zone FROM dns_soa WHERE id = ?", $this->id) : null;
 	$this->dataRecord['dnssec_info'] = is_array($tmp) ? (string)$tmp['dnssec_info'] : '';
+	$this->dataRecord['rendered_zone'] = is_array($tmp) ? (string)$tmp['rendered_zone'] : '';
 	unset($tmp);
 
 	if ($app->tform->getCurrentTab() == 'dns_soa') {

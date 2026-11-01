@@ -478,6 +478,20 @@ class functions {
 		return (bool)preg_match('/^(?:[^"\\\\();]++|\\\\.|"(?:[^"\\\\]++|\\\\.)*+")*+$/sD', (string)$value);
 	}
 
+	//* TXT data (the strings without the outer quotes, a" "b) with every string split into strings of at most 255 characters, an escape stays in one string
+	public function dns_txt_split($data) {
+		$data = (string)$data;
+		//* other data is returned as it is
+		if(!preg_match('/^"(?:[^"\\\\]++|\\\\.)*+"(?:\s++"(?:[^"\\\\]++|\\\\.)*+")*+$/sD', '"'.$data.'"')) return $data;
+		preg_match_all('/"((?:[^"\\\\]++|\\\\.)*+)"/s', '"'.$data.'"', $strings);
+		$out = array();
+		foreach($strings[1] as $string) {
+			preg_match_all('/(?:[^\\\\]|\\\\\d{3}|\\\\.){1,255}/s', $string, $parts);
+			$out = array_merge($out, empty($parts[0]) ? array('') : $parts[0]);
+		}
+		return implode('" "', $out);
+	}
+
 	//* Replaces the leading 16-bit groups of an IPv6 address by the groups before '::' of the prefix
 	public function ipv6_replace_prefix($address, $prefix) {
 		$addr = @inet_pton($address);
