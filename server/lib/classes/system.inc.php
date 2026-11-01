@@ -1994,6 +1994,20 @@ class system{
 		return false;
 	}
 
+	//* Host name as written into the web server config: letters, digits, _ . - and an optional leading *.
+	public function is_valid_host_name($name) {
+		return preg_match('/^(\*\.)?[\w\p{L}\p{M}.-]+$/uD', (string)$name) === 1;
+	}
+
+	//* Domain and redirect of a website or alias record as written into the vhost (nginx: no ; { } \ " in the redirect)
+	public function is_valid_web_domain_record($rec, $nginx = false) {
+		if(!$this->is_valid_host_name($rec['domain'])) return false;
+		//* the plugins write a redirect only when type and path are set
+		if($rec['redirect_type'] == '' || $rec['redirect_path'] == '') return true;
+		return in_array($rec['redirect_type'], array('no', 'R', 'L', 'R,L', 'R=301,L', 'last', 'break', 'redirect', 'permanent', 'proxy'), true)
+			&& preg_match($nginx ? '/^[^\x00-\x20\x7f;{}\\\\"]+$/D' : '/^[^\x00-\x20\x7f]+$/D', $rec['redirect_path']) === 1;
+	}
+
 	function web_folder_protection($document_root, $protect) {
 		global $app, $conf;
 

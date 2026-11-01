@@ -463,13 +463,18 @@ class nginx_plugin {
 			return 0;
 		}
 		unset($ipv4, $ipv6);
+		//* the domain and the redirect are written into the vhost
+		if(!$app->system->is_valid_web_domain_record($data['new'], true)) {
+			$app->log('Invalid domain or redirect of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
+			return 0;
+		}
 
 		$web_folder = 'web';
 		$log_folder = 'log';
 		$old_web_folder = 'web';
 		$old_log_folder = 'log';
 		//* the folder becomes part of the root directive
-		if($data['new']['web_folder'] != '' && !preg_match('@^[\w.\-/]+$@', $data['new']['web_folder'])) {
+		if(!preg_match('@^(?!.*\.\.)[\w.\-/]*$@D', (string)$data['new']['web_folder'])) {
 			$app->log('Vhost ' . $data['new']['domain'] . ' is using an invalid web folder: ' . $data['new']['web_folder'], LOGLEVEL_ERROR);
 			return 0;
 		}
@@ -1676,6 +1681,11 @@ class nginx_plugin {
 		}
 		if(is_array($aliases)) {
 			foreach($aliases as $alias) {
+				//* alias records are written into the vhost: an invalid one is left out
+				if(!$app->system->is_valid_web_domain_record($alias, true)) {
+					$app->log('Invalid domain or redirect of alias domain '.$alias['domain'].' (ID '.$alias['domain_id'].'), left out of the vhost of '.$data['new']['domain'].'.', LOGLEVEL_WARN);
+					continue;
+				}
 				if(isset($alias['redirect_type'], $redirect_type_map[$alias['redirect_type']])) $alias['redirect_type'] = $redirect_type_map[$alias['redirect_type']];
 
 				// Custom proxy directives
@@ -1928,6 +1938,8 @@ class nginx_plugin {
 
 		// Create basic http auth for other directories
 		$basic_auth_locations = $this->_create_web_folder_auth_configuration($data['new']);
+		//* without its location the folder would not be protected: keep the old vhost
+		if($basic_auth_locations === false) return 0;
 		if(is_array($basic_auth_locations) && !empty($basic_auth_locations)) $tpl->setLoop('basic_auth_locations', $basic_auth_locations);
 
 		$vhost_file = $web_config['nginx_vhost_conf_dir'].'/'.$data['new']['domain'].'.vhost';
@@ -2659,6 +2671,11 @@ class nginx_plugin {
 		$basic_auth_locations = array();
 		if(is_array($website_auth_locations) && !empty($website_auth_locations)){
 			foreach($website_auth_locations as $website_auth_location){
+				//* the path becomes a location of the vhost
+				if(!preg_match('@^(?!(.*/)?\.\.(/|$))[\w.\-/]*$@D', (string)$website_auth_location['path'])) {
+					$app->log('Invalid path of protected folder '.$website_auth_location['web_folder_id'].' of website '.$website['domain'].', the vhost is not updated.', LOGLEVEL_WARN);
+					return false;
+				}
 				if(substr($website_auth_location['path'], 0, 1) == '/') $website_auth_location['path'] = substr($website_auth_location['path'], 1);
 				if(substr($website_auth_location['path'], -1) == '/') $website_auth_location['path'] = substr($website_auth_location['path'], 0, -1);
 				if($website_auth_location['path'] != ''){

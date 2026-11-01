@@ -84,7 +84,7 @@ $form["tabs"]['folder'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
 			'validators' => array (  0 => array ( 'type' => 'REGEX',
-					'regex' => '/^(?!(.*\/)?\.\.(\/|$))[\w\.\-\_\/]{0,255}$/',
+					'regex' => '/^(?!(.*\/)?\.\.(\/|$))[\w\.\-\_\/]{0,255}$/D',
 					'errmsg'=> 'path_error_regex'),
 			),
 			'default' => '/',

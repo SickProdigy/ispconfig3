@@ -346,7 +346,7 @@ if($vhostdomain_type == 'domain') {
 	$form['tabs']['domain']['fields']['web_folder'] = array (
 		'datatype' => 'VARCHAR',
 		'validators' => array (  0 => array ( 'type' => 'REGEX',
-				'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//)|(\.$))[\w\.\-][\w/_\.\-]{0,100})?$@',
+				'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//)|(\.$))[\w\.\-][\w/_\.\-]{0,100})?$@D',
 				'errmsg'=> 'web_folder_error_regex'),
 		),
 		'filters'   => array( 0 => array( 	'event' => 'SAVE',
@@ -370,7 +370,7 @@ if($vhostdomain_type == 'domain') {
 		'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 						'errmsg'=> 'web_folder_error_empty'),
 					1 => array ( 'type' => 'REGEX',
-						'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//)|(\.$))[\w\.\-][\w/_\.\-]{0,100})?$@',
+						'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//)|(\.$))[\w\.\-][\w/_\.\-]{0,100})?$@D',
 						'errmsg'=> 'web_folder_error_regex'),
 		),
 		'filters'   => array( 0 => array( 'event' => 'SAVE',
@@ -404,7 +404,7 @@ $form["tabs"]['redirect'] = array (
 		'redirect_path' => array (
 			'datatype' => 'VARCHAR',
 			'validators' => array (  0 => array ( 'type' => 'REGEX',
-					'regex' => '@^(([\.]{0})|((ftp|https?|\[scheme\])://([-\w\.]+)+(:\d+)?(/([\w/_\.\,\-\+\?\~!:%]*(\?\S+)?)?)?)(?:#\S*)?|(/(?!.*\.\.)[\w/_\.\-]{1,255}/))$@',
+					'regex' => '@^(([\.]{0})|((ftp|https?|\[scheme\])://([-\w\.]+)+(:\d+)?(/([\w/_\.\,\-\+\?\~!:%]*(\?\S+)?)?)?)(?:#\S*)?|(/(?!.*\.\.)[\w/_\.\-]{1,255}/))$@D',
 					'errmsg'=> 'redirect_error_regex'),
 			),
 			'formtype' => 'TEXT',

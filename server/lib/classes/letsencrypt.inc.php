@@ -977,12 +977,14 @@ class letsencrypt {
 	}
 
 	public function is_domain_name_or_wildcard($input) {
+		global $app;
+
 		$input = filter_var($input, FILTER_VALIDATE_DOMAIN);
 		if(!$input) {
 			return false;
 		}
 		// $input can still be something like "some. invalid . domain % name", so we check with a simple regex that no unusual things are in domain name
-		return preg_match("/^(\*\.)?[\w\p{L}0-9._-]+$/u", $input);
+		return $app->system->is_valid_host_name($input);
 	}
 
 	private function is_readable_link_or_file($path) {

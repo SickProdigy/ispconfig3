@@ -596,6 +596,11 @@ class apache2_plugin {
 			return 0;
 		}
 		unset($ipv4, $ipv6);
+		//* the domain and the redirect are written into the vhost
+		if(!$app->system->is_valid_web_domain_record($data['new'])) {
+			$app->log('Invalid domain or redirect of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
+			return 0;
+		}
 
 		$web_folder = 'web';
 		$log_folder = 'log';
@@ -612,6 +617,11 @@ class apache2_plugin {
 
 			if($app->system->is_blacklisted_web_path($web_folder)) {
 				$app->log('Vhost ' . $subdomain_host . ' is using a blacklisted web folder: ' . $web_folder, LOGLEVEL_ERROR);
+				return 0;
+			}
+			//* the folder becomes part of the DocumentRoot
+			if(!preg_match('@^(?!.*\.\.)[\w.\-/]*$@D', (string)$web_folder)) {
+				$app->log('Vhost ' . $data['new']['domain'] . ' is using an invalid web folder: ' . $web_folder, LOGLEVEL_ERROR);
 				return 0;
 			}
 
@@ -1512,6 +1522,11 @@ class apache2_plugin {
 		}
 		if(is_array($aliases)) {
 			foreach($aliases as $alias) {
+				//* alias records are written into the vhost: an invalid one is left out
+				if(!$app->system->is_valid_web_domain_record($alias)) {
+					$app->log('Invalid domain or redirect of alias domain '.$alias['domain'].' (ID '.$alias['domain_id'].'), left out of the vhost of '.$data['new']['domain'].'.', LOGLEVEL_WARN);
+					continue;
+				}
 				switch($alias['subdomain']) {
 				case 'www':
 					$server_alias[] .= 'www.'.$alias['domain'].' '.$alias['domain'].' ';
