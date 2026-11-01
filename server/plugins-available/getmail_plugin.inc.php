@@ -85,6 +85,11 @@ class getmail_plugin {
 		$getmail_config = $app->getconf->get_server_config($conf["server_id"], 'getmail');
 		$this->getmail_config_dir = $getmail_config["getmail_config_dir"];
 
+		// The config file is still written, it is used once getmail is installed
+		if(!$app->system->is_installed('getmail')) {
+			$app->log('getmail is not installed, the Fetchmail account '.intval($data['new']['mailget_id']).' is not fetched.', LOGLEVEL_WARN);
+		}
+
 		// Check if the config directory exists.
 		if(!is_dir($this->getmail_config_dir)) {
 			$app->log("Getmail config directory '".$this->getmail_config_dir."' does not exist.", LOGLEVEL_ERROR);
