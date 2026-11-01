@@ -422,11 +422,18 @@ class installer_dist extends installer_base {
 		exec("chown root:root $config_dir/$configfile");
 
 		// copy our customized copy of pureftpd.conf to the pure-ftpd config directory
-		if(is_file($conf['ispconfig_install_dir'].'/server/conf-custom/install/fedora_pureftpd_conf.master')) {
-			exec("cp " . $conf['ispconfig_install_dir'].'/server/conf-custom/install/fedora_pureftpd_conf.master ' . "$config_dir/pure-ftpd.conf");
-		}else {
-			exec("cp tpl/fedora_pureftpd_conf.master $config_dir/pure-ftpd.conf");
+		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/fedora_pureftpd_conf.master', 'tpl/fedora_pureftpd_conf.master');
+
+		//* keep the active lines of these keys from the existing pure-ftpd.conf
+		$old_content = rf("$config_dir/pure-ftpd.conf");
+		foreach(array('TLS', 'CertFile', 'TLSCipherSuite') as $key) {
+			if(!preg_match('/^[ \t]*' . $key . '[ \t]+\S.*$/m', $old_content, $matches)) continue;
+			$line = trim($matches[0]);
+			$count = 0;
+			$content = preg_replace_callback('/^[ \t]*#?[ \t]*' . $key . '[ \t]+.*$/m', function() use ($line) { return $line; }, $content, 1, $count);
+			if($count == 0) $content = rtrim($content) . "\n" . $line . "\n";
 		}
+		wf("$config_dir/pure-ftpd.conf", $content);
 
 	}
 
