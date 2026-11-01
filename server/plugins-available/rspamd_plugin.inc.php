@@ -304,69 +304,15 @@ class rspamd_plugin {
 						unlink($settings_file);
 					}
 				} else {
-
-					$app->load('tpl');
-
-					$tpl = new tpl();
-					if (file_exists($conf['rootpath']."/conf-custom/install/rspamd_users.inc.conf.master")) {
-						$tpl->newTemplate($conf['rootpath']."/conf-custom/install/rspamd_users.inc.conf.master");
-					} else {
-						$tpl->newTemplate("rspamd_users.inc.conf.master");
-					}
-
-					$tpl->setVar('record_identifier', 'ispc_' . $type . '_' . $entry_id);
-					$tpl->setVar('priority', $settings_priority);
-
-					if($type === 'spamfilter_user') {
-						if($data[$use_data]['local'] === 'Y') {
-							$tpl->setVar('to_email', $app->functions->idn_encode($email_address));
-						} else {
-							$tpl->setVar('from_email', $app->functions->idn_encode($email_address));
-						}
-						// unneded? $spamfilter appears unused
-						$spamfilter = $data[$use_data];
-					} else {
-						$tpl->setVar('to_email', $app->functions->idn_encode($email_address));
-
-						// need to get matching spamfilter user if any
-						// unneded? $spamfilter appears unused
-						$spamfilter = $app->db->queryOneRecord('SELECT * FROM spamfilter_users WHERE `email` = ?', $email_address);
-					}
-
-					if(!isset($policy['rspamd_spam_tag_level'])) {
-						$policy['rspamd_spam_tag_level'] = 6.0;
-					}
-					if(!isset($policy['rspamd_spam_tag_method'])) {
-						$policy['rspamd_spam_tag_method'] = 'add_header';
-					}
-					if(!isset($policy['rspamd_spam_kill_level'])) {
-						$policy['rspamd_spam_kill_level'] = 15.0;
-					}
-					if(!isset($policy['rspamd_virus_kill_level'])) {
-						$policy['rspamd_virus_kill_level'] = floatval($policy['rspamd_spam_kill_level']) + 1000;
-					}
-
-					$tpl->setVar('rspamd_spam_tag_level', floatval($policy['rspamd_spam_tag_level']));
-					$tpl->setVar('rspamd_spam_tag_method', $policy['rspamd_spam_tag_method']);
-					$tpl->setVar('rspamd_spam_kill_level', floatval($policy['rspamd_spam_kill_level']));
-					$tpl->setVar('rspamd_virus_kill_level', floatval($policy['rspamd_spam_kill_level']) + 1000);
-
-					if(isset($policy['spam_lover']) && $policy['spam_lover'] == 'Y') {
-						$tpl->setVar('spam_lover', true);
-					}
-					if(isset($policy['virus_lover']) && $policy['virus_lover'] == 'Y') {
-						$tpl->setVar('virus_lover', true);
-					}
-
-					$tpl->setVar('greylisting', $greylisting);
-
-					if(isset($policy['rspamd_spam_greylisting_level'])) {
-						$tpl->setVar('greylisting_level', floatval($policy['rspamd_spam_greylisting_level']));
-					} else {
-						$tpl->setVar('greylisting_level', 0.1);
-					}
-
-					$app->system->file_put_contents($settings_file, $tpl->grab());
+					$email_field = ($data[$use_data]['local'] === 'Y' ? 'to_email' : 'from_email');
+					$this->write_user_settings($settings_file, 'ispc_' . $type . '_' . $entry_id, $settings_priority, $email_field, $email_address, $policy, $greylisting);
+				}
+			} elseif(!$is_domain && !$app->db->queryOneRecord('SELECT id FROM spamfilter_users WHERE `server_id` = ? AND `email` = ?', $conf['server_id'], $email_address)) {
+				//* an address without own spamfilter user record gets a settings file only when it greylists and its domain policy does not
+				if($policy && $greylisting === 'y' && $policy['rspamd_greylisting'] === 'n' && $this->isValidEmail($app->functions->idn_encode($email_address))) {
+					$this->write_user_settings($settings_file, 'ispc_' . $type . '_' . $entry_id, $settings_priority, 'to_email', $email_address, $policy, $greylisting);
+				} elseif(is_file($settings_file)) {
+					unlink($settings_file);
 				}
 			}
 		}
@@ -377,6 +323,18 @@ class rspamd_plugin {
 			}
 			foreach($entries_to_update['mail_forwarding'] as $entry) {
 				$this->user_settings_update('mail_forwarding_' . $mode, ['old' => $entry, 'new' => $entry], true);
+			}
+		}
+
+		//* without its own spamfilter user record an address gets the settings it inherits again
+		if($mode === 'delete' && $type === 'spamfilter_user' && !$is_domain) {
+			$entry = $app->db->queryOneRecord('SELECT * FROM mail_user WHERE `server_id` = ? AND `email` = ?', $conf['server_id'], $email_address);
+			if($entry) {
+				$this->user_settings_update('mail_user_update', ['old' => $entry, 'new' => $entry], true);
+			}
+			$entry = $app->db->queryOneRecord('SELECT * FROM mail_forwarding WHERE `server_id` = ? AND `source` = ?', $conf['server_id'], $email_address);
+			if($entry) {
+				$this->user_settings_update('mail_forwarding_update', ['old' => $entry, 'new' => $entry], true);
 			}
 		}
 
@@ -393,6 +351,55 @@ class rspamd_plugin {
 		if($internal !== true && $mail_config['content_filter'] == 'rspamd'){
 			$app->services->restartServiceDelayed('rspamd', 'reload');
 		}
+	}
+
+	private function write_user_settings($settings_file, $record_identifier, $priority, $email_field, $email_address, $policy, $greylisting) {
+		global $app, $conf;
+
+		$app->load('tpl');
+
+		$tpl = new tpl();
+		if (file_exists($conf['rootpath']."/conf-custom/install/rspamd_users.inc.conf.master")) {
+			$tpl->newTemplate($conf['rootpath']."/conf-custom/install/rspamd_users.inc.conf.master");
+		} else {
+			$tpl->newTemplate("rspamd_users.inc.conf.master");
+		}
+
+		$tpl->setVar('record_identifier', $record_identifier);
+		$tpl->setVar('priority', $priority);
+		$tpl->setVar($email_field, $app->functions->idn_encode($email_address));
+
+		if(!isset($policy['rspamd_spam_tag_level'])) {
+			$policy['rspamd_spam_tag_level'] = 6.0;
+		}
+		if(!isset($policy['rspamd_spam_tag_method'])) {
+			$policy['rspamd_spam_tag_method'] = 'add_header';
+		}
+		if(!isset($policy['rspamd_spam_kill_level'])) {
+			$policy['rspamd_spam_kill_level'] = 15.0;
+		}
+
+		$tpl->setVar('rspamd_spam_tag_level', floatval($policy['rspamd_spam_tag_level']));
+		$tpl->setVar('rspamd_spam_tag_method', $policy['rspamd_spam_tag_method']);
+		$tpl->setVar('rspamd_spam_kill_level', floatval($policy['rspamd_spam_kill_level']));
+		$tpl->setVar('rspamd_virus_kill_level', floatval($policy['rspamd_spam_kill_level']) + 1000);
+
+		if(isset($policy['spam_lover']) && $policy['spam_lover'] == 'Y') {
+			$tpl->setVar('spam_lover', true);
+		}
+		if(isset($policy['virus_lover']) && $policy['virus_lover'] == 'Y') {
+			$tpl->setVar('virus_lover', true);
+		}
+
+		$tpl->setVar('greylisting', $greylisting);
+
+		if(isset($policy['rspamd_spam_greylisting_level'])) {
+			$tpl->setVar('greylisting_level', floatval($policy['rspamd_spam_greylisting_level']));
+		} else {
+			$tpl->setVar('greylisting_level', 0.1);
+		}
+
+		$app->system->file_put_contents($settings_file, $tpl->grab());
 	}
 
 	function spamfilter_wblist_insert($event_name, $data) {
