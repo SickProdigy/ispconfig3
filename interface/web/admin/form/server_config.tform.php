@@ -2082,7 +2082,7 @@ $form["tabs"]['xmpp'] = array(
             'formtype' => 'TEXT',
             'default' => '30',
             'validators' => array(0 => array('type' => 'ISINT',
-                'errmsg' => 'ip_address_error_wrong'),
+                'errmsg' => 'xmpp_bosh_timeout_range_wrong'),
                 array('type'=>'RANGE', 'range'=>'15:360', 'errmsg' => 'xmpp_bosh_timeout_range_wrong')
             ),
             'value' => '',
