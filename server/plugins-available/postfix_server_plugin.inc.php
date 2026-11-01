@@ -458,8 +458,8 @@ class postfix_server_plugin {
 			$app->services->restartServiceDelayed('rspamd', 'reload');
 		}
 
-		exec("postconf -e 'mailbox_size_limit = ".intval($mail_config['mailbox_size_limit']*1024*1024)."'");
-		exec("postconf -e 'message_size_limit = ".intval($mail_config['message_size_limit']*1024*1024)."'");
+		exec("postconf -e 'mailbox_size_limit = ".(intval($mail_config['mailbox_size_limit'])*1024*1024)."'");
+		exec("postconf -e 'message_size_limit = ".(intval($mail_config['message_size_limit'])*1024*1024)."'");
 		$app->services->restartServiceDelayed('postfix', ($postfix_restart ? 'restart' : 'reload'));
 	}
 } // end class
