@@ -48,6 +48,8 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "transport";
 $form["list_default"] = "mail_transport_list.php";
 $form["auth"]   = 'yes'; // yes / no
+//* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
+$form["keep_stored_values"] = array('transport');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -122,6 +124,14 @@ $form["tabs"]['transport'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array(
+				0 => array(
+					'type' => 'CUSTOM',
+					'class' => 'validate_mail_transport',
+					'function' => 'validate_transport',
+					'errmsg' => 'transport_error_format',
+				)
 			),
 			'default' => '',
 			'value'  => '',

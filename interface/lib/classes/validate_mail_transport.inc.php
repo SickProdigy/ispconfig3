@@ -97,6 +97,25 @@ class validate_mail_transport {
 		if($domain_check) return $this->get_error('domain_error_unique');
 	}
 
+	/* Validator function for the transport: one line "name:nexthop"; in the panel the nexthop format of the type, type custom only for admins */
+	function validate_transport($field_name, $field_value, $validator) {
+		global $app;
+
+		if(!preg_match('/^[A-Za-z0-9._-]*(?::[^\x00-\x1F\x7F]*)?$/D', $field_value)) return $this->get_error('transport_error_format');
+		if(isset($app->remoting_lib->primary_id)) return;
+
+		$parts = explode(':', $field_value, 2);
+		if(!isset($parts[1])) $parts[0] = 'custom';
+		if(in_array($parts[0], array('smtp', 'uucp', 'slow'))) {
+			//* empty, host, [host] or [IPv6 address], each with an optional port
+			if(!preg_match('/^(?:(?:\[[A-Za-z0-9.:-]{1,253}\]|[A-Za-z0-9.-]{1,253})(?::\d{1,5})?)?$/D', $parts[1])) return $this->get_error('transport_error_format');
+		} elseif($parts[0] == '') {
+			if($parts[1] != '') return $this->get_error('transport_error_format');
+		} elseif($parts[0] != 'error' && $_SESSION['s']['user']['typ'] != 'admin') {
+			return $this->get_error('transport_error_custom');
+		}
+	}
+
 	/* Validator function for checking that the 'domain' of a mail transport is a domain of the user or a subdomain of it */
 	function validate_own_domain($field_name, $field_value, $validator) {
 		global $app;

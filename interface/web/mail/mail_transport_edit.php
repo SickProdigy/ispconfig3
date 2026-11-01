@@ -75,25 +75,24 @@ class page_action extends tform_actions {
 
 		$rec = array();
 		$types = $this->transport_types;
-		$tmp_parts = explode(":", $this->dataRecord["transport"]);
-		if(!empty($this->id) && !stristr($this->dataRecord["transport"], ':')) {
+		//* type and nexthop: the nexthop may contain colons itself
+		$tmp_parts = explode(":", $this->dataRecord["transport"], 2);
+		if(!empty($this->id) && !isset($tmp_parts[1])) {
 			$rec["type"] = 'custom';
 		} else {
 			if(empty($this->id) && empty($tmp_parts[0])) {
 				$rec["type"] = 'smtp';
 			} else {
-				$rec["type"] = $types[$tmp_parts[0]] ? $tmp_parts[0] : 'custom';
+				$rec["type"] = isset($types[$tmp_parts[0]]) ? $tmp_parts[0] : 'custom';
 			}
 		}
 		if($rec["type"] == 'custom') {
 			$dest = $this->dataRecord["transport"];
-		} elseif(!empty($tmp_parts[2])) {
-			$dest = @$tmp_parts[1].':'.@$tmp_parts[2];
-		} elseif(!empty($tmp_parts[1]) || $this->dataRecord["transport"] == ":") {
-			$dest = $tmp_parts[1];
 		} else {
-			$dest = $this->dataRecord["transport"];
+			$dest = isset($tmp_parts[1]) ? $tmp_parts[1] : '';
 		}
+		//* the type custom is offered to other users only for a stored custom transport
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && $rec["type"] != 'custom') unset($types['custom']);
 		if(@substr($dest, 0, 1) == '[') {
 			$rec["mx"] = 'checked="CHECKED"';
 			$rec["destination"] = @str_replace(']', '', @str_replace('[', '', $dest));
@@ -179,6 +178,9 @@ class page_action extends tform_actions {
 		unset($this->dataRecord["type"]);
 		unset($this->dataRecord["mx"]);
 		unset($this->dataRecord["destination"]);
+
+		//* stored values that fail a check are kept when they are sent back unchanged
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}
