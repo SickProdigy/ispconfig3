@@ -381,6 +381,10 @@ $form["tabs"]['mail'] = array (
 					'type' => 'STRIPNL')
 			),
 			'formtype' => 'TEXT',
+			'validators' => array ( 0 => array ( 'type' => 'ISEMAILADDRESS',
+					'allowempty' => 'y',
+					'errmsg'=> 'admin_mail_error_isemail'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -400,6 +404,10 @@ $form["tabs"]['mail'] = array (
 					'type' => 'STRIPNL')
 			),
 			'formtype' => 'TEXT',
+			'validators' => array ( 0 => array ( 'type' => 'ISEMAILADDRESS',
+					'allowempty' => 'y',
+					'errmsg'=> 'server_sender_mail_error_isemail'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -439,6 +447,12 @@ $form["tabs"]['mail'] = array (
 					'type' => 'STRIPNL')
 			),
 			'formtype' => 'TEXT',
+			'validators' => array ( 0 => array ( 'type' => 'CUSTOM',
+					'class' => 'validate_server_config',
+					'function' => 'host',
+					'allow_empty' => true,
+					'errmsg'=> 'smtp_host_error'),
+			),
 			'default' => 'localhost',
 			'value'  => '',
 			'width'  => '30',
@@ -447,6 +461,11 @@ $form["tabs"]['mail'] = array (
 		'smtp_port' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			//* empty uses the default port 25
+			'validators' => array ( 0 => array ( 'type' => 'REGEX',
+					'regex' => '/^([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])?$/D',
+					'errmsg'=> 'smtp_port_error'),
+			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
 					'type' => 'STRIPTAGS'),
@@ -542,6 +561,11 @@ $form["tabs"]['dns'] = array (
 		'dns_external_slave_fqdn' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			//* host names or IP addresses, separated by commas or blanks (dns_import.php)
+			'validators' => array ( 0 => array ( 'type' => 'REGEX',
+					'regex' => '/^[A-Za-z0-9.:\-_, ]*$/D',
+					'errmsg'=> 'dns_external_slave_fqdn_error'),
+			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
 					'type' => 'STRIPTAGS'),
