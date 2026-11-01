@@ -47,6 +47,8 @@ class postgresql_clientdb_plugin {
 
 	var $psql_error = '';
 
+	var $pg_hba_path = null;
+
 	var $pg_min_version = 14;
 
 	//* This function is called during ISPConfig installation to determine
@@ -832,13 +834,19 @@ $clientdb_password              = \''.$clientdb_password.'\';
 		return trim($output);
 	}
 
+	//* The pg_hba.conf of the running server, as configured in PostgreSQL
 	private function get_pg_hba_path() {
-		$files = glob('/etc/postgresql/*/main/pg_hba.conf');
-		if(is_array($files) && !empty($files[0])) {
-			return $files[0];
-		} else {
-			return false;
+		global $app;
+
+		if($this->pg_hba_path === null) {
+			$output = $this->psql("SELECT 'ispconfig_hba_file=' || setting FROM pg_settings WHERE name = 'hba_file';");
+			if($output === false || !preg_match('/^\s*ispconfig_hba_file=(.+?)\s*$/m', $output, $matches)) {
+				$app->log('PostgreSQL: unable to get the path of pg_hba.conf: '.$this->psql_error, LOGLEVEL_WARN);
+				return false;
+			}
+			$this->pg_hba_path = $matches[1];
 		}
+		return $this->pg_hba_path;
 	}
 
 	private function pg_hba_user_del ($username,$database = '',$host = '') {
@@ -903,7 +911,13 @@ $clientdb_password              = \''.$clientdb_password.'\';
 	}
 
 	private function pg_reload_service() {
-		exec('systemctl reload postgresql');
+		global $app;
+
+		if($this->psql('SELECT pg_reload_conf();') === false) {
+			$app->log('PostgreSQL: unable to reload the configuration: '.$this->psql_error, LOGLEVEL_WARN);
+			return false;
+		}
+		return true;
 	}
 
 	private function pg_version_check() {
