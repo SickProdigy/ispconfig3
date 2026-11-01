@@ -2717,6 +2717,14 @@ class system{
 		return true;
 	}
 
+	//* Hard link options for the jailkit functions from the jailkit_hardlinks setting (yes, no, allow)
+	public function jailkit_link_options($jailkit_config) {
+		$mode = (is_array($jailkit_config) && isset($jailkit_config['jailkit_hardlinks'])) ? $jailkit_config['jailkit_hardlinks'] : 'allow';
+		if($mode == 'yes') return array('hardlink');
+		if($mode == 'no') return array();
+		return array('allow_hardlink');
+	}
+
 	public function create_jailkit_chroot($home_dir, $app_sections = array(), $options = array()) {
 		global $app;
 		$app->log("create_jailkit_chroot: called for home_dir $home_dir with options: " . print_r($options, true), LOGLEVEL_DEBUG);

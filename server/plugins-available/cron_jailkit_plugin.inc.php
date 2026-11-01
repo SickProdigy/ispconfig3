@@ -269,15 +269,7 @@ class cron_jailkit_plugin {
 	{
 		global $app, $conf;
 
-		$options = array();
-
-		if(isset($this->jailkit_config) && isset($this->jailkit_config['jailkit_hardlinks'])) {
-			if($this->jailkit_config['jailkit_hardlinks'] == 'yes') {
-				$options = array('hardlink');
-			}
-		} else {
-			$options = array('allow_hardlink');
-		}
+		$options = $app->system->jailkit_link_options($this->jailkit_config);
 
 		$sections = isset($this->jailkit_config['jailkit_chroot_app_sections'])
 			? (is_array($this->jailkit_config['jailkit_chroot_app_sections'])

@@ -378,15 +378,7 @@ class shelluser_jailkit_plugin {
 	{
 		global $app, $conf;
 
-		$options = array();
-
-		if(isset($this->jailkit_config) && isset($this->jailkit_config['jailkit_hardlinks'])) {
-			if($this->jailkit_config['jailkit_hardlinks'] == 'yes') {
-				$options = array('hardlink');
-			}
-		} else {
-			$options = array('allow_hardlink');
-		}
+		$options = $app->system->jailkit_link_options($this->jailkit_config);
 
 		$web = $app->db->queryOneRecord("SELECT `domain`, `last_jailkit_hash`, `php_cli_binary` FROM web_domain
 			LEFT JOIN server_php ON web_domain.server_php_id = server_php.server_php_id

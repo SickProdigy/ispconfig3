@@ -290,35 +290,14 @@ class webserver_plugin {
 				    (($old['jailkit_chroot_app_programs'] != $new['jailkit_chroot_app_programs']) &&
 				     (!(isset($web['jailkit_chroot_app_programs']) && $web['jailkit_chroot_app_programs'] != '' ))))
 				{
-
-					$sections = $new['jailkit_chroot_app_sections'];
-					if (isset($web['jailkit_chroot_app_sections']) && $web['jailkit_chroot_app_sections'] != '' ) {
-						$sections = $web['jailkit_chroot_app_sections'];
-					}
-
-					$programs = $new['jailkit_chroot_app_programs'];
-					if (isset($web['jailkit_chroot_app_sections']) && $web['jailkit_chroot_app_sections'] != '' ) {
-						$programs = $web['jailkit_chroot_app_sections'];
-					}
-
-					if (isset($new['jailkit_hardlinks'])) {
-						if ($new['jailkit_hardlinks'] == 'yes') {
-							$options = array('hardlink');
-						} elseif ($new['jailkit_hardlinks'] == 'no') {
-							$options = array();
-						}
-					} else {
-						$options = array('allow_hardlink');
-					}
-
-					$options[] = 'force';
-
-					// we could add a server config setting to allow updating these immediately:
-					//   $app->system->update_jailkit_chroot($new['document_root'], $sections, $programs, $options);
-					//
-					// but to mitigate disk contention, will just queue "update needed"
+					// to mitigate disk contention, just queue "update needed"
 					// for jailkit maintenance cronjob via last_jailkit_update timestamp
-					$app->db->query("UPDATE `web_domain` SET `last_jailkit_update` = '1970-01-01 00:00:00' WHERE `document_root` = ?", $web['document_root']);
+					if ($hardlink_mode_changed) {
+						//* the jail hash does not contain the hard link mode, a force_update hash makes the maintenance update the jail
+						$app->db->query("UPDATE `web_domain` SET `last_jailkit_update` = '1970-01-01 00:00:00', `last_jailkit_hash` = ? WHERE `document_root` = ?", 'force_update'.time(), $web['document_root']);
+					} else {
+						$app->db->query("UPDATE `web_domain` SET `last_jailkit_update` = '1970-01-01 00:00:00' WHERE `document_root` = ?", $web['document_root']);
+					}
 				}
 			}
 		}

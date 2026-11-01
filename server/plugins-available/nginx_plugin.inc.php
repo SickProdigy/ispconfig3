@@ -736,16 +736,7 @@ class nginx_plugin {
 		     ($data['old']['jailkit_chroot_app_programs'] != $data['new']['jailkit_chroot_app_programs']) ) )
 		{
 
-			if (isset($jailkit_config['jailkit_hardlinks'])) {
-				if ($jailkit_config['jailkit_hardlinks'] == 'yes') {
-					$options = array('hardlink');
-				} elseif ($jailkit_config['jailkit_hardlinks'] == 'no') {
-					$options = array();
-				}
-			} else {
-				$options = array('allow_hardlink');
-			}
-
+			$options = $app->system->jailkit_link_options($jailkit_config);
 			$options[] = 'force';
 
 			$sections = $jailkit_config['jailkit_chroot_app_sections'];
@@ -758,7 +749,7 @@ class nginx_plugin {
 			}
 
 			// don't update if last_jailkit_hash is the same
-			$tmp = $app->db->queryOneRecord('SELECT `last_jailkit_hash` FROM web_domain WHERE domain_id = ?', $data['new']['parent_domain_id']);
+			$tmp = $app->db->queryOneRecord("SELECT `last_jailkit_hash` FROM web_domain WHERE `document_root` = ? AND `type` = 'vhost' AND `server_id` = ?", $data['new']['document_root'], $conf['server_id']);
 			if ($update_hash != $tmp['last_jailkit_hash']) {
 				$app->system->update_jailkit_chroot($data['new']['document_root'], $sections, $programs, $options);
 
@@ -3554,15 +3545,7 @@ class nginx_plugin {
 
 		$app->uses('system');
 
-		if (isset($this->jailkit_config) && isset($this->jailkit_config['jailkit_hardlinks'])) {
-			if ($this->jailkit_config['jailkit_hardlinks'] == 'yes') {
-				$options = array('hardlink');
-			} elseif ($this->jailkit_config['jailkit_hardlinks'] == 'no') {
-				$options = array();
-			}
-		} else {
-			$options = array('allow_hardlink');
-		}
+		$options = $app->system->jailkit_link_options($this->jailkit_config);
 
 		// should move return here if $this->website['new_jailkit_hash'] == $this->website['last_jailkit_hash'] ?
 
