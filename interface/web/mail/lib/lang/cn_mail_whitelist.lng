@@ -10,3 +10,5 @@ $wb['limit_mail_wblist_txt'] = '您的帐户已达到电子邮件白名单/黑�
 $wb['mail_access_unique'] = '白名单地址已被使用。';
 $wb['client_txt'] = '客户';
 $wb['sender_txt'] = '发件人';
+$wb['access_error_regex'] = 'Invalid access action. Allowed are OK, REJECT, DUNNO, DISCARD, HOLD, DEFER, DEFER_IF_REJECT, DEFER_IF_PERMIT or a 4xx/5xx code, optionally followed by one line of text.';
+$wb['sender_whitelist_error'] = 'Sender whitelist entries can only be added by the administrator.';

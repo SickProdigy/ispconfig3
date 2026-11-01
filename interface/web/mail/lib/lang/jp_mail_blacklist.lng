@@ -10,3 +10,4 @@ $wb['limit_mail_wblist_txt'] = 'The max. number of email white / blacklist for y
 $wb['mail_access_unique'] = 'Blacklist Address already in use. / このブラックリスト・アドレスは既に登録されています。';
 $wb['client_txt'] = 'クライアント';
 $wb['sender_txt'] = '送信者';
+$wb['access_error_regex'] = 'Invalid access action. Allowed are OK, REJECT, DUNNO, DISCARD, HOLD, DEFER, DEFER_IF_REJECT, DEFER_IF_PERMIT or a 4xx/5xx code, optionally followed by one line of text.';

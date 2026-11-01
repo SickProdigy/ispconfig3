@@ -85,6 +85,9 @@ class page_action extends tform_actions {
 
 		// Non-admin checks
 		if($_SESSION["s"]["user"]["typ"] != 'admin') {
+			//* the access action of a blacklist entry is always REJECT for non-admins
+			$this->dataRecord['access'] = 'REJECT';
+
 			// Non-admin can only use type 'sender' or 'recipient'
 			if(! in_array($this->dataRecord["type"], $this->client_allowed_types)) {
 				$app->tform->errorMessage .= $app->lng('Blacklist type requires admin permissions');
@@ -125,6 +128,9 @@ class page_action extends tform_actions {
 			$app->tform->errorMessage .= $app->tform->wordbook["mail_access_unique"]."<br>";
 		}
 		unset($rec);
+
+		//* stored values that fail a check are kept when they are sent back unchanged
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}

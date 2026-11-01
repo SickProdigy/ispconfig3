@@ -10,3 +10,5 @@ $wb['limit_mail_wblist_txt'] = 'Die maximale Anzahl an White- oder Blacklist Ein
 $wb['mail_access_unique'] = 'Whitelist-E-Mail-Adresse wird bereits verwendet.';
 $wb['client_txt'] = 'Client';
 $wb['sender_txt'] = 'Sender';
+$wb['access_error_regex'] = 'Ungültige Zugriffsaktion. Erlaubt sind OK, REJECT, DUNNO, DISCARD, HOLD, DEFER, DEFER_IF_REJECT, DEFER_IF_PERMIT oder ein 4xx/5xx-Code, optional gefolgt von einer Zeile Text.';
+$wb['sender_whitelist_error'] = 'Whitelist-Einträge vom Typ Absender kann nur der Administrator anlegen.';

@@ -85,9 +85,21 @@ class page_action extends tform_actions {
 
 		// Non-admin checks
 		if($_SESSION["s"]["user"]["typ"] != 'admin') {
+			//* the access action of a whitelist entry is always OK for non-admins
+			$this->dataRecord['access'] = 'OK';
+
 			// Non-admin can only use type 'sender' or 'recipient'
 			if(! in_array($this->dataRecord["type"], $this->client_allowed_types)) {
 				$app->tform->errorMessage .= $app->lng('Whitelist type requires admin permissions');
+			}
+
+			//* non-admins can not add sender entries, a stored sender entry keeps its type
+			if($this->dataRecord["type"] == 'sender') {
+				$rec = ($this->id > 0) ? $app->db->queryOneRecord("SELECT type FROM mail_access WHERE access_id = ?", $this->id) : null;
+				if(!is_array($rec) || $rec['type'] != 'sender') {
+					$app->tform->errorMessage .= $app->tform->wordbook["sender_whitelist_error"]."<br>";
+				}
+				unset($rec);
 			}
 
 			// Address must be valid email
@@ -125,6 +137,9 @@ class page_action extends tform_actions {
 			$app->tform->errorMessage .= $app->tform->wordbook["mail_access_unique"]."<br>";
 		}
 		unset($rec);
+
+		//* stored values that fail a check are kept when they are sent back unchanged
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}
