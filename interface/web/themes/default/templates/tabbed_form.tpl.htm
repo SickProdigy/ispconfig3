@@ -6,6 +6,9 @@
 	<tmpl_if name="msg">
 		<div class='alert alert-notification'><tmpl_var name="msg"></div>
 	</tmpl_if>
+	<tmpl_if name="show_info_msg">
+		<div class='alert alert-warning'><tmpl_var name="show_info_msg"></div>
+	</tmpl_if>
 	<tmpl_if name="error">
 		<div class='alert alert-danger clear'>
 			<div class='alert-label'><strong>

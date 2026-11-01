@@ -53,6 +53,9 @@ $app->load('tform_actions');
 
 class page_action extends tform_actions {
 	function onSubmit() {
+		global $app;
+
+		if($this->id > 0) $app->tform->stored_values = $app->tform->getDataRecord($this->id);
 		parent::onSubmit();
 	}
 	function onBeforeUpdate() {

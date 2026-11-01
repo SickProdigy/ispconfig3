@@ -150,6 +150,9 @@ class tform_actions {
 				$this->onAfterDatalogSave();
 			}
 
+			//* stored values that were kept although they fail a check, shown on the next page
+			if(!empty($app->tform->warnings)) $_SESSION['show_info_msg'] = $app->lng('stored_values_kept_txt').'<br />'.implode('', $app->tform->warnings);
+
 			if($_REQUEST["next_tab"] == '') {
 				$list_name = $_SESSION["s"]["form"]["return_to"];
 				// When a list is embedded inside of a form

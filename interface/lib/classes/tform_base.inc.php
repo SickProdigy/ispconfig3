@@ -97,6 +97,10 @@ class tform_base {
 	 */
 	var $errorMessage = '';
 
+	//* stored values (field => value) of the record; when set, a stored value sent back unchanged that fails a check is saved and its error goes to $warnings
+	var $stored_values = null;
+	var $warnings = array();
+
 	var $dateformat = "d.m.Y";
 	var $datetimeformat = 'd.m.Y H:i'; // is set to the correct value in loadFormDef
 	var $formDef = array();
@@ -821,7 +825,12 @@ class tform_base {
 					if(($field['formtype'] == 'RADIO' || $field['formtype'] == 'CHECKBOX') && is_array($validate_value)) {
 						$validate_value = implode($field['separator'] ?? '', $validate_value);
 					}
+					$errors_before = $this->errorMessage;
 					$this->validateField($key, $validate_value, $field['validators']);
+					if($this->errorMessage !== $errors_before && is_array($this->stored_values) && array_key_exists($key, $this->stored_values) && !is_array($validate_value) && (string)$validate_value === (string)$this->stored_values[$key]) {
+						$this->warnings[$key] = substr($this->errorMessage, strlen($errors_before));
+						$this->errorMessage = $errors_before;
+					}
 				}
 
 				switch ($field['datatype']) {

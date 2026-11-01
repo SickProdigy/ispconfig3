@@ -119,6 +119,7 @@ class page_action extends tform_actions {
 		$section = $app->tform->getCurrentTab();
 
 		$server_config_array = $app->getconf->get_global_config_raw();
+		$app->tform->stored_values = array_map('stripslashes', $server_config_array[$section] ?? array());
 		$new_config = $app->tform->encode($this->dataRecord, $section);
 		if($section == 'mail') {
 			if((!isset($new_config['server_sender_mail']) || $new_config['server_sender_mail'] == '') && !empty($new_config['admin_mail'])) {

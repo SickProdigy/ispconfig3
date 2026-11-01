@@ -90,6 +90,7 @@ class page_action extends tform_actions {
 		if(isset($this->dataRecord['mailbox_size_limit']) && $this->dataRecord['mailbox_size_limit'] != 0 && $this->dataRecord['mailbox_size_limit'] < $this->dataRecord['message_size_limit']) {
 			$app->tform->errorMessage .= $app->tform->lng("error_mailbox_message_size_txt").'<br>';
 		}
+		$app->tform->stored_values = array_map('stripslashes', $app->getconf->get_server_config_raw($this->id)[$app->tform->getCurrentTab()] ?? array());
 		parent::onSubmit();
 	}
 	

@@ -189,4 +189,5 @@ $wb['datalog_status_u_sys_ini'] = 'Update main config';
 $wb['last_accessed_txt'] = 'Laatst gebruikt';
 $wb['never_accessed_txt'] = 'Niet of onbekend';
 $wb['err_invalid_option'] = 'Ongeldige waarde voor het veld %s.';
+$wb['stored_values_kept_txt'] = 'These stored values were saved unchanged although they do not pass the current checks, please correct them:';
 ?>
