@@ -601,6 +601,11 @@ class apache2_plugin {
 			$app->log('Invalid domain or redirect of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
 			return 0;
 		}
+		//* the document root, open_basedir and AllowOverride are written into the vhost and PHP config files
+		if(!$app->system->is_valid_web_paths($data['new']) || ($data['new']['allow_override'] != '' && !preg_match('/^[A-Za-z][A-Za-z0-9=, ]*$/D', $data['new']['allow_override']))) {
+			$app->log('Invalid document root, open_basedir or AllowOverride of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
+			return 0;
+		}
 
 		$web_folder = 'web';
 		$log_folder = 'log';

@@ -215,3 +215,6 @@ $wb['sysgroup_error_empty'] = 'System group is empty.';
 $wb['allow_override_error_empty'] = 'Apache AllowOverride is empty.';
 $wb['invalid_system_user_or_group_txt'] = 'Utilisateur et groupe invalide';
 $wb['error_parent_server_change_not_possible'] = 'The new website must be on the same server as the current one.';
+$wb['documentroot_error_regex'] = 'Invalid document root. Enter an absolute path without ..';
+$wb['allow_override_error_regex'] = 'Invalid Apache AllowOverride value.';
+$wb['php_open_basedir_error_regex'] = 'Invalid PHP open_basedir. Enter absolute paths separated by :';

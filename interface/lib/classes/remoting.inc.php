@@ -373,6 +373,9 @@ class remoting {
 
 		$params = $app->functions->array_merge($old_rec,$params);
 
+		//* stored values of the fields the form names are kept when they are sent back unchanged, also when they fail a check
+		$app->remoting_lib->stored_values = isset($app->remoting_lib->formDef['keep_stored_values']) ? array_intersect_key((array)$old_rec, array_flip($app->remoting_lib->formDef['keep_stored_values'])) : null;
+
 		//* Get the SQL query
 		$sql = $app->remoting_lib->getSQL($params, 'UPDATE', $primary_id);
 

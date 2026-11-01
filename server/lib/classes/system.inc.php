@@ -2008,6 +2008,13 @@ class system{
 			&& preg_match($nginx ? '/^[^\x00-\x20\x7f;{}\\\\"]+$/D' : '/^[^\x00-\x20\x7f]+$/D', $rec['redirect_path']) === 1;
 	}
 
+	//* Document root (absolute path without a .. segment) and open_basedir of a website as written into the vhost and PHP config files
+	public function is_valid_web_paths($rec) {
+		if(!preg_match('@^/(?!(.*/)?\.\.(/|$))[\w\p{L}\p{M}.\-/]+$@uD', (string)$rec['document_root'])) return false;
+		//* open_basedir: one value without whitespace, control characters and quotes (the panel checks the path format)
+		return preg_match('/^[^\x00-\x20\x7f"]*$/D', (string)$rec['php_open_basedir']) === 1;
+	}
+
 	function web_folder_protection($document_root, $protect) {
 		global $app, $conf;
 

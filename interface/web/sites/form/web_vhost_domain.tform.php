@@ -68,6 +68,8 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "domain";
 $form["list_default"] = "web_vhost_domain_list.php";
 $form["auth"]   = 'yes'; // yes / no
+//* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
+$form["keep_stored_values"] = array('document_root', 'allow_override', 'php_open_basedir');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -808,6 +810,10 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 						'errmsg'=> 'documentroot_error_empty'),
+						//* absolute path; - is the placeholder of the remote API until the path is set after the insert
+						1 => array ( 'type' => 'REGEX',
+						'regex' => '@^(-|/(?!(.*/)?\.\.(/|$))[\w\p{L}\p{M}.\-/]+)$@uD',
+						'errmsg'=> 'documentroot_error_regex'),
 				),
 				'default' => '',
 				'value'  => '',
@@ -855,6 +861,9 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 						'errmsg'=> 'allow_override_error_empty'),
+						1 => array ( 'type' => 'REGEX',
+						'regex' => '/^[A-Za-z][A-Za-z0-9=, ]*$/D',
+						'errmsg'=> 'allow_override_error_regex'),
 				),
 				'default' => 'All',
 				'value'  => '',
@@ -966,9 +975,11 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 			'php_open_basedir' => array (
 				'datatype' => 'VARCHAR',
 				'formtype' => 'TEXT',
-				/*'validators'	=> array ( 	0 => array (	'type'	=> 'NOTEMPTY',
-														'errmsg'=> 'php_open_basedir_error_empty'),
-									),   */
+				//* absolute paths separated by :, * and letters of domain names (wildcard and older non-ASCII domains)
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '@^((?!(.*[:/])?\.\.([:/]|$))/[\w\p{L}\p{M}.*\-/]*(:/[\w\p{L}\p{M}.*\-/]*)*)?$@uD',
+						'errmsg'=> 'php_open_basedir_error_regex'),
+				),
 				'default' => 'All',
 				'value'  => '',
 				'width'  => '30',

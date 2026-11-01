@@ -468,6 +468,11 @@ class nginx_plugin {
 			$app->log('Invalid domain or redirect of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
 			return 0;
 		}
+		//* the document root and open_basedir are written into the vhost and PHP config files
+		if(!$app->system->is_valid_web_paths($data['new'])) {
+			$app->log('Invalid document root or open_basedir of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
+			return 0;
+		}
 
 		$web_folder = 'web';
 		$log_folder = 'log';
