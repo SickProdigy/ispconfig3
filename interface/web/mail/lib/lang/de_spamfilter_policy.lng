@@ -49,4 +49,8 @@ $wb['amavis_other_txt'] = 'Sonstiges';
 $wb['add_header_txt'] = 'Header hinzufügen';
 $wb['rewrite_subject_txt'] = 'Betreff ändern';
 $wb['policyname_error_notempty'] = 'Policy name is empty.';
+$wb['quarantine_to_error_regex'] = 'Ein Quarantäne-Ziel muss leer, eine E-Mail-Adresse oder ein Dateiname ohne Pfad sein.';
+$wb['addr_extension_error_regex'] = 'Eine Adresserweiterung darf nur Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich enthalten.';
+$wb['admin_email_error_isemail'] = 'Eine Benachrichtigungsadresse (Admin) muss leer oder eine gültige E-Mail-Adresse sein.';
+$wb['banned_rulenames_error_regex'] = 'Banned rulenames muss eine kommagetrennte Liste von Namen sein (Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich).';
 ?>

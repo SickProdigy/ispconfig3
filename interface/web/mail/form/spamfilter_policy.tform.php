@@ -43,6 +43,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "policy";
 $form["list_default"] = "spamfilter_policy_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('virus_quarantine_to', 'spam_quarantine_to', 'banned_quarantine_to', 'bad_header_quarantine_to', 'clean_quarantine_to', 'other_quarantine_to', 'addr_extension_virus', 'addr_extension_spam', 'addr_extension_banned', 'addr_extension_bad_header', 'newvirus_admin', 'virus_admin', 'banned_admin', 'bad_header_admin', 'spam_admin', 'banned_rulenames');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -162,6 +163,10 @@ $form["tabs"]['amavis'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^([A-Za-z0-9._%+-]{1,64}(@[A-Za-z0-9.-]{1,253})?)?$/D',
+					'errmsg'=> 'quarantine_to_error_regex'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -175,6 +180,10 @@ $form["tabs"]['amavis'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^([A-Za-z0-9._%+-]{1,64}(@[A-Za-z0-9.-]{1,253})?)?$/D',
+					'errmsg'=> 'quarantine_to_error_regex'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -190,6 +199,10 @@ $form["tabs"]['amavis'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^([A-Za-z0-9._%+-]{1,64}(@[A-Za-z0-9.-]{1,253})?)?$/D',
+					'errmsg'=> 'quarantine_to_error_regex'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -203,6 +216,10 @@ $form["tabs"]['amavis'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^([A-Za-z0-9._%+-]{1,64}(@[A-Za-z0-9.-]{1,253})?)?$/D',
+					'errmsg'=> 'quarantine_to_error_regex'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -218,6 +235,10 @@ $form["tabs"]['amavis'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^([A-Za-z0-9._%+-]{1,64}(@[A-Za-z0-9.-]{1,253})?)?$/D',
+					'errmsg'=> 'quarantine_to_error_regex'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -231,6 +252,10 @@ $form["tabs"]['amavis'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^([A-Za-z0-9._%+-]{1,64}(@[A-Za-z0-9.-]{1,253})?)?$/D',
+					'errmsg'=> 'quarantine_to_error_regex'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -323,6 +348,10 @@ $form["tabs"]['amavis'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^[A-Za-z0-9._-]{0,64}$/D',
+					'errmsg'=> 'addr_extension_error_regex'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -336,6 +365,10 @@ $form["tabs"]['amavis'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^[A-Za-z0-9._-]{0,64}$/D',
+					'errmsg'=> 'addr_extension_error_regex'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -351,6 +384,10 @@ $form["tabs"]['amavis'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^[A-Za-z0-9._-]{0,64}$/D',
+					'errmsg'=> 'addr_extension_error_regex'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -364,6 +401,10 @@ $form["tabs"]['amavis'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^[A-Za-z0-9._-]{0,64}$/D',
+					'errmsg'=> 'addr_extension_error_regex'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -406,6 +447,10 @@ $form["tabs"]['amavis'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'ISEMAILADDRESS',
+					'allowempty' => 'y',
+					'errmsg'=> 'admin_email_error_isemail'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -419,6 +464,10 @@ $form["tabs"]['amavis'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'ISEMAILADDRESS',
+					'allowempty' => 'y',
+					'errmsg'=> 'admin_email_error_isemail'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -434,6 +483,10 @@ $form["tabs"]['amavis'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'ISEMAILADDRESS',
+					'allowempty' => 'y',
+					'errmsg'=> 'admin_email_error_isemail'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -448,6 +501,10 @@ $form["tabs"]['amavis'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'ISEMAILADDRESS',
+					'allowempty' => 'y',
+					'errmsg'=> 'admin_email_error_isemail'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -461,6 +518,10 @@ $form["tabs"]['amavis'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'ISEMAILADDRESS',
+					'allowempty' => 'y',
+					'errmsg'=> 'admin_email_error_isemail'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -484,6 +545,10 @@ $form["tabs"]['amavis'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^([A-Za-z0-9_.-]+(\s*,\s*[A-Za-z0-9_.-]+)*)?$/D',
+					'errmsg'=> 'banned_rulenames_error_regex'),
 			),
 			'default' => '',
 			'value'  => '',

@@ -112,6 +112,8 @@ class page_action extends tform_actions {
 			unset($email, $stored, $domain, $matches);
 		} // end if user is not admin
 
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
+
 		parent::onSubmit();
 	}
 

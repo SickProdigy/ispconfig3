@@ -210,6 +210,12 @@ class rspamd_plugin {
 			return;
 		}
 
+		//* The settings file name is built from the address, so only valid addresses without a slash get one
+		if(!$this->isValidEmail($app->functions->idn_encode($email_address)) || strpos($email_address, '/') !== false) {
+			$app->log('Invalid address in rspamd_plugin, settings file skipped: ' . $type . ' ' . $entry_id, LOGLEVEL_WARN);
+			return;
+		}
+
 		$entries_to_update = [
 			'mail_user' => [],
 			'mail_forwarding' => []

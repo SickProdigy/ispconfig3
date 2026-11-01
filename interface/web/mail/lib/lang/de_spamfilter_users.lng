@@ -12,3 +12,4 @@ $wb['5 - medium'] = '5 - normal';
 $wb['1 - lowest'] = '1 - niedrigste';
 $wb['inherit_policy'] = '- Vererbung der Domäneneinstellung -';
 $wb['no_domain_perm'] = 'Sie haben keine Berechtigung für diese Domain.';
+$wb['email_error_regex'] = 'Die E-Mail (Muster) muss eine E-Mail-Adresse, @domain oder @ sein.';

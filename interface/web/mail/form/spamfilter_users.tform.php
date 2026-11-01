@@ -43,6 +43,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "users";
 $form["list_default"] = "spamfilter_users_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('email');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -102,6 +103,9 @@ $form["tabs"]['users'] = array (
 			),
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'email_error_notempty'),
+				1 => array ( 'type' => 'REGEX',
+					'regex' => '/^[^@\x00-\x20\x7F"\\\\\/]{0,64}@(\.|\.?[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})*)?$/D',
+					'errmsg'=> 'email_error_regex'),
 			),
 			'value'  => '',
 			'width'  => '30',

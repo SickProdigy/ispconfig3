@@ -12,3 +12,4 @@ $wb['5 - medium'] = '5 - media';
 $wb['1 - lowest'] = '1 - minima';
 $wb['inherit_policy'] = '- Importa le impostazioni del dominio -';
 $wb['no_domain_perm'] = 'Permessi non sufficienti per questo dominio.';
+$wb['email_error_regex'] = 'The email (pattern) must be an email address, @domain or @.';

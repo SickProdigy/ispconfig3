@@ -50,3 +50,7 @@ $wb['amavis_other_txt'] = 'Other';
 $wb['add_header_txt'] = 'Add header';
 $wb['rewrite_subject_txt'] = 'Rewrite subject';
 $wb['policyname_error_notempty'] = 'Policy name is empty.';
+$wb['quarantine_to_error_regex'] = 'A quarantine destination must be empty, a mail address or a file name without a path.';
+$wb['addr_extension_error_regex'] = 'An address extension may contain only letters, digits, dot, underscore and hyphen.';
+$wb['admin_email_error_isemail'] = 'A notification address (admin) must be empty or a valid email address.';
+$wb['banned_rulenames_error_regex'] = 'Banned rulenames must be a comma separated list of names (letters, digits, dot, underscore, hyphen).';
