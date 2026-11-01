@@ -54,7 +54,11 @@ server {
 
         root   <tmpl_var name='web_document_root_www'>;
 		<tmpl_if name='disable_symlinknotowner' op='==' value='n'>
+<tmpl_if name='web_folder_www'>
+		disable_symlinks if_not_owner from=<tmpl_var name='web_folder_www'>;
+<tmpl_else>
 		disable_symlinks if_not_owner from=$document_root;
+</tmpl_if>
 		</tmpl_if>
 
 <tmpl_if name='ssl_enabled'>
@@ -203,6 +207,12 @@ server {
             access_log off;
         }
 
+<tmpl_if name='web_stats_php'>
+        location = /stats {
+            return 301 /stats/;
+        }
+
+</tmpl_if>
         location /stats/ {
             <tmpl_var name='web_document_root_www_proxy'>
             index index.html index.php;
@@ -210,9 +220,38 @@ server {
             auth_basic_user_file <tmpl_var name='stats_auth_passwd_file'>;
             add_header Content-Security-Policy "default-src * 'self' 'unsafe-inline' 'unsafe-eval' data:;";
 
+<tmpl_if name='web_stats_php'>
+<tmpl_if name='php' op='==' value='php-fpm'>
+            location ~ \.php$ {
+                try_files $uri =404;
+                include /etc/nginx/fastcgi_params;
+<tmpl_if name='use_tcp'>
+                fastcgi_pass 127.0.0.1:<tmpl_var name='fpm_port'>;
+</tmpl_if>
+<tmpl_if name='use_socket'>
+                fastcgi_pass unix:<tmpl_var name='fpm_socket'>;
+</tmpl_if>
+                fastcgi_index index.php;
+<tmpl_if name='php_fpm_chroot' op='==' value='y'>
+                fastcgi_param DOCUMENT_ROOT <tmpl_var name='php_fpm_chroot_home_folder'>;
+                fastcgi_param HOME <tmpl_var name='php_fpm_chroot_home_folder'>;
+                fastcgi_param SCRIPT_FILENAME <tmpl_var name='php_fpm_chroot_home_folder'>$fastcgi_script_name;
+                fastcgi_param PHP_ADMIN_VALUE "doc_root=<tmpl_var name='php_fpm_chroot_home_folder'>";
+<tmpl_else>
+                fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+</tmpl_if>
+                fastcgi_intercept_errors on;
+            }
+<tmpl_else>
             location ~ \.php$ {
                 try_files <tmpl_var name='rnd_php_dummy_file'> @php;
             }
+</tmpl_if>
+<tmpl_else>
+            location ~ \.php$ {
+                try_files <tmpl_var name='rnd_php_dummy_file'> @php;
+            }
+</tmpl_if>
         }
 
         location ^~ /awstats-icon {
@@ -236,8 +275,12 @@ server {
             fastcgi_index index.php;
 <tmpl_if name='php_fpm_chroot' op='==' value='y'>
             fastcgi_param DOCUMENT_ROOT <tmpl_var name='php_fpm_chroot_web_folder'>;
-            fastcgi_param HOME <tmpl_var name='php_fpm_chroot_web_folder'>;
+            fastcgi_param HOME <tmpl_var name='php_fpm_chroot_home_folder'>;
             fastcgi_param SCRIPT_FILENAME <tmpl_var name='php_fpm_chroot_web_folder'>$fastcgi_script_name;
+<tmpl_if name='web_stats_php'>
+            # PHP-FPM keeps a doc_root passed by a request for the next requests of that worker, so it has to be set for every request
+            fastcgi_param PHP_ADMIN_VALUE "doc_root=<tmpl_var name='php_fpm_chroot_web_folder'>";
+</tmpl_if>
 <tmpl_else>
             fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
 </tmpl_if>
@@ -253,7 +296,7 @@ server {
 				fastcgi_index index.php;
 <tmpl_if name='php_fpm_chroot'>
 				fastcgi_param DOCUMENT_ROOT <tmpl_var name='php_fpm_chroot_web_folder'>;
-				fastcgi_param HOME <tmpl_var name='php_fpm_chroot_web_folder'>;
+				fastcgi_param HOME <tmpl_var name='php_fpm_chroot_home_folder'>;
 				fastcgi_param SCRIPT_FILENAME <tmpl_var name='php_fpm_chroot_web_folder'>$fastcgi_script_name;
 <tmpl_else>
 				fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
@@ -275,7 +318,7 @@ server {
 				fastcgi_index index.php;
 <tmpl_if name='php_fpm_chroot'>
 				fastcgi_param DOCUMENT_ROOT <tmpl_var name='php_fpm_chroot_web_folder'>;
-				fastcgi_param HOME <tmpl_var name='php_fpm_chroot_web_folder'>;
+				fastcgi_param HOME <tmpl_var name='php_fpm_chroot_home_folder'>;
 				fastcgi_param SCRIPT_FILENAME <tmpl_var name='php_fpm_chroot_web_folder'>$fastcgi_script_name;
 <tmpl_else>
 				fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
@@ -301,7 +344,7 @@ server {
             fastcgi_index index.cgi;
 <tmpl_if name='php_fpm_chroot'>
             fastcgi_param DOCUMENT_ROOT <tmpl_var name='php_fpm_chroot_web_folder'>;
-            fastcgi_param HOME <tmpl_var name='php_fpm_chroot_web_folder'>;
+            fastcgi_param HOME <tmpl_var name='php_fpm_chroot_home_folder'>;
             fastcgi_param SCRIPT_FILENAME <tmpl_var name='php_fpm_chroot_web_folder'>$fastcgi_script_name;
 <tmpl_else>
             fastcgi_param SCRIPT_FILENAME  $document_root$fastcgi_script_name;

@@ -422,6 +422,19 @@ class nginx_plugin {
 			}
 		}
 
+		// Optional document root inside the web folder. The stats and error folders stay in $web_folder.
+		$web_docroot_folder = $web_folder;
+		if($data['new']['type'] == 'vhost' && isset($data['new']['document_root_subfolder']) && $data['new']['document_root_subfolder'] != '') {
+			$web_docroot_folder = $web_folder . '/' . $data['new']['document_root_subfolder'];
+			// The subfolder is owned by the client, so it can not be protected like the web folder. Keep the current vhost if it is not safe to use.
+			if(!preg_match('@^(?!(?:stats|error)(?:/|$))(?!.*\.\.)[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*$@D', $data['new']['document_root_subfolder']) || !$app->system->checkpath($data['new']['document_root'] . '/' . $web_docroot_folder)) {
+				$error_msg = 'Vhost ' . $data['new']['domain'] . ' is using an invalid or symlinked document root subfolder: ' . $web_docroot_folder . '. The vhost configuration was not updated.';
+				$app->log($error_msg, LOGLEVEL_ERROR);
+				$app->dbmaster->datalogError($error_msg);
+				return 0;
+			}
+		}
+
 		// Create group and user, if not exist
 		$app->uses('system');
 
@@ -558,6 +571,7 @@ class nginx_plugin {
 				$app->system->mkdirpath($data['new']['document_root'].'/' . $web_folder);
 			}
 		}
+		if($web_docroot_folder !== $web_folder && !is_dir($data['new']['document_root'].'/' . $web_docroot_folder)) $app->system->mkdirpath($data['new']['document_root'].'/' . $web_docroot_folder, 0755, $username, $groupname);
 		if(!is_dir($data['new']['document_root'].'/' . $web_folder . '/error') and $data['new']['errordocs']) $app->system->mkdirpath($data['new']['document_root'].'/' . $web_folder . '/error');
 		if($data['new']['stats_type'] != '' && !is_dir($data['new']['document_root'].'/' . $web_folder . '/stats')) $app->system->mkdirpath($data['new']['document_root'].'/' . $web_folder . '/stats');
 		if(!is_dir($data['new']['document_root'].'/ssl')) $app->system->mkdirpath($data['new']['document_root'].'/ssl');
@@ -1054,8 +1068,12 @@ class nginx_plugin {
 		$vhost_data = $data['new'];
 
 		//unset($vhost_data['ip_address']);
-		$vhost_data['web_document_root'] = $data['new']['document_root'].'/' . $web_folder;
-		$vhost_data['web_document_root_www'] = $web_config['website_basedir'].'/'.$data['new']['domain'].'/' . $web_folder;
+		$vhost_data['web_document_root'] = $data['new']['document_root'].'/' . $web_docroot_folder;
+		$vhost_data['web_document_root_www'] = $web_config['website_basedir'].'/'.$data['new']['domain'].'/' . $web_docroot_folder;
+		if($web_docroot_folder !== $web_folder) {
+			$vhost_data['web_folder_www'] = $web_config['website_basedir'].'/'.$data['new']['domain'].'/' . $web_folder;
+			if($data['new']['stats_type'] != '') $vhost_data['web_stats_php'] = 1;
+		}
 		$vhost_data['web_basedir'] = $web_config['website_basedir'];
 
 		// IPv6
@@ -1130,7 +1148,8 @@ class nginx_plugin {
 		$tpl->setVar('use_tcp', $use_tcp);
 		$tpl->setVar('use_socket', $use_socket);
 		$tpl->setVar('php_fpm_chroot', $data['new']['php_fpm_chroot']);
-		$tpl->setVar('php_fpm_chroot_web_folder', sprintf('/%s', trim($web_folder, '/')));
+		$tpl->setVar('php_fpm_chroot_web_folder', sprintf('/%s', trim($web_docroot_folder, '/')));
+		$tpl->setVar('php_fpm_chroot_home_folder', sprintf('/%s', trim($web_folder, '/')));
 		$fpm_socket = $socket_dir.$pool_name.'.sock';
 		$tpl->setVar('fpm_socket', $fpm_socket);
 		$tpl->setVar('rnd_php_dummy_file', '/'.md5(uniqid(microtime(), 1)).'.htm');
@@ -1338,6 +1357,14 @@ class nginx_plugin {
 			unset($nginx_directives_new);
 		}
 
+		// The ##subroot token moves the document root inside the web folder as well, so the rest of the vhost and the pool have to follow it.
+		if(preg_match('/##subroot (.+?)\s*##/', $nginx_directives, $subroot) && preg_match('/^(?:[a-z0-9\/_-]|\.(?!\.))+$/iD', $subroot[1]) && trim($subroot[1], '/') != '') {
+			$web_docroot_folder .= '/' . trim($subroot[1], '/');
+			$tpl->setVar('php_fpm_chroot_web_folder', sprintf('/%s', trim($web_docroot_folder, '/')));
+			$vhost_data['web_folder_www'] = $web_config['website_basedir'].'/'.$data['new']['domain'].'/' . $web_folder;
+			if($data['new']['stats_type'] != '') $vhost_data['web_stats_php'] = 1;
+		}
+
 		// Make sure we only have Unix linebreaks
 		$nginx_directives = str_replace("\r\n", "\n", $nginx_directives);
 		$nginx_directives = str_replace("\r", "\n", $nginx_directives);
@@ -1349,6 +1376,8 @@ class nginx_plugin {
 				'{DOMAIN}' => $vhost_data['domain'],
 				'{FASTCGIPASS}' => 'fastcgi_pass '.($data['new']['php_fpm_use_socket'] == 'y'? 'unix:'.$fpm_socket : '127.0.0.1:'.$vhost_data['fpm_port']).';'
 			);
+			// Custom PHP locations have to set doc_root for every request too, see the @php location in the vhost template.
+			if(isset($vhost_data['web_stats_php']) && $data['new']['php_fpm_chroot'] == 'y') $trans['{FASTCGIPASS}'] .= ' fastcgi_param PHP_ADMIN_VALUE "doc_root=' . sprintf('/%s', trim($web_docroot_folder, '/')) . '";';
 			foreach($nginx_directive_lines as $nginx_directive_line){
 				$final_nginx_directives[] = array('nginx_directive' => strtr($nginx_directive_line, $trans));
 			}
@@ -1606,6 +1635,9 @@ class nginx_plugin {
 					'use_proxy' => ($data['new']['redirect_type'] == 'proxy' ? true:false));
 			}
 		}
+
+		// The stats and error folders are outside of the document root, so their locations need the web folder as root.
+		if($web_docroot_folder !== $web_folder) $vhost_data['web_document_root_www_proxy'] = 'root '.$vhost_data['web_folder_www'].';';
 
 		//proxy protocol settings
 		$proxy_protocol_protocols = explode(',', $web_config['vhost_proxy_protocol_protocols']);
@@ -2028,7 +2060,7 @@ class nginx_plugin {
 			$app->file->removeDirectory($data['new']['document_root'].'/web/stats');
 		}
 
-		$this->php_fpm_pool_update($data, $web_config, $pool_dir, $pool_name, $socket_dir, $web_folder);
+		$this->php_fpm_pool_update($data, $web_config, $pool_dir, $pool_name, $socket_dir, $web_docroot_folder);
 		$this->hhvm_update($data, $web_config);
 
 		if($web_config['check_apache_config'] == 'y') {
@@ -2638,7 +2670,12 @@ class nginx_plugin {
 				if($website_auth_location['path'] != ''){
 					$website_auth_location['path'] .= '/';
 				}
-				$basic_auth_locations[] = array('htpasswd_location' => '/'.$website_auth_location['path'],
+				// Folder paths are relative to the web folder, but a location matches URLs, which are relative to the document root.
+				$htpasswd_location = $website_auth_location['path'];
+				if($website['type'] == 'vhost' && isset($website['document_root_subfolder']) && $website['document_root_subfolder'] != '' && strpos($htpasswd_location, $website['document_root_subfolder'].'/') === 0) {
+					$htpasswd_location = substr($htpasswd_location, strlen($website['document_root_subfolder']) + 1);
+				}
+				$basic_auth_locations[] = array('htpasswd_location' => '/'.$htpasswd_location,
 					'htpasswd_path' => $website['document_root'].'/' . (($website['type'] == 'vhostsubdomain' || $website['type'] == 'vhostalias') ? $website['web_folder'] : 'web') . '/'.$website_auth_location['path']);
 			}
 		}
