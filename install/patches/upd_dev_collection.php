@@ -111,7 +111,14 @@ class upd_dev_collection extends installer_patch_update {
 			'interface/web/admin/form/dbsync.tform.php',
 			'interface/web/tools/dns_import_tupa.php',
 			'interface/web/tools/templates/dns_import_tupa.htm',
-			'server/lib/classes/cron.d/100-monitor_mongodb.inc.php~'
+			'server/lib/classes/cron.d/100-monitor_mongodb.inc.php~',
+			'server/cron_daily.php',
+			'server/cron_daily.sh',
+			'server/lib/classes/mod_mail_base.inc.php',
+			'server/scripts/create_jailkit_chroot.sh',
+			'server/scripts/create_jailkit_programs.sh',
+			'server/scripts/create_jailkit_user.sh',
+			'server/conf/nginx_reverse_proxy_plugin.vhost.conf.master'
 		);
 
 		$curpath = dirname(dirname(realpath(dirname(__FILE__))));

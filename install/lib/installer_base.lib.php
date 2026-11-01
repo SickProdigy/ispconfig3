@@ -4466,7 +4466,7 @@ class installer_base extends stdClass {
 		//* Add Log-Rotation
 		if (is_dir('/etc/logrotate.d')) {
 			@unlink('/etc/logrotate.d/logispc3'); // ignore, if the file is not there
-			/* We rotate these logs in cron_daily.php
+			/* These logs are rotated by the cron job server/lib/classes/cron.d/200-logfiles.inc.php
 			$fh = fopen('/etc/logrotate.d/logispc3', 'w');
 			fwrite($fh,
 					"$conf['ispconfig_log_dir']/ispconfig.log { \n" .
