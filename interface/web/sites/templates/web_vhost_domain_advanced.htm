@@ -117,6 +117,14 @@
     <b>{tmpl_var name="available_php_directive_snippets_txt"}</b><br><br>&nbsp;{tmpl_var name="php_directive_snippets_txt"}
   </div>
 </div>
+<tmpl_if name='is_admin'>
+<tmpl_if name='vhostdomain_type' op='==' value='domain'>
+<div class="form-group">
+  <label for="document_root_subfolder" class="col-sm-3 control-label">{tmpl_var name='document_root_subfolder_txt'}</label>
+  <div class="col-sm-9"><input type="text" name="document_root_subfolder" id="document_root_subfolder" value="{tmpl_var name='document_root_subfolder'}" data-toggle="tooltip" title="{tmpl_var name='tooltip_document_root_subfolder_txt'}" class="form-control" /></div>
+</div>
+</tmpl_if>
+</tmpl_if>
 <div class="form-group apache">
   <label for="apache_directives" class="col-sm-3 control-label">{tmpl_var name='apache_directives_txt'}</label>
   <div class="col-sm-9"><textarea class="form-control" name="apache_directives" id="apache_directives" rows='10' cols='50'>{tmpl_var name='apache_directives'}</textarea>

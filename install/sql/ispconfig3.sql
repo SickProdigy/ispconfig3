@@ -2073,6 +2073,7 @@ CREATE TABLE `web_domain` (
   `allow_override` varchar(255) NOT NULL default 'All',
   `apache_directives` mediumtext NULL DEFAULT NULL,
   `nginx_directives` mediumtext NULL DEFAULT NULL,
+  `document_root_subfolder` varchar(255) NOT NULL DEFAULT '',
   `php_fpm_use_socket` ENUM('n','y') NOT NULL DEFAULT 'y',
   `php_fpm_chroot` enum('n','y') NOT NULL DEFAULT 'n',
   `pm` enum('static','dynamic','ondemand') NOT NULL DEFAULT 'ondemand',

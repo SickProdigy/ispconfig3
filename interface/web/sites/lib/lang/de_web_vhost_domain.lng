@@ -205,3 +205,6 @@ $wb['ssl_options_not_for_le_txt'] = 'Sie haben Let\'s Encrypt-Zertifikate für d
 $wb['disable_symlinknotowner_txt'] = 'Deaktiviere Symlinks-Restriktion des Webspace';
 $wb['tooltip_disable_symlinknotowner_txt'] = 'WARNUNG: Diese Funktion deaktiviert die Restriktion SymLinksIfOwnerMatch (Apache) und disable_symlinks if_not_owner (Nginx)';
 $wb['limit_traffic_quota_not_0_txt'] = 'Eine Transfervolumenbeschränkung von 0 ist nur bei deaktivierten Websites erlaubt. Verwenden Sie -1 für unbegrenztes Transfervolumen.';
+$wb['document_root_subfolder_txt'] = 'Unterverzeichnis für Document Root';
+$wb['tooltip_document_root_subfolder_txt'] = 'Unterverzeichnis des web-Verzeichnisses, das als Document Root verwendet wird, z. B. public. Leer lassen, um das web-Verzeichnis zu verwenden.';
+$wb['document_root_subfolder_error_regex'] = 'Ungültiges Unterverzeichnis für Document Root. Bitte einen relativen Pfad ohne .. und ohne führenden Schrägstrich angeben. Die Verzeichnisse stats und error können nicht verwendet werden.';

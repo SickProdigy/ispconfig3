@@ -206,3 +206,6 @@ $wb['disable_symlinknotowner_txt'] = 'Deactivate symlinks restriction of the web
 $wb['tooltip_disable_symlinknotowner_txt'] = 'WARNING: This function deactivates the restriction SymLinksIfOwnerMatch (Apache) and disable_symlinks if_not_owner (Nginx).';
 
 $wb['limit_traffic_quota_not_0_txt'] = 'A traffic quota of 0 is only allowed for deactivated websites. Use -1 for unlimited traffic.';
+$wb['document_root_subfolder_txt'] = 'Submap voor document root';
+$wb['tooltip_document_root_subfolder_txt'] = 'Submap van de web-map die als document root wordt gebruikt, bijvoorbeeld public. Laat leeg om de web-map te gebruiken.';
+$wb['document_root_subfolder_error_regex'] = 'Ongeldige submap voor document root. Gebruik een relatief pad zonder .. of een schuine streep aan het begin. De mappen stats en error kunnen niet worden gebruikt.';

@@ -204,3 +204,6 @@ $wb['tooltip_delete_unused_jailkit_txt'] = 'Delete the jailkit chroot environmen
 $wb['ssl_options_not_for_le_txt'] = 'Let\'s Encrypt is enabled. / Let\'s Encrypt が有効です。このページのオプションは独自証明書のみに適用されます。';
 $wb['disable_symlinknotowner_txt'] = 'シンボリックリンクの所有者制限を解除';
 $wb['tooltip_disable_symlinknotowner_txt'] = 'WARNING: This function deactivates SymLinksIfOwnerMatch / 警告: この機能はセキュリティ制限（SymLinksIfOwnerMatch等）を解除します。';
+$wb['document_root_subfolder_txt'] = 'Document root subfolder';
+$wb['tooltip_document_root_subfolder_txt'] = 'Subfolder of the web folder to use as the document root, e.g. public. Leave empty to use the web folder.';
+$wb['document_root_subfolder_error_regex'] = 'Invalid document root subfolder. Use a relative path without .. or a leading slash. The folders stats and error can not be used.';

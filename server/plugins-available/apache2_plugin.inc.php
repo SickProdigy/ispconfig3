@@ -577,6 +577,19 @@ class apache2_plugin {
 			}
 		}
 
+		// Optional document root inside the web folder. The stats and error folders stay in $web_folder.
+		$web_docroot_folder = $web_folder;
+		if($data['new']['type'] == 'vhost' && isset($data['new']['document_root_subfolder']) && $data['new']['document_root_subfolder'] != '') {
+			$web_docroot_folder = $web_folder . '/' . $data['new']['document_root_subfolder'];
+			// The subfolder is owned by the client, so it can not be protected like the web folder. Keep the current vhost if it is not safe to use.
+			if(!preg_match('@^(?!(?:stats|error)(?:/|$))(?!.*\.\.)[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*$@D', $data['new']['document_root_subfolder']) || !$app->system->checkpath($data['new']['document_root'] . '/' . $web_docroot_folder)) {
+				$error_msg = 'Vhost ' . $data['new']['domain'] . ' is using an invalid or symlinked document root subfolder: ' . $web_docroot_folder . '. The vhost configuration was not updated.';
+				$app->log($error_msg, LOGLEVEL_ERROR);
+				$app->dbmaster->datalogError($error_msg);
+				return 0;
+			}
+		}
+
 		// Create group and user, if not exist
 		$app->uses('system');
 
@@ -714,6 +727,7 @@ class apache2_plugin {
 				$app->system->mkdirpath($data['new']['document_root'].'/' . $web_folder);
 			}
 		}
+		if($web_docroot_folder !== $web_folder && !is_dir($data['new']['document_root'].'/' . $web_docroot_folder)) $app->system->mkdirpath($data['new']['document_root'].'/' . $web_docroot_folder, 0755, $username, $groupname);
 		if(!is_dir($data['new']['document_root'].'/' . $web_folder . '/error') and $data['new']['errordocs']) $app->system->mkdirpath($data['new']['document_root'].'/' . $web_folder . '/error');
 		if($data['new']['stats_type'] != '' && !is_dir($data['new']['document_root'].'/' . $web_folder . '/stats')) $app->system->mkdirpath($data['new']['document_root'].'/' . $web_folder . '/stats');
 		if(!is_dir($data['new']['document_root'].'/ssl')) $app->system->mkdirpath($data['new']['document_root'].'/ssl');
@@ -1254,6 +1268,12 @@ class apache2_plugin {
 		//unset($vhost_data['ip_address']);
 		$vhost_data['web_document_root'] = $data['new']['document_root'].'/' . $web_folder;
 		$vhost_data['web_document_root_www'] = $web_config['website_basedir'].'/'.$data['new']['domain'].'/' . $web_folder;
+		$vhost_data['web_docroot'] = $data['new']['document_root'].'/' . $web_docroot_folder;
+		$vhost_data['web_docroot_www'] = $web_config['website_basedir'].'/'.$data['new']['domain'].'/' . $web_docroot_folder;
+		// The stats folder is outside of the document root, so it needs an alias. Use the same path type as DocumentRoot in the vhost template.
+		if($web_docroot_folder !== $web_folder && $data['new']['stats_type'] != '') {
+			$vhost_data['web_stats_folder'] = (in_array($data['new']['php'], ['suphp', 'cgi', 'php-fpm', 'hhvm']) ? $vhost_data['web_document_root'] : $vhost_data['web_document_root_www']) . '/stats';
+		}
 		$vhost_data['web_basedir'] = $web_config['website_basedir'];
 		$vhost_data['security_level'] = $web_config['security_level'];
 		$vhost_data['allow_override'] = ($data['new']['allow_override'] == '')?'All':$data['new']['allow_override'];
@@ -1280,8 +1300,8 @@ class apache2_plugin {
 		$vhost_data['apache_directives'] = str_replace("\r\n", "\n", $vhost_data['apache_directives']);
 		$vhost_data['apache_directives'] = str_replace("\r", "\n", $vhost_data['apache_directives']);
 		$trans = array(
-			'{DOCROOT}' => $vhost_data['web_document_root_www'],
-			'{DOCROOT_CLIENT}' => $vhost_data['web_document_root'],
+			'{DOCROOT}' => $vhost_data['web_docroot_www'],
+			'{DOCROOT_CLIENT}' => $vhost_data['web_docroot'],
 			'{DOMAIN}' => $vhost_data['domain']
 		);
 		$vhost_data['apache_directives'] = strtr($vhost_data['apache_directives'], $trans);
@@ -1699,7 +1719,7 @@ class apache2_plugin {
 		$tpl->setVar('use_tcp', $use_tcp);
 		$tpl->setVar('use_socket', $use_socket);
 		$tpl->setVar('php_fpm_chroot', $data['new']['php_fpm_chroot']);
-		$tpl->setVar('php_fpm_chroot_web_folder', sprintf('/%s', trim($web_folder, '/')));
+		$tpl->setVar('php_fpm_chroot_web_folder', sprintf('/%s', trim($web_docroot_folder, '/')));
 		$fpm_socket = $socket_dir.$pool_name.'.sock';
 		$tpl->setVar('fpm_socket', $fpm_socket);
 		$tpl->setVar('fpm_port', (int)$web_config['php_fpm_start_port'] + (int)$data['new']['domain_id'] - 1);
@@ -2020,7 +2040,7 @@ class apache2_plugin {
 			$this->webalizer_delete($data, $web_config);
                 }
 
-		$this->php_fpm_pool_update($data, $web_config, $pool_dir, $pool_name, $socket_dir, $web_folder);
+		$this->php_fpm_pool_update($data, $web_config, $pool_dir, $pool_name, $socket_dir, $web_docroot_folder);
 		$this->hhvm_update($data, $web_config);
 
 		if($web_config['check_apache_config'] == 'y') {

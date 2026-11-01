@@ -1111,6 +1111,25 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 		)
 	);
 
+	// A custom document root can not be protected against changes by the client, so only the admin may set it.
+	if($_SESSION["s"]["user"]["typ"] == 'admin' && $vhostdomain_type == 'domain') {
+		$form["tabs"]['advanced']['fields']['document_root_subfolder'] = array (
+			'datatype' => 'VARCHAR',
+			'formtype' => 'TEXT',
+			'filters' => array( 0 => array( 'event' => 'SAVE',
+				'type' => 'TRIM'),
+			),
+			'validators' => array ( 0 => array ( 'type' => 'REGEX',
+					'regex' => '@^((?!(?:stats|error)(?:/|$))(?!.*\.\.)[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*)?$@D',
+					'errmsg'=> 'document_root_subfolder_error_regex'),
+			),
+			'default' => '',
+			'value' => '',
+			'width' => '30',
+			'maxlength' => '255'
+		);
+	}
+
 }
 
 

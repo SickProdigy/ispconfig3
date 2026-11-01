@@ -26,18 +26,18 @@
 
 <tmpl_hook name='apache2_vhost:vhost_header'>
 <tmpl_if name='php' op='==' value='suphp'>
-		DocumentRoot <tmpl_var name='web_document_root'>
+		DocumentRoot <tmpl_var name='web_docroot'>
 </tmpl_else>
 	<tmpl_if name='php' op='==' value='cgi'>
-		DocumentRoot <tmpl_var name='web_document_root'>
+		DocumentRoot <tmpl_var name='web_docroot'>
 	</tmpl_else>
 		<tmpl_if name='php' op='==' value='php-fpm'>
-		DocumentRoot <tmpl_var name='web_document_root'>
+		DocumentRoot <tmpl_var name='web_docroot'>
 		</tmpl_else>
 			<tmpl_if name='php' op='==' value='hhvm'>
-			DocumentRoot <tmpl_var name='web_document_root'>
+			DocumentRoot <tmpl_var name='web_docroot'>
 			</tmpl_else>
-			DocumentRoot <tmpl_var name='web_document_root_www'>
+			DocumentRoot <tmpl_var name='web_docroot_www'>
 			</tmpl_if>
 		</tmpl_if>
 	</tmpl_if>
@@ -76,6 +76,9 @@
 		ErrorDocument 500 /error/500.html
 		ErrorDocument 502 /error/502.html
 		ErrorDocument 503 /error/503.html
+</tmpl_if>
+<tmpl_if name='web_stats_folder'>
+		Alias /stats "<tmpl_var name='web_stats_folder'>"
 </tmpl_if>
 
 <tmpl_if name='ssl_enabled'>
@@ -411,6 +414,16 @@
 				ProxyFCGISetEnvIf "true" CONTEXT_DOCUMENT_ROOT "%{reqenv:DOCUMENT_ROOT}"
 				ProxyFCGISetEnvIf "true" HOME "%{reqenv:DOCUMENT_ROOT}"
 				ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "%{reqenv:DOCUMENT_ROOT}%{reqenv:SCRIPT_NAME}"
+<tmpl_if name='web_stats_folder'>
+				# PHP-FPM keeps a doc_root passed by a request for the next requests of that worker, so it has to be set for every request
+				ProxyFCGISetEnvIf "true" PHP_ADMIN_VALUE "doc_root=<tmpl_var name='php_fpm_chroot_web_folder'>"
+				<Directory {tmpl_var name='web_stats_folder'}>
+					ProxyFCGISetEnvIf "true" DOCUMENT_ROOT "/web"
+					ProxyFCGISetEnvIf "true" CONTEXT_DOCUMENT_ROOT "/web"
+					ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "/web%{reqenv:SCRIPT_NAME}"
+					ProxyFCGISetEnvIf "true" PHP_ADMIN_VALUE "doc_root=/web"
+				</Directory>
+</tmpl_if>
 			</IfVersion>
 </tmpl_if>
 <tmpl_if name='use_tcp'>
