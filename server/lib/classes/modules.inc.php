@@ -35,6 +35,8 @@ class modules {
 	var $debug = false;
 	var $interface_installed = null;
 	var $load_failed = false;
+	//* Set when the enabled modules or plugins changed, the run ends after the current datalog entry
+	var $stop_after_entry = false;
 
 	/*
 	 This function is called to load the modules from the mods-enabled or the mods-core folder
@@ -240,6 +242,7 @@ class modules {
 						$app->db->query("UPDATE server SET updated = ? WHERE server_id = ?", $d["datalog_id"], $conf['server_id']);
 						$app->dbmaster->query("UPDATE server SET updated = ? WHERE server_id = ?", $d["datalog_id"], $conf['server_id']);
 						$app->log('Processed datalog_id '.$d['datalog_id'], LOGLEVEL_DEBUG);
+						if($this->stop_after_entry) return;
 					} else {
 						$app->log('Error in Replication, changes were not processed.', LOGLEVEL_ERROR);
 						/*
@@ -278,6 +281,7 @@ class modules {
 				}
 				$app->db->query("UPDATE server SET updated = ? WHERE server_id = ?", $d['datalog_id'], $conf['server_id']);
 				$app->log('Processed datalog_id '.$d['datalog_id'], LOGLEVEL_DEBUG);
+				if($this->stop_after_entry) return;
 			}
 		}
 	}

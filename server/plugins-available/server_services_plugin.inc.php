@@ -134,10 +134,12 @@ class server_services_plugin {
 		foreach($names as $name) {
 			$file = $name.'.inc.php';
 			if($value == 0 && is_link($enabled_dir.$file)) { //* disable
-				if(!@unlink($enabled_dir.$file)) $app->log('Unable to disable '.$name.', the link '.$enabled_dir.$file.' can not be removed.', LOGLEVEL_ERROR);
+				if(@unlink($enabled_dir.$file)) $app->modules->stop_after_entry = true;
+				else $app->log('Unable to disable '.$name.', the link '.$enabled_dir.$file.' can not be removed.', LOGLEVEL_ERROR);
 			}
 			if($value == 1 && is_file($available_dir.$file) && !is_link($enabled_dir.$file)) { //* enable
-				if(!@symlink($available_dir.$file, $enabled_dir.$file)) $app->log('Unable to enable '.$name.', the link '.$enabled_dir.$file.' can not be created.', LOGLEVEL_ERROR);
+				if(@symlink($available_dir.$file, $enabled_dir.$file)) $app->modules->stop_after_entry = true;
+				else $app->log('Unable to enable '.$name.', the link '.$enabled_dir.$file.' can not be created.', LOGLEVEL_ERROR);
 			}
 		}
 
