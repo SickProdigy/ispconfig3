@@ -405,6 +405,7 @@ class functions {
 		//* nothing to convert, e.g. the record name @
 		if($domain === '') return $user_part.'@';
 
+		$input = $domain;
 		if($encode == true) {
 			if(function_exists('idn_to_ascii')) {
 				if(defined('IDNA_NONTRANSITIONAL_TO_ASCII') && defined('INTL_IDNA_VARIANT_UTS46') && constant('IDNA_NONTRANSITIONAL_TO_ASCII')) {
@@ -448,6 +449,9 @@ class functions {
 				$domain = $this->idn_converter->decode($domain);
 			}
 		}
+
+		//* a name the conversion refuses is shown unchanged
+		if($encode == false && ($domain === false || $domain === null)) $domain = $input;
 
 		if($user_part !== false) return $user_part . '@' . $domain;
 		else return $domain;

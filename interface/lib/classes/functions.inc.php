@@ -36,6 +36,8 @@ require_once __DIR__.'/../compatibility.inc.php';
 class functions {
 	var $idn_converter = null;
 	var $idn_converter_name = '';
+	//* set by idn_encode() when a name can not be converted
+	var $idn_failed = false;
 
 	public function mail($to, $subject, $text, $from, $filepath = '', $filetype = 'application/pdf', $filename = '', $cc = '', $bcc = '', $from_name = '', $reply_to = '') {
 		global $app, $conf;
@@ -367,6 +369,7 @@ class functions {
 		//* nothing to convert, e.g. the record name @
 		if($domain === '') return ($user_part !== false ? $user_part.'@' : '').($leading_dot ? '.' : '');
 
+		$input = $domain;
 		if($encode == true) {
 			if(function_exists('idn_to_ascii')) {
 				if(defined('IDNA_NONTRANSITIONAL_TO_ASCII') && defined('INTL_IDNA_VARIANT_UTS46') && constant('IDNA_NONTRANSITIONAL_TO_ASCII')) {
@@ -411,6 +414,12 @@ class functions {
 			}
 		}
 
+		//* a name the conversion refuses: decoding shows it unchanged, encoding reports it in $idn_failed
+		if($domain === false || $domain === null) {
+			if($encode == true) $this->idn_failed = true;
+			else $domain = $input;
+		}
+
 		if($leading_dot == true) {
 			$domain = '.' . $domain;
 		}
@@ -420,6 +429,7 @@ class functions {
 	}
 
 	public function idn_encode($domain) {
+		$this->idn_failed = false;
 		$domains = explode("\n", $domain);
 		for($d = 0; $d < count($domains); $d++) {
 			$domains[$d] = $this->_idn_encode_decode($domains[$d], true);

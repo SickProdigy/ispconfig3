@@ -965,7 +965,16 @@ class tform_base {
 					$returnval = strtoupper($returnval);
 					break;
 				case 'IDNTOASCII':
-					$returnval = $app->functions->idn_encode($returnval);
+					$encoded = $app->functions->idn_encode($returnval);
+					if($app->functions->idn_failed) {
+						//* a name the conversion refuses is kept, not saved as empty
+						if($filter_event == 'SAVE') {
+							$label = isset($this->wordbook[$field_name.'_txt']) ? $this->wordbook[$field_name.'_txt'] : $field_name;
+							$this->errorMessage .= sprintf($app->lng('err_invalid_domain_name'), $label)."<br />\r\n";
+						}
+					} else {
+						$returnval = $encoded;
+					}
 					break;
 				case 'IDNTOUTF8':
 					$returnval = $app->functions->idn_decode($returnval);
