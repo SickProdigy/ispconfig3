@@ -1067,8 +1067,7 @@ class apache2_plugin {
 				unset($primitive_root, $df_output, $mb_hard, $mb_soft);
 			} else {
 				if($app->system->is_installed('setquota')) {
-					$app->system->exec_safe('setquota -u ? ? ? 0 0 -a > /dev/null 2>&1', $username, $blocks_soft, $blocks_hard);
-					$app->system->exec_safe('setquota -T -u ? 604800 604800 -a > /dev/null 2>&1', $username);
+					$app->system->set_user_quota($username, $blocks_soft, $blocks_hard);
 				}
 			}
 		}

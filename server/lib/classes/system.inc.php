@@ -1672,6 +1672,19 @@ class system{
 		return true;
 	}
 
+	//* Sets the block limits (in 1K blocks) and the grace time of a user on all quota file systems; false when setquota failed
+	public function set_user_quota($username, $blocks_soft, $blocks_hard) {
+		global $app;
+		$this->exec_safe('setquota -u ? ? ? 0 0 -a 2>&1', $username, $blocks_soft, $blocks_hard);
+		$ok = ($this->last_exec_retcode() == 0);
+		//* no warning for unlimited users, servers without quota fail here too
+		if(!$ok && $blocks_soft > 0) {
+			$app->log('Setting the quota of user '.$username.' failed: '.implode(' ', (array)$this->last_exec_out()), LOGLEVEL_WARN);
+		}
+		$this->exec_safe('setquota -T -u ? 604800 604800 -a > /dev/null 2>&1', $username);
+		return $ok;
+	}
+
 
 
 
