@@ -420,11 +420,10 @@ class apache2_plugin {
 
 		//* and check that SSL cert does not contain subdomain of domain acme.invalid
 		if($data["new"]["ssl_action"] == 'save') {
-			$tmp = array();
+			//* the submitted certificate as text, the file on disk is still the old one
 			$crt_data = '';
-			$app->system->exec_safe('openssl x509 -noout -text -in ?', $crt_file);
-			$tmp = $app->system->last_exec_out();
-			$crt_data = implode("\n",$tmp);
+			$crt_data = '';
+			@openssl_x509_export((string)$data['new']['ssl_cert'], $crt_data, false);
 			if(stristr($crt_data,'.acme.invalid')) {
 				$data["new"]["ssl_action"] = '';
 
