@@ -679,13 +679,17 @@ $form["tabs"]['misc'] = array (
 			'default' => '',
 			'value'  => '',
 			'validators' => array ( 0 => array ( 'type' => 'REGEX',
-				'regex' => '/^(http|https):\\/\\/.*|^$/D',
+				'regex' => '/^(https?:\/\/[^\s"\'<>]+)?$/D',
 				'errmsg'=> 'login_link_error_regex'),
 			)
 		),
 		'dashboard_atom_url_admin' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			'validators' => array ( 0 => array ( 'type' => 'REGEX',
+				'regex' => '/^(https?:\/\/[^\s"\'<>]+)?$/D',
+				'errmsg'=> 'dashboard_atom_url_error_regex'),
+			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
 					'type' => 'STRIPTAGS'),
@@ -698,6 +702,10 @@ $form["tabs"]['misc'] = array (
 		'dashboard_atom_url_reseller' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			'validators' => array ( 0 => array ( 'type' => 'REGEX',
+				'regex' => '/^(https?:\/\/[^\s"\'<>]+)?$/D',
+				'errmsg'=> 'dashboard_atom_url_error_regex'),
+			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
 					'type' => 'STRIPTAGS'),
@@ -710,6 +718,10 @@ $form["tabs"]['misc'] = array (
 		'dashboard_atom_url_client' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			'validators' => array ( 0 => array ( 'type' => 'REGEX',
+				'regex' => '/^(https?:\/\/[^\s"\'<>]+)?$/D',
+				'errmsg'=> 'dashboard_atom_url_error_regex'),
+			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
 					'type' => 'STRIPTAGS'),

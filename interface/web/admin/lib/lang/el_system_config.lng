@@ -126,3 +126,4 @@ $wb['server_sender_mail_error_isemail'] = 'Invalid server sender e-mail address.
 $wb['smtp_host_error'] = 'Invalid SMTP host.';
 $wb['smtp_port_error'] = 'The SMTP port must be a number between 1 and 65535.';
 $wb['dns_external_slave_fqdn_error'] = 'Invalid external DNS servers. Allowed are host names and IP addresses, separated by commas.';
+$wb['dashboard_atom_url_error_regex'] = 'Invalid dashboard atom feed URL.';

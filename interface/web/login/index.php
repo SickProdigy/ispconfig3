@@ -511,8 +511,10 @@ if (!empty($sys_config['company_name'])) {
 }
 
 // Custom Login
+$custom_login = '';
 if ($sys_config['custom_login_text'] != '') {
-	$custom_login = @($sys_config['custom_login_link'] != '') ? '<a href="'.$sys_config['custom_login_link'].'" target="_blank">'.$sys_config['custom_login_text'].'</a>' : $sys_config['custom_login_text'];
+	$custom_login = $app->functions->htmlentities($sys_config['custom_login_text']);
+	if (!empty($sys_config['custom_login_link'])) $custom_login = '<a href="'.$app->functions->htmlentities($sys_config['custom_login_link']).'" target="_blank">'.$custom_login.'</a>';
 }
 $app->tpl->setVar('custom_login', $custom_login);
 

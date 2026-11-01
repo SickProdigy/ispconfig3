@@ -126,3 +126,4 @@ $wb['server_sender_mail_error_isemail'] = 'Ungültige Server-Absender-E-Mail-Adr
 $wb['smtp_host_error'] = 'Ungültiger SMTP-Host.';
 $wb['smtp_port_error'] = 'Der SMTP-Port muss eine Zahl zwischen 1 und 65535 sein.';
 $wb['dns_external_slave_fqdn_error'] = 'Ungültiger externer DNS-Server. Erlaubt ist eine kommagetrennte Liste von Hostnamen und/oder IP-Adressen.';
+$wb['dashboard_atom_url_error_regex'] = 'Ungültige URL des Dashboard-Atom-Feeds.';
