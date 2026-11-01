@@ -587,6 +587,15 @@ class apache2_plugin {
 			$app->log('domain is empty', LOGLEVEL_WARN);
 			return 0;
 		}
+		//* the IP addresses are written into the vhost: only empty, * or a valid address
+		$ipv4 = (string)$data['new']['ip_address'];
+		$ipv6 = (string)$data['new']['ipv6_address'];
+		if(($ipv4 != '' && $ipv4 != '*' && !filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4))
+			|| ($ipv6 != '' && $ipv6 != '*' && !filter_var($ipv6, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6))) {
+			$app->log('Invalid IP address of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
+			return 0;
+		}
+		unset($ipv4, $ipv6);
 
 		$web_folder = 'web';
 		$log_folder = 'log';
