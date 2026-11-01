@@ -254,18 +254,28 @@ if ( ".'$RETURNCODE'." != 1 )
 ";
 			}
 
-			$content .= "if (/^".$page_form->dataRecord["source"].": ";
-
+			$header = "if (/^".$page_form->dataRecord["source"].": ";
 			$searchterm = preg_quote($page_form->dataRecord["searchterm"], '/');
 
-			if($page_form->dataRecord["op"] == 'contains') {
-				$content .= ".*".$searchterm."/:h)\n";
+			if($page_form->dataRecord["source"] == 'Size') {
+				//* KB with the unit k, otherwise MB, as in the Sieve rule
+				$unit = (strtolower(substr(trim($page_form->dataRecord["searchterm"]), -1)) == 'k') ? 1024 : 1048576;
+				$content .= 'if ($SIZE > '.(intval($page_form->dataRecord["searchterm"]) * $unit).")\n";
+			} elseif($page_form->dataRecord["op"] == 'domain') {
+				$content .= $header.".*@".$searchterm."(>|\\s|$)/:h)\n";
+			} elseif($page_form->dataRecord["op"] == 'localpart') {
+				$content .= $header."(.*[<\\s])?".$searchterm."@/:h)\n";
+			} elseif($page_form->dataRecord["op"] == 'regex') {
+				//* the panel refuses regular expressions for maildrop servers, such a rule never matches
+				$content .= "if (0)\n";
+			} elseif($page_form->dataRecord["op"] == 'contains') {
+				$content .= $header.".*".$searchterm."/:h)\n";
 			} elseif ($page_form->dataRecord["op"] == 'is') {
-				$content .= $searchterm."$/:h)\n";
+				$content .= $header.$searchterm."$/:h)\n";
 			} elseif ($page_form->dataRecord["op"] == 'begins') {
-				$content .= $searchterm."/:h)\n";
+				$content .= $header.$searchterm."/:h)\n";
 			} elseif ($page_form->dataRecord["op"] == 'ends') {
-				$content .= ".*".$searchterm."$/:h)\n";
+				$content .= $header.".*".$searchterm."$/:h)\n";
 			}
 
 			$content .= "{\n";

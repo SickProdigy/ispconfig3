@@ -31,4 +31,5 @@ $wb['reject_txt'] = 'Отклонить';
 $wb['stop_txt'] = 'Блокировать';
 $wb['move_to_txt'] = 'Переместить в';
 $wb['target_error_path'] = 'The target folder must not start with / and must not contain empty, . or .. path parts.';
+$wb['searchterm_regex_maildrop_error'] = 'The mail filter of this server does not support regular expressions.';
 ?>

@@ -253,7 +253,7 @@ class mail_plugin_dkim {
 		$restart = false;
 		$amavis_configfile = $this->get_amavis_config();
 
-		$search_regex = "/(\n|\r)?dkim_key\(\'".$key_domain."\',\ \'(".$selector."|".$old_selector."){1}?\'.*/";
+		$search_regex = "/(\n|\r)?dkim_key\(\'".preg_quote($key_domain, '/')."\',\ \'(".preg_quote($selector, '/')."|".preg_quote((string)$old_selector, '/')."){1}?\'.*/";
 
 		//* If we are using seperate config-files (no faked 60-dkim) with amavis remove existing keys from 50-user to avoid duplicate keys
 		if (substr_compare($amavis_configfile, '60-dkim', -7) === 0) {

@@ -31,4 +31,5 @@ $wb['reject_txt'] = 'Abweisen';
 $wb['stop_txt'] = 'Stop';
 $wb['move_to_txt'] = 'Verschiebe nach';
 $wb['target_error_path'] = 'Der Zielordner darf nicht mit / beginnen und keine leeren, . oder .. Pfadteile enthalten.';
+$wb['searchterm_regex_maildrop_error'] = 'Der Mailfilter dieses Servers unterstützt keine regulären Ausdrücke.';
 ?>

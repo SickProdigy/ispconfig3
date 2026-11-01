@@ -25,4 +25,5 @@ $wb['header_txt'] = 'Header';
 $wb['size_over_txt'] = 'Email size over (MB)';
 $wb['size_under_txt'] = 'Email size under (KB)';
 $wb['target_error_path'] = 'The target folder must not start with / and must not contain empty, . or .. path parts.';
+$wb['searchterm_regex_maildrop_error'] = 'The mail filter of this server does not support regular expressions.';
 ?>

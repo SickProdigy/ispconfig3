@@ -25,4 +25,5 @@ $wb['header_txt'] = 'Header';
 $wb['size_over_txt'] = 'Größe der E-Mail über (MB)';
 $wb['size_under_txt'] = 'Größe der E-Mail unter (KB)';
 $wb['target_error_path'] = 'Der Zielordner darf nicht mit / beginnen und keine leeren, . oder .. Pfadteile enthalten.';
+$wb['searchterm_regex_maildrop_error'] = 'Der Mailfilter dieses Servers unterstützt keine regulären Ausdrücke.';
 ?>

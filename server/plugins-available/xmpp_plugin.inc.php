@@ -148,6 +148,8 @@ class xmpp_plugin {
         $tpl->setVar('domain', $this->lua_string($data['new']['domain']));
         $tpl->setVar('active', $data['new']['active'] == 'y' ? 'true' : 'false');
         $tpl->setVar('public_registration', $data['new']['public_registration'] == 'y' ? 'true' : 'false');
+        $tpl->setVar('registration_url', $this->lua_string($data['new']['registration_url']));
+        $tpl->setVar('registration_message', $this->lua_string($data['new']['registration_message']));
         // Domain admins
         $admins = array();
         foreach(explode(',',$data['new']['domain_admins']) AS $adm){
@@ -241,7 +243,6 @@ class xmpp_plugin {
         $app->system->unlink("/etc/metronome/certs/$domain.key");
         $app->system->unlink("/etc/metronome/certs/$domain.csr");
         // Remove all stored data
-        var_dump('rm -rf /var/lib/metronome/'.$folder);
         $app->system->exec_safe('rm -rf ?', '/var/lib/metronome/'.$folder);
         $app->system->exec_safe('rm -rf ?*?', '/var/lib/metronome/', '%2e'.$folder);
 
@@ -306,6 +307,7 @@ class xmpp_plugin {
             $tpl->newTemplate('metronome_conf_ssl.master');
             $tpl->setVar('domain', $domain);
             $tpl->setVar('ssl_country', $data['new']['ssl_country']);
+            $tpl->setVar('ssl_state', $data['new']['ssl_state']);
             $tpl->setVar('ssl_locality', $data['new']['ssl_locality']);
             $tpl->setVar('ssl_organisation', $data['new']['ssl_organisation']);
             $tpl->setVar('ssl_organisation_unit', $data['new']['ssl_organisation_unit']);

@@ -164,8 +164,7 @@ $form["tabs"]['domain'] = array (
             ),
             'default' => '',
             'value' => '',
-            'width' => '15',
-            'maxlength' => '3'
+            'width' => '15'
         ),
 
 		'active' => array (
@@ -277,8 +276,7 @@ if($muc_available)
                 ),
                 'default' => 'admin@service.com, superuser@service.com',
                 'value' => '',
-                'width' => '15',
-                'maxlength' => '3'
+                'width' => '15'
             ),
             //#################################
             // ENDE Datatable fields

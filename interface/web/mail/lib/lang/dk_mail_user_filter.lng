@@ -31,4 +31,5 @@ $wb['reject_txt'] = 'Afvis';
 $wb['stop_txt'] = 'Stop';
 $wb['move_to_txt'] = 'Move to';
 $wb['target_error_path'] = 'The target folder must not start with / and must not contain empty, . or .. path parts.';
+$wb['searchterm_regex_maildrop_error'] = 'The mail filter of this server does not support regular expressions.';
 ?>

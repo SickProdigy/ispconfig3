@@ -66,14 +66,13 @@ if(! $app->auth->is_admin() && $app->auth->get_client_limit($userid, 'mail_wblis
 		'target'  => 'content',
 		'link'     => 'mail/mail_blacklist_list.php',
 		'html_id' => 'mail_blacklist_list');
+}
 
-if($app->auth->get_client_limit($userid, 'mailrouting') != 0) {
+if(! $app->auth->is_admin() && $app->auth->get_client_limit($userid, 'mailrouting') != 0) {
 	$items[] = array( 'title'  => 'Email Routing',
 		'target'  => 'content',
 		'link' => 'mail/mail_transport_list.php',
 		'html_id' => 'mail_transport_list');
-}
-
 }
 
 if(count($items) && $app->system->has_service($userid, 'mail')) {

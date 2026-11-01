@@ -27,3 +27,4 @@ $wb['header_txt'] = 'ヘッダー';
 $wb['size_over_txt'] = 'サイズが指定以上 (MB)';
 $wb['size_under_txt'] = 'サイズが指定未満 (KB)';
 $wb['target_error_path'] = 'The target folder must not start with / and must not contain empty, . or .. path parts.';
+$wb['searchterm_regex_maildrop_error'] = 'The mail filter of this server does not support regular expressions.';
