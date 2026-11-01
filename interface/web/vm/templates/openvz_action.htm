@@ -28,11 +28,13 @@
                 <div class="col-sm-9"><input class="form-control" type="radio" id="action" value="restart" name="action" {tmpl_var name='restart_option_enabled'}/></div>
             </div>
                 
+            <tmpl_if name="is_admin">
             <div class="form-group">
                 <label class="col-sm-3 control-label">{tmpl_var name='ostemplate_txt'}</label>
                 <div class="col-sm-9"><input class="form-control" type="radio" style="float:left; margin-right:10px;" id="action" value="ostemplate" name="action" {tmpl_var name='ostemplate_option_enabled'}/></div><div class="col-sm-6"><input type="text" name="ostemplate_name" class="form-control" value="{tmpl_var name='ostemplate_name'}" onclick="$('[name=action]').filter('[value=ostemplate]').attr('checked','checked');" /></div><div class="col-sm-3 input-sm"> &nbsp;{tmpl_var name='ostemplate_desc_txt'}
                 </div>
             </div>
+            </tmpl_if>
              
         <input type="hidden" name="id" value="{tmpl_var name='id'}">
 

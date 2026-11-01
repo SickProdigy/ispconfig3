@@ -212,6 +212,11 @@ class openvz_plugin {
 			$template_cache_dir = '/vz/template/cache/';
 			$template_name = $parts[1];
 			if($veid > 0 && $template_name != '' && is_dir($template_cache_dir)) {
+				//* an existing template file is never replaced
+				if(file_exists($template_cache_dir.$template_name.'.tar.gz')) {
+					$app->log('OpenVZ OS template file '.$template_name.'.tar.gz exists already, the template is not created from VM '.$veid.'.', LOGLEVEL_WARN);
+					return 'error';
+				}
 				$command = "vzdump --suspend --compress --stdexcludes --dumpdir ? ?";
 				$app->system->exec_safe($command, $template_cache_dir, $veid);
 				$app->system->exec_safe("mv ?*.tgz ?", $template_cache_dir."vzdump-openvz-".$veid, $template_cache_dir.$template_name.".tar.gz");

@@ -79,7 +79,7 @@ if($action == 'show') {
 	$app->tpl->setVar('msg', $wb['restart_exec_txt']);
 	$options['restart_option_enabled'] = 'checked="checked"';
 
-} elseif ($action == 'ostemplate') {
+} elseif ($action == 'ostemplate' && $app->auth->is_admin()) {
 
 	$ostemplate_name = $_POST['ostemplate_name'];
 
