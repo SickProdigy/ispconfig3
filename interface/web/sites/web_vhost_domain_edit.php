@@ -1150,6 +1150,28 @@ class page_action extends tform_actions {
 			unset($tmp);
 		}
 
+		//* A certificate saved on the SSL tab must be readable, a key must match it, bundle and request are optional
+		if(isset($this->dataRecord['ssl_action']) && $this->dataRecord['ssl_action'] == 'save') {
+			$ssl = array();
+			foreach(array('ssl_cert', 'ssl_key', 'ssl_bundle', 'ssl_request') as $field) $ssl[$field] = isset($this->dataRecord[$field]) ? trim($this->dataRecord[$field]) : '';
+			$cert = ($ssl['ssl_cert'] != '') ? @openssl_x509_read($ssl['ssl_cert']) : false;
+			if($ssl['ssl_cert'] != '' && $cert === false) $app->tform->errorMessage .= $app->tform->lng('error_ssl_cert_invalid').'<br />';
+			if($ssl['ssl_key'] != '') {
+				$key = @openssl_pkey_get_private($ssl['ssl_key']);
+				if($key === false) {
+					$app->tform->errorMessage .= $app->tform->lng('error_ssl_key_invalid').'<br />';
+				} elseif($cert !== false && !openssl_x509_check_private_key($cert, $key)) {
+					$app->tform->errorMessage .= $app->tform->lng('error_ssl_key_mismatch').'<br />';
+				}
+			}
+			if($ssl['ssl_bundle'] != '') {
+				$bundle_ok = preg_match_all('/-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----/s', $ssl['ssl_bundle'], $matches) > 0;
+				foreach($matches[0] as $pem) if(@openssl_x509_read($pem) === false) $bundle_ok = false;
+				if(!$bundle_ok) $app->tform->errorMessage .= $app->tform->lng('error_ssl_bundle_invalid').'<br />';
+			}
+			if($ssl['ssl_request'] != '' && @openssl_csr_get_subject($ssl['ssl_request']) === false) $app->tform->errorMessage .= $app->tform->lng('error_ssl_request_invalid').'<br />';
+		}
+
 		$this->validateDefaultFastcgiPhpVersion();
 
 		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
