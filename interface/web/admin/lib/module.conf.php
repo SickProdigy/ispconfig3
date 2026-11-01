@@ -64,10 +64,6 @@ $items[] = array(   'title'  => 'Firewall',
 	'html_id'   => 'firewall_list');
 
 /*
-$items[] = array( 'title' 	=> 'Firewall IPTables',
-				  'target' 	=> 'content',
-				  'link'	=> 'admin/iptables_list.php');
-
 $items[] = array( 'title' 	=> 'Packet Filter',
 				  'target' 	=> 'content',
 				  'link'	=> 'admin/firewall_filter_list.php');
