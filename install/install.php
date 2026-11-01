@@ -668,6 +668,20 @@ $inst->install_crontab();
 swriteln('Detect IP addresses');
 $inst->detect_ips();
 
+//* Enable the configured services at boot, EL packages are not enabled by default
+if($dist['baseid'] == 'fedora' && is_executable('/usr/bin/systemctl')) {
+	$enable_units = array();
+	foreach(array('mysql', 'postfix', 'saslauthd', 'amavis', 'rspamd', 'dovecot', 'mailman', 'apache', 'nginx', 'pureftpd', 'mydns', 'powerdns', 'bind', 'ufw', 'xmpp') as $service) {
+		if(!empty($conf[$service]['installed']) && !empty($conf[$service]['init_script'])) $enable_units[] = $conf[$service]['init_script'];
+	}
+	if(!empty($conf['clamav']['installed']) && !empty($conf['amavis']['installed']) && !empty($conf['clamav']['init_script'])) $enable_units[] = $conf['clamav']['init_script'];
+	if((!empty($conf['apache']['installed']) || !empty($conf['nginx']['installed'])) && !empty($conf['nginx']['php_fpm_init_script'])) $enable_units[] = $conf['nginx']['php_fpm_init_script'];
+	foreach($enable_units as $unit) {
+		exec('systemctl enable ' . escapeshellarg($unit . '.service') . ' >/dev/null 2>&1', $out, $retval);
+		swriteln(($retval == 0 ? 'Enabled service ' : 'Could not enable service ') . $unit);
+	}
+}
+
 swriteln('Restarting services ...');
 if($conf['mysql']['installed'] == true && isset($conf['mysql']['init_script']) && $conf['mysql']['init_script'] != '') system($inst->getinitcommand($conf['mysql']['init_script'], 'restart').' >/dev/null 2>&1');
 if($conf['postfix']['installed'] == true && isset($conf['postfix']['init_script']) && $conf['postfix']['init_script'] != '') system($inst->getinitcommand($conf['postfix']['init_script'], 'restart'));
