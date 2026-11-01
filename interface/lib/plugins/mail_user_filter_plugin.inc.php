@@ -207,13 +207,13 @@ class mail_user_filter_plugin {
 			}
 
 			if($page_form->dataRecord["action"] == 'move') {
-				$content .= '    fileinto "'.$page_form->dataRecord["target"].'";' . "\n    stop;\n";
+				$content .= '    fileinto "'.$this->sieve_string($page_form->dataRecord["target"]).'";' . "\n    stop;\n";
 			} elseif ($page_form->dataRecord["action"] == 'keep') {
 				$content .= "    keep;\n";
 			} elseif ($page_form->dataRecord["action"] == 'stop') {
 				$content .= "    stop;\n";
 			} elseif ($page_form->dataRecord["action"] == 'reject') {
-				$content .= '    reject "'.$page_form->dataRecord["target"].'";' . "\n    stop;\n";
+				$content .= '    reject "'.$this->sieve_string($page_form->dataRecord["target"]).'";' . "\n    stop;\n";
 			} else {
 				$content .= "    discard;\n    stop;\n";
 			}

@@ -30,4 +30,5 @@ $wb['keep_txt'] = '保留';
 $wb['reject_txt'] = '拒绝';
 $wb['stop_txt'] = '停止';
 $wb['move_to_txt'] = '移动到';
+$wb['target_error_path'] = 'The target folder must not start with / and must not contain empty, . or .. path parts.';
 ?>

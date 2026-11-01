@@ -25,4 +25,5 @@ $wb['delete_txt'] = '删除';
 $wb['header_txt'] = '邮件头';
 $wb['size_over_txt'] = '邮件大小超过（MB）';
 $wb['size_under_txt'] = '邮件大小小于（KB）';
+$wb['target_error_path'] = 'The target folder must not start with / and must not contain empty, . or .. path parts.';
 ?>

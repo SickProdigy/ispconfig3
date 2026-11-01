@@ -30,3 +30,4 @@ $wb['keep_txt'] = 'Keep';
 $wb['reject_txt'] = 'Odmítnout';
 $wb['stop_txt'] = 'Stop';
 $wb['move_to_txt'] = 'Přesunout';
+$wb['target_error_path'] = 'The target folder must not start with / and must not contain empty, . or .. path parts.';
