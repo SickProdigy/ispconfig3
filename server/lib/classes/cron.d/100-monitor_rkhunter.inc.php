@@ -74,9 +74,9 @@ class cronjob_monitor_rkhunter extends cronjob {
 			
 			// Do not try to update rkhunter on Debian and Ubuntu, rkhunter is keept up to date with apt.
 			if(file_exists('/etc/debian_version')) {
-				$data['output'] = shell_exec('rkhunter --checkall --nocolors --skip-keypress');
+				$data['output'] = shell_exec('rkhunter --checkall --nocolors --skip-keypress 2>&1');
 			} else {
-				$data['output'] = shell_exec('rkhunter --update --checkall --nocolors --skip-keypress');
+				$data['output'] = shell_exec('rkhunter --update --checkall --nocolors --skip-keypress 2>&1');
 			}
 
 			/*
