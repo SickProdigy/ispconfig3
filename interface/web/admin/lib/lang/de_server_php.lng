@@ -29,4 +29,6 @@ $wb['php_cli_jk_section_error_regex'] = 'Ungültige Jaikit chroot-Sektion';
 $wb['php_cli_binary_error_regex'] = 'Ungültiger Pfad zur PHP-CLI-Binary';
 $wb['php_cli_binary_empty'] = 'Das Feld PHP-CLI-Binary darf nicht leer sein.';
 $wb['php_cli_jk_section_empty'] = 'Das Feld PHP Jailkit-Sektion darf nicht leer sein.';
+$wb['php_path_error_regex'] = 'Ungültiger Pfad.';
+$wb['php_fpm_init_script_error_regex'] = 'Ungültiger Name des PHP-FPM Dienstes.';
 ?>
