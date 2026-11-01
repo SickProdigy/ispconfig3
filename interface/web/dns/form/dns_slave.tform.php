@@ -96,7 +96,8 @@ $form["tabs"]['dns_slave'] = array (
 														'errmsg'=> 'origin_error_unique'),
 										*/
 				1 => array ( 'type' => 'REGEX',
-					'regex' => '/^[a-zA-Z0-9\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/',
+					//* a slash only in the first label (RFC 2317)
+					'regex' => '/^(?=.{1,254}$)[a-zA-Z0-9-]{1,63}(?:\/[a-zA-Z0-9-]{1,63})?(?:\.[a-zA-Z0-9-]{1,63})*\.[a-zA-Z0-9-]{2,63}\.?$/D',
 					'errmsg'=> 'origin_error_regex'),
 				2 => array ( 'type' => 'CUSTOM',
 					'class' => 'validate_dns',

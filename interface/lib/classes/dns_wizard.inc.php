@@ -268,20 +268,32 @@ class dns_wizard
         if($vars['origin'] != '' && $app->validate_dns->zone_of_other_owner($vars['origin'])) $error .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['origin_txt']).'<br />';
         elseif($vars['origin'] != '' && is_array($app->db->queryOneRecord('SELECT id FROM dns_soa WHERE origin = ?', $vars['origin']))) $error .= $app->lng('error_zone_exists').'<br />';
 
+        //* dots of the local part are escaped
+        $at = strrpos($vars['mbox'], '@');
+        if($at !== false) $vars['mbox'] = str_replace('.', '\.', substr($vars['mbox'], 0, $at)).'.'.substr($vars['mbox'], $at + 1);
+
+        //* the template values get the format checks of the zone form and the TXT record form
+        foreach(array('origin', 'ns', 'mbox') as $key) {
+            foreach($app->tform->formDef['tabs']['dns_soa']['fields'][$key]['validators'] as $validator) {
+                if($validator['type'] == 'REGEX' && !preg_match($validator['regex'].'sD', (string)$vars[$key])) $error .= $app->tform->wordbook[$validator['errmsg']].'<br />';
+            }
+        }
+        $error .= $app->validate_dns->validate_update_acl('update_acl', isset($vars['update_acl']) ? $vars['update_acl'] : '', array());
+        foreach($dns_rr as $rr) {
+            if($rr['type'] == 'TXT') $error .= $app->validate_dns->validate_txt_data('data', $rr['data'], array());
+        }
+
         if($error == '') {
             // Insert the soa record
             $sys_userid = $_SESSION['s']['user']['userid'];
             $origin = $vars['origin'];
             $ns = $vars['ns'];
             $mbox = $vars['mbox'];
-            //* dots of the local part are escaped
-            $at = strrpos($mbox, '@');
-            if($at !== false) $mbox = str_replace('.', '\.', substr($mbox, 0, $at)).'.'.substr($mbox, $at + 1);
-            $refresh = $vars['refresh'];
-            $retry = $vars['retry'];
-            $expire = $vars['expire'];
-            $minimum = $vars['minimum'];
-            $ttl = $vars['ttl'];
+            $refresh = $app->functions->intval($vars['refresh']);
+            $retry = $app->functions->intval($vars['retry']);
+            $expire = $app->functions->intval($vars['expire']);
+            $minimum = $app->functions->intval($vars['minimum']);
+            $ttl = $app->functions->intval($vars['ttl']);
             $xfer = $vars['xfer'];
             $also_notify = $vars['also_notify'];
             $update_acl = $vars['update_acl'];

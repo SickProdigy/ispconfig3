@@ -191,6 +191,8 @@ class page_action extends tform_actions {
 		$this->dataRecord['serial'] = $app->validate_dns->increase_serial($dns_rr['serial']);
 		$this->dataRecord['stamp'] = date('Y-m-d H:i:s');
 
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
+
 		parent::onSubmit();
 	}
 

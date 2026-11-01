@@ -50,6 +50,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "dns_soa";
 $form["list_default"] = "dns_soa_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('update_acl');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -121,7 +122,8 @@ $form["tabs"]['dns_soa'] = array (
 				1 => array ( 'type' => 'UNIQUE',
 					'errmsg'=> 'origin_error_unique'),
 				2 => array ( 'type' => 'REGEX',
-					'regex' => '/^[a-zA-Z0-9\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/',
+					//* a slash only in the first label (RFC 2317)
+					'regex' => '/^(?=.{1,254}$)[a-zA-Z0-9-]{1,63}(?:\/[a-zA-Z0-9-]{1,63})?(?:\.[a-zA-Z0-9-]{1,63})*\.[a-zA-Z0-9-]{2,63}\.?$/D',
 					'errmsg'=> 'origin_error_regex'),
 				3 => array ( 'type' => 'CUSTOM',
 					'class' => 'validate_dns',
@@ -144,7 +146,7 @@ $form["tabs"]['dns_soa'] = array (
 					'type' => 'TOLOWER')
 			),
 			'validators' => array (  0 => array ( 'type' => 'REGEX',
-					'regex' => '/^(?!\d+\.\d+\.\d+\.\d+\.?$)[a-zA-Z0-9\.\-]{1,255}$/',
+					'regex' => '/^(?!\d+\.\d+\.\d+\.\d+\.?$)[a-zA-Z0-9\.\-]{1,255}$/D',
 					'errmsg'=> 'ns_error_regex'),
 			),
 			'default' => '',
@@ -166,7 +168,7 @@ $form["tabs"]['dns_soa'] = array (
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'mbox_error_empty'),
 				1 => array ( 'type' => 'REGEX',
-					'regex' => '/^([a-zA-Z0-9\.\-\_\+]|\\\\\.){0,255}\.$/',
+					'regex' => '/^([a-zA-Z0-9\.\-\_\+]|\\\\\.){0,255}\.$/D',
 					'errmsg'=> 'mbox_error_regex'),
 			),
 			'default' => '',
@@ -282,6 +284,10 @@ $form["tabs"]['dns_soa'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'CUSTOM',
+					'class' => 'validate_dns',
+					'function' => 'validate_update_acl'),
 			),
 			'default' => '',
 			'value'  => '',

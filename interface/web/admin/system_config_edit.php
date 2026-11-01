@@ -149,6 +149,10 @@ class page_action extends tform_actions {
 					$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->lng($key.'_txt'))."<br />";
 				}
 			}
+			//* the issuer domain of the CA goes into the CAA records
+			if(!isset($_POST['ca_issue']) || !is_string($_POST['ca_issue']) || !preg_match('/^(?:[a-z0-9-]{1,63}\.)+[a-z0-9-]{2,63}$/iD', $_POST['ca_issue'])) {
+				$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->lng('ca_issue_txt'))."<br />";
+			}
 		}
 
 		parent::onSubmit();

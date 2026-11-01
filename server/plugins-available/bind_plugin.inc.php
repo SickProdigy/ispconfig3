@@ -301,6 +301,13 @@ class bind_plugin {
 			$tpl->newTemplate("bind_pri.domain.master");
 
 			$zone = $data['new'];
+			//* ns and mbox are written into the SOA line
+			foreach(array('ns', 'mbox') as $key) {
+				if(strpbrk((string)$zone[$key], "\r\n") !== false || !$app->functions->dns_zone_value_ok($zone[$key])) {
+					$app->log('DNS zone '.$zone['origin'].' not written: line break, quotes, parentheses or semicolon in '.$key.'.', LOGLEVEL_WARN);
+					return;
+				}
+			}
 			$tpl->setVar($zone);
 
 			$records = $app->db->queryAllRecords("SELECT * FROM dns_rr WHERE zone = ? AND active = 'Y'", $zone['id']);
@@ -598,7 +605,8 @@ class bind_plugin {
 			}
 			$also_notify = $this->address_list($tmp['also_notify'], false, $tmp['origin']);
 			if($also_notify != '') $options .= '        also-notify {'.$also_notify.";};\n";
-			if($tmp['update_acl'] != null && trim($tmp['update_acl']) != '') $options .= "        allow-update {".str_replace(',', ';', $tmp['update_acl']).";};\n";
+			$update_acl = $this->update_acl_list($tmp['update_acl'], $tmp['origin']);
+			if($update_acl != '') $options .= "        allow-update {".$update_acl.";};\n";
 
 			if(file_exists($zone_file)) {
 				$zones[] = array( 'zone' => substr($tmp['origin'], 0, -1),
@@ -681,6 +689,19 @@ class bind_plugin {
 			else $app->log('Invalid address '.$entry.' of the zone '.$origin.' left out of named.conf.local', LOGLEVEL_WARN);
 		}
 		return empty($valid) ? $empty : implode(';', $valid);
+	}
+
+	//* Returns the valid entries of the update_acl list for allow-update: addresses or networks, key <name> and ACL names, each optionally negated with !
+	private function update_acl_list($list, $origin) {
+		$valid = array();
+		foreach(preg_split('/[,;]/', (string)$list) as $entry) {
+			$entry = trim($entry);
+			if($entry == '') continue;
+			$name = preg_replace('/^!\s*/', '', $entry);
+			//* address_list() logs an invalid entry
+			if(preg_match('/^(?:key[ \t]+("?)[A-Za-z0-9._-]{1,255}\1|(?!key$)[A-Za-z][A-Za-z0-9._-]{0,254})$/D', $name) || ($name != '' && $this->address_list($name, true, $origin) != '')) $valid[] = $entry;
+		}
+		return implode(';', $valid);
 	}
 } // end class
 

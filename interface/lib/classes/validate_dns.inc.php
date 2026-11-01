@@ -289,15 +289,36 @@ class validate_dns {
 		global $app;
 
 		if(strpbrk((string)$field_value, "\r\n") === false) return '';
-		$label = (isset($app->tform) && isset($app->tform->wordbook[$field_name.'_txt'])) ? $app->tform->wordbook[$field_name.'_txt'] : $field_name;
-		return sprintf($app->lng('err_invalid_option'), $label)."<br />\r\n";
+		return $this->invalid_value($field_name);
 	}
 
 	/* TXT data is written into the zone file inside quotes: quotes and backslashes in it are escaped, several strings are separated by spaces (a" "b) */
 	function validate_txt_data($field_name, $field_value, $validator) {
+		if(preg_match('/^"(?:[^"\\\\]++|\\\\.)*+"(?:\s++"(?:[^"\\\\]++|\\\\.)*+")*+$/sD', '"'.$field_value.'"')) return '';
+		return $this->invalid_value($field_name);
+	}
+
+	/* CAA data: flags, tag and the value, quoted without quotes and backslashes or as one plain word */
+	function validate_caa_data($field_name, $field_value, $validator) {
+		if(preg_match('/^(0|128) [a-zA-Z0-9]{1,15} (?:"[^"\\\\]*"|[^\s"\\\\();]+)$/D', (string)$field_value)) return '';
+		return $this->invalid_value($field_name);
+	}
+
+	/* allow-update list of a zone: comma separated IP addresses or networks, key <name>, ACL names (any, none, localhost, ...), each optionally negated with ! */
+	function validate_update_acl($field_name, $field_value, $validator) {
+		foreach(preg_split('/[,;]/', (string)$field_value) as $entry) {
+			if(trim($entry) === '') continue;
+			$entry = preg_replace('/^!\s*/', '', trim($entry));
+			if(preg_match('/^(?:key[ \t]+("?)[A-Za-z0-9._-]{1,255}\1|(?!key$)[A-Za-z][A-Za-z0-9._-]{0,254})$/D', $entry)) continue;
+			if($entry === '' || $this->validate_ip($field_name, $entry, array('allowempty' => 'n', 'errmsg' => 'update_acl_txt')) !== '') return $this->invalid_value($field_name);
+		}
+		return '';
+	}
+
+	/* The error text for an invalid value of a field */
+	private function invalid_value($field_name) {
 		global $app;
 
-		if(preg_match('/^"(?:[^"\\\\]++|\\\\.)*+"(?:\s++"(?:[^"\\\\]++|\\\\.)*+")*+$/sD', '"'.$field_value.'"')) return '';
 		$label = (isset($app->tform) && isset($app->tform->wordbook[$field_name.'_txt'])) ? $app->tform->wordbook[$field_name.'_txt'] : $field_name;
 		return sprintf($app->lng('err_invalid_option'), $label)."<br />\r\n";
 	}

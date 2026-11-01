@@ -12,6 +12,7 @@ $form['db_history'] = 'yes';
 $form['tab_default'] = 'dns';
 $form['list_default'] = 'dns_a_list.php';
 $form['auth'] = 'yes';
+$form['keep_stored_values'] = array('data');
 
 $form['auth_preset']['userid']  = 0;
 $form['auth_preset']['groupid'] = 0;
@@ -70,6 +71,10 @@ $form['tabs']['dns'] = array (
 		'data' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			'validators' => array (  0 => array ( 'type' => 'CUSTOM',
+					'class' => 'validate_dns',
+					'function' => 'validate_caa_data'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',

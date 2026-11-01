@@ -690,7 +690,7 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 	if(isset($soa['name']) && !empty($soa['name'])) {
 		$sanitized_origin = strip_tags($soa['name']);
 		// Validate using ISPConfig's DNS origin regex
-		if(!preg_match('/^[a-zA-Z0-9\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/', $sanitized_origin)) {
+		if(!preg_match('/^(?=.{1,254}$)[a-zA-Z0-9-]{1,63}(?:\/[a-zA-Z0-9-]{1,63})?(?:\.[a-zA-Z0-9-]{1,63})*\.[a-zA-Z0-9-]{2,63}\.?$/D', $sanitized_origin)) {
 			$valid_zone_file = false;
 			$error[] = 'Invalid origin domain in zone file. Origin contains invalid characters.';
 		} else {
