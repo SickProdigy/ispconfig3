@@ -871,9 +871,6 @@ class installer_dist extends installer_base {
 
 		if(!@is_dir('/var/lock/subsys')) caselog("mkdir /var/lock/subsys", __FILE__, __LINE__);
 
-		exec("which ipchains &> /dev/null", $ipchains_location, $ret_val);
-		if(!is_file("/sbin/ipchains") && !is_link("/sbin/ipchains") && $ret_val == 0) phpcaselog(@symlink(shell_exec("which ipchains"), "/sbin/ipchains"), 'create symlink', __FILE__, __LINE__);
-		unset($ipchains_location);
 		exec("which iptables &> /dev/null", $iptables_location, $ret_val);
 		if(!is_file("/sbin/iptables") && !is_link("/sbin/iptables") && $ret_val == 0) phpcaselog(@symlink(trim(shell_exec("which iptables")), "/sbin/iptables"), 'create symlink', __FILE__, __LINE__);
 		unset($iptables_location);
