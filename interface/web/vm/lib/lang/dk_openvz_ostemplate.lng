@@ -8,4 +8,5 @@ $wb['description_txt'] = 'Beskrivelse';
 $wb['template_name_error_empty'] = 'Skabelon navn er tomt.';
 $wb['template_file_error_empty'] = 'Skabelon filnavn er tomt.';
 $wb['Template'] = 'Skabelon';
+$wb['template_file_error_invalid'] = 'The template file may only contain letters, numbers, dots, underscores and hyphens.';
 ?>

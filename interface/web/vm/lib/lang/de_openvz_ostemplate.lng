@@ -8,4 +8,5 @@ $wb['description_txt'] = 'Beschreibung';
 $wb['template_name_error_empty'] = 'Template-Name ist leer.';
 $wb['template_file_error_empty'] = 'Template-Dateiname ist leer.';
 $wb['Template'] = 'Template';
+$wb['template_file_error_invalid'] = 'Die Template-Datei darf nur Buchstaben, Ziffern, Punkte, Unterstriche und Bindestriche enthalten.';
 ?>

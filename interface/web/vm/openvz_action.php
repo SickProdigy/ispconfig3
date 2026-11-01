@@ -83,7 +83,7 @@ if($action == 'show') {
 
 	$ostemplate_name = $_POST['ostemplate_name'];
 
-	if(!preg_match("/^[a-zA-Z0-9\.\-\_]{1,50}$/i", $ostemplate_name)) {
+	if(!preg_match("/^[a-zA-Z0-9\.\-\_]{1,50}$/iD", $ostemplate_name)) {
 		$error_msg .= $wb['ostemplate_name_error'].'<br />';
 		$app->tpl->setVar('ostemplate_name', $ostemplate_name);
 	}

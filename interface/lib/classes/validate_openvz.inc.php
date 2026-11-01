@@ -61,6 +61,37 @@ class validate_openvz {
 				return $this->get_error($validator['errmsg'], $check);
 			}
 		}
+		//* each line is empty, a comment, KEY="value" without quotes, backticks, backslashes and $ (except $VEID) in the value or KEY=value of plain characters
+		foreach ($custom_array as $nr => $line) {
+			if (!preg_match('/^\s*(#.*|[A-Za-z_][A-Za-z0-9_]*=("([^"`$\\\\\r\n]|\$VEID(?!\w))*"|[A-Za-z0-9_.,:\/+=@%-]*))?\s*$/D', $line)) {
+				return $this->get_error('custom_error_line', ' '.($nr + 1));
+			}
+		}
+	}
+
+	//* host name, {VEID} is replaced by the VEID of the virtual server
+	function check_hostname($field_name, $field_value, $validator) {
+		global $app;
+		if ((string)$field_value === '') return;
+		$hostname = $app->functions->idn_encode(str_ireplace('{VEID}', '101', $field_value));
+		if (!filter_var($hostname, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) return $this->get_error($validator['errmsg']);
+	}
+
+	//* IP addresses separated by spaces
+	function check_ip_list($field_name, $field_value, $validator) {
+		if (!preg_match('/^[0-9a-fA-F:.]+( +[0-9a-fA-F:.]+)*$/D', $field_value)) return $this->get_error($validator['errmsg']);
+		foreach (preg_split('/ +/', $field_value) as $ip) {
+			if (!filter_var($ip, FILTER_VALIDATE_IP)) return $this->get_error($validator['errmsg']);
+		}
+	}
+
+	//* resource limit: a number or unlimited, optionally barrier:limit
+	function check_ubc($field_name, $field_value, $validator) {
+		global $app;
+		if (!preg_match('/^(\d{1,19}|unlimited)(:(\d{1,19}|unlimited))?$/D', $field_value)) {
+			$label = isset($app->tform->wordbook[$field_name.'_txt']) ? $app->tform->wordbook[$field_name.'_txt'] : $field_name;
+			return $this->get_error($validator['errmsg'], ' '.$label);
+		}
 	}
 
 }

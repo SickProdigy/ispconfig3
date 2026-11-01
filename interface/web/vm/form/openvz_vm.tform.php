@@ -48,6 +48,8 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "main";
 $form["list_default"] = "openvz_vm_list.php";
 $form["auth"]   = 'yes'; // yes / no
+//* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
+$form["keep_stored_values"] = array('hostname', 'nameserver', 'capability', 'features', 'iptables', 'custom', 'io_priority');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -124,6 +126,7 @@ $form["tabs"]['main'] = array (
 			),
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'hostname_error_empty'),
+				1 => array ( 'type' => 'CUSTOM', 'class' => 'validate_openvz', 'function' => 'check_hostname', 'errmsg'=> 'hostname_error_invalid'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -294,6 +297,7 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 						'errmsg'=> 'io_priority_error_empty'),
+					1 => array ( 'type' => 'RANGE', 'range' => '0:7', 'errmsg'=> 'io_priority_error_range'),
 				),
 				'default' => '4',
 				'value'  => '',
@@ -305,6 +309,7 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 						'errmsg'=> 'template_nameserver_error_empty'),
+					1 => array ( 'type' => 'CUSTOM', 'class' => 'validate_openvz', 'function' => 'check_ip_list', 'errmsg'=> 'nameserver_error_invalid'),
 				),
 				'default' => '8.8.8.8 8.8.4.4',
 				'value'  => '',
@@ -314,6 +319,9 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 			'capability' => array (
 				'datatype' => 'VARCHAR',
 				'formtype' => 'TEXT',
+				'validators' => array (
+					0 => array ( 'type' => 'REGEX', 'regex' => '/^([A-Za-z0-9_]+:(on|off)( +[A-Za-z0-9_]+:(on|off))*)?$/D', 'errmsg'=> 'capability_error_invalid'),
+				),
 				'default' => '',
 				'value'  => '',
 				'width'  => '30',
@@ -322,6 +330,9 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 			'features' => array (
 				'datatype' => 'VARCHAR',
 				'formtype' => 'TEXT',
+				'validators' => array (
+					0 => array ( 'type' => 'REGEX', 'regex' => '/^([A-Za-z0-9_]+:(on|off)( +[A-Za-z0-9_]+:(on|off))*)?$/D', 'errmsg'=> 'features_error_invalid'),
+				),
 				'default' => '',
 				'value'  => '',
 				'width'  => '30',
@@ -330,6 +341,9 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 			'iptables' => array (
 				'datatype' => 'VARCHAR',
 				'formtype' => 'TEXT',
+				'validators' => array (
+					0 => array ( 'type' => 'REGEX', 'regex' => '/^([A-Za-z0-9_]+( +[A-Za-z0-9_]+)*)?$/D', 'errmsg'=> 'iptables_error_invalid'),
+				),
 				'default' => '',
 				'value'  => '',
 				'width'  => '30',

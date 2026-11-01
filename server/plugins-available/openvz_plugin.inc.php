@@ -85,6 +85,8 @@ class openvz_plugin {
 			return;
 		}
 
+		if(!$this->valid_config($veid, $data['new']['config'])) return;
+
 		$tmp = $app->db->queryOneRecord("SELECT template_file FROM openvz_ostemplate WHERE ostemplate_id = ?", $data['new']['ostemplate_id']);
 		$ostemplate = $tmp['template_file'];
 		unset($tmp);
@@ -117,6 +119,8 @@ class openvz_plugin {
 			return;
 		}
 
+		if(!$this->valid_config($veid, $data['new']['config'])) return;
+
 		//* Write the configuration of the VM
 		file_put_contents('/etc/vz/conf/'.$veid.'.conf', $data['new']['config']);
 		$app->log("Writing new configuration for $veid", LOGLEVEL_DEBUG);
@@ -144,6 +148,19 @@ class openvz_plugin {
 		}
 
 
+	}
+
+	//* each line of the configuration is empty, a comment, KEY="value" without quotes, backticks, backslashes and $ (except $VEID) in the value or KEY=value of plain characters
+	private function valid_config($veid, $config) {
+		global $app;
+
+		foreach(explode("\n", (string)$config) as $nr => $line) {
+			if(!preg_match('/^\s*(#.*|[A-Za-z_][A-Za-z0-9_]*=("([^"`$\\\\\r\n]|\$VEID(?!\w))*"|[A-Za-z0-9_.,:\/+=@%-]*))?\s*$/D', $line)) {
+				$app->log('Invalid line '.($nr + 1).' in the configuration of OpenVZ VM '.$veid.', the configuration is not written.', LOGLEVEL_WARN);
+				return false;
+			}
+		}
+		return true;
 	}
 
 	function vm_delete($event_name, $data) {

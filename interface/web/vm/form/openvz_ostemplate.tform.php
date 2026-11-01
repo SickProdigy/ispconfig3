@@ -48,6 +48,8 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "main";
 $form["list_default"] = "openvz_ostemplate_list.php";
 $form["auth"]   = 'yes'; // yes / no
+//* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
+$form["keep_stored_values"] = array('template_file');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -86,6 +88,7 @@ $form["tabs"]['main'] = array (
 			'formtype' => 'TEXT',
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'template_file_error_empty'),
+				1 => array ( 'type' => 'REGEX', 'regex' => '/^(?!\.\.?$)[a-zA-Z0-9._-]{1,255}$/D', 'errmsg'=> 'template_file_error_invalid'),
 			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
