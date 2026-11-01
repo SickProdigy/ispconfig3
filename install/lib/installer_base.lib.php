@@ -3062,7 +3062,14 @@ class installer_base extends stdClass {
 		$configfile = 'apparmor_usr.sbin.named';
 		if(!is_dir('/etc/apparmor.d/local')) return;
 		if(is_file('/etc/apparmor.d/local/usr.sbin.named')) copy('/etc/apparmor.d/local/usr.sbin.named', '/etc/apparmor.d/local/usr.sbin.named~');
-		$content = rf("tpl/".$configfile.".master");
+		//* Append only the template lines that are missing, keep the existing lines
+		$content = rf('/etc/apparmor.d/local/usr.sbin.named');
+		$existing = array_map('trim', explode("\n", $content));
+		if($content != '' && substr($content, -1) != "\n") $content .= "\n";
+		foreach(explode("\n", rf("tpl/".$configfile.".master")) as $line) {
+			$line = trim($line);
+			if($line != '' && !in_array($line, $existing)) $content .= $line."\n";
+		}
 		wf('/etc/apparmor.d/local/usr.sbin.named', $content);
 
 		//* Reload the BIND profile. Without this the rules only become active after a reboot,
