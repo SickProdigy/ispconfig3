@@ -378,10 +378,9 @@ class page_action extends tform_actions {
 			$this->dataRecord["domain"] = strtolower(strip_tags($this->dataRecord["domain"]));
 		}
 
-		// Extract the dkim public key if not submitted.
-		if (!empty($this->dataRecord['dkim_private']) && empty( $this->dataRecord['dkim_public']) && function_exists('openssl_pkey_get_details')) {
-			$this->dataRecord['dkim_public'] = openssl_pkey_get_details(openssl_pkey_get_private($this->dataRecord['dkim_private']))['key'];
-		}
+		//* the public dkim key is the one of the private key
+		$app->uses('validate_dkim');
+		$this->dataRecord['dkim_public'] = $app->validate_dkim->get_public_key($this->dataRecord['dkim_private'] ?? '');
 
 		//* server_id must be > 0
 		if(isset($this->dataRecord["server_id"]) && $this->dataRecord["server_id"] < 1) $app->tform->errorMessage .= $app->lng("server_id_0_error_txt");

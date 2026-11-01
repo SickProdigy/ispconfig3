@@ -50,7 +50,7 @@ $form["tab_default"] = "domain";
 $form["list_default"] = "mail_domain_list.php";
 $form["auth"]   = 'yes'; // yes / no
 //* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
-$form["keep_stored_values"] = array('relay_host', 'relay_user', 'relay_pass');
+$form["keep_stored_values"] = array('relay_host', 'relay_user', 'relay_pass', 'dkim_private');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user

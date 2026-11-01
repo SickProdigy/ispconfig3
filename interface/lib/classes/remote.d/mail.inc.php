@@ -56,6 +56,8 @@ class remoting_mail extends remoting {
 	//* Add a mail domain
 	public function mail_domain_add($session_id, $client_id, $params)
 	{
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'mail_domain_add')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
@@ -67,6 +69,10 @@ class remoting_mail extends remoting {
 		// set default value for local_delivery if not set in $params array
 		if(!isset($params['local_delivery'])) $params['local_delivery'] = 'y';
 
+		//* the public dkim key is the one of the private key
+		$app->uses('validate_dkim');
+		$params['dkim_public'] = $app->validate_dkim->get_public_key($params['dkim_private'] ?? '');
+
 		$primary_id = $this->insertQuery('../mail/form/mail_domain.tform.php', $client_id, $params, 'mail:mail_domain:on_after_insert');
 		return $primary_id;
 	}
@@ -74,10 +80,20 @@ class remoting_mail extends remoting {
 	//* Update a mail domain
 	public function mail_domain_update($session_id, $client_id, $primary_id, $params)
 	{
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'mail_domain_update')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+
+		//* the public dkim key is the one of the private key, also when only other fields are sent
+		if(!isset($params['dkim_private'])) {
+			$rec = $app->db->queryOneRecord("SELECT dkim_private FROM mail_domain WHERE domain_id = ?", $primary_id);
+			$params['dkim_private'] = $rec['dkim_private'] ?? '';
+		}
+		$app->uses('validate_dkim');
+		$params['dkim_public'] = $app->validate_dkim->get_public_key($params['dkim_private']);
 		$affected_rows = $this->updateQuery('../mail/form/mail_domain.tform.php', $client_id, $primary_id, $params, 'mail:mail_domain:on_after_update');
 		return $affected_rows;
 	}
