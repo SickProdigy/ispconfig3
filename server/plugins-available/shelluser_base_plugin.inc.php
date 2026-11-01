@@ -461,37 +461,9 @@ fi
 
 				// We delete only non jailkit users, jailkit users will be deleted by the jailkit plugin.
 				if ($data['old']['chroot'] != "jailkit") {
-					// if this web uses PHP-FPM, that PHP-FPM service must be stopped before we can delete this user
-					if($web['php'] == 'php-fpm'){
-						if($web['server_php_id'] != 0){
-							$default_php_fpm = false;
-							$tmp_php = $app->db->queryOneRecord('SELECT * FROM server_php WHERE server_php_id = ?', $web['server_php_id']);
-							if($tmp_php) {
-								$custom_php_fpm_ini_dir = $tmp_php['php_fpm_ini_dir'];
-								$custom_php_fpm_init_script = $tmp_php['php_fpm_init_script'];
-								if(substr($custom_php_fpm_ini_dir, -1) != '/') $custom_php_fpm_ini_dir .= '/';
-							}
-						} else {
-							$default_php_fpm = true;
-						}
-						$web_config = $app->getconf->get_server_config($conf["server_id"], 'web');
-						if(!$default_php_fpm){
-							$app->services->restartService('php-fpm', 'stop:'.$custom_php_fpm_init_script);
-						} else {
-							$app->services->restartService('php-fpm', 'stop:'.$conf['init_scripts'].'/'.$web_config['php_fpm_init_script']);
-						}
-					}
 					$command = 'killall -u ? ; userdel -f ? > /dev/null 2>&1';
 					$app->system->exec_safe($command, $data['old']['username'], $data['old']['username']);
 					$app->log("Deleted shelluser: ".$data['old']['username'], LOGLEVEL_DEBUG);
-					// start PHP-FPM again
-					if($web['php'] == 'php-fpm'){
-						if(!$default_php_fpm){
-							$app->services->restartService('php-fpm', 'start:'.$custom_php_fpm_init_script);
-						} else {
-							$app->services->restartService('php-fpm', 'start:'.$conf['init_scripts'].'/'.$web_config['php_fpm_init_script']);
-						}
-					}
 				}
 
 			} else {
