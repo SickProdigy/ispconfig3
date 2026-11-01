@@ -163,39 +163,6 @@ class postfix_server_plugin {
 			$app->system->exec_safe("postconf -e ?", 'smtpd_client_restrictions = '.implode(", ", $new_options));
 		}
 
-		if (isset($mail_config['reject_sender_login_mismatch']) && $mail_config['reject_sender_login_mismatch'] != ($old_ini_data['mail']['reject_sender_login_mismatch'] ?? '')) {
-			$options = preg_split("/,\s*/", exec("postconf -h smtpd_sender_restrictions"));
-			$new_options = array();
-			foreach ($options as $key => $value) {
-				$value = trim($value);
-				if ($value == '') continue;
-				if (preg_match('/reject_(authenticated_)?sender_login_mismatch/', $value)) {
-					continue;
-				}
-				$new_options[] = $value;
-			}
-
-			if ($mail_config['reject_sender_login_mismatch'] == 'y') {
-				// insert before permit_mynetworks
-				for ($i = 0; isset($new_options[$i]); $i++) {
-					if ($new_options[$i] == 'permit_mynetworks') {
-						array_splice($new_options, $i, 0, array('reject_authenticated_sender_login_mismatch'));
-						break;
-					}
-				}
-
-				// insert before permit_sasl_authenticated
-				for ($i = 0; isset($new_options[$i]); $i++) {
-					if ($new_options[$i] == 'permit_sasl_authenticated') {
-						array_splice($new_options, $i, 0, array('reject_sender_login_mismatch'));
-						break;
-					}
-				}
-			}
-
-			$app->system->exec_safe("postconf -e ?", 'smtpd_sender_restrictions = '.implode(", ", $new_options));
-		}
-
 		if (isset($mail_config['reject_unknown'])) {
 			if (($mail_config['reject_unknown'] === 'client') || ($mail_config['reject_unknown'] === 'client_helo')) {
 				$options = preg_split("/,\s*/", exec("postconf -h smtpd_client_restrictions"));
@@ -374,9 +341,6 @@ class postfix_server_plugin {
 		}
 		exec("postconf -e 'smtpd_recipient_restrictions = ".implode(", ", $new_options)."'");
 
-		$rslm = (isset($mail_config['reject_sender_login_mismatch']) && $mail_config['reject_sender_login_mismatch'] == 'y') ? "reject_sender_login_mismatch," : "";
-		$raslm = (isset($mail_config['reject_sender_login_mismatch']) && $mail_config['reject_sender_login_mismatch'] == 'y') ? "reject_authenticated_sender_login_mismatch," : "";
-
 		if($mail_config['content_filter'] == 'rspamd'){
 			exec("postconf -X 'receive_override_options'");
 			exec("postconf -X 'content_filter'");
@@ -388,8 +352,6 @@ class postfix_server_plugin {
 			exec("postconf -e 'milter_protocol = 6'");
 			exec("postconf -e 'milter_mail_macros = i {mail_addr} {client_addr} {client_name} {auth_authen}'");
 			exec("postconf -e 'milter_default_action = accept'");
-
-			exec("postconf -e 'smtpd_sender_restrictions = {$raslm} permit_mynetworks, check_sender_access proxy:mysql:/etc/postfix/mysql-virtual_sender.cf, {$rslm} permit_sasl_authenticated, reject_non_fqdn_sender, reject_unlisted_sender'");
 
 			$new_options = array();
 			$options = preg_split("/,\s*/", exec("postconf -h smtpd_recipient_restrictions"));
@@ -429,10 +391,52 @@ class postfix_server_plugin {
 
 			exec("postconf -e 'receive_override_options = no_address_mappings'");
 			exec("postconf -e 'content_filter = " . ($configure_lmtp ? "lmtp" : "amavis" ) . ":[127.0.0.1]:10024'");
-
-			// fixme: should read this from conf templates
-			exec("postconf -e 'smtpd_sender_restrictions = {$raslm} check_sender_access regexp:/etc/postfix/tag_as_originating.re, permit_mynetworks, check_sender_access proxy:mysql:/etc/postfix/mysql-virtual_sender.cf, {$rslm} permit_sasl_authenticated, reject_non_fqdn_sender, reject_unlisted_sender, check_sender_access regexp:/etc/postfix/tag_as_foreign.re'");
 		}
+
+		//* smtpd_sender_restrictions is edited in place: content filter and login mismatch entries, the rest of the list is kept
+		$options = preg_split("/,\s*/", exec("postconf -h smtpd_sender_restrictions"));
+		$new_options = array();
+		foreach ($options as $value) {
+			$value = trim($value);
+			if ($value == '') continue;
+			if ($mail_config['content_filter'] == 'rspamd' && preg_match('/tag_as_(originating|foreign)\.re/', $value)) continue;
+			if (preg_match('/reject_(authenticated_)?sender_login_mismatch/', $value)) continue;
+			$new_options[] = $value;
+		}
+		if ($mail_config['content_filter'] != 'rspamd') {
+			if (!preg_grep('/tag_as_originating\.re/', $new_options)) {
+				$i = array_search('permit_mynetworks', $new_options);
+				array_splice($new_options, ($i === false ? 0 : $i), 0, array("check_sender_access regexp:{$config_dir}/tag_as_originating.re"));
+			}
+			if (!preg_grep('/tag_as_foreign\.re/', $new_options)) {
+				$new_options[] = "check_sender_access regexp:{$config_dir}/tag_as_foreign.re";
+			}
+		}
+		//* the sender access check of the panel comes before permit_mynetworks
+		$i = array_search('permit_mynetworks', $new_options);
+		$sender_access = preg_grep("|^check_sender_access\s+proxy:mysql:{$quoted_postfix_config_dir}/mysql-virtual_sender\.cf$|", $new_options);
+		if ($i !== false && !empty($sender_access) && key($sender_access) > $i) {
+			unset($new_options[key($sender_access)]);
+			array_splice($new_options, $i, 0, array(reset($sender_access)));
+		}
+		if (isset($mail_config['reject_sender_login_mismatch']) && $mail_config['reject_sender_login_mismatch'] == 'y') {
+			// insert before permit_mynetworks
+			for ($i = 0; isset($new_options[$i]); $i++) {
+				if ($new_options[$i] == 'permit_mynetworks') {
+					array_splice($new_options, $i, 0, array('reject_authenticated_sender_login_mismatch'));
+					break;
+				}
+			}
+
+			// insert before permit_sasl_authenticated
+			for ($i = 0; isset($new_options[$i]); $i++) {
+				if ($new_options[$i] == 'permit_sasl_authenticated') {
+					array_splice($new_options, $i, 0, array('reject_sender_login_mismatch'));
+					break;
+				}
+			}
+		}
+		$app->system->exec_safe("postconf -e ?", 'smtpd_sender_restrictions = '.implode(", ", $new_options));
 
 		if($mail_config['content_filter'] == 'rspamd' && ($mail_config['rspamd_password'] != $old_ini_data['mail']['rspamd_password'] || $mail_config['content_filter'] != $old_ini_data['mail']['content_filter'])) {
 			$app->load('tpl');
