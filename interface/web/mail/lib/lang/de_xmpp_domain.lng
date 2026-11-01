@@ -63,4 +63,8 @@ $wb['domain_error_empty'] = 'Domain ist leer.';
 $wb['domain_error_unique'] = 'Die Domain existiert bereits.';
 $wb['domain_error_regex'] = 'Ungültiger Domainname.';
 $wb['redirect_error_regex'] = 'Ungültige Registrierungs URL.';
+$wb['domain_admins_error_regex'] = 'Ungültige Domain-Administratoren. Bitte eine durch Kommas getrennte Liste von JIDs (user@domain) eingeben.';
+$wb['muc_admins_error_regex'] = 'Ungültige MUC Admins. Bitte eine durch Kommas getrennte Liste von JIDs (user@domain) eingeben.';
+$wb['muc_name_error_regex'] = 'Ungültiger MUC-Name. Eine Zeile ohne doppelte Anführungszeichen und Backslashes, max. 30 Zeichen.';
+$wb['pastebin_trigger_error_regex'] = 'Ungültiger Pastebin-Trigger. Max. 10 Zeichen ohne Leerzeichen, doppelte Anführungszeichen und Backslashes.';
 ?>

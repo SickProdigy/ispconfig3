@@ -48,6 +48,8 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "domain";
 $form["list_default"] = "xmpp_domain_list.php";
 $form["auth"]   = 'yes'; // yes / no
+//* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
+$form["keep_stored_values"] = array('domain', 'domain_admins', 'muc_name', 'muc_admins', 'pastebin_trigger');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -103,7 +105,7 @@ $form["tabs"]['domain'] = array (
 				1 => array ( 'type' => 'UNIQUE',
 					'errmsg'=> 'domain_error_unique'),
 				2 => array ( 'type' => 'REGEX',
-					'regex' => '/^[\w\.\-]{1,255}\.[a-zA-Z0-9\-]{2,63}$/',
+					'regex' => '/^[\w\.\-]{1,255}\.[a-zA-Z0-9\-]{2,63}$/D',
 					'errmsg'=> 'domain_error_regex'),
 			),
 			'default' => '',
@@ -155,6 +157,11 @@ $form["tabs"]['domain'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+            'validators' => array(0 => array('type' => 'CUSTOM',
+                'class' => 'validate_xmpp',
+                'function' => 'jid_list',
+                'errmsg' => 'domain_admins_error_regex'),
+            ),
             'default' => '',
             'value' => '',
             'width' => '15',
@@ -248,6 +255,10 @@ if($muc_available)
             'muc_name' => array(
                 'datatype' => 'VARCHAR',
                 'formtype' => 'TEXT',
+                'validators' => array(0 => array('type' => 'REGEX',
+                    'regex' => '/^[^"\\\\\x00-\x1F\x7F]{0,30}$/Du',
+                    'errmsg' => 'muc_name_error_regex'),
+                ),
                 'default' => ''
             ),
             'muc_restrict_room_creation' => array (
@@ -259,6 +270,11 @@ if($muc_available)
             'muc_admins' => array(
                 'datatype' => 'VARCHAR',
                 'formtype' => 'TEXT',
+                'validators' => array(0 => array('type' => 'CUSTOM',
+                    'class' => 'validate_xmpp',
+                    'function' => 'jid_list',
+                    'errmsg' => 'muc_admins_error_regex'),
+                ),
                 'default' => 'admin@service.com, superuser@service.com',
                 'value' => '',
                 'width' => '15',
@@ -289,6 +305,10 @@ if($muc_available && $muc_pastebin_available){
     $form['tabs']['muc']['fields']['pastebin_trigger'] = array(
         'datatype' => 'VARCHAR',
         'formtype' => 'TEXT',
+        'validators' => array(0 => array('type' => 'REGEX',
+            'regex' => '/^[^\s"\\\\\x00-\x1F\x7F]{0,10}$/Du',
+            'errmsg' => 'pastebin_trigger_error_regex'),
+        ),
         'default' => '!paste',
         'value' => '',
         'width' => '15'

@@ -296,6 +296,9 @@ class page_action extends tform_actions {
         // Reset public registration to 'n', is not yet supported
         $this->dataRecord["public_registration"] = 'n';
 
+		//* stored values that fail a check are kept when they are sent back unchanged
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
+
 		parent::onSubmit();
 	}
 

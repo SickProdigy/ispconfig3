@@ -145,7 +145,7 @@ class xmpp_plugin {
         // Create main host file
         $tpl = new tpl();
         $tpl->newTemplate('metronome_conf_host.master');
-        $tpl->setVar('domain', $data['new']['domain']);
+        $tpl->setVar('domain', $this->lua_string($data['new']['domain']));
         $tpl->setVar('active', $data['new']['active'] == 'y' ? 'true' : 'false');
         $tpl->setVar('public_registration', $data['new']['public_registration'] == 'y' ? 'true' : 'false');
         // Domain admins
@@ -153,7 +153,7 @@ class xmpp_plugin {
         foreach(explode(',',$data['new']['domain_admins']) AS $adm){
             $admins[] = trim($adm);
         }
-        $tpl->setVar('domain_admins', "\t\t\"".implode("\",\n\t\t\"",$admins)."\"\n");
+        $tpl->setVar('domain_admins', $this->lua_string_list($admins));
 
         // Enable / Disable features
         if($data['new']['use_pubsub']=='y'){
@@ -177,7 +177,7 @@ class xmpp_plugin {
         }
         if($data['new']['use_vjud']=='y'){
             $tpl->setVar('use_vjud', 'true');
-            $tpl->setVar('vjud_opt_mode', 'opt-'.$data['new']['vjud_opt_mode']);
+            $tpl->setVar('vjud_opt_mode', $this->lua_string('opt-'.$data['new']['vjud_opt_mode']));
             $status_comps[] = 'vjud.'.$data['new']['domain'];
         }else{
             $tpl->setVar('use_vjud', 'false');
@@ -189,16 +189,16 @@ class xmpp_plugin {
             //* the panel stores n/m/y, Metronome expects false/member/true
             $restrict_room_creation = array('n' => 'false', 'y' => 'true');
             $tpl->setVar('muc_restrict_room_creation', isset($restrict_room_creation[$data['new']['muc_restrict_room_creation']]) ? $restrict_room_creation[$data['new']['muc_restrict_room_creation']] : 'member');
-            $tpl->setVar('muc_name', strlen($data['new']['muc_name']) ? $data['new']['muc_name'] : $data['new']['domain'].' Chatrooms');
+            $tpl->setVar('muc_name', $this->lua_string(strlen($data['new']['muc_name']) ? $data['new']['muc_name'] : $data['new']['domain'].' Chatrooms'));
             // Admins for MUC channels
             $admins = array();
             foreach(explode(',',$data['new']['muc_admins']) AS $adm){
                 $admins[] = trim($adm);
             }
-            $tpl->setVar('muc_admins', "\t\t\"".implode("\",\n\t\t\"",$admins)."\"\n");
+            $tpl->setVar('muc_admins', $this->lua_string_list($admins));
             $tpl->setVar('use_pastebin', $data['new']['use_pastebin']=='y'?'true':'false');
             $tpl->setVar('pastebin_expire', intval($data['new']['pastebin_expire_after']));
-            $tpl->setVar('pastebin_trigger', $data['new']['pastebin_trigger']);
+            $tpl->setVar('pastebin_trigger', $this->lua_string($data['new']['pastebin_trigger']));
             $tpl->setVar('use_archive', $data['new']['use_http_archive']=='y'?'true':'false');
             $tpl->setVar('archive_join', $data['new']['http_archive_show_join']=='y'?'true':'false');
             $tpl->setVar('archive_status', $data['new']['http_archive_show_status']=='y'?'true':'false');
@@ -216,9 +216,9 @@ class xmpp_plugin {
         if($data['new']['use_status_host']=='y'){
             $tpl = new tpl;
             $tpl->newTemplate('metronome_conf_status.master');
-            $tpl->setVar('domain', $data['new']['domain']);
-            $tpl->setVar('status_hosts', "\t\t\"".implode("\",\n\t\t\"",$status_hosts)."\"\n");
-            $tpl->setVar('status_comps', "\t\t\"".implode("\",\n\t\t\"",$status_comps)."\"\n");
+            $tpl->setVar('domain', $this->lua_string($data['new']['domain']));
+            $tpl->setVar('status_hosts', $this->lua_string_list($status_hosts));
+            $tpl->setVar('status_comps', $this->lua_string_list($status_comps));
             $app->system->file_put_contents($this->xmpp_config_dir.'/status/'.$data['new']['domain'].'.cfg.lua', $tpl->grab());
             unset($tpl);
         }
@@ -392,6 +392,16 @@ class xmpp_plugin {
             $app->log('Deleting SSL Cert for: '.$domain, LOGLEVEL_DEBUG);
         }
 
+    }
+
+    //* Value for a double quoted string of the Lua configuration
+    private function lua_string($value) {
+        return addcslashes(preg_replace('/[\x00-\x1F\x7F]/', '', (string)$value), '\\"');
+    }
+
+    //* Lines of double quoted Lua strings for a list in the configuration
+    private function lua_string_list($values) {
+        return "\t\t\"".implode("\",\n\t\t\"", array_map(array($this, 'lua_string'), $values))."\"\n";
     }
 
 } // end class

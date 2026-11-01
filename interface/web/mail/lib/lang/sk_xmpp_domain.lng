@@ -63,4 +63,8 @@ $wb['domain_error_empty'] = 'Doména je prázdna.';
 $wb['domain_error_unique'] = 'Duplicitná Doména.';
 $wb['domain_error_regex'] = 'Zlé doménové meno.';
 $wb['redirect_error_regex'] = 'Invalid registration URL.';
+$wb['domain_admins_error_regex'] = 'Invalid domain admins. Enter a comma separated list of JIDs (user@domain).';
+$wb['muc_admins_error_regex'] = 'Invalid MUC admins. Enter a comma separated list of JIDs (user@domain).';
+$wb['muc_name_error_regex'] = 'Invalid MUC name. One line without double quotes and backslashes, max. 30 characters.';
+$wb['pastebin_trigger_error_regex'] = 'Invalid pastebin trigger. Max. 10 characters without spaces, double quotes and backslashes.';
 ?>
