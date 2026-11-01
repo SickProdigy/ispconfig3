@@ -64,6 +64,12 @@ class cronjob_jailkit_maintenance extends cronjob {
 		$records = $app->db->queryAllRecords($sql, $conf['server_id'], $num_jails_to_update);
 
 		foreach($records as $rec) {
+			//* the jails stay due for the next run
+			if($this->_serverLockHeld()) {
+				$app->log('Jailkit maintenance skipped while server.php is running.', LOGLEVEL_DEBUG);
+				break;
+			}
+
 			if (!is_dir($rec['document_root']) || !is_dir($rec['document_root'].'/etc/jailkit')) {
 				$app->db->query("UPDATE `web_domain` SET `last_jailkit_update` = NOW() WHERE `document_root` = ?", $rec['document_root']);
 				continue;
@@ -174,6 +180,17 @@ class cronjob_jailkit_maintenance extends cronjob {
 		}
 
 		parent::onRunJob();
+	}
+
+	//* true while server.php runs: its lock file holds the pid of a running process (same test as server.php)
+	private function _serverLockHeld() {
+		global $conf;
+
+		$lock_file = $conf['temppath'] . $conf['fs_div'] . '.ispconfig_lock';
+		if(!is_file($lock_file)) return false;
+		clearstatcache();
+		$pid = trim((string)@file_get_contents($lock_file));
+		return preg_match('/^[0-9]+$/', $pid) && file_exists('/proc/' . $pid);
 	}
 
 }
