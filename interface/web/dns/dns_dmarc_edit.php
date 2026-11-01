@@ -269,15 +269,17 @@ class page_action extends tform_actions {
 		$this->dataRecord['dmarc_pct'] = $app->functions->intval($this->dataRecord['dmarc_pct']);
 		if ($this->dataRecord['dmarc_pct'] < 0) $this->dataRecord['dmarc_pct'] = 0;
 		if ($this->dataRecord['dmarc_pct'] > 100) $this->dataRecord['dmarc_pct'] = 100;
+		$this->dataRecord['dmarc_ri'] = $app->functions->intval($this->dataRecord['dmarc_ri']);
 
 		//create dmarc-record
 		$dmarc_record[] = 'p='.$this->dataRecord['dmarc_policy'];
 
+		//* the addresses are written into the quoted record data, so no quoted local part
 		if (!empty($this->dataRecord['dmarc_rua'])) {
 			$dmarc_rua = explode(' ', $this->dataRecord['dmarc_rua']);
 			$dmarc_rua = array_filter($dmarc_rua);
 			foreach ($dmarc_rua as $rec) {
-				if (!filter_var($rec, FILTER_VALIDATE_EMAIL)) {
+				if (!filter_var($rec, FILTER_VALIDATE_EMAIL) || preg_match('/["\\\\\s]/', $rec)) {
 					if (isset($app->tform->errorMessage )) $app->tform->errorMessage = '<br/>' . $app->tform->errorMessage;
 					$app->tform->errorMessage .= $app->tform->wordbook['dmarc_invalid_email_txt'].': '.$app->functions->htmlentities($rec);
 				} else {
@@ -293,7 +295,7 @@ class page_action extends tform_actions {
 			$dmarc_ruf = explode(' ', $this->dataRecord['dmarc_ruf']);
 			$dmarc_ruf = array_filter($dmarc_ruf);
 			foreach ($dmarc_ruf as $rec) {
-				if (!filter_var($rec, FILTER_VALIDATE_EMAIL)) {
+				if (!filter_var($rec, FILTER_VALIDATE_EMAIL) || preg_match('/["\\\\\s]/', $rec)) {
 					if (isset($app->tform->errorMessage )) $app->tform->errorMessage = '<br/>' . $app->tform->errorMessage;
 					$app->tform->errorMessage .= $app->tform->wordbook['dmarc_invalid_email_txt'].': '.$app->functions->htmlentities($rec);
 				} else {

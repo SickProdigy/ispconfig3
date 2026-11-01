@@ -293,6 +293,15 @@ class validate_dns {
 		return sprintf($app->lng('err_invalid_option'), $label)."<br />\r\n";
 	}
 
+	/* TXT data is written into the zone file inside quotes: quotes and backslashes in it are escaped, several strings are separated by spaces (a" "b) */
+	function validate_txt_data($field_name, $field_value, $validator) {
+		global $app;
+
+		if(preg_match('/^"(?:[^"\\\\]++|\\\\.)*+"(?:\s++"(?:[^"\\\\]++|\\\\.)*+")*+$/sD', '"'.$field_value.'"')) return '';
+		$label = (isset($app->tform) && isset($app->tform->wordbook[$field_name.'_txt'])) ? $app->tform->wordbook[$field_name.'_txt'] : $field_name;
+		return sprintf($app->lng('err_invalid_option'), $label)."<br />\r\n";
+	}
+
 	/* Without the domain module, clients and resellers can not use the name of a primary or secondary zone of another owner, or a name below or above it */
 	function zone_of_other_owner($origin) {
 		global $app;

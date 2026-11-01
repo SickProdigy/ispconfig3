@@ -304,10 +304,12 @@ class bind_plugin {
 			$tpl->setVar($zone);
 
 			$records = $app->db->queryAllRecords("SELECT * FROM dns_rr WHERE zone = ? AND active = 'Y'", $zone['id']);
-			//* a line break would end the line of the record in the zone file
+			//* a line break would end the line of the record in the zone file, the quoting must not reach beyond the line (TXT data is written inside quotes)
 			if(is_array($records)) $records = array_values(array_filter($records, function($rec) use ($app, $zone) {
-				if(strpbrk($rec['name'].$rec['data'], "\r\n") === false) return true;
-				$app->log('DNS record '.$rec['id'].' of zone '.$zone['origin'].' skipped: line break in the name or data.', LOGLEVEL_WARN);
+				if(strpbrk($rec['name'].$rec['data'], "\r\n") !== false) $reason = 'line break';
+				elseif(!$app->functions->dns_zone_value_ok($rec['name']) || !$app->functions->dns_zone_value_ok($rec['type'] == 'TXT' ? '"'.$rec['data'].'"' : $rec['data'])) $reason = 'quotes, parentheses or semicolon';
+				else return true;
+				$app->log('DNS record '.$rec['id'].' of zone '.$zone['origin'].' skipped: '.$reason.' in the name or data.', LOGLEVEL_WARN);
 				return false;
 			}));
 			if(is_array($records) && !empty($records)){

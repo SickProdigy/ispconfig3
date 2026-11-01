@@ -320,6 +320,7 @@ class powerdns_plugin {
 		default:
 			$content = $data["new"]["data"];
 		}
+		if(!$this->content_ok($data["new"], $content)) return;
 
 		$ttl = $data["new"]["ttl"];
 		$prio = $data["new"]["aux"];
@@ -380,6 +381,10 @@ class powerdns_plugin {
 					break;
 				default:
 					$content = $data["new"]["data"];
+				}
+				if(!$this->content_ok($data["new"], $content)) {
+					$this->rr_delete($event_name, $data);
+					return;
 				}
 
 				$ttl = $data["new"]["ttl"];
@@ -684,6 +689,14 @@ class powerdns_plugin {
 		if(strpos($data, '"') !== false) return $data;
 		$parts = preg_split('/\s+/', trim($data), 2);
 		return '"'.$parts[0].'" "'.(isset($parts[1]) ? $parts[1] : '').'"';
+	}
+
+	//* A record whose content does not fit one line of a zone file is not written
+	function content_ok($rec, $content) {
+		global $app;
+		if(strpbrk($content, "\r\n") === false && $app->functions->dns_zone_value_ok($content)) return true;
+		$app->log('DNS record '.$rec['id'].' skipped: line break, quotes, parentheses or semicolon in the data.', LOGLEVEL_WARN);
+		return false;
 	}
 
 	//* TXT data as quoted strings of at most 255 characters, as in the BIND zone files

@@ -473,6 +473,11 @@ class functions {
 		return implode("\n", $domains);
 	}
 
+	//* A value of one zone file line: quotes balanced, no parenthesis or semicolon outside quoted strings, a backslash escapes the next character
+	public function dns_zone_value_ok($value) {
+		return (bool)preg_match('/^(?:[^"\\\\();]++|\\\\.|"(?:[^"\\\\]++|\\\\.)*+")*+$/sD', (string)$value);
+	}
+
 	//* Replaces the leading 16-bit groups of an IPv6 address by the groups before '::' of the prefix
 	public function ipv6_replace_prefix($address, $prefix) {
 		$addr = @inet_pton($address);
