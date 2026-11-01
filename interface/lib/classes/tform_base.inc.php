@@ -909,8 +909,8 @@ class tform_base {
 
 				// The use of the field value is deprecated, use validators instead
 				if(isset($field['regex']) && $field['regex'] != '') {
-					// Enable that "." matches also newlines
-					$field['regex'] .= 's';
+					// Enable that "." matches also newlines, "$" matches only at the very end
+					$field['regex'] .= 'sD';
 					if(!preg_match($field['regex'], $record[$key])) {
 						$errmsg = $field['errmsg'];
 						$this->errorMessage .= ($api == true ? $errmsg : $this->wordbook[$errmsg]."<br />") . "\r\n";
@@ -1026,7 +1026,8 @@ class tform_base {
 
 			switch ($validator['type']) {
 			case 'REGEX':
-				$validator['regex'] .= 's';
+				//* "." matches also newlines, "$" matches only at the very end
+				$validator['regex'] .= 'sD';
 				if(!preg_match($validator['regex'], $field_value)) {
 					$errmsg = $validator['errmsg'];
 					if(isset($this->wordbook[$errmsg])) {

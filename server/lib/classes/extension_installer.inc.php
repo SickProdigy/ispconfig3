@@ -51,7 +51,7 @@ class extension_installer {
 	//* An extension name is the name of its directory in the extensions folder
 	private function validExtensionName($name) {
 		global $app;
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/', (string)$name)) {
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/D', (string)$name)) {
 			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
 			$this->addError('Invalid extension name: '.$name);
 			return false;
@@ -74,7 +74,7 @@ class extension_installer {
         }
 
         // Check for invalid chars
-        if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$extension_name)) {
+        if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/D',$extension_name)) {
             $this->addError('Extension name contains invalid characters.');
             return false;
         }
@@ -123,7 +123,7 @@ class extension_installer {
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
 		// check name against regex
-		if(!preg_match('/^[a-zA-Z0-9_]+$/', $name)) {
+		if(!preg_match('/^[a-zA-Z0-9_]+$/D', $name)) {
 			$app->log('Enabling extension'.$name.'failed. Invalid name.',LOGLEVEL_WARN);
 			$this->addError('Enabling extension'.$name.'failed. Invalid name.');
 			return false;
@@ -951,8 +951,8 @@ class extension_installer {
 	 * @return string|false normalized privilege list or false
 	 */
 	private function validate_master_grant($name, $table, $privileges) {
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/', $name)) return false;
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/', $table)) return false;
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $name)) return false;
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $table)) return false;
 		if(strpos($table, $name.'_') !== 0) return false;
 
 		$allowed = array('SELECT', 'INSERT', 'UPDATE', 'DELETE');
@@ -1565,7 +1565,7 @@ class extension_installer {
 		if(!$this->validExtensionName($name)) return false;
 
 		// check license
-		if (!empty($license) && !preg_match('/^[a-zA-Z0-9\-]+$/', $license)) {
+		if (!empty($license) && !preg_match('/^[a-zA-Z0-9\-]+$/D', $license)) {
 			$this->addError('Invalid license.');
 			return false;
 		}
@@ -1675,7 +1675,7 @@ class extension_installer {
 					return [];
 				}
 				$this->repo_cache = array_values(array_filter($catalog, function($ext) {
-					return is_array($ext) && isset($ext['name']) && is_string($ext['name']) && preg_match('/^[a-zA-Z0-9_]{1,64}$/', $ext['name']);
+					return is_array($ext) && isset($ext['name']) && is_string($ext['name']) && preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $ext['name']);
 				}));
 			}
 		}

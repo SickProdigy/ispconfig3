@@ -93,7 +93,7 @@ class extension_installer
 					return [];
 				}
 				$this->repo_cache = array_values(array_filter($catalog, function($ext) {
-					return is_array($ext) && isset($ext['name']) && is_string($ext['name']) && preg_match('/^[a-zA-Z0-9_]{1,64}$/', $ext['name']);
+					return is_array($ext) && isset($ext['name']) && is_string($ext['name']) && preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $ext['name']);
 				}));
 			}
 		}

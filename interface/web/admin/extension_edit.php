@@ -47,7 +47,7 @@ $name = $_REQUEST['name'];
 $server_id = (isset($_REQUEST['server_id']) ? intval($_REQUEST['server_id']) : 0);
 
 // check name with regex
-if(!preg_match('/^[a-z0-9_]+$/', $name)) show_message('invalid_extension_name_txt', 'admin/extension_repo_list.php');
+if(!preg_match('/^[a-z0-9_]+$/D', $name)) show_message('invalid_extension_name_txt', 'admin/extension_repo_list.php');
 
 // check action
 if(!in_array($action, array('edit', 'install', 'delete', 'enable', 'disable', 'update'))) {
@@ -127,7 +127,7 @@ if(count($_POST) > 0) {
 		// if license has changed
 		if($extension['license'] != $_POST['license']) {
 			// check license with regex
-			if(!empty($_POST['license']) && !preg_match('/^[a-zA-Z0-9\-]+$/', $_POST['license'])) {
+			if(!empty($_POST['license']) && !preg_match('/^[a-zA-Z0-9\-]+$/D', $_POST['license'])) {
 				show_message('invalid_license_txt', 'admin/extension_repo_list.php');
 				$success = false;
 			}
