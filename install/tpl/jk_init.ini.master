@@ -185,9 +185,8 @@ paths = npm, npx, node, nodejs, semver, /usr/lib/nodejs, /usr/share/nodejs, /usr
 comment = /usr/bin/env for environment variables
 paths = env
 
-# Debian 10 default php version is 7.3 (Debian 9 is 7.0)
-# Todo: set default version in ISPConfig installer,
-# but install the php cli version matching the website
+# The installer replaces php7_3 with the section of the version /usr/bin/php
+# resolves to, or drops it when there is no section for that version
 [php]
 comment = default php version and libraries
 paths = /usr/bin/php
@@ -255,6 +254,11 @@ includesections = php_common
 [php8_4]
 comment = php version 8.4
 paths = /usr/bin/php8.4, /usr/lib/php/8.4/, /usr/lib/php/20240924/, /usr/share/php/8.4/, /etc/php/8.4/cli/, /etc/php/8.4/mods-available/
+includesections = php_common
+
+[php8_5]
+comment = php version 8.5
+paths = /usr/bin/php8.5, /usr/lib/php/8.5/, /usr/lib/php/20250925/, /usr/share/php/8.5/, /etc/php/8.5/cli/, /etc/php/8.5/mods-available/
 includesections = php_common
 
 [imagemagick]

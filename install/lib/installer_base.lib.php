@@ -1234,6 +1234,11 @@ class installer_base extends stdClass {
 				copy($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$jk_init.'.master', $config_dir.'/'.$dest_jk_init);
 			} else {
 				copy('tpl/'.$jk_init.'.master', $config_dir.'/'.$dest_jk_init);
+				//* [php] includes the section of the version /usr/bin/php resolves to, php_common only if there is none
+				$jk_init_content = file_get_contents($config_dir.'/'.$dest_jk_init);
+				$php_section = '';
+				if(preg_match('/php(\d+)\.(\d+)$/', (string)realpath('/usr/bin/php'), $matches) && preg_match('/^\[php'.$matches[1].'_'.$matches[2].'\]\r?$/m', $jk_init_content)) $php_section = ', php'.$matches[1].'_'.$matches[2];
+				file_put_contents($config_dir.'/'.$dest_jk_init, preg_replace('/^(includesections = php_common), php7_3(\r?)$/m', '${1}'.$php_section.'${2}', $jk_init_content, 1));
 			}
 			if(is_file($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$jk_chrootsh.'.master')) {
 				copy($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$jk_chrootsh.'.master', $config_dir.'/'.$dest_jk_chrootsh);
