@@ -118,7 +118,13 @@ class upd_dev_collection extends installer_patch_update {
 			'server/scripts/create_jailkit_chroot.sh',
 			'server/scripts/create_jailkit_programs.sh',
 			'server/scripts/create_jailkit_user.sh',
-			'server/conf/nginx_reverse_proxy_plugin.vhost.conf.master'
+			'server/conf/nginx_reverse_proxy_plugin.vhost.conf.master',
+			'interface/web/admin/lib/lang/it_software_package.lng',
+			'interface/web/admin/lib/lang/it_software_package_install.lng',
+			'interface/web/admin/lib/lang/it_software_package_list.lng',
+			'interface/web/admin/lib/lang/it_software_repo.lng',
+			'interface/web/admin/lib/lang/it_software_repo_list.lng',
+			'interface/web/admin/lib/lang/it_software_update_list.lng'
 		);
 
 		$curpath = dirname(dirname(realpath(dirname(__FILE__))));
