@@ -332,7 +332,10 @@ class page_action extends tform_actions {
 		if($_SESSION["s"]["user"]["typ"] != 'admin') {
 			// Get the limits of the client
 			$client_group_id = $app->functions->intval($_SESSION["s"]["user"]["default_group"]);
-			$client = $app->db->queryOneRecord("SELECT client.mail_servers, limit_maildomain, default_mailserver FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
+			$client = $app->db->queryOneRecord("SELECT client.mail_servers, limit_maildomain, default_mailserver, limit_relayhost FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
+			//* the relay settings can only be set with the client limit and the per domain relay options enabled
+			$mail_config = $app->getconf->get_global_config('mail');
+			$relay_allowed = ($client['limit_relayhost'] == 'y' && $mail_config['show_per_domain_relay_options'] == 'y');
 			// When the record is updated
 			if($this->id > 0) {
 				// restore the server ID if the user is not admin and record is edited
@@ -340,13 +343,15 @@ class page_action extends tform_actions {
 				$this->dataRecord["server_id"] = $tmp["server_id"];
 
 				// set the settings to current if not provided (or cleared due to limits)
-				if($this->dataRecord['relay_host'] == '') $this->dataRecord['relay_host'] = $tmp['relay_host'];
-				if($this->dataRecord['relay_user'] == '') $this->dataRecord['relay_user'] = $tmp['relay_user'];
-				if($this->dataRecord['relay_pass'] == '') $this->dataRecord['relay_pass'] = $tmp['relay_pass'];
+				foreach(array('relay_host', 'relay_user', 'relay_pass') as $field) {
+					if(!$relay_allowed || !isset($this->dataRecord[$field]) || $this->dataRecord[$field] == '') $this->dataRecord[$field] = $tmp[$field];
+				}
 
 				unset($tmp);
 				// When the record is inserted
 			} else {
+				if(!$relay_allowed) $this->dataRecord['relay_host'] = $this->dataRecord['relay_user'] = $this->dataRecord['relay_pass'] = '';
+
 				$client['mail_servers_ids'] = explode(',', $client['mail_servers']);
 
 				// Check if chosen server is in authorized servers for this client
@@ -380,6 +385,9 @@ class page_action extends tform_actions {
 
 		//* server_id must be > 0
 		if(isset($this->dataRecord["server_id"]) && $this->dataRecord["server_id"] < 1) $app->tform->errorMessage .= $app->lng("server_id_0_error_txt");
+
+		//* stored values that fail a check are kept when they are sent back unchanged
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}

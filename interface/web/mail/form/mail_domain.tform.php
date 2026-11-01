@@ -49,6 +49,8 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "domain";
 $form["list_default"] = "mail_domain_list.php";
 $form["auth"]   = 'yes'; // yes / no
+//* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
+$form["keep_stored_values"] = array('relay_host', 'relay_user', 'relay_pass');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -144,6 +146,11 @@ $form["tabs"]['domain'] = array (
 		'relay_host' => array(
 				'datatype' => 'VARCHAR',
 				'formtype' => 'TEXT',
+				//* empty or Postfix next hops: host, [host], [IPv6 address], each with optional :port, comma separated
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^((\[[A-Za-z0-9.:_-]{1,253}\]|[A-Za-z0-9._-]{1,253})(:\d{1,5})?(, ?(\[[A-Za-z0-9.:_-]{1,253}\]|[A-Za-z0-9._-]{1,253})(:\d{1,5})?)*)?$/D',
+						'errmsg'=> 'relay_host_error_regex'),
+				),
 				'default' => '',
 				'value' => '',
 				'width' => '40',
@@ -152,6 +159,11 @@ $form["tabs"]['domain'] = array (
 		'relay_user' => array(
 				'datatype' => 'VARCHAR',
 				'formtype' => 'TEXT',
+				//* one line without colon
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^[^:\x00-\x1F\x7F]{0,255}$/Du',
+						'errmsg'=> 'relay_user_error_regex'),
+				),
 				'default' => '',
 				'value' => '',
 				'width' => '40',
@@ -160,6 +172,11 @@ $form["tabs"]['domain'] = array (
 		'relay_pass' => array(
 				'datatype' => 'VARCHAR',
 				'formtype' => 'TEXT',
+				//* one line
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^[^\x00-\x1F\x7F]{0,255}$/Du',
+						'errmsg'=> 'relay_pass_error_regex'),
+				),
 				'default' => '',
 				'value' => '',
 				'width' => '40',
