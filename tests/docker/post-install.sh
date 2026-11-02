@@ -25,4 +25,6 @@ if [ "$MODE" = ispc3 ]; then
 	sed -i "s/^\(\$clientdb_password[[:space:]]*=[[:space:]]*\).*/\1'$PW';/" /usr/local/ispconfig/server/lib/mysql_clientdb.conf
 	hash="$(php -r 'echo crypt($argv[1], "\$6\$rounds=5000\$" . bin2hex(random_bytes(8)) . "\$");' "$APW")"
 	mysql dbispconfig -e "UPDATE sys_user SET passwort = '$hash' WHERE username = 'admin'"
+	# the tests use the remote API (off by default on new installations)
+	sed -i 's/^remote_api_allowed=.*/remote_api_allowed=yes/' /usr/local/ispconfig/security/security_settings.ini
 fi

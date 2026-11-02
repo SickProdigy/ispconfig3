@@ -378,7 +378,8 @@ and enable PostgreSQL databases in the panel themselves.
 database, and a mail domain with a mailbox (`php api-demo.php <remote user> <password> <domain>
 [server_id] [url]`). More examples of every function are in
 [`remoting_client/examples/`](../../remoting_client/examples/). The API is allowed by
-`remote_api_allowed=yes` in `/usr/local/ispconfig/security/security_settings.ini` (the default).
+`remote_api_allowed=yes` in `/usr/local/ispconfig/security/security_settings.ini` (off by default on new
+installations, the image build turns it on).
 
 **server.sh and the cron jobs by hand.**
 
