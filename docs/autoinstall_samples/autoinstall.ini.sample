@@ -34,6 +34,7 @@ mysql_master_hostname=master.example.com
 mysql_master_root_user=root
 mysql_master_root_password=ispconfig
 mysql_master_database=dbispconfig
+mysql_master_ssl=n
 configure_mail=y
 configure_jailkit=y
 configure_ftp=y

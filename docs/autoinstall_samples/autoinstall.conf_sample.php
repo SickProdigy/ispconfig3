@@ -35,6 +35,7 @@ $autoinstall['mysql_master_hostname'] = 'master.example.com';
 $autoinstall['mysql_master_root_user'] = 'root';
 $autoinstall['mysql_master_root_password'] = 'howtoforge';
 $autoinstall['mysql_master_database'] = 'dbispconfig'; // default: dbispconfig
+$autoinstall['mysql_master_ssl'] = 'n'; // y, n (default): connect to the master with MYSQLI_CLIENT_SSL
 $autoinstall['configure_mail'] = 'y'; // y (default), n
 $autoinstall['configure_jailkit'] = 'y'; // y (default), n
 $autoinstall['configure_ftp'] = 'y'; // y (default), n
