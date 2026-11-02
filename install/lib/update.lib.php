@@ -240,6 +240,11 @@ function updateDbAndIni() {
 		$inst->db->query("UPDATE ?? SET dbversion = ? WHERE server_id = ?", $conf["mysql"]["database"] . ".server", $current_db_version, $conf['server_id']);
 		if($inst->db->dbHost != $inst->dbmaster->dbHost) $inst->dbmaster->query("UPDATE ?? SET dbversion = ? WHERE server_id = ?", $conf["mysql"]["master_database"] . ".server", $current_db_version, $conf['server_id']);
 
+		//* tables the utf8mb4 conversion could not convert
+		$tables = $inst->db->queryAllRecords("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' AND TABLE_COLLATION NOT LIKE 'utf8mb4%'", $conf['mysql']['database']);
+		if(is_array($tables) && !empty($tables)) {
+			swriteln('WARNING: these tables of the database '.$conf['mysql']['database'].' are not utf8mb4, the conversion failed (see /var/log/ispconfig_install.log): '.implode(', ', array_column($tables, 'TABLE_NAME')));
+		}
 
 		//* If ISPConfig Version < 3.0.3, we will do a full db update
 	} else {
