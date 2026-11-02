@@ -16,6 +16,7 @@ $wb['jailkit_chroot_app_sections_txt'] = 'Jailkit chroot 应用程序部分';
 $wb['jailkit_chroot_app_programs_txt'] = 'Jailkit chroot 应用程序';
 $wb['jailkit_chroot_cron_programs_txt'] = 'Jailkit cron chroot 应用程序';
 $wb['jailkit_chroot_authorized_keys_template_txt'] = 'Jailkit authorized_keys 模板';
+$wb['tooltip_jailkit_chroot_authorized_keys_template_txt'] = 'The SSH keys of this file are copied once into the authorized_keys of every new shell user (with and without jailkit). Later changes of the file do not reach existing shell users. Leave empty to copy no keys.';
 $wb['website_path_txt'] = '网站路径';
 $wb['website_symlinks_txt'] = '网站符号链接';
 $wb['website_symlinks_rel_txt'] = '创建相对符号链接';

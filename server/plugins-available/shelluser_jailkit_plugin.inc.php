@@ -608,7 +608,7 @@ class shelluser_jailkit_plugin {
 		$ssh_user = $this->data['new']['puser'];
 
 		if(!file_exists($sshkeys)){
-			// add root's key
+			// add the keys of the authorized_keys template (server setting, empty: none)
 			if(!is_dir($sshdir)) $app->system->mkdir($sshdir, false, 0700, true, $ssh_user);
 			$app->system->chmod($sshdir, 0700, false, $ssh_user);
 			$authorized_keys_template = $this->jailkit_config['jailkit_chroot_authorized_keys_template'];

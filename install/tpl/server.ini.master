@@ -178,7 +178,7 @@ jailkit_chroot_home=/home/[username]
 jailkit_chroot_app_sections=coreutils basicshell editors extendedshell netutils ssh sftp scp jk_lsh mysql-client git
 jailkit_chroot_app_programs=lesspipe pico unzip zip patch which
 jailkit_chroot_cron_programs=/usr/bin/php /usr/lib/php/ /usr/share/php/ /usr/share/zoneinfo/ /usr/bin/perl /usr/share/perl/
-jailkit_chroot_authorized_keys_template=/root/.ssh/authorized_keys
+jailkit_chroot_authorized_keys_template=
 jailkit_hardlinks=allow
 
 [vlogger]

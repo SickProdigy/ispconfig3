@@ -476,7 +476,7 @@ fi
 	}
 
 	private function _setup_ssh_rsa() {
-		global $app;
+		global $app, $conf;
 		$app->log("ssh-rsa setup shelluser_base", LOGLEVEL_DEBUG);
 		// Get the client ID, username, and the key
 		$domain_data = $app->db->queryOneRecord('SELECT sys_groupid FROM web_domain WHERE web_domain.domain_id = ?', $this->data['new']['parent_domain_id']);
@@ -526,12 +526,18 @@ fi
 		$ssh_user = $this->data['new']['puser'];
 
 		if (!file_exists($sshkeys)){
-			// add root's key
+			// add the keys of the authorized_keys template (server setting, empty: none)
 			if(!is_dir($sshdir)) $app->system->mkdir($sshdir, false, 0700, true, $ssh_user);
 			$app->system->chmod($sshdir, 0700, false, $ssh_user);
+			$jailkit_config = $app->getconf->get_server_config($conf['server_id'], 'jailkit');
+			$authorized_keys_template = (string)($jailkit_config['jailkit_chroot_authorized_keys_template'] ?? '');
+			$existing_keys = false;
+			if(is_file($authorized_keys_template)) {
+				// only the public key lines of the template (with or without options)
+				$existing_keys = array_values(preg_grep('/^(?!\s*#).*(?:^|\s)(?:ssh-[a-z0-9-]+|ecdsa-sha2-nistp\d+|sk-[a-z0-9@.-]+|[a-z0-9.-]+-cert-v01@openssh\.com)\s+AAAA[0-9A-Za-z+\/]+={0,3}(?:\s|$)/', explode("\n", (string)$app->system->file_get_contents($authorized_keys_template))));
+			}
 
 			// Remove duplicate keys
-			$existing_keys = is_file('/root/.ssh/authorized_keys') ? @file('/root/.ssh/authorized_keys', FILE_IGNORE_NEW_LINES) : false;
 			$new_keys = (!is_null($userkey))?explode("\n", $userkey):array();
 			if(is_array($existing_keys)) {
 				$final_keys_arr = @array_merge($existing_keys, $new_keys);

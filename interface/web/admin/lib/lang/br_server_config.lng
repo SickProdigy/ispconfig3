@@ -346,6 +346,7 @@ $wb['vhost_proxy_protocol_protocols_txt'] = 'Use PROXY Protocol on';
 $wb['vhost_proxy_protocol_http_port_txt'] = 'Porta HTTP protocolo PROXY';
 $wb['vhost_proxy_protocol_https_port_txt'] = 'Porta HTTPS protocolo PROXY';
 $wb['jailkit_chroot_authorized_keys_template_txt'] = 'Gabarito authorized_keys Jailkit';
+$wb['tooltip_jailkit_chroot_authorized_keys_template_txt'] = 'The SSH keys of this file are copied once into the authorized_keys of every new shell user (with and without jailkit). Later changes of the file do not reach existing shell users. Leave empty to copy no keys.';
 $wb['jailkit_chroot_authorized_keys_template_error_regex'] = 'Arquivo do gabarito authorized_keys Jailkit inválido.';
 $wb['jailkit_hardlinks_txt'] = 'Links físicos (hardlinks) em chroot Jailkit';
 $wb['tooltip_jailkit_hardlinks_txt'] = 'Usar links físicos é inseguro, mas economiza espaço em disco.';
