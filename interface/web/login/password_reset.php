@@ -82,7 +82,8 @@ if(isset($_POST['username']) && is_string($_POST['username']) && $_POST['usernam
 			}
 			$sender_mail = (!empty($mail_config['server_sender_mail']) ? $mail_config['server_sender_mail'] : $mail_config['admin_mail']);
 			$app->ispcmail->setSender($sender_mail, $mail_config['admin_name']);
-			if(!empty($mail_config['admin_mail'])) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
+			//* no Reply-To that equals the sender or the recipient
+			if(!empty($mail_config['admin_mail']) && strcasecmp($mail_config['admin_mail'], $sender_mail) != 0 && strcasecmp($mail_config['admin_mail'], $client['email']) != 0) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
 			$app->ispcmail->setSubject($wb['pw_reset_act_mail_title']);
 			$app->ispcmail->setMailText($wb['pw_reset_act_mail_msg'].$server_domain . '/login/password_reset.php?username=' . urlencode($username) . '&hash=' . urlencode($token));
 			$send_result = $app->ispcmail->send(array($client['contact_name'] => $client['email']));
@@ -134,7 +135,8 @@ if(isset($_POST['username']) && is_string($_POST['username']) && $_POST['usernam
 			}
 			$sender_mail = (!empty($mail_config['server_sender_mail']) ? $mail_config['server_sender_mail'] : $mail_config['admin_mail']);
 			$app->ispcmail->setSender($sender_mail, $mail_config['admin_name']);
-			if(!empty($mail_config['admin_mail'])) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
+			//* no Reply-To that equals the sender or the recipient
+			if(!empty($mail_config['admin_mail']) && strcasecmp($mail_config['admin_mail'], $sender_mail) != 0 && strcasecmp($mail_config['admin_mail'], $client['email']) != 0) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
 			$app->ispcmail->setSubject($wb['pw_reset_mail_title']);
 			$app->ispcmail->setMailText($wb['pw_reset_mail_msg'].$new_password);
 			$send_result = $app->ispcmail->send(array($client['contact_name'] => $client['email']));

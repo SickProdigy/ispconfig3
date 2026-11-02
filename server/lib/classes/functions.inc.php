@@ -57,7 +57,8 @@ class functions {
 
 		if($cc != '') $app->ispcmail->setHeader('Cc', $cc);
 		if($bcc != '') $app->ispcmail->setHeader('Bcc', $bcc);
-		if($reply_to != '') $app->ispcmail->setHeader('Reply-To', $reply_to);
+		//* a Reply-To that equals the sender or a recipient adds nothing, spam filters score Reply-To = To
+		if($reply_to != '' && strcasecmp($reply_to, $from) != 0 && !in_array(strtolower($reply_to), array_map('strtolower', array_map('trim', is_array($to) ? $to : explode(',', $to))))) $app->ispcmail->setHeader('Reply-To', $reply_to);
 
 		$result = $app->ispcmail->send($to);
 		$app->ispcmail->finish();
