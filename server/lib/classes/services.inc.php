@@ -38,7 +38,7 @@ class services {
 	// a service at the end of the configuration run.
 	function restartServiceDelayed($service_name, $action = 'restart') {
 		global $app;
-		if(is_array($this->registered_services[$service_name])) {
+		if(isset($this->registered_services[$service_name])) {
 			$this->delayed_restarts[$service_name] = $action;
 		} else {
 			$app->log("Unable to add a delayed restart for '$service_name'. Service not registered.", LOGLEVEL_WARN);
@@ -50,7 +50,7 @@ class services {
 	function restartService($service_name, $action = 'restart') {
 		global $app;
 
-		if(is_array($this->registered_services[$service_name])) {
+		if(isset($this->registered_services[$service_name])) {
 			$module_name = $this->registered_services[$service_name]['module'];
 			$function_name = $this->registered_services[$service_name]['function'];
 			$app->log("Calling function '$function_name' from module '$module_name'.", LOGLEVEL_DEBUG);
