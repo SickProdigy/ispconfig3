@@ -462,14 +462,16 @@ class cronjob_quota_notify extends cronjob {
 			$global_config = $app->getconf->get_global_config('mail');
 
 			//* get monitor-data
-			$tmp_rec = $app->db->queryAllRecords("SELECT data from monitor_data WHERE type = 'database_size' ORDER BY created DESC");
+			$tmp_rec = $app->db->queryAllRecords("SELECT server_id, data from monitor_data WHERE type = 'database_size' ORDER BY created DESC");
 			if(is_array($tmp_rec)) {
 				$monitor_data = array();
 				foreach ($tmp_rec as $tmp_mon) {
 					$tmp_array = unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]);
 					if(is_array($tmp_array))
-						foreach($tmp_array as $sys_groupid => $data)
+						foreach($tmp_array as $sys_groupid => $data) {
+							$data['server_id'] = $tmp_mon['server_id'];
 							$monitor_data[$data['sys_groupid']][] = $data;
+						}
 				}
 				//* remove duplicates from monitor-data
 				foreach($monitor_data as $_monitor_data)
@@ -477,7 +479,7 @@ class cronjob_quota_notify extends cronjob {
 			}
 
 			//* get databases
-			$database_records = $app->db->queryAllRecords("SELECT database_id,sys_groupid,database_name,database_quota,last_quota_notification,DATEDIFF(CURDATE(), last_quota_notification) as `notified_before` FROM web_database");
+			$database_records = $app->db->queryAllRecords("SELECT database_id,server_id,sys_groupid,database_name,database_quota,last_quota_notification,DATEDIFF(CURDATE(), last_quota_notification) as `notified_before` FROM web_database");
 
 			if(is_array($database_records) && !empty($database_records) && is_array($monitor_data) && !empty($monitor_data)) {
 				//* check database-quota
@@ -490,7 +492,7 @@ class cronjob_quota_notify extends cronjob {
 
 						foreach($cid as $monitor) {
 
-							if ($monitor['database_name'] == $database) {
+							if ($monitor['database_name'] == $database && $monitor['server_id'] == $rec['server_id']) {
 								//* check quota
 								if ($quota > 0) $used_ratio = $monitor['size'] / $quota;
 								else $used_ratio = 0;
