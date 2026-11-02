@@ -40,6 +40,15 @@ class page_action extends tform_actions {
 		parent::onShow();
 	}
 
+	//* Notice when the remote API is switched off in security_settings.ini
+	function onShowEnd() {
+		global $app;
+
+		$security_config = $app->getconf->get_security_config('permissions');
+		$app->tpl->setVar('remote_api_disabled', ($security_config['remote_api_allowed'] ?? '') != 'yes' ? 1 : 0);
+		parent::onShowEnd();
+	}
+
 	//* A changed remote user logs in again with the new settings
 	function onAfterUpdate() {
 		global $app;

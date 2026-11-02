@@ -257,3 +257,20 @@ test('logout ends the session', function (TestContext $t) {
 	$r = $panel->get('dashboard/dashboard.php');
 	$t->assertTrue($r->status != 200, 'dashboard not loaded after the logout (HTTP '.$r->status.')');
 });
+
+test('remote user pages show a notice when the remote API is disabled', function (TestContext $t) {
+	$file = test_config('ISPC_DIR').'/security/security_settings.ini';
+	$t->shOk('cp -p '.escapeshellarg($file).' '.escapeshellarg($file.'.bak-remote-api'));
+	$t->cleanup(function () use ($t, $file) {
+		$t->shOk('mv '.escapeshellarg($file.'.bak-remote-api').' '.escapeshellarg($file));
+	});
+	$panel = $t->panel();
+	foreach(array('yes' => false, 'no' => true) as $value => $shown) {
+		$t->shOk('sed -i '.escapeshellarg('s/^remote_api_allowed=.*/remote_api_allowed='.$value.'/').' '.escapeshellarg($file));
+		foreach(array('admin/remote_user_list.php', 'admin/remote_user_edit.php') as $page) {
+			$r = $panel->get($page);
+			$t->assertEquals(200, $r->status, $page);
+			$t->assertEquals($shown, strpos($r->body, 'set remote_api_allowed=yes in the file /usr/local/ispconfig/security/security_settings.ini') !== false, $page.' with remote_api_allowed='.$value);
+		}
+	}
+});

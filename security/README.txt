@@ -62,8 +62,8 @@ Options:     yes/no/superadmin
 Description: Disables System > OS update
 
 Setting:     remote_api_allowed
-Options:     yes/no
-Description: Disables the remote API
+Options:     yes/no (default = no on new installations, an update keeps the value)
+Description: Enables the remote API (SOAP, JSON and REST)
 
 Setting:     remote_api_password_hashes
 Options:     yes/no
