@@ -15,6 +15,7 @@
 <tmpl_if name='wblist' op='==' value='W'>
 	want_spam = yes;
 	apply {
+		symbols_disabled = ["GREYLIST_CHECK", "GREYLIST_SAVE"];
 		actions {
 			reject = null;
 			"add header" = null;
