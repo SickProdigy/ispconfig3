@@ -756,7 +756,8 @@ class installer_base extends stdClass {
 			}
 			foreach ($data as $item){
 				$hosts[$item['Host']]['user'] = $item['User'];
-				$hosts[$item['Host']]['db'] = $conf['mysql']['master_database'];
+				//* this server is the master, its database is the master database (dbmaster_database keeps the default name here)
+				$hosts[$item['Host']]['db'] = $conf['mysql']['database'];
 				$hosts[$item['Host']]['pwd'] = ''; // the user already exists, so we need no pwd!
 			}
 		}
@@ -2941,7 +2942,7 @@ class installer_base extends stdClass {
 			$tpl->setVar('logging','yes');
 		}
 
-		$records = $this->db->queryAllRecords("SELECT * FROM ?? WHERE server_id = ? AND virtualhost = 'y'", $conf['mysql']['master_database'] . '.server_ip', $conf['server_id']);
+		$records = $this->db->queryAllRecords("SELECT * FROM server_ip WHERE server_id = ? AND virtualhost = 'y'", $conf['server_id']);
 		$ip_addresses = array();
 
 		if(is_array($records) && count($records) > 0) {
