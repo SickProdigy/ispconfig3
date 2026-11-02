@@ -211,7 +211,7 @@ class vm_openvz_plugin {
 		$tpl->setVar('cpu_units', $vm['cpu_units']);
 		$tpl->setVar('cpu_limit', $vm['cpu_limit']);
 
-		$hostname = str_replace('{VEID}', $vm['veid'], $vm['hostname']);
+		$hostname = str_ireplace('{VEID}', $vm['veid'], $vm['hostname']);
 
 		$tpl->setVar('hostname', $hostname);
 
@@ -251,7 +251,7 @@ class vm_openvz_plugin {
 
 		if($vm['create_dns'] != 'y') return;
 
-		$full_hostname = str_replace('{VEID}', $vm['veid'], $vm['hostname']);
+		$full_hostname = str_ireplace('{VEID}', $vm['veid'], $vm['hostname']);
 		$hostname_parts = explode('.', $full_hostname);
 		$hostname = $hostname_parts[0];
 		unset($hostname_parts[0]);
