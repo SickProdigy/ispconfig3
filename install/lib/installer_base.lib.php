@@ -3973,6 +3973,22 @@ class installer_base extends stdClass {
 		wf($file, array_to_ini($new));
 	}
 
+	//* Switches the remote API off when there is no remote user (nobody can log in to it), unless conf-custom holds the settings
+	public function disable_unused_remote_api() {
+		global $conf;
+
+		$file = $conf['ispconfig_install_dir'].'/security/security_settings.ini';
+		if(!is_file($file) || is_file($conf['ispconfig_install_dir'].'/server/conf-custom/install/security_settings.ini.master')) return;
+		$content = file_get_contents($file);
+		$pattern = '/^remote_api_allowed=yes(?=[ \t\r]*$)/m';
+		if(!preg_match($pattern, $content)) return;
+		// remote users are stored in the master database
+		$rec = $this->dbmaster->queryOneRecord('SELECT COUNT(*) AS cnt FROM remote_user');
+		if(!is_array($rec) || $rec['cnt'] > 0) return;
+		wf($file, preg_replace($pattern, 'remote_api_allowed=no', $content));
+		swriteln('The remote API has been disabled because there is no remote user. To use it, set remote_api_allowed=yes in '.$file);
+	}
+
 	public function install_ispconfig() {
 		global $conf;
 

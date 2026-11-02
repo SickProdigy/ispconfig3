@@ -684,6 +684,7 @@ if(!$issue_asked) {
 $inst->update_acme();
 
 $inst->install_ispconfig();
+$inst->disable_unused_remote_api();
 
 if($conf['services']['db']) {
 	$inst->migrate_db_grant_names();
