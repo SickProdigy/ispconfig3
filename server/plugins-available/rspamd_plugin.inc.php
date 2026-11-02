@@ -583,6 +583,7 @@ class rspamd_plugin {
 
 			$tpl->setVar('dkim_path', $mail_config['dkim_path']);
 			$tpl->setVar('rspamd_dkim_sign_local', isset($mail_config['rspamd_dkim_sign_local']) ? $mail_config['rspamd_dkim_sign_local'] : 'n');
+			$tpl->setVar('reject_sender_login_mismatch', isset($mail_config['reject_sender_login_mismatch']) ? $mail_config['reject_sender_login_mismatch'] : 'n');
 			$tpl->setVar('rspamd_redis_servers', $this->ucl_string($mail_config['rspamd_redis_servers']));
 			$tpl->setVar('rspamd_redis_password', $this->ucl_string($mail_config['rspamd_redis_password']));
 			$tpl->setVar('rspamd_redis_bayes_servers', $this->ucl_string($mail_config['rspamd_redis_bayes_servers']));
