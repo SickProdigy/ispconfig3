@@ -379,7 +379,8 @@ database, and a mail domain with a mailbox (`php api-demo.php <remote user> <pas
 [server_id] [url]`). More examples of every function are in
 [`remoting_client/examples/`](../../remoting_client/examples/). The API is allowed by
 `remote_api_allowed=yes` in `/usr/local/ispconfig/security/security_settings.ini` (off by default on new
-installations, the image build turns it on).
+installations and turned off by the update while there is no remote user; the image build and the
+helper's `update` turn it on).
 
 **server.sh and the cron jobs by hand.**
 

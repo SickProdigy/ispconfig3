@@ -270,6 +270,8 @@ update() {
 	grep -q '^Update finished\.' "$logf" || { tail -n 30 "$logf"; die "update.php did not finish, see $logf"; }
 	# every update.php run dumps the database (about 300 MB), keep only the newest dump
 	docker exec "$name" sh -c 'ls -t /root/ispconfig_db_backup_*.sql 2>/dev/null | tail -n +2 | xargs -r rm -f'
+	# the tests use the remote API, the update disables it while there is no remote user
+	docker exec "$name" sed -i 's/^remote_api_allowed=.*/remote_api_allowed=yes/' /usr/local/ispconfig/security/security_settings.ini
 	# the installed tree, the base of the next sync
 	docker exec "$name" cp /root/ispconfig3_src/.ispc3-tree /root/.ispc3-installed-tree
 	# test system: log all PHP messages of panel and server (display_errors stays off); an own local config is kept
