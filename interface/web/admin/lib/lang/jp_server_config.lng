@@ -400,3 +400,5 @@ $wb['overquota_notify_freq_error_int'] = 'The quota warning interval must be a n
 $wb['xmpp_server_admins_error_regex'] = 'Invalid server admins (JIDs).';
 $wb['xmpp_modules_enabled_error_regex'] = 'Invalid plugin names, allowed are a-z, 0-9 and _, separated by commas.';
 $wb['xmpp_port_error'] = 'The XMPP ports must be numbers between 1 and 65535.';
+$wb['rspamd_dkim_sign_local_txt'] = 'DKIM-sign local mail';
+$wb['tooltip_rspamd_dkim_sign_local_txt'] = 'Sign mail that is sent on this server without SMTP authentication (e.g. PHP mail() of websites) with the DKIM key of its sender domain. Every website and shell user of this server can then send signed mail for every mail domain on this server.';

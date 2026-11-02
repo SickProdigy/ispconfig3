@@ -511,6 +511,12 @@ $form["tabs"]['mail'] = array(
 			'default' => 'disabled',
 			'value' => array('disabled' => 'dmarc_enforcement_disabled_txt', 'quarantine' => 'dmarc_enforcement_quarantine_txt', 'reject' => 'dmarc_enforcement_reject_txt')
 		),
+		'rspamd_dkim_sign_local' => array(
+			'datatype' => 'VARCHAR',
+			'formtype' => 'CHECKBOX',
+			'default' => 'n',
+			'value' => array(0 => 'n', 1 => 'y')
+		),
 		'rspamd_password' => array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',

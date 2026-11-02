@@ -43,6 +43,7 @@ dkim_path=/var/lib/amavis/dkim
 dkim_strength=2048
 content_filter=amavisd
 rspamd_dmarc_enforcement=disabled
+rspamd_dkim_sign_local=n
 rspamd_password=
 rspamd_redis_servers=127.0.0.1
 rspamd_redis_password=
