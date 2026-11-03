@@ -80,7 +80,7 @@ class z_php_fpm_incron_reload_plugin {
 
 		$triggerFile = $this->getTriggerFilePath($data['document_root']);
 
-		$this->createTriggerFile($triggerFile, $data['system_user'], $data['system_group']);
+		$this->createTriggerFile($triggerFile, $data['system_user']);
 		$this->createIncronConfiguration(
 			$triggerFile,
 			$data['system_user'],
@@ -139,14 +139,14 @@ class z_php_fpm_incron_reload_plugin {
 		$app->log(sprintf('Created incron configuration "%s"', $configFile), LOGLEVEL_DEBUG);
 	}
 
-	private function createTriggerFile($triggerFile, $systemUser, $systemGroup) {
+	private function createTriggerFile($triggerFile, $systemUser) {
 		global $app;
 
-		if (!file_exists($triggerFile)) {
-			exec(sprintf('touch %s', escapeshellarg($triggerFile)));
+		// the website user creates the file in its private directory, a symlink at the path is replaced
+		if ((!file_exists($triggerFile) || is_link($triggerFile)) && !$app->system->touch($triggerFile, false, $systemUser)) {
+			$app->log(sprintf('Could not create incron trigger file "%s"', $triggerFile), LOGLEVEL_WARN);
+			return;
 		}
-
-		exec(sprintf('chown %s:%s %s', escapeshellarg($systemUser), escapeshellarg($systemGroup), escapeshellarg($triggerFile)));
 
 		$app->log(sprintf('Ensured incron trigger file "%s"', $triggerFile), LOGLEVEL_DEBUG);
 	}
@@ -167,7 +167,7 @@ class z_php_fpm_incron_reload_plugin {
 	private function deleteTriggerFile($triggerFile) {
 		global $app;
 
-		if (!file_exists($triggerFile)) {
+		if (!file_exists($triggerFile) && !is_link($triggerFile)) {
 			return;
 		}
 
