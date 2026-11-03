@@ -274,3 +274,85 @@ test('remote user pages show a notice when the remote API is disabled', function
 		}
 	}
 });
+
+/* A CLI process that opens the panel session $id through the session handler of the panel, sets $key
+   (or prints the session keys with $key "-"), waits $wait seconds and closes the session; the file <script>.<key>
+   shows that the session is open */
+function panel_session_script(TestContext $t) {
+	$script = '/tmp/panel_session_'.$t->uid('ps').'.php';
+	file_put_contents($script, '<?php
+list(, $id, $key, $wait) = $argv;
+require "'.test_config('ISPC_DIR').'/interface/lib/config.inc.php";
+$conf["start_session"] = false;
+require "'.test_config('ISPC_DIR').'/interface/lib/app.inc.php";
+$app->uses("session");
+session_set_save_handler(array($app->session, "open"), array($app->session, "close"), array($app->session, "read"),
+	array($app->session, "write"), array($app->session, "destroy"), array($app->session, "gc"));
+session_id($id);
+session_start();
+touch(__FILE__.".".$key);
+if($key == "-") echo implode(",", array_keys($_SESSION));
+else $_SESSION[$key] = 1;
+sleep((int)$wait);
+session_write_close();
+');
+	$t->cleanup(function () use ($script) {
+		array_map('unlink', glob($script.'*'));
+	});
+	return $script;
+}
+
+/* Shell command that waits until the process of panel_session_script() with $key has opened the session */
+function panel_session_wait($script, $key) {
+	return 'for i in $(seq 100); do [ -f '.escapeshellarg($script.'.'.$key).' ] && break; sleep 0.1; done';
+}
+
+test('two requests of one panel session at the same time keep both changes', function (TestContext $t) {
+	$script = panel_session_script($t);
+	$id = bin2hex(random_bytes(32));
+	$t->cleanup(function () use ($t, $id) {
+		$t->sql('DELETE FROM sys_session WHERE session_id = ?', hash('sha256', $id));
+	});
+	$run = 'php -q -d log_errors=0 -d display_errors=0 '.escapeshellarg($script).' '.$id.' ';
+	$t->shOk($run.'first 0');
+	// the slow request reads first and writes last, the fast one runs in between
+	$t->shOk('('.$run.'slow 2 &) ; '.panel_session_wait($script, 'slow').'; '.$run.'fast 0; sleep 2');
+	$t->assertEquals('first,slow,fast', trim($t->shOk($run.'- 0')), 'changes of both requests kept');
+});
+
+test('a panel request waits at most 10 seconds for another request of the same session', function (TestContext $t) {
+	$script = panel_session_script($t);
+	$id = bin2hex(random_bytes(32));
+	$t->cleanup(function () use ($t, $id) {
+		$t->sql('DELETE FROM sys_session WHERE session_id = ?', hash('sha256', $id));
+	});
+	$run = 'php -q -d log_errors=0 -d display_errors=0 '.escapeshellarg($script).' '.$id.' ';
+	$t->shOk($run.'first 0');
+	$t->shOk('('.$run.'slow 14 >/dev/null 2>&1 &) ; '.panel_session_wait($script, 'slow'));
+	$start = microtime(true);
+	$t->shOk($run.'fast 0');
+	$waited = microtime(true) - $start;
+	$t->assertTrue($waited > 8 && $waited < 13, 'waited about 10 seconds ('.round($waited, 1).' s)');
+	$t->shOk('sleep 4');
+});
+
+test('the newest 200 CSRF tokens of a session stay valid for a day', function (TestContext $t) {
+	$script = '/tmp/csrf_tokens_'.$t->uid('ct').'.php';
+	file_put_contents($script, '<?php
+require "'.test_config('ISPC_DIR').'/interface/lib/config.inc.php";
+$conf["start_session"] = false;
+require "'.test_config('ISPC_DIR').'/interface/lib/app.inc.php";
+$app->uses("auth");
+$_SESSION = array();
+$first = $app->auth->csrf_token_get("test");
+for($i = 0; $i < 200; $i++) $last = $app->auth->csrf_token_get("test");
+echo count($_SESSION["_csrf"]), " ", count($_SESSION["_csrf_timeout"]), " ", isset($_SESSION["_csrf"][$first["csrf_id"]]) ? "first" : "-", " ",
+	isset($_SESSION["_csrf"][$last["csrf_id"]]) ? "last" : "-", " ", $_SESSION["_csrf_timeout"][$last["csrf_id"]] - time();
+');
+	$t->cleanup(function () use ($script) {
+		@unlink($script);
+	});
+	$out = explode(' ', trim($t->shOk('php -q -d log_errors=0 -d display_errors=0 '.escapeshellarg($script))));
+	$t->assertEquals(array('200', '200', '-', 'last'), array_slice($out, 0, 4), 'newest 200 kept, the oldest dropped');
+	$t->assertTrue($out[4] >= 86390, 'token valid for a day');
+});

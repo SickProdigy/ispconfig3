@@ -430,7 +430,11 @@ class auth {
 		if(!isset($_SESSION['_csrf'])) $_SESSION['_csrf'] = array();
 		if(!isset($_SESSION['_csrf_timeout'])) $_SESSION['_csrf_timeout'] = array();
 		$_SESSION['_csrf'][$_csrf_id] = $_csrf_key;
-		$_SESSION['_csrf_timeout'][$_csrf_id] = time() + 3600; // timeout hash in 1 hour
+		$_SESSION['_csrf_timeout'][$_csrf_id] = time() + 86400; // a form that stays open during a working day can still be saved
+		// every page with a form or list adds a token, keep the newest 200
+		foreach(array_slice(array_keys($_SESSION['_csrf']), 0, -200) as $old_id) {
+			unset($_SESSION['_csrf'][$old_id], $_SESSION['_csrf_timeout'][$old_id]);
+		}
 
 		return array('csrf_id' => $_csrf_id,'csrf_key' => $_csrf_key);
 	}
