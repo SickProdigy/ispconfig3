@@ -43,6 +43,8 @@ class validate_domain {
 
 	/* Validator function for domain (website) */
 	function web_domain($field_name, $field_value, $validator) {
+		global $app;
+
 		if(empty($field_value)) return $this->get_error('domain_error_empty');
 
 		// do not allow wildcards on website domains
@@ -53,6 +55,8 @@ class validate_domain {
 		if(!$result) return $this->get_error('domain_error_unique');
 		if($this->_below_other_owner($field_value)) return $this->get_error('domain_error_unique');
 		if($this->_is_server_hostname($field_value)) return $this->get_error('domain_error_unique');
+		$child = $this->_refused_child_name($field_value);
+		if($child != '') return $this->get_error($app->tform->lng('domain_error_unique').' '.$app->functions->htmlentities($app->functions->idn_decode($child)));
 
 		$pattern = '/\.acme\.invalid$/';
 		if(preg_match($pattern, $field_value)) return $this->get_error('domain_error_acme_invalid');
@@ -257,6 +261,23 @@ class validate_domain {
 		$groups = array_map('intval', explode(',', $_SESSION['s']['user']['groups']));
 		$rec = $app->db->queryOneRecord("SELECT domain_id FROM web_domain WHERE sys_groupid NOT IN ? AND (TRIM(LEADING '*.' FROM domain) = ? OR RIGHT(?, CHAR_LENGTH(TRIM(LEADING '*.' FROM domain)) + 1) = CONCAT('.', TRIM(LEADING '*.' FROM domain)))", $groups, $name, $name);
 		return is_array($rec);
+	}
+
+	/* A website renamed in the panel renames its subdomains, vhost subdomains and vhost alias domains (sites_web_vhost_domain_plugin):
+	   returns the first new child name that the checks of a website name refuse, or '' */
+	function _refused_child_name($domain_name) {
+		global $app;
+
+		if(isset($app->remoting_lib->primary_id) || $app->tform->primary_id < 1) return '';
+		$old = $app->db->queryOneRecord("SELECT domain FROM web_domain WHERE domain_id = ?", $app->tform->primary_id);
+		$new = strtolower($app->functions->idn_encode($domain_name));
+		if(!is_array($old) || $old['domain'] == $new) return '';
+		$children = $app->db->queryAllRecords("SELECT domain FROM web_domain WHERE parent_domain_id = ? AND type IN ('subdomain', 'vhostsubdomain', 'vhostalias') AND domain LIKE ?", $app->tform->primary_id, '%.'.$old['domain']);
+		foreach($children as $child) {
+			$name = substr($child['domain'], 0, -strlen($old['domain'])).$new;
+			if(!$this->_check_unique($name) || $this->_below_other_owner($name) || $this->_is_server_hostname($name)) return $name;
+		}
+		return '';
 	}
 
 	/* only the admin may use the host name of a server, the certificate of that name is the one of the server */
