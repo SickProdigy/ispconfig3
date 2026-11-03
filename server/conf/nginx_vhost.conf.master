@@ -93,6 +93,9 @@ server {
             autoindex off;
             index index.html;
             try_files $uri $uri/ =404;
+            location ~ /\.\.(/|$) {
+                deny all;
+            }
         }
 
         location / {
@@ -188,6 +191,9 @@ server {
 			autoindex off;
 			index index.html;
 			try_files $uri $uri/ =404;
+			location ~ /\.\.(/|$) {
+				deny all;
+			}
         }
 
         location = /favicon.ico {
@@ -217,6 +223,9 @@ server {
 
         location ^~ /awstats-icon {
             alias /usr/share/awstats/icon;
+            location ~ /\.\.(/|$) {
+                deny all;
+            }
         }
 
         location ~ \.php$ {
