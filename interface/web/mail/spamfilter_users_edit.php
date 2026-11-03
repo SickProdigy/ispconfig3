@@ -69,16 +69,13 @@ class page_action extends tform_actions {
 		global $app, $conf;
 
 		//* Check if the server has been changed
-		// We do this only for the admin or reseller users, as normal clients can not change the server ID anyway
-		if($_SESSION["s"]["user"]["typ"] == 'admin' || $app->auth->has_clients($_SESSION['s']['user']['userid'])) {
-			$rec = $app->db->queryOneRecord("SELECT server_id from spamfilter_users WHERE id = ?", $this->id);
-			if($rec['server_id'] != $this->dataRecord["server_id"]) {
-				//* Add a error message and switch back to old server
-				$app->tform->errorMessage .= $app->lng('The Server can not be changed.');
-				$this->dataRecord["server_id"] = $rec['server_id'];
-			}
-			unset($rec);
+		$rec = $app->db->queryOneRecord("SELECT server_id from spamfilter_users WHERE id = ?", $this->id);
+		if($rec['server_id'] != $this->dataRecord["server_id"]) {
+			//* Add a error message and switch back to old server
+			$app->tform->errorMessage .= $app->lng('The Server can not be changed.');
+			$this->dataRecord["server_id"] = $rec['server_id'];
 		}
+		unset($rec);
 	}
 
 	function onSubmit() {
@@ -105,7 +102,7 @@ class page_action extends tform_actions {
 			if(!is_array($stored) || $stored['email'] !== $email) {
 				$domain = null;
 				if(preg_match('/^([^@\/\\\\\s]*)@([^@]+)$/', $email, $matches) && ($matches[1] == '' || filter_var($email, FILTER_VALIDATE_EMAIL))) {
-					$domain = $app->db->queryOneRecord("SELECT domain_id FROM mail_domain WHERE domain = ? AND ".$app->tform->getAuthSQL('r'), $matches[2]);
+					$domain = $app->db->queryOneRecord("SELECT domain_id FROM mail_domain WHERE domain = ? AND server_id = ? AND ".$app->tform->getAuthSQL('r'), $matches[2], $this->dataRecord["server_id"]);
 				}
 				if(!is_array($domain)) $app->tform->errorMessage .= $app->tform->lng("no_domain_perm")."<br>";
 			}

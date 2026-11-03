@@ -111,7 +111,7 @@ class page_action extends tform_actions {
 			$tmp = explode('@', $this->dataRecord["source"]);
 			$domain = trim( array_pop($tmp) );
 			$AUTHSQL = $app->tform->getAuthSQL('r');
-			$rec = $app->db->queryOneRecord("SELECT domain_id from mail_domain WHERE $AUTHSQL AND domain = ?", $domain);
+			$rec = $app->db->queryOneRecord("SELECT domain_id from mail_domain WHERE $AUTHSQL AND domain = ? AND server_id = ?", $domain, $this->dataRecord["server_id"]);
 			if(! (is_array($rec) && isset($rec['domain_id']) && is_numeric($rec['domain_id']))) {
 				$app->tform->errorMessage .= $app->lng('Invalid address: you have no permission for this domain.');
 			}
