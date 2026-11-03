@@ -154,6 +154,22 @@ class page_action extends tform_actions {
 		parent::onShowEnd();
 	}
 
+	//* True when the name is equal to, below or above a domain, zone, website or mail domain of an owner outside the user's groups
+	private function nameOfOtherOwner($name) {
+		global $app;
+
+		$name = strtolower($app->functions->idn_encode($name));
+		$groups = array_map('intval', explode(',', $_SESSION['s']['user']['groups']));
+		$columns = array('domain' => 'domain', 'mail_domain' => 'domain', 'web_domain' => "TRIM(LEADING '*.' FROM domain)",
+			'dns_soa' => "TRIM(TRAILING '.' FROM origin)", 'dns_slave' => "TRIM(TRAILING '.' FROM origin)");
+		foreach($columns as $table => $column) {
+			$rec = $app->db->queryOneRecord("SELECT 1 AS found FROM ?? WHERE sys_groupid NOT IN ? AND ($column = ? OR RIGHT(?, CHAR_LENGTH($column) + 1) = CONCAT('.', $column) OR RIGHT($column, ?) = ?)",
+				$table, $groups, $name, $name, strlen($name) + 1, '.'.$name);
+			if(is_array($rec)) return true;
+		}
+		return false;
+	}
+
 	function onSubmit() {
 		global $app, $conf, $wb;
 
@@ -196,6 +212,10 @@ class page_action extends tform_actions {
 				}
 				//* make sure that the domain is lowercase
 				if(isset($this->dataRecord["domain"])) $this->dataRecord["domain"] = strtolower($this->dataRecord["domain"]);
+				//* resellers can not add a name that belongs to another owner, or a name below or above it
+				if(isset($this->dataRecord["domain"]) && $this->nameOfOtherOwner($this->dataRecord["domain"])) {
+					$app->tform->errorMessage .= $app->tform->lng('domain_error_unique').'<br />';
+				}
 			}
 			else {
 				/*
