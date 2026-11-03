@@ -87,7 +87,8 @@ class ISPConfigRESTHandler extends ISPConfigRemotingHandlerBase {
 		
 		$params = array();
 		if($http_method == 'POST' || $http_method == 'PUT') { 
-			$raw = file_get_contents("php://input");
+			$raw = $this->read_request_body();
+			if($raw === false) $this->_return_error(413, 'PAYLOAD TOO LARGE', 'The request is too large');
 			$json = json_decode($raw, true);
 			if(!is_array($json)) $this->_return_error(400, 'INVALID REQUEST', 'The JSON data sent to the api is invalid');
 		}

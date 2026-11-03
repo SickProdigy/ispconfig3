@@ -63,6 +63,17 @@ class ISPConfigRemotingHandlerBase
 		return $app->remoting_lib->hide_secrets($result);
 	}
 
+	const MAX_REQUEST_BODY = 2097152;
+
+	//* The body of the API request, false when it is larger than 2 MB (also without a Content-Length header)
+	public static function read_request_body() {
+		$limit = self::MAX_REQUEST_BODY;
+		if(isset($_SERVER['CONTENT_LENGTH']) && (int)$_SERVER['CONTENT_LENGTH'] > $limit) return false;
+		$body = file_get_contents('php://input', false, null, 0, $limit + 1);
+		if($body === false || strlen($body) > $limit) return false;
+		return $body;
+	}
+
 	private function load_remoting_classes($glob_pattern)
 	{
 		$files = glob($glob_pattern);
