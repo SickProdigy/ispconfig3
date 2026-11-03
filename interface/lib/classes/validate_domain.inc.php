@@ -120,8 +120,8 @@ class validate_domain {
 
 	/* Check apache directives */
 	function web_apache_directives($field_name, $field_value, $validator) {
-		// a line ending with a backslash continues on the next line
-		return $this->_scan_directives('apache', preg_replace('/\\\\\r?\n/', '', $field_value), true);
+		// line breaks as the server writes them (\r\n and \r become \n), a line ending with a backslash continues on the next line
+		return $this->_scan_directives('apache', preg_replace('/\\\\\n/', '', str_replace(array("\r\n", "\r"), "\n", (string)$field_value)), true);
 	}
 
 	/* Check nginx directives */
