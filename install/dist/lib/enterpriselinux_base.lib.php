@@ -159,7 +159,8 @@ class installer_enterpriselinux extends installer_dist {
 		$writable_paths = array(
 			$install_dir.'/interface/temp',
 			$install_dir.'/interface/web/temp',
-			$install_dir.'/interface/cache'
+			$install_dir.'/interface/cache',
+			$install_dir.'/interface/invoices'
 		);
 
 		// Filter to only existing directories

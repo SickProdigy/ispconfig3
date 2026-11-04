@@ -4839,7 +4839,8 @@ class installer_base extends stdClass {
 
 		//* Load the template (allows customization via conf-custom)
 		$override_content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/php_fpm_systemd_override.conf.master', 'tpl/php_fpm_systemd_override.conf.master');
-		$override_content = str_replace('{ispconfig_temp_dir}', $ispconfig_temp_dir, $override_content);
+		//* the invoices folder of the billing module (optional, "-" in the template)
+		$override_content = str_replace(array('{ispconfig_temp_dir}', '{ispconfig_invoices_dir}'), array($ispconfig_temp_dir, $conf['ispconfig_install_dir'].'/interface/invoices'), $override_content);
 
 		$services_configured = array();
 
