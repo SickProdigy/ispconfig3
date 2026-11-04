@@ -166,11 +166,11 @@ class shelluser_jailkit_plugin {
 
 						$this->_setup_shell_php();
 
-						$app->system->usermod($data['new']['username'], 0, 0, '', '/usr/sbin/jk_chrootsh', '', '');
-
-						//* Unlock user
-						$command = 'usermod -U ? 2>/dev/null';
-						$app->system->exec_safe($command, $data['new']['username']);
+						//* Enable the user, an inactive one keeps /bin/false and the lock
+						if($data['new']['active'] == 'y') {
+							$app->system->usermod($data['new']['username'], 0, 0, '', '/usr/sbin/jk_chrootsh', '', '');
+							$app->system->exec_safe('usermod -U ? 2>/dev/null', $data['new']['username']);
+						}
 
 						$this->_update_website_security_level();
 

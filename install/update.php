@@ -792,6 +792,13 @@ if($conf['mysql']['master_slave_setup'] != 'y') {
 	unset($tmp);
 }
 
+//* Inactive shell users of this server get an expired account, so no login works (the server does this on every change since 3.3.3)
+$tmp = $inst->dbmaster->queryAllRecords("SELECT username FROM shell_user WHERE server_id = ? AND active != 'y'", $conf['server_id']);
+if(is_array($tmp)) {
+	foreach($tmp as $rec) exec('usermod -e 1 -- ' . escapeshellarg($rec['username']) . ' 2>/dev/null');
+}
+unset($tmp);
+
 $inst->vlogger_perl_module_warning();
 
 //* nginx servers were installed without the file service before

@@ -163,6 +163,8 @@ class shelluser_base_plugin {
 					}
 				}
 
+				$this->_set_account_expiry($data['new']);
+
 				$app->system->chown($data['new']['dir'], 'root', false);
 				$app->system->chgrp($data['new']['dir'], 'root', false);
 
@@ -331,6 +333,7 @@ fi
 
 					$app->system->usermod($data['old']['username'], 0, $app->system->getgid($data['new']['pgroup']), $homedir, $data['new']['shell'], $data['new']['password'], $data['new']['username']);
 					$app->log("Updated shelluser: ".$data['old']['username'], LOGLEVEL_DEBUG);
+					$this->_set_account_expiry($data['new']);
 
 					// call the ssh-rsa update function
 					$app->uses("getconf");
@@ -473,6 +476,12 @@ fi
 			$app->log("User:".$data['new']['username']." does not exist in in /etc/passwd, skipping delete.", LOGLEVEL_WARN);
 		}
 
+	}
+
+	//* An inactive user gets an expired account, so no login works (also not with a key); an active one has no expiry date
+	private function _set_account_expiry($user) {
+		global $app;
+		$app->system->exec_safe('usermod -e ? -- ? 2>/dev/null', $user['active'] == 'y' ? '' : '1', $user['username']);
 	}
 
 	private function _setup_ssh_rsa() {
