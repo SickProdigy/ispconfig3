@@ -87,6 +87,13 @@ class page_action extends tform_actions {
 			$app->tform->errorMessage = $app->tform->lng('password_mismatch');
 		}
 
+		//* A new password or another second factor needs the current password
+		$user = $app->db->queryOneRecord("SELECT passwort, otp_type FROM sys_user WHERE userid = ?", $this->id);
+		if(($_POST['passwort'] != '' || (isset($_POST['otp_type']) && $_POST['otp_type'] != $user['otp_type']))
+			&& !$app->auth->check_current_password(isset($_POST['current_password']) ? $_POST['current_password'] : '', $user['passwort'])) {
+			$app->tform->errorMessage .= $app->tform->lng('current_password_error_txt').'<br />';
+		}
+
 		$language = $app->functions->check_language($_POST['language']);
 		$_SESSION['s']['user']['language'] = $language;
 		$_SESSION['s']['language'] = $language;

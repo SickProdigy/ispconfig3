@@ -251,7 +251,7 @@ test('mail user logs in to the panel and changes the own password', function (Te
 	$t->assertContains($email, $r->body, 'page shows the mailbox');
 
 	$new = 'Nëw-Login-'.bin2hex(random_bytes(6));
-	$r = $panel->submitForm('mailuser/mail_user_password_edit.php', 0, array('password' => $new, 'repeat_password' => $new));
+	$r = $panel->submitForm('mailuser/mail_user_password_edit.php', 0, array('current_password' => $password, 'password' => $new, 'repeat_password' => $new));
 	$t->assertTrue(in_array($r->status, array(200, 302)) && $r->formErrors() === '', 'password saved: '.$r->formErrors());
 	$t->processDatalog();
 	$t->assertEquals(0, mail_auth($t, $email, $new), 'Dovecot: new password');

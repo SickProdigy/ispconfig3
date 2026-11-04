@@ -345,6 +345,19 @@ class auth {
 	}
 
 	/**
+	 * Checks the current password of the logged in user before his password or second factor changes.
+	 * The check counts as a login attempt of the client address and has the limit of the login.
+	 */
+	public function check_current_password($password, $saved_password) {
+		if(!$this->login_attempt(6, 1)) return false;
+		$password = (string)$password;
+		$saved_password = stripslashes((string)$saved_password);
+		if($password === '' || $saved_password === '' || !hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) return false;
+		$this->login_attempt_success();
+		return true;
+	}
+
+	/**
 	 * Get the minimum password length.
 	 */
 	public function get_min_password_length() {
