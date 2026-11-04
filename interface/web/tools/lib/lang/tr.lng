@@ -9,4 +9,6 @@ $wb['Sync Tools'] = 'Eşitleme Araçları';
 $wb['Resync'] = 'Eşitleme';
 $wb['Import'] = 'İçe Aktar';
 $wb['ISPConfig 3 mail'] = 'ISPConfig 3 E-postaları';
+$wb['Security'] = 'Security';
+$wb['Security check'] = 'Security check';
 ?>

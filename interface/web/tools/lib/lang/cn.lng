@@ -9,4 +9,6 @@ $wb['Sync Tools'] = '同步工具';
 $wb['Resync'] = '重新同步';
 $wb['Import'] = '导入';
 $wb['ISPConfig 3 mail'] = 'ISPConfig 3 邮件';
+$wb['Security'] = 'Security';
+$wb['Security check'] = 'Security check';
 ?>

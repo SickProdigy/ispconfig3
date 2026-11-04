@@ -9,4 +9,6 @@ $wb['Sync Tools'] = 'Narzędzia do synchronizacji';
 $wb['Import'] = 'Import';
 $wb['ISPConfig 3 mail'] = 'Poczta ISPConfig 3';
 $wb['Interface'] = 'Interfejs';
+$wb['Security'] = 'Security';
+$wb['Security check'] = 'Security check';
 ?>
