@@ -101,6 +101,7 @@ class remoting {
 			$remote_user = $app->db->queryOneRecord($sql, (string)$username);
 			if($remote_user) {
 				//* The address check runs before the password check, a refused address gets the same answer as a wrong password
+				$allowed_ips = array();
 				if (trim($remote_user['remote_ips']) != '') {
 					$allowed_ips = explode(',',$remote_user['remote_ips']);
 					foreach($allowed_ips as $i => $allowed) {
@@ -118,11 +119,10 @@ class remoting {
 						}
 					}
 				}
-				$allowed_ips[] = '127.0.0.1';
-				$allowed_ips[] = '::1';
 				$allowed_ips=array_unique($allowed_ips);
 				$ip = $_SERVER['REMOTE_ADDR'];
-				$remote_allowed = @($ip == '::1' || $ip == '127.0.0.1')?true:false;
+				//* Without remote access only this server may log in; with remote access the address list decides (an empty list allows every address)
+				$remote_allowed = ($remote_user['remote_access'] != 'y' && ($ip == '::1' || $ip == '127.0.0.1'));
 				if(!$remote_allowed && $remote_user['remote_access'] == 'y') {
 					if(trim($remote_user['remote_ips']) == '') {
 						$remote_allowed=true;
