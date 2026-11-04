@@ -90,6 +90,7 @@ $wb['default_slave_dnsserver_txt'] = 'Varsayılan İkincil DNS Sunucusu';
 $wb['default_dbserver_txt'] = 'Varsayılan Veritabanı Sunucusu';
 $wb['company_name_txt'] = 'Sayfa başlığı için kurum adı';
 $wb['reseller_can_use_options_txt'] = 'Bayi web siteleri için seçenek sekmesini kullanabilsin';
+$wb['reseller_can_use_options_note_txt'] = 'Only for trusted resellers: the options tab and its web server directives can reach the files and PHP of all websites on the same server.';
 $wb['custom_login_text_txt'] = 'Oturum Açma Sayfası Metni';
 $wb['custom_login_link_txt'] = 'Oturum Açma Sayfası Bağlantısı';
 $wb['login_link_error_regex'] = 'Oturum Açma Bağlantısı Geçersiz';

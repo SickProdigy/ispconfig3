@@ -62,6 +62,7 @@ $wb['mailbox_show_mail_filter_tab_txt'] = 'Zeige E-Mail Filter Reiter in E-Mail 
 $wb['mailbox_show_custom_rules_tab_txt'] = 'Zeige Benutzerregel Reiter in E-Mail Kontodetails';
 $wb['webmail_url_error_regex'] = 'Falsche Webmail URL';
 $wb['reseller_can_use_options_txt'] = 'Reseller können den Optionen Reiter bei Webseiten verwenden';
+$wb['reseller_can_use_options_note_txt'] = 'Only for trusted resellers: the options tab and its web server directives can reach the files and PHP of all websites on the same server.';
 $wb['phpmyadmin_url_note_txt'] = 'Platzhalter:';
 $wb['webmail_url_note_txt'] = 'Platzhalter:';
 $wb['available_dashlets_note_txt'] = 'Verfügbare Dashlets:';

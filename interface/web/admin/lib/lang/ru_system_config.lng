@@ -85,6 +85,7 @@ $wb['ssh_authentication_password'] = 'Password';
 $wb['ssh_authentication_key'] = 'Key';
 $wb['company_name_txt'] = 'Название компании для заголовка страницы';
 $wb['reseller_can_use_options_txt'] = 'Реселлер может использовать вкладку Параметры для веб-сайтов';
+$wb['reseller_can_use_options_note_txt'] = 'Only for trusted resellers: the options tab and its web server directives can reach the files and PHP of all websites on the same server.';
 $wb['custom_login_text_txt'] = 'Пользовательский текст на странице входа';
 $wb['custom_login_link_txt'] = 'Пользовательская ссылка на страницу входа';
 $wb['login_link_error_regex'] = 'Некорректная ссылка для пользовательского входа';

@@ -60,6 +60,7 @@ $wb['phpmyadmin_url_error_regex'] = 'URL inválida a phpMyAdmin';
 $wb['phpmyadmin_url_note_txt'] = 'Marcador de posición:';
 $wb['phpmyadmin_url_txt'] = 'Enlace a phpMyAdmin';
 $wb['reseller_can_use_options_txt'] = 'El revendedor puede utilizar la pestaña opciones para los sitios webs';
+$wb['reseller_can_use_options_note_txt'] = 'Only for trusted resellers: the options tab and its web server directives can reach the files and PHP of all websites on the same server.';
 $wb['reseller_dashlets_left_txt'] = 'Componentes de revendedores a la izquierda';
 $wb['reseller_dashlets_right_txt'] = 'Componentes de revendedores a la derecha';
 $wb['session_allow_endless_txt'] = 'Habilitar \\"mantenerme conectado\\"';
