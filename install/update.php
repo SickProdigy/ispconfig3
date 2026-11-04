@@ -792,6 +792,15 @@ if($conf['mysql']['master_slave_setup'] != 'y') {
 	unset($tmp);
 }
 
+//* Websites whose PHP-FPM pool listens on a TCP port instead of a socket
+if($conf['mysql']['master_slave_setup'] != 'y') {
+	$tmp = $inst->db->queryAllRecords("SELECT CONCAT(d.domain, ' (', IFNULL(s.server_name, d.server_id), ')') AS domain FROM web_domain d LEFT JOIN server s ON s.server_id = d.server_id WHERE d.type IN ('vhost', 'vhostsubdomain', 'vhostalias') AND d.php IN ('php-fpm', 'hhvm') AND d.php_fpm_use_socket = 'n'");
+	if(is_array($tmp) && !empty($tmp)) {
+		swriteln('WARNING: These websites run PHP-FPM on a TCP port that other system users on this server can connect to, enable "Use Socket For PHP-FPM" on their Options tab: '.implode(', ', array_column($tmp, 'domain')));
+	}
+	unset($tmp);
+}
+
 //* Inactive shell users of this server get an expired account, so no login works (the server does this on every change since 3.3.3)
 $tmp = $inst->dbmaster->queryAllRecords("SELECT username FROM shell_user WHERE server_id = ? AND active != 'y'", $conf['server_id']);
 if(is_array($tmp)) {

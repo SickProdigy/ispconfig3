@@ -87,6 +87,7 @@ $wb['seo_redirect_txt'] = 'SEO重定向';
 $wb['non_www_to_www_txt'] = '非www -&gt; www';
 $wb['www_to_non_www_txt'] = 'www -&gt; 非www';
 $wb['php_fpm_use_socket_txt'] = '使用Socket For PHP-FPM';
+$wb['php_fpm_use_socket_note_txt'] = 'Recommended. Without a socket, PHP-FPM listens on a TCP port that all other system users on this server can connect to.';
 $wb['php_fpm_chroot_txt'] = 'Chroot PHP-FPM';
 $wb['error_no_sni_txt'] = '该服务器未启用SNI证书。您只能在每个IP地址上启用一个SSL证书。';
 $wb['python_txt'] = 'Python';

@@ -84,6 +84,7 @@ $wb['seo_redirect_txt'] = 'Reindirizzamento SEO';
 $wb['non_www_to_www_txt'] = 'Non-www -&gt; www';
 $wb['www_to_non_www_txt'] = 'www -&gt; non-www';
 $wb['php_fpm_use_socket_txt'] = 'Usa il Socket per PHP-FPM';
+$wb['php_fpm_use_socket_note_txt'] = 'Recommended. Without a socket, PHP-FPM listens on a TCP port that all other system users on this server can connect to.';
 $wb['php_fpm_chroot_txt'] = 'Chroot PHP-FPM';
 $wb['error_no_sni_txt'] = 'SNI per SSL non attivo su questo server. Puoi abilitare un solo certificato SSL per ogni indirizzo IP.';
 $wb['python_txt'] = 'Python';

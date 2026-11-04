@@ -87,6 +87,7 @@ $wb['seo_redirect_txt'] = 'SEOリダイレクト';
 $wb['non_www_to_www_txt'] = 'non-www -> www';
 $wb['www_to_non_www_txt'] = 'www -> non-www';
 $wb['php_fpm_use_socket_txt'] = 'PHP-FPM でソケットを使用';
+$wb['php_fpm_use_socket_note_txt'] = 'Recommended. Without a socket, PHP-FPM listens on a TCP port that all other system users on this server can connect to.';
 $wb['php_fpm_chroot_txt'] = 'PHP-FPM を Chroot する';
 $wb['error_no_sni_txt'] = 'SNI is not activated. / このサーバーはSNIが無効です。1つのIPに1つの証明書のみ使用できます。';
 $wb['python_txt'] = 'Python';
