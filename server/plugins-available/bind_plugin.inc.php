@@ -406,7 +406,11 @@ class bind_plugin {
 
 		//* DNSSEC-Implementation
 		if($data['old']['origin'] != $data['new']['origin']) {
-			if (@$data['old']['dnssec_initialized'] == 'Y' && strlen(@$data['old']['origin']) > 3) $this->soa_dnssec_delete($data); //delete old keys
+			//* delete the keys of the old name (soa_dnssec_delete() uses the new origin when it is set)
+			if (@$data['old']['dnssec_initialized'] == 'Y' && strlen(@$data['old']['origin']) > 3) {
+				$old_zone = array('old' => $data['old'], 'new' => array('id' => $data['new']['id']));
+				$this->soa_dnssec_delete($old_zone);
+			}
 			if ($data['new']['dnssec_wanted'] == 'Y') $this->soa_dnssec_create($data);
 		} elseif($data['old']['dnssec_algo'] != $data['new']['dnssec_algo']) {
 			$app->log("DNSSEC Algorithm has changed: ".$data['new']['dnssec_algo'], LOGLEVEL_DEBUG);
