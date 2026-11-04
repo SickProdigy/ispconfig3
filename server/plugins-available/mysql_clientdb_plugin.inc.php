@@ -744,7 +744,7 @@ class mysql_clientdb_plugin {
 	}
 
 	/**
-	 * Renames a database. Handles triggers&views.
+	 * Renames a database. Handles triggers, views, routines and events.
 	 *
 	 * @param array $data
 	 * @return bool
@@ -766,16 +766,24 @@ class mysql_clientdb_plugin {
 		$new_name = $data['new']['database_name'];
 		$dump_prefix = $conf['temppath'] . $conf['fs_div'] . time().$old_name;
 
-		$tables = $this->getTableList("table_schema='" . $this->link->escape_string($old_name) . "' AND TABLE_TYPE='BASE TABLE'");
+		//* tables, sequences and system-versioned tables are moved with RENAME TABLE, views are dumped
+		$table_where = "table_schema='" . $this->link->escape_string($old_name) . "' AND TABLE_TYPE NOT IN ('VIEW', 'SYSTEM VIEW')";
+		$tables = $this->getTableList($table_where);
 		$views = $this->getTableList("table_schema='" . $this->link->escape_string($old_name) . "' AND TABLE_TYPE='VIEW'");
 		$triggers = $this->getTriggerList($old_name);
-		if($tables === false || $views === false || $triggers === false) {
+		$res = $this->link->query("SELECT (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = '" . $this->link->escape_string($old_name) . "') + (SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA = '" . $this->link->escape_string($old_name) . "')");
+		$routines_events = $res ? (int)$res->fetch_row()[0] : false;
+		if($res) {
+			$res->free();
+		}
+		if($tables === false || $views === false || $triggers === false || $routines_events === false) {
 			$app->log('Unable to rename database ' . $old_name . ' to ' . $new_name, LOGLEVEL_ERROR);
 			return false;
 		}
+		$has_code = !empty($triggers) || $routines_events > 0;
 
 		//* Rename empty database by creating a new one and dropping the old database
-		if(empty($tables) && empty($views) && empty($triggers)) {
+		if(empty($tables) && empty($views) && !$has_code) {
 			if(!$this->createDatabase($data['new'])) {
 				return false;
 			}
@@ -789,17 +797,18 @@ class mysql_clientdb_plugin {
 			return false;
 		}
 
-		//* save triggers, routines and events
-		if(!empty($triggers)) {
-			$app->log('Dumping triggers from ' . $old_name, LOGLEVEL_DEBUG);
+		//* save triggers, routines and events, nothing is changed when a dump fails
+		if($has_code) {
+			$app->log('Dumping triggers, routines and events from ' . $old_name, LOGLEVEL_DEBUG);
 			$command = 'mysqldump --defaults-extra-file=? -d -t -R -E -- ? > ?';
 			$app->system->exec_safe($command, $mysql_option_file, $old_name, $dump_prefix . '.triggers');
 			$ret = $app->system->last_exec_retcode();
 			$app->system->chmod($dump_prefix . '.triggers', 0600);
 			if($ret != 0) {
-				$triggers = [];
 				$app->system->unlink($dump_prefix . '.triggers');
-				$app->log('Unable to dump triggers from ' . $old_name, LOGLEVEL_ERROR);
+				unlink($mysql_option_file);
+				$app->log('Unable to dump triggers, routines and events from ' . $old_name . ', the database is not renamed', LOGLEVEL_ERROR);
+				return false;
 			}
 		}
 
@@ -812,9 +821,13 @@ class mysql_clientdb_plugin {
 			$ret = $app->system->last_exec_retcode();
 			$app->system->chmod($dump_prefix . '.views', 0600);
 			if($ret != 0) {
-				$views = [];
 				$app->system->unlink($dump_prefix . '.views');
-				$app->log('Unable to dump views from ' . $old_name, LOGLEVEL_ERROR);
+				if($has_code) {
+					$app->system->unlink($dump_prefix . '.triggers');
+				}
+				unlink($mysql_option_file);
+				$app->log('Unable to dump views from ' . $old_name . ', the database is not renamed', LOGLEVEL_ERROR);
+				return false;
 			}
 		}
 
@@ -822,7 +835,7 @@ class mysql_clientdb_plugin {
 		$res = $this->createDatabase($data['new']) ? $this->link->query("SELECT 1 FROM information_schema.schemata WHERE schema_name = '" . $this->link->escape_string($new_name) . "'") : false;
 		if(!$res || $res->num_rows == 0) {
 			$app->log('Connection to new database ' . $new_name . ' failed', LOGLEVEL_ERROR);
-			if(!empty($triggers)) {
+			if($has_code) {
 				$app->system->unlink($dump_prefix . '.triggers');
 			}
 			if(!empty($views)) {
@@ -865,7 +878,7 @@ class mysql_clientdb_plugin {
 					$all_back = false;
 				}
 			}
-			if(!empty($triggers)) {
+			if($has_code) {
 				$app->system->exec_safe('mysql --defaults-extra-file=? --binary-mode --local-infile=0 ? < ?', $mysql_option_file, $old_name, $dump_prefix . '.triggers');
 				if($app->system->last_exec_retcode() != 0) {
 					$app->log('Unable to restore triggers for ' . $old_name . ', the dump is kept in ' . $dump_prefix . '.triggers', LOGLEVEL_ERROR);
@@ -885,12 +898,14 @@ class mysql_clientdb_plugin {
 		}
 
 		//* update triggers, routines and events
-		if(!empty($triggers)) {
+		$kept_dumps = [];
+		if($has_code) {
 			$command = 'mysql --defaults-extra-file=? --binary-mode --local-infile=0 ? < ?';
 			$app->system->exec_safe($command, $mysql_option_file, $new_name, $dump_prefix . '.triggers');
 			$ret = $app->system->last_exec_retcode();
 			if($ret != 0) {
-				$app->log('Unable to import triggers for ' . $new_name, LOGLEVEL_ERROR);
+				$app->log('Unable to import triggers, routines and events for ' . $new_name, LOGLEVEL_ERROR);
+				$kept_dumps[] = $dump_prefix . '.triggers';
 			} else {
 				$app->system->unlink($dump_prefix . '.triggers');
 			}
@@ -903,6 +918,7 @@ class mysql_clientdb_plugin {
 			$ret = $app->system->last_exec_retcode();
 			if($ret != 0) {
 				$app->log('Unable to import views for ' . $new_name, LOGLEVEL_ERROR);
+				$kept_dumps[] = $dump_prefix . '.views';
 			} else {
 				$app->system->unlink($dump_prefix . '.views');
 			}
@@ -910,8 +926,13 @@ class mysql_clientdb_plugin {
 
 		unlink($mysql_option_file);
 
-		//* drop old database
-		$this->deleteDatabase($data['old']);
+		//* drop old database only when everything was copied and no table is left in it
+		//* the tables are in the new database now, so the record keeps the new name in any case
+		if(empty($kept_dumps) && $this->getTableList($table_where) === []) {
+			$this->deleteDatabase($data['old']);
+		} else {
+			$app->log('Database ' . $old_name . ' was renamed to ' . $new_name . ' but not all objects were copied, the old database ' . $old_name . ' is kept' . (empty($kept_dumps) ? '' : ', the dump is kept in ' . implode(', ', $kept_dumps)), LOGLEVEL_ERROR);
+		}
 
 		return true;
 	}
