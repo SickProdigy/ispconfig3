@@ -326,6 +326,25 @@ class auth {
 	}
 
 	/**
+	 * Checks that the user of a panel session still exists, is active and has the password of the login.
+	 * Mail users (userid 0) are checked against the password stamp of their mailbox and the client of the mailbox.
+	 */
+	public function is_session_user_valid($user) {
+		global $app;
+
+		if(!is_array($user)) return false;
+		$userid = $app->functions->intval($user['userid']);
+		if($userid > 0) {
+			$rec = $app->db->queryOneRecord("SELECT passwort, active FROM sys_user WHERE userid = ?", $userid);
+			return is_array($rec) && $rec['active'] == 1 && isset($user['passwort']) && hash_equals((string)$rec['passwort'], (string)$user['passwort']);
+		}
+
+		if(empty($user['mailuser_id']) || empty($user['pw_stamp'])) return false;
+		$rec = $app->db->queryOneRecord("SELECT mail_user.password, client.canceled FROM mail_user LEFT JOIN sys_group ON sys_group.groupid = mail_user.sys_groupid LEFT JOIN client ON client.client_id = sys_group.client_id WHERE mail_user.mailuser_id = ?", $app->functions->intval($user['mailuser_id']));
+		return is_array($rec) && $rec['canceled'] != 'y' && hash_equals(hash('sha256', (string)$rec['password']), (string)$user['pw_stamp']);
+	}
+
+	/**
 	 * Get the minimum password length.
 	 */
 	public function get_min_password_length() {

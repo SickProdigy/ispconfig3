@@ -59,6 +59,16 @@ class page_action extends tform_actions {
 
 	}
 
+	function onAfterUpdate() {
+		global $app;
+
+		//* Keep the own session after a password change
+		$rec = $app->db->queryOneRecord("SELECT password FROM mail_user WHERE mailuser_id = ?", $this->id);
+		$_SESSION['s']['user']['pw_stamp'] = hash('sha256', (string)$rec['password']);
+
+		parent::onAfterUpdate();
+	}
+
 	function onShowEnd() {
 		global $app, $conf;
 

@@ -148,6 +148,9 @@ class page_action extends tform_actions {
 			$app->db->query("UPDATE sys_user SET otp_attempts = 0 WHERE userid = ?", $this->id);
 		}
 
+		//* Keep the own session when the logged in user changed his own password
+		if($this->id == $_SESSION['s']['user']['userid'] && is_array($client)) $_SESSION['s']['user']['passwort'] = $client['passwort'];
+
 		parent::onAfterUpdate();
 	}
 

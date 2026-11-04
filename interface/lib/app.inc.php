@@ -140,6 +140,13 @@ class app extends stdClass {
 
 			session_start();
 
+			//* The session ends when its user (or the admin or reseller behind a "login as") was deleted, deactivated or got a new password; the request goes on without login
+			if((isset($_SESSION['s']['user']) && !$this->auth->is_session_user_valid($_SESSION['s']['user']))
+				|| (isset($_SESSION['s_old']['user']) && !$this->auth->is_session_user_valid($_SESSION['s_old']['user']))) {
+				$_SESSION = array();
+				session_regenerate_id(true);
+			}
+
 			//* Initialize session variables
 			//* Random ID of the session for logs and the datalog, never the session ID itself
 			if(!isset($_SESSION['s']['log_id'])) $_SESSION['s']['log_id'] = bin2hex(random_bytes(16));

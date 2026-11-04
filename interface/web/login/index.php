@@ -85,7 +85,12 @@ function process_login_request(app $app, &$error, $conf, $module)
 		$app->auth->login_attempt_success();
 		$user = $app->db->toLower($user);
 
-		if ($loginAs) $oldSession = $_SESSION['s'];
+		if ($loginAs) {
+			//* the session of the admin or reseller is the way back; the way back itself keeps no session of the client
+			$back = isset($_SESSION['s_old']['user']['userid']) && $_SESSION['s_old']['user']['userid'] == $user['userid'];
+			$oldSession = $back ? null : $_SESSION['s'];
+			$plugin_cache = isset($_SESSION['s']['plugin_cache']) ? $_SESSION['s']['plugin_cache'] : null;
+		}
 
 		// Session regenerate causes login problems on some systems, see Issue #3827
 		// Set session_regenerate_id to no in security settings, it you encounter
@@ -96,13 +101,13 @@ function process_login_request(app $app, &$error, $conf, $module)
 			session_regenerate_id(true);
 		}
 		$_SESSION = array();
-		if ($loginAs) $_SESSION['s_old'] = $oldSession; // keep the way back!
+		if ($loginAs && $oldSession) $_SESSION['s_old'] = $oldSession; // keep the way back!
 		$_SESSION['s']['log_id'] = bin2hex(random_bytes(16));
 		$_SESSION['s']['user'] = $user;
 		$_SESSION['s']['user']['theme'] = isset($user['app_theme']) ? $user['app_theme'] : 'default';
 		$_SESSION['s']['language'] = $app->functions->check_language($user['language']);
 		$_SESSION["s"]['theme'] = $_SESSION['s']['user']['theme'];
-		if ($loginAs) $_SESSION['s']['plugin_cache'] = $_SESSION['s_old']['plugin_cache'];
+		if ($loginAs) $_SESSION['s']['plugin_cache'] = $plugin_cache;
 
 		if (is_file(ISPC_WEB_PATH.'/'.$_SESSION['s']['user']['startmodule'].'/lib/module.conf.php')) {
 			include_once $app->functions->check_include_path(ISPC_WEB_PATH.'/'.$_SESSION['s']['user']['startmodule'].'/lib/module.conf.php');
@@ -329,6 +334,10 @@ function build_fake_user(app $app, $username, $password, array $mailuser, $conf)
 		$user['app_theme'] = $conf['theme'];
 		$user['mailuser_id'] = $mailuser['mailuser_id'];
 		$user['default_group'] = $mailuser['sys_groupid'];
+		//* The session of the mail user ends when the mailbox password changes
+		$user['pw_stamp'] = hash('sha256', (string)$mailuser['password']);
+		//* Mailboxes of a canceled client have no panel login
+		if (!$app->auth->is_session_user_valid($user)) return false;
 	}
 
 	return $user;

@@ -92,7 +92,8 @@ if(isset($_POST['new_password']) && isset($_POST['confirm_password'])) {
 				$hashed_password, $_SESSION['s_pending']['user']['userid']);
 			
 			if($app->db->errorMessage == '') {
-				// Password changed successfully
+				// Password changed successfully, the session keeps the new hash
+				$_SESSION['s_pending']['user']['passwort'] = $hashed_password;
 				finish_password_change_success();
 			} else {
 				$error = $wb['error_password_change_failed'];
