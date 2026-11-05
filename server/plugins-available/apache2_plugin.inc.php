@@ -2899,7 +2899,7 @@ class apache2_plugin {
 			$app->log('Created/modified file '.$new_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 
 			//* Create empty .htpasswd file, if it does not exist
-			if(!is_file($folder_path.'.htpasswd')) {
+			if(!is_file($new_folder_path.'.htpasswd')) {
 				$app->system->touch($new_folder_path.'.htpasswd', false, $website['system_user']);
 				$app->system->chmod($new_folder_path.'.htpasswd', 0751, false, $website['system_user']);
 				$app->log('Created file '.$new_folder_path.'.htpasswd', LOGLEVEL_DEBUG);
