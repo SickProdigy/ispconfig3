@@ -4673,6 +4673,8 @@ class installer_base extends stdClass {
 		if(is_file('/usr/local/ispconfig/interface/lib/classes/db_firebird.inc.php')) unlink('/usr/local/ispconfig/interface/lib/classes/db_firebird.inc.php');
 		if(is_file('/usr/local/ispconfig/interface/lib/classes/form.inc.php')) unlink('/usr/local/ispconfig/interface/lib/classes/form.inc.php');
 		if(is_file('/usr/local/ispconfig/interface/web/remote/monitor.php')) unlink('/usr/local/ispconfig/interface/web/remote/monitor.php');
+		if(is_file('/usr/local/ispconfig/interface/web/remote/rest.php')) unlink('/usr/local/ispconfig/interface/web/remote/rest.php');
+		if(is_file('/usr/local/ispconfig/interface/lib/classes/rest_handler.inc.php')) unlink('/usr/local/ispconfig/interface/lib/classes/rest_handler.inc.php');
 
 		// Remove language editor in admin module
 		if(is_file('/usr/local/ispconfig/interface/web/admin/language_add.php')) unlink('/usr/local/ispconfig/interface/web/admin/language_add.php');
