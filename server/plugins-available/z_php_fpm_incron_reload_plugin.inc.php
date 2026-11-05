@@ -125,13 +125,20 @@ class z_php_fpm_incron_reload_plugin {
 			return;
 		}
 
+		//* the PHP version stores the path of its init script
+		$reloadCommand = $app->system->getinitcommand(basename($phpService), 'reload', dirname($phpService));
+		if (empty($reloadCommand)) {
+			$app->log('Cannot create incron config: PHP service ' . $phpService . ' not found', LOGLEVEL_WARN);
+			return;
+		}
+
 		$configFile = $this->getIncronConfigurationFilePath($systemUser);
 
 		$content = sprintf(
 			'%s %s %s',
 			$triggerFile,
 			'IN_CLOSE_WRITE',
-			$app->system->getinitcommand($phpService, 'reload')
+			$reloadCommand
 		);
 
 		file_put_contents($configFile, $content);
