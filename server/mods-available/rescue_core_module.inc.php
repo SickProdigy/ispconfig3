@@ -464,13 +464,14 @@ class rescue_core_module {
 		 * So we have to try to stop but if this will not work, we have to kill the stopping
 		 * of the service
 		 */
-		exec($app->system->getinitcommand($daemon, 'stop').' && (sleep 3; kill $!; sleep 2; kill -9 $!) &> /dev/null');
+		//* a stop that hangs is ended after 5 seconds
+		exec('timeout 5 '.$app->system->getinitcommand($daemon, 'stop').' > /dev/null 2>&1');
 
 		/*
 		 * OK, we tryed to stop it normally, maybe this worked maybe not. So we have to look
 		 * if the service is already running or not. If so, we have to kill them hard
 		 */
-		exec("kill -9 `ps -A | grep " . $daemon . "| grep -v grep | awk '{print $1}'` &> /dev/null");
+		exec("kill -9 `ps -A | grep " . $daemon . "| grep -v grep | awk '{print $1}'` > /dev/null 2>&1");
 
 		/*
 		 * There are no more zombies left. Lets start the service..

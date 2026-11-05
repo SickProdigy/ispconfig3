@@ -125,7 +125,7 @@ class system{
 					$app->file->af($shadow_datei, "\n");
 					// TB: leere Zeilen entfernen
 					$app->file->remove_blank_lines($shadow_datei);
-					$app->log->caselog("pwd_mkdb $shadow_datei &> /dev/null", $this->FILE, __LINE__);
+					$app->log->caselog("pwd_mkdb $shadow_datei > /dev/null 2>&1", $this->FILE, __LINE__);
 				}
 				return true;
 			}
@@ -236,7 +236,7 @@ class system{
 
 			if($shadow_datei != '/etc/shadow'){
 				$app->file->af($shadow_datei, "\n");
-				$app->log->caselog("pwd_mkdb $shadow_datei &> /dev/null", $this->FILE, __LINE__);
+				$app->log->caselog("pwd_mkdb $shadow_datei > /dev/null 2>&1", $this->FILE, __LINE__);
 			}
 			return true;
 		} else {
@@ -265,7 +265,7 @@ class system{
 			// TB: auskommentiert
 			//$this->order_users_groups();
 			if($shadow_datei != '/etc/shadow'){
-				$app->log->caselog("pwd_mkdb $shadow_datei &> /dev/null", $this->FILE, __LINE__);
+				$app->log->caselog("pwd_mkdb $shadow_datei > /dev/null 2>&1", $this->FILE, __LINE__);
 			}
 			return true;
 		}
@@ -316,7 +316,7 @@ class system{
 			// TB: auskommentiert
 			//$this->order_users_groups();
 			if($shadow_datei != '/etc/shadow'){
-				$app->log->caselog("pwd_mkdb $shadow_datei &> /dev/null", $this->FILE, __LINE__);
+				$app->log->caselog("pwd_mkdb $shadow_datei > /dev/null 2>&1", $this->FILE, __LINE__);
 			}
 			return true;
 		} else {
@@ -1235,7 +1235,7 @@ class system{
 		$app->file->wf($this->server_conf['group_datei'], $new_group_file);
 		$app->file->remove_blank_lines($this->server_conf['group_datei']);
 		if($this->server_conf['shadow_datei'] != '/etc/shadow'){
-			$app->log->caselog('pwd_mkdb '.$this->server_conf['shadow_datei'].' &> /dev/null', $this->FILE, __LINE__);
+			$app->log->caselog('pwd_mkdb '.$this->server_conf['shadow_datei'].' > /dev/null 2>&1', $this->FILE, __LINE__);
 		}
 	}
 
@@ -1272,7 +1272,7 @@ class system{
 	    	$app->file->wf($this->server_conf['group_datei'], $new_group_file);
 	    	$app->file->remove_blank_lines($this->server_conf['group_datei']);
 	    	if($this->server_conf['shadow_datei'] != '/etc/shadow'){
-	      		$app->log->caselog('pwd_mkdb '.$this->server_conf['shadow_datei'].' &> /dev/null', $this->FILE, __LINE__);
+	      		$app->log->caselog('pwd_mkdb '.$this->server_conf['shadow_datei'].' > /dev/null 2>&1', $this->FILE, __LINE__);
 	    	}
 	    	return true;
 	  	} else {
@@ -1305,10 +1305,10 @@ class system{
 		} else { // Linux
 			if(substr($dist, 0, 4) == 'suse'){
 				if($action == 'on'){
-					$this->exec_safe("chkconfig --add ? &> /dev/null", $service);
+					$this->exec_safe("chkconfig --add ? > /dev/null 2>&1", $service);
 				}
 				if($action == 'off'){
-					$this->exec_safe("chkconfig --del ? &> /dev/null", $service);
+					$this->exec_safe("chkconfig --del ? > /dev/null 2>&1", $service);
 				}
 			} else {
 				$runlevels = explode(',', $rl);
@@ -1448,33 +1448,33 @@ class system{
 		$dist = isset($dist_temp['type']) ? $dist_temp['type'] : 'unknown';
 		$dist_init_scripts = $this->server_conf['dist_init_scripts'];
 		if(!strstr($dist, 'freebsd')){
-			$app->log->caselog("$dist_init_scripts/$daemon $action &> /dev/null", $this->FILE, __LINE__);
+			$app->log->caselog("$dist_init_scripts/$daemon $action > /dev/null 2>&1", $this->FILE, __LINE__);
 		} else {
 			if(is_file($dist_init_scripts.'/'.$daemon.'.sh') || is_link($dist_init_scripts.'/'.$daemon.'.sh')){
 				if($action == 'start' || $action == 'stop'){
-					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh '.$action.' &> /dev/null', $this->FILE, __LINE__);
+					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh '.$action.' > /dev/null 2>&1', $this->FILE, __LINE__);
 				} else {
-					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh stop &> /dev/null', $this->FILE, __LINE__);
+					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh stop > /dev/null 2>&1', $this->FILE, __LINE__);
 					sleep(3);
-					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh start &> /dev/null', $this->FILE, __LINE__);
+					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh start > /dev/null 2>&1', $this->FILE, __LINE__);
 				}
 			} else {
 				if(is_file($dist_init_scripts.'/'.$daemon) || is_link($dist_init_scripts.'/'.$daemon)){
 					if($action == 'start' || $action == 'stop'){
-						$app->log->caselog($dist_init_scripts.'/'.$daemon.' '.$action.' &> /dev/null', $this->FILE, __LINE__);
+						$app->log->caselog($dist_init_scripts.'/'.$daemon.' '.$action.' > /dev/null 2>&1', $this->FILE, __LINE__);
 					} else {
-						$app->log->caselog($dist_init_scripts.'/'.$daemon.' stop &> /dev/null', $this->FILE, __LINE__);
+						$app->log->caselog($dist_init_scripts.'/'.$daemon.' stop > /dev/null 2>&1', $this->FILE, __LINE__);
 						sleep(3);
-						$app->log->caselog($dist_init_scripts.'/'.$daemon.' start &> /dev/null', $this->FILE, __LINE__);
+						$app->log->caselog($dist_init_scripts.'/'.$daemon.' start > /dev/null 2>&1', $this->FILE, __LINE__);
 					}
 				} else {
 					if(is_file('/etc/rc.d/'.$daemon) || is_link('/etc/rc.d/'.$daemon)){
 						if($action == 'start' || $action == 'stop'){
-							$app->log->caselog('/etc/rc.d/'.$daemon.' '.$action.' &> /dev/null', $this->FILE, __LINE__);
+							$app->log->caselog('/etc/rc.d/'.$daemon.' '.$action.' > /dev/null 2>&1', $this->FILE, __LINE__);
 						} else {
-							$app->log->caselog('/etc/rc.d/'.$daemon.' stop &> /dev/null', $this->FILE, __LINE__);
+							$app->log->caselog('/etc/rc.d/'.$daemon.' stop > /dev/null 2>&1', $this->FILE, __LINE__);
 							sleep(3);
-							$app->log->caselog('/etc/rc.d/'.$daemon.' start &> /dev/null', $this->FILE, __LINE__);
+							$app->log->caselog('/etc/rc.d/'.$daemon.' start > /dev/null 2>&1', $this->FILE, __LINE__);
 						}
 					}
 				}
@@ -1610,7 +1610,7 @@ class system{
 					if(!empty($ifconfig['IP'])){
 						foreach($ifconfig['IP'] as $key => $val){
 							if(!strstr($val, 'lo') && !strstr($val, 'lp') && strstr($val, $main_interface)){
-								$this->exec_safe('ifconfig ? down &> /dev/null', $val);
+								$this->exec_safe('ifconfig ? down > /dev/null 2>&1', $val);
 								unset($ifconfig['INTERFACE'][$val]);
 							}
 						}
@@ -1626,7 +1626,7 @@ class system{
 									$i = -1;
 								}
 							}
-							$this->exec_safe('ifconfig ? ? netmask ? up &> /dev/null', $new_interface, $to, $this->server_conf['server_netzmaske']);
+							$this->exec_safe('ifconfig ? ? netmask ? up > /dev/null 2>&1', $new_interface, $to, $this->server_conf['server_netzmaske']);
 							$ifconfig['INTERFACE'][$new_interface] = $to;
 						}
 					}
