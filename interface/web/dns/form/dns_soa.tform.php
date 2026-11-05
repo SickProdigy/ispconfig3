@@ -123,7 +123,7 @@ $form["tabs"]['dns_soa'] = array (
 					'errmsg'=> 'origin_error_unique'),
 				2 => array ( 'type' => 'REGEX',
 					//* a slash only in the first label (RFC 2317)
-					'regex' => '/^(?=.{1,254}$)[a-zA-Z0-9-]{1,63}(?:\/[a-zA-Z0-9-]{1,63})?(?:\.[a-zA-Z0-9-]{1,63})*\.[a-zA-Z0-9-]{2,63}\.?$/D',
+					'regex' => '/^(?=.{1,254}$)(?:_[a-zA-Z0-9-]{1,62}|[a-zA-Z0-9-]{1,63})(?:\/[a-zA-Z0-9-]{1,63})?(?:\.(?:_[a-zA-Z0-9-]{1,62}|[a-zA-Z0-9-]{1,63}))*\.[a-zA-Z0-9-]{2,63}\.?$/D',
 					'errmsg'=> 'origin_error_regex'),
 				3 => array ( 'type' => 'CUSTOM',
 					'class' => 'validate_dns',
