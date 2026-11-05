@@ -208,6 +208,11 @@ class z_php_fpm_incron_reload_plugin {
 			$serviceName = 'incron';
 		}
 
-		exec($app->system->getinitcommand($serviceName, 'restart'));
+		$command = $app->system->getinitcommand($serviceName, 'restart');
+		if (empty($command)) {
+			$app->log(sprintf('Cannot restart incron: service "%s" not found', $serviceName), LOGLEVEL_WARN);
+			return;
+		}
+		exec($command);
 	}
 }
