@@ -3345,7 +3345,10 @@ class installer_base extends stdClass {
 			if($conf['web']['apps_vhost_ip'] == '_default_'){
 				$apps_vhost_ip = '';
 			} else {
-				$apps_vhost_ip = $conf['web']['apps_vhost_ip'].':';
+				//* an IPv6 address in brackets
+				$apps_vhost_ip = (strpos($conf['web']['apps_vhost_ip'], ':') !== false ? '['.trim($conf['web']['apps_vhost_ip'], '[]').']' : $conf['web']['apps_vhost_ip']).':';
+				//* a single address gets no listener on all IPv6 addresses
+				if($conf['web']['apps_vhost_ip'] != '*') $content = preg_replace('/^\s*listen \[::\]:\{apps_vhost_port\}.*\n/m', '', $content);
 			}
 
 			if($conf['rspamd']['installed'] == true) {
