@@ -457,6 +457,12 @@ class postfix_server_plugin {
 			$app->system->file_put_contents('/etc/rspamd/local.d/worker-controller.inc', $tpl->grab());
 			$app->system->chgrp('/etc/rspamd/local.d/worker-controller.inc', '_rspamd');
 			$app->system->chmod('/etc/rspamd/local.d/worker-controller.inc', 0640);
+			//* The controller requires the password from every address (replaces the secure_ip list of the package configuration), other settings in the file stay
+			$controller_override = '/etc/rspamd/override.d/worker-controller.inc';
+			if(is_dir('/etc/rspamd/override.d')) {
+				$controller_override_content = is_file($controller_override) ? (string)$app->system->file_get_contents($controller_override) : '';
+				if(!preg_match('/^\s*secure_ip\b/m', $controller_override_content)) $app->system->file_put_contents($controller_override, ltrim(rtrim($controller_override_content)."\nsecure_ip = [];\n"));
+			}
 			$app->services->restartServiceDelayed('rspamd', 'reload');
 		}
 

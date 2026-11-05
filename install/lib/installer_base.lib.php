@@ -2594,6 +2594,10 @@ class installer_base extends stdClass {
 		wf('/etc/rspamd/local.d/worker-controller.inc', $tpl->grab());
 		exec('chgrp _rspamd /etc/rspamd/local.d/worker-controller.inc');
 		chmod('/etc/rspamd/local.d/worker-controller.inc', 0640);
+		//* The controller requires the password from every address (replaces the secure_ip list of the package configuration), other settings in the file stay
+		$controller_override = '/etc/rspamd/override.d/worker-controller.inc';
+		$controller_override_content = is_file($controller_override) ? rf($controller_override) : '';
+		if(!preg_match('/^\s*secure_ip\b/m', $controller_override_content)) wf($controller_override, ltrim(rtrim($controller_override_content)."\nsecure_ip = [];\n"));
 
 		// rspamd.local.lua
 		if(file_exists($conf['ispconfig_install_dir']."/server/conf-custom/install/rspamd.local.lua.master")) {
