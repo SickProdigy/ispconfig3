@@ -2753,14 +2753,14 @@ class apache2_plugin {
 		if(substr($folder_path, -1) != '/') $folder_path .= '/';
 
 		//* Check if the resulting path is inside the docroot
-		if(substr($folder_path, 0, strlen($website['document_root'])) != $website['document_root']) {
+		if(strpos($folder_path, rtrim($website['document_root'], '/').'/') !== 0) {
 			$app->log('Folder path is outside of docroot.', LOGLEVEL_DEBUG);
 			return false;
 		}
 
-		//* Remove .htpasswd file
+		//* Remove .htpasswd file (as the website user, like all files of the folder)
 		if(is_file($folder_path.'.htpasswd')) {
-			$app->system->unlink($folder_path.'.htpasswd');
+			$app->system->exec_safe('sudo -u ? rm -f -- ?', $website['system_user'], $folder_path.'.htpasswd');
 			$app->log('Removed file '.$folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 		}
 
@@ -2782,7 +2782,7 @@ class apache2_plugin {
 			}
 
 			if(trim($ht_file) == '') {
-				$app->system->unlink($folder_path.'.htaccess');
+				$app->system->exec_safe('sudo -u ? rm -f -- ?', $website['system_user'], $folder_path.'.htaccess');
 				$app->log('Removed file '.$folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			} else {
 				$app->system->file_put_contents($folder_path.'.htaccess', $ht_file, false, $website['system_user']);
@@ -2827,11 +2827,11 @@ class apache2_plugin {
 		}
 
 		//* Check if the resulting path is inside the docroot
-		if(substr($old_folder_path, 0, strlen($website['document_root'])) != $website['document_root']) {
+		if(strpos($old_folder_path, rtrim($website['document_root'], '/').'/') !== 0) {
 			$app->log('Old folder path '.$old_folder_path.' is outside of docroot.', LOGLEVEL_DEBUG);
 			return false;
 		}
-		if(substr($new_folder_path, 0, strlen($website['document_root'])) != $website['document_root']) {
+		if(strpos($new_folder_path, rtrim($website['document_root'], '/').'/') !== 0) {
 			$app->log('New folder path '.$new_folder_path.' is outside of docroot.', LOGLEVEL_DEBUG);
 			return false;
 		}
@@ -2866,7 +2866,7 @@ class apache2_plugin {
 				}
 
 				if(trim($ht_file) == '') {
-					$app->system->unlink($old_folder_path.'.htaccess');
+					$app->system->exec_safe('sudo -u ? rm -f -- ?', $website['system_user'], $old_folder_path.'.htaccess');
 					$app->log('Removed file '.$old_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 				} else {
 					$app->system->file_put_contents($old_folder_path.'.htaccess', $ht_file, false, $website['system_user']);
@@ -2921,7 +2921,7 @@ class apache2_plugin {
 			}
 
 			if(trim($ht_file) == '') {
-				$app->system->unlink($new_folder_path.'.htaccess');
+				$app->system->exec_safe('sudo -u ? rm -f -- ?', $website['system_user'], $new_folder_path.'.htaccess');
 				$app->log('Removed file '.$new_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			} else {
 				$app->system->file_put_contents($new_folder_path.'.htaccess', $ht_file, false, $website['system_user']);
