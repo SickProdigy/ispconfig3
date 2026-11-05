@@ -177,6 +177,8 @@ class installer_dist extends installer_base {
 		touch($config_dir.'/nested_header_checks');
 		touch($config_dir.'/body_checks');
 		touch($config_dir.'/sasl_passwd');
+		//* The relay host password map and its indexed copies are readable by root only
+		foreach(glob($config_dir.'/sasl_passwd*') as $f) if(!is_link($f)) chmod($f, 0600);
 
 		//* Create the mailman files
 		if(!is_dir('/var/lib/mailman/data')) exec('mkdir -p /var/lib/mailman/data');

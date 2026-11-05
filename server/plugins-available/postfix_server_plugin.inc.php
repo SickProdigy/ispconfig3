@@ -123,6 +123,8 @@ class postfix_server_plugin {
 			}
 			exec("postconf -e 'smtp_sasl_security_options ='");
 			exec('postmap /etc/postfix/sasl_passwd');
+			//* the indexed maps contain the passwords too
+			foreach(glob('/etc/postfix/sasl_passwd.*') as $map) $app->system->chmod($map, 0600);
 			$postfix_restart=true;
 		}
 

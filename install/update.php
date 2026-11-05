@@ -808,6 +808,12 @@ if(is_array($tmp)) {
 }
 unset($tmp);
 
+//* The relay host password map and its indexed copies are readable by root only
+if(isset($conf['postfix']['installed']) && $conf['postfix']['installed'] == true && !empty($conf['postfix']['config_dir'])) {
+	foreach(glob($conf['postfix']['config_dir'].'/sasl_passwd*') as $tmp) if(!is_link($tmp)) chmod($tmp, 0600);
+	unset($tmp);
+}
+
 //* Protected folders of this server that belong to root are given to the website user (since 3.3.3 the server writes their files as the website user)
 $tmp = $inst->dbmaster->queryAllRecords("SELECT f.path, d.document_root, d.type, d.web_folder, d.system_user, d.system_group FROM web_folder f JOIN web_domain d ON d.domain_id = f.parent_domain_id WHERE f.server_id = ?", $conf['server_id']);
 if(is_array($tmp)) {

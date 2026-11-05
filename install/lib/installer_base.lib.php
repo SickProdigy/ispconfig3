@@ -1801,6 +1801,9 @@ class installer_base extends stdClass {
 		//* Migrate postfix map files to the correct database format (e.g. hash -> lmdb)
 		$this->migrate_postfix_db_files();
 
+		//* The relay host password map and its indexed copies are readable by root only
+		foreach(glob($config_dir.'/sasl_passwd*') as $f) if(!is_link($f)) chmod($f, 0600);
+
 	}
 
 	public function configure_saslauthd() {
