@@ -1937,6 +1937,13 @@ class system{
 
 	}
 
+	/* Changes into $base/$rel only when no folder of $rel is a symlink ($base itself is trusted); the caller restores the working directory */
+	function chdir_below($base, $rel) {
+		$base = realpath($base);
+		$path = $base.($rel === '' ? '' : '/'.$rel);
+		return $base !== false && @chdir($path) && getcwd() === $path;
+	}
+
 	function _exec($command, $allow_return_codes = null) {
 		global $app;
 		$out = array();

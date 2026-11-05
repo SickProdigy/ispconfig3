@@ -2456,7 +2456,16 @@ class apache2_plugin {
 							unset($used_paths);
 						}
 
-						if($do_delete === true && $delete_folder !== '') $app->system->exec_safe('rm -rf ?', $docroot.'/'.$delete_folder);
+						if($do_delete === true && $delete_folder !== '') {
+							//* delete from inside the real parent folder, a symlinked folder of the path is not followed
+							$cwd = getcwd();
+							if($app->system->chdir_below($docroot, (strpos($delete_folder, '/') === false) ? '' : dirname($delete_folder))) {
+								$app->system->exec_safe('rm -rf -- ?', basename($delete_folder));
+							} else {
+								$app->log('Folder '.$docroot.'/'.$delete_folder.' not deleted, it is missing or a folder of its path is a symlink.', LOGLEVEL_WARN);
+							}
+							chdir($cwd);
+						}
 
 						unset($delete_folder);
 						unset($path_elements);
