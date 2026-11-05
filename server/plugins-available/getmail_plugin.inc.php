@@ -169,11 +169,13 @@ class getmail_plugin {
 					return false;
 				}
 
-				// Write the config file.
-				file_put_contents($config_file_path, $tpl);
+				// Write the config file as the getmail user, who owns the directory.
+				if($app->system->file_put_contents($config_file_path, $tpl, false, 'getmail') === false) {
+					$app->log("Could not write Getmail config file: $config_file_path", LOGLEVEL_WARN);
+					return false;
+				}
 				$app->log("Writing Getmail config file: $config_file_path", LOGLEVEL_DEBUG);
-				chmod($config_file_path, 0400);
-				chown($config_file_path, 'getmail');
+				$app->system->chmod($config_file_path, 0400, false, 'getmail');
 				unset($tpl);
 				unset($config_file_path);
 

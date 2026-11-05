@@ -858,7 +858,7 @@ class system{
 				$app->log("Action aborted, invalid run-as-user: $run_as_user", LOGLEVEL_WARN);
 				return false;
 			}
-			if(file_exists($filename)) {
+			if(file_exists($filename) || is_link($filename)) {
 				$cmd = $this->get_sudo_command('rm -f -- ' . escapeshellarg($filename), $run_as_user);
 				$this->exec_safe($cmd);
 			}

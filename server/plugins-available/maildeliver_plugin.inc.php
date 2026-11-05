@@ -112,10 +112,16 @@ class maildeliver_plugin {
 			$sieve_file_isp_after = $data["new"]["maildir"].'/.ispconfig.sieve';
 			$sieve_file_isp_after_svbin = $data["new"]["maildir"].'/.ispconfig.svbin';
 
+			//* The sieve files are read, written and compiled as the mail user, who owns the maildir
+			$mailuser = $mail_config['mailuser_name'];
+
 			//* Keep the current scripts, they are written back when a new script does not compile
 			$previous_scripts = array();
 			foreach(array($sieve_file_isp_before, $sieve_file_isp_after) as $tmp_file) {
-				if(is_file($tmp_file) && !is_link($tmp_file)) $previous_scripts[$tmp_file] = file_get_contents($tmp_file);
+				if(is_file($tmp_file) && !is_link($tmp_file)) {
+					$tmp_content = $app->system->file_get_contents($tmp_file, true, $mailuser);
+					if($tmp_content !== false) $previous_scripts[$tmp_file] = $tmp_content;
+				}
 			}
 
 			if(is_file($old_sieve_file_isp)) unlink($old_sieve_file_isp)  or $app->log("Unable to delete file: $old_sieve_file_isp", LOGLEVEL_WARN);
@@ -221,7 +227,7 @@ class maildeliver_plugin {
 				$tpl->setVar('addresses', $address_str);
 
 				if ( ! is_dir($data["new"]["maildir"].'/sieve/') ) {
-					$app->system->mkdirpath($data["new"]["maildir"].'/sieve/', 0700, $mail_config['mailuser_name'], $mail_config['mailuser_group']);
+					$app->system->mkdirpath($data["new"]["maildir"].'/sieve/', 0700, $mail_config['mailuser_name'], $mail_config['mailuser_group'], $mailuser);
 				}
 
 				$tpl->setVar('sieve_script', $sieve_script);
@@ -233,24 +239,21 @@ class maildeliver_plugin {
 					$sieve_file_isp_svbin = $sieve_file_isp_after_svbin;
 				}
 
-				file_put_contents($sieve_file_isp, $tpl->grab()) or $app->log("Unable to write sieve filter file " . $sieve_file_isp, LOGLEVEL_WARN);
+				$app->system->file_put_contents($sieve_file_isp, $tpl->grab(), true, $mailuser) or $app->log("Unable to write sieve filter file " . $sieve_file_isp, LOGLEVEL_WARN);
 				if ( is_file($sieve_file_isp) ) {
-					$app->system->chmod($sieve_file_isp, 0600);
-					$app->system->chown($sieve_file_isp,$mail_config['mailuser_name'],false);
-					$app->system->chgrp($sieve_file_isp,$mail_config['mailuser_group'],false);
+					$app->system->chmod($sieve_file_isp, 0600, true, $mailuser);
 
-					$app->system->exec_safe("sievec ?", "$sieve_file_isp");
+					$app->system->exec_safe("sudo -u ? sievec ?", $mailuser, $sieve_file_isp);
 					if($app->system->last_exec_retcode() != 0 && $app->system->is_installed('sievec')) {
 						$app->log("Sieve filter ".$sieve_file_isp." of ".$data["new"]["email"]." does not compile".(isset($previous_scripts[$sieve_file_isp]) ? ", the previous filter is kept." : "."), LOGLEVEL_WARN);
 						if(isset($previous_scripts[$sieve_file_isp])) {
-							file_put_contents($sieve_file_isp, $previous_scripts[$sieve_file_isp]);
-							$app->system->exec_safe("sievec ?", $sieve_file_isp);
+							$app->system->file_put_contents($sieve_file_isp, $previous_scripts[$sieve_file_isp], true, $mailuser);
+							$app->system->chmod($sieve_file_isp, 0600, true, $mailuser);
+							$app->system->exec_safe("sudo -u ? sievec ?", $mailuser, $sieve_file_isp);
 						}
 					}
 					if ( is_file($sieve_file_isp_svbin) ) {
-						$app->system->chmod($sieve_file_isp_svbin, 0600);
-						$app->system->chown($sieve_file_isp_svbin,$mail_config['mailuser_name'],false);
-						$app->system->chgrp($sieve_file_isp_svbin,$mail_config['mailuser_group'],false);
+						$app->system->chmod($sieve_file_isp_svbin, 0600, true, $mailuser);
 					}
 				}
 
