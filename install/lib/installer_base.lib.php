@@ -2773,9 +2773,11 @@ class installer_base extends stdClass {
 		if(!@is_dir($content)) mkdir($content, 02770, true);
 
 		//* Chown the slave subdirectory to $conf['bind']['bind_user']
-		chown($content, $conf['bind']['bind_user']);
-		chgrp($content, $conf['bind']['bind_group']);
-		chmod($content, 02770);
+		if(!is_link($content)) {
+			chown($content, $conf['bind']['bind_user']);
+			chgrp($content, $conf['bind']['bind_group']);
+			chmod($content, 02770);
+		}
 
 		//* Install scripts for dnssec implementation
 		$this->process_bind_file('named.conf.options', '/etc/bind/', true); //TODO replace hardcoded path

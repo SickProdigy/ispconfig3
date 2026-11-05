@@ -138,13 +138,13 @@ class bind_plugin {
 
 		$filespre = $dns_config['bind_zonefiles_masterprefix'];
 		$domain = substr($data['new']['origin'], 0, strlen($data['new']['origin'])-1);
-		if (!file_exists($dns_config['bind_zonefiles_dir'].'/'.$filespre.str_replace('/', '_', $domain))) return false;
+		$zonefile_path = $dns_config['bind_zonefiles_dir'].'/'.$filespre.str_replace('/', '_', $domain);
+		//* Get Zone file content
+		$zonefile = $this->read_regular_file($zonefile_path);
+		if($zonefile === false) return false;
 
 		//* Get DNSSEC Algorithms
 		$dnssec_algo = explode(',',$data['new']['dnssec_algo']);
-
-		//* Get Zone file content
-		$zonefile = file_get_contents($dns_config['bind_zonefiles_dir'].'/'.$filespre.str_replace('/', '_', $domain));
 		$keycount=0;
 
 		//* Include ECDSAP256SHA256 keys in zone
@@ -168,25 +168,25 @@ class bind_plugin {
 		$keycount_wanted = count(explode(',',$data['new']['dnssec_algo']))*2;
 
 		if ($keycount != $keycount_wanted) $app->log('DNSSEC Warning: There are more or less than 2 keyfiles for each algorithm for zone '.$domain.'. Found: '.$keycount. ' Expected: '.$keycount_wanted, LOGLEVEL_WARN);
-		file_put_contents($dns_config['bind_zonefiles_dir'].'/'.$filespre.str_replace('/', '_', $domain), $zonefile);
+		if(!$this->write_zone_file($zonefile_path, $zonefile, $dns_config)) return false;
 
 		//* Sign the zone and set it valid for max. 16 days
 		// $app->system->exec_safe('cd ?; dnssec-signzone -A -e +1382400 -3 $(head -c 1000 /dev/random | sha1sum | cut -b 1-16) -N increment -o ? -K ? -t ?', $dns_config['bind_keyfiles_dir'], $domain, $dns_config['bind_keyfiles_dir'], $dns_config['bind_zonefiles_dir'].'/'.$filespre.$domain);
         $app->system->exec_safe('cd ?; dnssec-signzone -A -e +1382400 -3 - -N increment -o ? -K ? -t ?', $dns_config['bind_keyfiles_dir'], $domain, $dns_config['bind_keyfiles_dir'], $dns_config['bind_zonefiles_dir'].'/'.$filespre.str_replace('/', '_', $domain));
 
 		//* Write Data back ino DB
-		$dnssecdata = "DS-Records:\n".file_get_contents($dns_config['bind_keyfiles_dir'].'/dsset-'.$domain.'.');
+		$dnssecdata = "DS-Records:\n".$this->read_regular_file($dns_config['bind_keyfiles_dir'].'/dsset-'.$domain.'.');
 		$dnssecdata .= "\n------------------------------------\n\nDNSKEY-Records:\n";
 
 		if(in_array('ECDSAP256SHA256',$dnssec_algo)) {
 			foreach (glob($dns_config['bind_keyfiles_dir'].'/K'.$domain.'.+013*.key') as $keyfile) {
-				$dnssecdata .= file_get_contents($keyfile)."\n\n";
+				$dnssecdata .= $this->read_regular_file($keyfile)."\n\n";
 			}
 		}
 
 		if(in_array('NSEC3RSASHA1',$dnssec_algo)) {
 			foreach (glob($dns_config['bind_keyfiles_dir'].'/K'.$domain.'.+007*.key') as $keyfile) {
-				$dnssecdata .= file_get_contents($keyfile)."\n\n";
+				$dnssecdata .= $this->read_regular_file($keyfile)."\n\n";
 			}
 		}
 
@@ -365,23 +365,29 @@ class bind_plugin {
 
 			$filename = $dns_config['bind_zonefiles_dir'].'/' . $dns_config['bind_zonefiles_masterprefix'] . str_replace("/", "_", substr($zone['origin'], 0, -1));
 
-			$old_zonefile = @file_get_contents($filename);
 			$rendered_zone = $tpl->grab();
-			file_put_contents($filename, $rendered_zone);
-
-			chown($filename, $dns_config['bind_user']);
-			chgrp($filename, $dns_config['bind_group']);
 
 			// Store also in the db for exports.
 			$app->dbmaster->query("UPDATE `dns_soa` SET `rendered_zone`=? WHERE id=?", $rendered_zone, $zone['id']);
 
-			//* Check the zonefile
+			//* Check the zone in a private copy, then write it as the zone file (or as .err when the check fails, the current zone file stays)
 			if(is_file($filename.'.err')) unlink($filename.'.err');
-			$app->system->exec_safe('named-checkzone ? ?', $zone['origin'], $filename);
-			$out = $app->system->last_exec_out();
+			$check_file = tempnam(sys_get_temp_dir(), 'ispc-zone');
+			if($check_file === false || file_put_contents($check_file, $rendered_zone) === false) {
+				if($check_file !== false) @unlink($check_file);
+				$app->log("Writing BIND domain file failed: ".$filename, LOGLEVEL_WARN);
+				return;
+			}
+			$app->system->exec_safe('named-checkzone ? ?', $zone['origin'], $check_file);
+			$out = str_replace($check_file, $filename, $app->system->last_exec_out());
 			$return_status = $app->system->last_exec_retcode();
+			unlink($check_file);
 			if($return_status === 0) {
-				$app->log("Writing BIND domain file: ".$filename, LOGLEVEL_DEBUG);
+				if($this->write_zone_file($filename, $rendered_zone, $dns_config)) {
+					$app->log("Writing BIND domain file: ".$filename, LOGLEVEL_DEBUG);
+				} else {
+					$app->log("Writing BIND domain file failed: ".$filename, LOGLEVEL_WARN);
+				}
 			} else {
 				$loglevel = @($dns_config['disable_bind_log'] === 'y') ? LOGLEVEL_DEBUG : LOGLEVEL_WARN;
 				$app->log("Writing BIND domain file failed: ".$filename." ".implode(' ', $out), $loglevel);
@@ -389,14 +395,7 @@ class bind_plugin {
 					$app->log('Reason for Bind zone check failure: '.implode("\n", $out), $loglevel);
 					$app->dbmaster->datalogError(implode("\n", $out));
 				}
-				if ($old_zonefile != '') {
-					rename($filename, $filename.'.err');
-					file_put_contents($filename, $old_zonefile);
-					chown($filename, $dns_config['bind_user']);
-					chgrp($filename, $dns_config['bind_group']);
-				} else {
-					rename($filename, $filename.'.err');
-				}
+				$this->write_zone_file($filename.'.err', $rendered_zone, $dns_config);
 			}
 			unset($tpl);
 			unset($records);
@@ -508,8 +507,11 @@ class bind_plugin {
 			$slave_record_dir = $dns_config['bind_zonefiles_dir'];
 		}
 		if(!@is_dir($slave_record_dir)) mkdir($slave_record_dir, 0770, true);
-		chown($slave_record_dir, $dns_config['bind_user']);
-		chgrp($slave_record_dir, $dns_config['bind_group']);
+		//* the zone directory itself keeps its owner
+		if(rtrim($slave_record_dir, '/') != rtrim($dns_config['bind_zonefiles_dir'], '/')) {
+			$app->system->chown($slave_record_dir, $dns_config['bind_user']);
+			$app->system->chgrp($slave_record_dir, $dns_config['bind_group']);
+		}
 
 		//* Reload bind nameserver
 		$app->services->restartServiceDelayed('bind', 'reload');
@@ -669,6 +671,34 @@ class bind_plugin {
 		unset($zones);
 		unset($tmps);
 
+	}
+
+	//* Writes the zone into a new file in the zone directory and renames it to $target
+	private function write_zone_file($target, $content, $dns_config) {
+		$tmp_filename = dirname($target).'/.ispc-zone-'.bin2hex(random_bytes(8));
+		$fh = @fopen($tmp_filename, 'x');
+		if($fh === false) return false;
+		$written = fwrite($fh, $content);
+		fclose($fh);
+		@lchown($tmp_filename, $dns_config['bind_user']);
+		@lchgrp($tmp_filename, $dns_config['bind_group']);
+		if($written !== strlen($content) || !@rename($tmp_filename, $target)) {
+			@unlink($tmp_filename);
+			return false;
+		}
+		return true;
+	}
+
+	//* Returns the content of the regular file at $path (not of a link), or false
+	private function read_regular_file($path) {
+		$fh = @fopen($path, 'r');
+		if($fh === false) return false;
+		$fstat = fstat($fh);
+		$lstat = @lstat($path);
+		$content = false;
+		if(is_array($lstat) && $fstat['ino'] == $lstat['ino'] && $fstat['dev'] == $lstat['dev']) $content = stream_get_contents($fh);
+		fclose($fh);
+		return $content;
 	}
 
 	//* Returns the valid addresses of a comma separated list for named.conf, $networks allows networks, any and none
