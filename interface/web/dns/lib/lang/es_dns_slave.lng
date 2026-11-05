@@ -4,6 +4,7 @@ $wb['client_txt'] = 'Cliente';
 $wb['eg_domain_tld'] = 'eje. dominio.tld.';
 $wb['ipv4_form_txt'] = 'Separate multiple IPs with commas';
 $wb['ns_error_regex'] = 'El registro NS contiene un formato inválido.';
+$wb['ns_error_public'] = 'NS: only public IP addresses can be used.';
 $wb['ns_txt'] = 'NS (Dirección IP)';
 $wb['origin_error_empty'] = 'Zona vacía.';
 $wb['origin_error_regex'] = 'La zona contiene un formato inválido.';

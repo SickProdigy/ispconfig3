@@ -45,6 +45,8 @@ $form["action"]   = "dns_slave_edit.php";
 $form["db_table"]  = "dns_slave";
 $form["db_table_idx"] = "id";
 $form["db_history"]  = "yes";
+//* values the admin stored stay editable for clients (see dns_slave_edit.php)
+$form["keep_stored_values"] = array('ns');
 $form["tab_default"] = "dns_slave";
 $form["list_default"] = "dns_slave_list.php";
 $form["auth"]   = 'yes'; // yes / no
@@ -121,6 +123,10 @@ $form["tabs"]['dns_slave'] = array (
 			'validators' => array (  0 => array ( 'type' => 'ISIP',
 					'separator' => ',',
 					'errmsg'=> 'ns_error_regex'),
+				1 => array ( 'type' => 'CUSTOM',
+					'class' => 'validate_dns',
+					'function' => 'validate_public_ip',
+					'errmsg'=> 'ns_error_public'),
 			),
 			'default' => '',
 			'value'  => '',

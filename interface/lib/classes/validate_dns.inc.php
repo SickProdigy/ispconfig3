@@ -179,4 +179,16 @@ class validate_dns {
 		return $errorMessage;
 	}
 
+	/* Clients and resellers can use only public IP addresses (no private, loopback, link-local or reserved ones), the format is checked by ISIP */
+	function validate_public_ip($field_name, $field_value, $validator) {
+		global $app;
+
+		if($_SESSION['s']['user']['typ'] == 'admin') return '';
+		foreach(explode(',', (string)$field_value) as $ip) {
+			$ip = trim($ip);
+			if(filter_var($ip, FILTER_VALIDATE_IP) && !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return $app->tform->lng($validator['errmsg'])."<br />\r\n";
+		}
+		return '';
+	}
+
 }
