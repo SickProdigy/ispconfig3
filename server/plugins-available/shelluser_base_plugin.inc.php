@@ -168,10 +168,10 @@ class shelluser_base_plugin {
 				$app->system->chown($data['new']['dir'], 'root', false);
 				$app->system->chgrp($data['new']['dir'], 'root', false);
 
-				// call the ssh-rsa update function
+				// call the ssh-rsa update function, the jailkit plugin writes the keys of a jailkit user into the jail
 				$app->uses("getconf");
 				$this->data = $data;
-				$this->_setup_ssh_rsa();
+				if($data['new']['chroot'] != 'jailkit') $this->_setup_ssh_rsa();
 
 				//* the files in the home directory are written as the website user
 				$home_user = $data['new']['puser'];
@@ -281,7 +281,8 @@ fi
 			return false;
 		}
 
-		if($data['new']['active'] != 'y') $data['new']['shell'] = '/bin/false';
+		//* a jailkit user gets its shell and home in the jail from the jailkit plugin
+		if($data['new']['active'] != 'y' || $data['new']['chroot'] == "jailkit") $data['new']['shell'] = '/bin/false';
 
 		if($app->system->is_user($data['new']['puser'])) {
 			// Get the UID of the parent user
@@ -331,14 +332,14 @@ fi
 						}
 					}
 
-					$app->system->usermod($data['old']['username'], 0, $app->system->getgid($data['new']['pgroup']), $homedir, $data['new']['shell'], $data['new']['password'], $data['new']['username']);
+					$app->system->usermod($data['old']['username'], 0, $app->system->getgid($data['new']['pgroup']), ($data['new']['chroot'] == 'jailkit' ? '' : $homedir), $data['new']['shell'], $data['new']['password'], $data['new']['username']);
 					$app->log("Updated shelluser: ".$data['old']['username'], LOGLEVEL_DEBUG);
 					$this->_set_account_expiry($data['new']);
 
-					// call the ssh-rsa update function
+					// call the ssh-rsa update function, the jailkit plugin writes the keys of a jailkit user into the jail
 					$app->uses("getconf");
 					$this->data = $data;
-					$this->_setup_ssh_rsa();
+					if($data['new']['chroot'] != 'jailkit') $this->_setup_ssh_rsa();
 
 					//* the files in the home directory (with jailkit the home directory in the jail) are written as the website user
 					$home_user = $data['new']['puser'];
