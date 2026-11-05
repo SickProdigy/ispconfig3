@@ -324,11 +324,13 @@ class rspamd_plugin {
 		}
 
 		if($is_domain === true) {
+			//* the addresses of the domain still exist when the domain record is deleted, their settings are built again
+			$child_mode = ($mode === 'delete') ? 'update' : $mode;
 			foreach($entries_to_update['mail_user'] as $entry) {
-				$this->user_settings_update('mail_user_' . $mode, ['old' => $entry, 'new' => $entry], true);
+				$this->user_settings_update('mail_user_' . $child_mode, ['old' => $entry, 'new' => $entry], true);
 			}
 			foreach($entries_to_update['mail_forwarding'] as $entry) {
-				$this->user_settings_update('mail_forwarding_' . $mode, ['old' => $entry, 'new' => $entry], true);
+				$this->user_settings_update('mail_forwarding_' . $child_mode, ['old' => $entry, 'new' => $entry], true);
 			}
 		}
 
@@ -346,8 +348,9 @@ class rspamd_plugin {
 
 		//* The settings file of an address is written by its spamfilter user record, so changes
 		//* of the mailbox or forwarding itself, e.g. of the greylisting setting, have to be
-		//* applied by rewriting the settings file of that record, see #7027
-		if($mode !== 'delete' && ($type === 'mail_user' || $type === 'mail_forwarding')) {
+		//* applied by rewriting the settings file of that record, see #7027. This also writes
+		//* the file again when a mailbox, forward or catchall with the same address is deleted.
+		if($type === 'mail_user' || $type === 'mail_forwarding') {
 			$spamfilter_user = $app->db->queryOneRecord('SELECT * FROM spamfilter_users WHERE `server_id` = ? AND `email` = ?', $conf['server_id'], $email_address);
 			if($spamfilter_user) {
 				$this->user_settings_update('spamfilter_users_update', ['old' => $spamfilter_user, 'new' => $spamfilter_user], true);
