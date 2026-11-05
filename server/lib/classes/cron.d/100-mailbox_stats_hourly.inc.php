@@ -80,7 +80,7 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 
 	// Parse the dovecot/postfix logs to update the last login time for mail_user's.
 	private function update_last_mail_login() {
-		global $app;
+		global $app, $conf;
 
 		// used for all monitor cronjobs
 		$app->load('monitor_tools');
@@ -105,6 +105,9 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 
 		$updatedUsers = [];
 
+		//* syslog time (RFC 3339 or classic) and host at the start of the line, followed by the program tag
+		$prefix = '^(?:\S+|\w{3}\s+\d+\s+[\d:]+)\s+\S+\s+';
+
 		// Loop over all lines.
 		while ($line = fgets($fp)) {
 			if ($logfile != '') {
@@ -113,11 +116,10 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 				$offset += strlen($line);
 			}
 			$matches = [];
-			// Match pop3/imap logins, or alternately smtp logins.
-			if (preg_match('/(.*) (imap|pop3)-login: (?:Login|Logged in): user=\<([\w\.@-]+)\>/', $line, $matches)
-					|| preg_match('/(.*) sasl_method=PLAIN, sasl_username=([\w\.@-]+)/', $line, $matches)) {
-				$user = isset($matches[3]) ? $matches[3] : $matches[2];
-				$updatedUsers[] = $user;
+			// Match pop3/imap logins of dovecot, or alternately smtp logins of the postfix smtpd.
+			if (preg_match('/'.$prefix.'dovecot(?:\[\d+\])?: (?:imap|pop3)-login: (?:Login|Logged in): user=<([\w.@-]+)>/', $line, $matches)
+					|| preg_match('/'.$prefix.'postfix(?:\/[\w.-]+)*\/smtpd\[\d+\]: \w+: client=\S+, sasl_method=\w+, sasl_username=([\w.@-]+)/', $line, $matches)) {
+				$updatedUsers[] = $matches[1];
 
 				/**
 					Example log messages for pattern testing:
@@ -143,11 +145,11 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 
 		// Date/time rounded to hours.
 		$now = time() - (time() % (60 * 60));
-		$sqlStatement = "UPDATE mail_user SET last_access=? WHERE email=?";
+		$sqlStatement = "UPDATE mail_user SET last_access=? WHERE email=? AND server_id=?";
 
 		// Save to master db.
 		foreach ($uniqueUsers as $user) {
-			$ret = $app->dbmaster->query($sqlStatement, $now, $user);
+			$ret = $app->dbmaster->query($sqlStatement, $now, $user, $conf['server_id']);
 		}
 	}
 }
