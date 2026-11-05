@@ -52,10 +52,10 @@ class page_action extends tform_actions {
 
 	//* Options of the mechanism select field: value => lang key
 	private $spf_mechanisms = array(
-		'+' => 'spf_mechanism_pass_txt',
 		'-' => 'spf_mechanism_fail_txt',
 		'~' => 'spf_mechanism_softfail_txt',
-		'?' => 'spf_mechanism_neutral_txt'
+		'?' => 'spf_mechanism_neutral_txt',
+		'+' => 'spf_mechanism_pass_txt'
 	);
 
 	function onShowNew() {
@@ -86,6 +86,11 @@ class page_action extends tform_actions {
 
 		// if there is no existing SPF record, assume we want a new active record
 		$app->tpl->setVar('active', 'CHECKED');
+		//* a new record starts with SoftFail
+		$spf_mechanism = '~';
+		$spf_hostname = '';
+		$spf_ip = '';
+		$spf_domain = '';
 
 		//* check for an existing spf-record
 		$sql = "SELECT data, active FROM dns_rr WHERE id = ? AND " . $app->tform->getAuthSQL('r');
@@ -97,10 +102,6 @@ class page_action extends tform_actions {
 			$app->tpl->setVar("data", $old_data, true);
 			if ($rec['active'] == 'Y') $app->tpl->setVar("active", "CHECKED"); else $app->tpl->setVar("active", "UNCHECKED");
 
-			$spf_hostname = '';
-			$spf_ip = '';
-			$spf_domain = '';
-			$spf_mechanism = '';
 
 			// browse through data
 			$temp = explode(' ', $old_data);
@@ -125,7 +126,7 @@ class page_action extends tform_actions {
 		//create spf-mechanism-list
 		$spf_mechanism_list='';
 		foreach($this->spf_mechanisms as $value => $txt) {
-			$selected = @($spf_mechanism == $value)?' selected':'';
+			$selected = ($spf_mechanism == $value)?' selected':'';
 			$spf_mechanism_list .= "<option value='$value'$selected>".$app->tform->wordbook[$txt]."</option>\r\n";
 		}
 		$app->tpl->setVar('spf_mechanism', $spf_mechanism_list);
