@@ -19,4 +19,6 @@ $wb['orphaned_shell_user_txt'] = 'Shell user';
 $wb['orphaned_ftp_user_txt'] = 'FTP user';
 $wb['old_hash_panel_user_txt'] = 'Panel user';
 $wb['old_hash_remote_user_txt'] = 'Remote user';
+$wb['private_slave_master_txt'] = 'Secondary zones of clients with a private primary server';
+$wb['private_slave_master_desc_txt'] = 'The primary server of these secondary zones is a private, loopback or reserved address. Since ISPConfig 3.3.3 clients and resellers can not enter such addresses. Check that the client may transfer zones from this server, otherwise delete the zone or change the address.';
 ?>

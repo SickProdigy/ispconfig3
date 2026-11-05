@@ -47,7 +47,7 @@ $sites_config = $app->getconf->get_global_config('sites');
 $security_config = $app->getconf->get_security_config('permissions');
 
 /*
- * The checks: the query returns the affected records in the column "name", a check that is not active shows OK.
+ * The checks: the query returns the affected records in the column "name" (an optional filter keeps only the records it returns true for), a check that is not active shows OK.
  * Texts in the language file: <key>_txt (title) and <key>_desc_txt (what it means and what to do).
  */
 $checks = array(
@@ -75,6 +75,18 @@ $checks = array(
 			UNION ALL SELECT CONCAT(?, ' ', f.username) FROM ftp_user f LEFT JOIN web_domain p ON p.domain_id = f.parent_domain_id WHERE p.domain_id IS NULL ORDER BY name",
 		'params' => array($wb['orphaned_domain_txt'], $wb['orphaned_shell_user_txt'], $wb['orphaned_ftp_user_txt'])
 	),
+	'private_slave_master' => array(
+		'active' => true,
+		'sql' => "SELECT CONCAT(d.origin, ' (', c.username, ')') AS name, d.ns FROM dns_slave d JOIN sys_group g ON g.groupid = d.sys_groupid JOIN client c ON c.client_id = g.client_id ORDER BY d.origin",
+		//* a primary server address that is not public
+		'filter' => function($rec) {
+			foreach(explode(',', (string)$rec['ns']) as $ip) {
+				$ip = trim($ip);
+				if(filter_var($ip, FILTER_VALIDATE_IP) && !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return true;
+			}
+			return false;
+		}
+	),
 );
 
 $results = array();
@@ -84,7 +96,9 @@ foreach($checks as $key => $check) {
 		$params = isset($check['params']) ? $check['params'] : array();
 		$records = $app->db->queryAllRecords($check['sql'], ...$params);
 		if(is_array($records)) {
-			foreach($records as $rec) $items[] = array('name' => $rec['name']);
+			foreach($records as $rec) {
+				if(!isset($check['filter']) || $check['filter']($rec)) $items[] = array('name' => $rec['name']);
+			}
 		}
 	}
 	$results[] = array('title' => $wb[$key.'_txt'], 'description' => $wb[$key.'_desc_txt'], 'ok' => empty($items) ? 1 : 0, 'items' => $items);
