@@ -808,6 +808,24 @@ if(is_array($tmp)) {
 }
 unset($tmp);
 
+//* Protected folders of this server that belong to root are given to the website user (since 3.3.3 the server writes their files as the website user)
+$tmp = $inst->dbmaster->queryAllRecords("SELECT f.path, d.document_root, d.type, d.web_folder, d.system_user, d.system_group FROM web_folder f JOIN web_domain d ON d.domain_id = f.parent_domain_id WHERE f.server_id = ?", $conf['server_id']);
+if(is_array($tmp)) {
+	$cwd = getcwd();
+	foreach($tmp as $rec) {
+		$web_folder = ($rec['type'] == 'vhostsubdomain' || $rec['type'] == 'vhostalias') ? $rec['web_folder'] : 'web';
+		$folder_path = rtrim($rec['document_root'].'/'.$web_folder.'/'.trim($rec['path'], '/'), '/');
+		//* only a folder whose real path is this path
+		if($rec['system_user'] == '' || !@chdir($folder_path) || getcwd() !== $folder_path) continue;
+		if(fileowner('.') === 0) {
+			chown('.', $rec['system_user']);
+			chgrp('.', $rec['system_group']);
+		}
+	}
+	chdir($cwd);
+}
+unset($tmp);
+
 $inst->vlogger_perl_module_warning();
 
 //* nginx servers were installed without the file service before

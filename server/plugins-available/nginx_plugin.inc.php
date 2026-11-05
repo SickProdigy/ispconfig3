@@ -2532,8 +2532,6 @@ class nginx_plugin {
 		if(!is_dir($folder_path)) {
 			$app->system->mkdirpath($folder_path, 0755, $website['system_user'], $website['system_group'], $website['system_user']);
 		}
-		$app->system->chown(rtrim($folder_path, '/'), $website['system_user']);
-		$app->system->chgrp(rtrim($folder_path, '/'), $website['system_group']);
 
 		//* Create empty .htpasswd file, if it does not exist (the files of the folder are written as the website user)
 		if(!is_file($folder_path.'.htpasswd')) {
@@ -2650,8 +2648,6 @@ class nginx_plugin {
 
 		//* Create the folder path, if it does not exist
 		if(!is_dir($new_folder_path)) $app->system->mkdirpath($new_folder_path, 0755, $website['system_user'], $website['system_group'], $website['system_user']);
-		$app->system->chown(rtrim($new_folder_path, '/'), $website['system_user']);
-		$app->system->chgrp(rtrim($new_folder_path, '/'), $website['system_group']);
 
 		if($data['old']['path'] != $data['new']['path']) {
 
