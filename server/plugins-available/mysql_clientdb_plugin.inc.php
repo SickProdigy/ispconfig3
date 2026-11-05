@@ -1055,6 +1055,11 @@ class mysql_clientdb_plugin {
 		$db_version = $this->getDatabaseVersion();
 		$legacy_sql_server = ($db_type == 'mariadb' && version_compare($db_version, '10.1.3', '<')) || ($db_type == 'mysql' && version_compare($db_version, '5.7.8', '<'));
 
+		//* an account that exists already (or cannot be looked up) is never dropped below
+		$result = $this->link->query("SELECT 1 FROM `mysql`.`user` WHERE `User` = '" . $database_user . "' AND LOWER(`Host`) = LOWER('" . $db_host . "')");
+		$user_existed = !$result || $result->num_rows > 0;
+		if($result) $result->free();
+
 		if($legacy_sql_server) {
 			$res = $this->link->query("CREATE USER '" . $database_user . "'@'" . $db_host . "'");
 		} else {
@@ -1063,8 +1068,12 @@ class mysql_clientdb_plugin {
 
 		$app->log("CREATE USER '" . $database_user . "'@'" . $db_host . "' success? " . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
 
-		// Set the password
+		// Set the password, an account created here without one is removed again
 		if (!$this->setPassword($db_user, $db_host_)) {
+			if(!$user_existed) {
+				$res = $this->link->query("DROP USER '" . $database_user . "'@'" . $db_host . "'");
+				$app->log("DROP USER '" . $database_user . "'@'" . $db_host . "' success? " . ($res ? 'yes' : 'no'), LOGLEVEL_DEBUG);
+			}
 			return false;
 		}
 
