@@ -3134,6 +3134,7 @@ class system{
 			$used_os_type = isset($os_type['type']) ? $os_type['type'] : 'unknown';
 
 			if(is_array($options['homedir_usernames']) && !empty($options['homedir_usernames'])) {
+				$cwd = getcwd();
 				foreach($options['homedir_usernames'] as $homedir_username) {
 
 					if(!preg_match('/^([^:]+):([^:]+)$/', $homedir_username, $matches)) {
@@ -3150,22 +3151,25 @@ class system{
 						continue;
 					}
 
-					if($used_os_type == "debian" || $used_os_type == "ubuntu") {
-						$php_binary = $home_dir . '/etc/alternatives/php';
-					} elseif ($used_os_type == "redhat") {
-						$php_binary = $home_dir . '/home/' . $username . '/.local/bin/php';
-					} else {
-						$php_binary = $home_dir . '/home/' . $username . '/.local/bin/php';
-					}
-
 					$homedir = $home_dir . '/home/' . $username;
 
+					//* .local/bin belongs to the shell user and is created as that user
 					if(!is_dir($homedir.'/.local/bin')){
-						$app->file->mkdirs($homedir.'/.local/bin', '0750');
-						$app->system->chown($homedir.'/.local', $username, false);
-						$app->system->chgrp($homedir.'/.local', $group, false);
-						$app->system->chown($homedir.'/.local/bin', $username, false);
-						$app->system->chgrp($homedir.'/.local/bin', $group, false);
+						$this->mkdir($homedir.'/.local/bin', false, 0750, true, $username);
+						$this->chmod($homedir.'/.local', 0750, false, $username);
+						$this->chmod($homedir.'/.local/bin', 0750, false, $username);
+					}
+
+					//* the files in .local/bin are changed from inside its real folder (relative names below)
+					if(!$this->chdir_below($homedir, '.local/bin')) {
+						$app->log('update_jailkit_chroot: '.$homedir.'/.local/bin is not a folder of the shell user, the PHP link is not changed.', LOGLEVEL_WARN);
+						continue;
+					}
+
+					if($used_os_type == "debian" || $used_os_type == "ubuntu") {
+						$php_binary = $home_dir . '/etc/alternatives/php';
+					} else {
+						$php_binary = 'php';
 					}
 
 					if(!empty($options['php_cli_binary'])) {
@@ -3196,8 +3200,8 @@ class system{
 								}
 
 								if($used_os_type == "debian" || $used_os_type == "ubuntu") {
-									if(file_exists($home_dir . '/home/' . $username . '/.local/bin/php') && !file_exists($home_dir . '/home/' . $username . '/.local/bin/.lock_homephp')) {
-										unlink($home_dir . '/home/' . $username . '/.local/bin/php');
+									if(file_exists('php') && !file_exists('.lock_homephp')) {
+										unlink('php');
 									}/* else {
 										$app->log("Lock file .lock_homephp for PHP exists in " . $home_dir . '/home/' . $username . '/.local/bin/.lock_homephp', LOGLEVEL_DEBUG);
 									}*/
@@ -3207,6 +3211,7 @@ class system{
 						}
 					}
 				}
+				chdir($cwd);
 			}
 		}
 
