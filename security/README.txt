@@ -15,7 +15,7 @@ Description: Disables the shell user plugins in ispconfig
 
 Setting:     admin_allow_server_config
 Options:     yes/no/superadmin
-Description: Disables System > Server config
+Description: Disables System > Server config and System > Directive Snippets
 
 Setting:     admin_allow_server_services
 Options:     yes/no/superadmin

@@ -52,6 +52,7 @@ if(!is_array($record)) $app->error($wb['error_txt']);
 
 //* Tables of the admin module need the same security permissions as their forms
 $table_permissions = array(
+	'directive_snippets' => array('admin_allow_server_config'),
 	'firewall' => array('admin_allow_firewall_config'),
 	'remote_user' => array('admin_allow_remote_users'),
 	'server' => array('admin_allow_server_config', 'admin_allow_server_services'),
