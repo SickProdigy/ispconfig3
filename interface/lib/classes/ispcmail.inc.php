@@ -603,17 +603,15 @@ class ispcmail {
 		}
 		$this->_smtp_conn = @stream_socket_client(($this->smtp_crypt == 'ssl' ? 'tls://' : 'tcp://') . $this->smtp_host . ':' . (int)$this->smtp_port, $errno, $errstr, 30, STREAM_CLIENT_CONNECT, stream_context_create(array('ssl' => $ssl)));
 		if(empty($this->_smtp_conn)) return false;
-		$response = fgets($this->_smtp_conn, 515);
+		if(!$this->_smtp_cmd(null, 220)) return false;
 
 		//Say Hello to SMTP
 		if($this->smtp_helo == '') $this->detectHelo();
-		fputs($this->_smtp_conn, 'HELO ' . $this->smtp_helo . $this->_crlf);
-		$response = fgets($this->_smtp_conn, 515);
+		if(!$this->_smtp_cmd('HELO ' . $this->smtp_helo, 250)) return false;
 
 		// ENCRYPTED?
 		if($this->smtp_crypt == 'tls') {
-			fputs($this->_smtp_conn, 'STARTTLS' . $this->_crlf);
-			fgets($this->_smtp_conn, 515);
+			if(!$this->_smtp_cmd('STARTTLS', 220)) return false;
 			
 			$crypto_method = STREAM_CRYPTO_METHOD_TLS_CLIENT;
 
@@ -622,27 +620,65 @@ class ispcmail {
 				$crypto_method |= STREAM_CRYPTO_METHOD_TLSv1_1_CLIENT;
 			}
 			if (@stream_socket_enable_crypto($this->_smtp_conn, true, $crypto_method) != true) {
+				$this->_smtp_fail('TLS handshake failed', false);
 				return false;
 			}
 
-			fputs($this->_smtp_conn, 'HELO ' . $this->smtp_helo . $this->_crlf);
-			$response = fgets($this->_smtp_conn, 515);
+			if(!$this->_smtp_cmd('HELO ' . $this->smtp_helo, 250)) return false;
 		}
 
-		//AUTH LOGIN
-		fputs($this->_smtp_conn, 'AUTH LOGIN' . $this->_crlf);
-		$response = fgets($this->_smtp_conn, 515);
-
-		//Send username
-		fputs($this->_smtp_conn, base64_encode($this->smtp_user) . $this->_crlf);
-		$response = fgets($this->_smtp_conn, 515);
-
-		//Send password
-		fputs($this->_smtp_conn, base64_encode($this->smtp_pass) . $this->_crlf);
-		$response = fgets($this->_smtp_conn, 515);
+		//AUTH LOGIN, only with a user (a relay without login gets none)
+		if($this->smtp_user != '') {
+			if(!$this->_smtp_cmd('AUTH LOGIN', 334)) return false;
+			if(!$this->_smtp_cmd(base64_encode($this->smtp_user), 334)) return false;
+			if(!$this->_smtp_cmd(base64_encode($this->smtp_pass), 235)) return false;
+		}
 
 		$this->_logged_in = true;
 		return true;
+	}
+
+	/**
+	 * Reads one answer of the SMTP server, with all lines of a multi-line answer
+	 * @access private
+	 */
+	private function _smtp_read() {
+		$response = '';
+		while(($line = fgets($this->_smtp_conn, 515)) !== false) {
+			$response .= $line;
+			//* the last line has a blank (no dash) after the code
+			if(strlen($line) < 4 || $line[3] != '-') break;
+		}
+		return $response;
+	}
+
+	/**
+	 * Sends a command (null: reads the greeting) and checks the code of the answer;
+	 * another code is logged and closes the connection
+	 * @access private
+	 */
+	private function _smtp_cmd($command, $codes) {
+		if($command !== null) fputs($this->_smtp_conn, $command . $this->_crlf);
+		$response = $this->_smtp_read();
+		if(in_array((int)substr($response, 0, 3), (array)$codes, true)) return true;
+		$this->_smtp_fail('the SMTP server answered: ' . ($response === '' ? 'nothing' : trim($response)));
+		return false;
+	}
+
+	/**
+	 * Logs why a mail was not sent and closes the connection (without QUIT when the server can not read it)
+	 * @access private
+	 */
+	private function _smtp_fail($reason, $quit = true) {
+		global $app;
+		if(is_object($app) && method_exists($app, 'log')) $app->log('Mail not sent through ' . $this->smtp_host . ': ' . $reason, LOGLEVEL_WARN);
+		if($quit) {
+			$this->_smtp_close();
+		} else {
+			fclose($this->_smtp_conn);
+			$this->_smtp_conn = null;
+			$this->_logged_in = false;
+		}
 	}
 
 
@@ -790,12 +826,16 @@ class ispcmail {
 				$recipname = $this->_encodeHeader($recipname, $this->mail_charset);
 
 				//Email From
-				fputs($this->_smtp_conn, 'MAIL FROM: <' . $this->_mail_sender . '>' . $this->_crlf);
-				$response = fgets($this->_smtp_conn, 515);
+				if(!$this->_smtp_cmd('MAIL FROM: <' . $this->_mail_sender . '>', 250)) {
+					$result = false;
+					break;
+				}
 
 				//Email To
-				fputs($this->_smtp_conn, 'RCPT TO: <' . $recip . '>' . $this->_crlf);
-				$response = fgets($this->_smtp_conn, 515);
+				if(!$this->_smtp_cmd('RCPT TO: <' . $recip . '>', array(250, 251))) {
+					$result = false;
+					break;
+				}
 
 				if($bcc_cc_sent == false) {
 					$add_recips = array();
@@ -803,16 +843,20 @@ class ispcmail {
 					if($this->getHeader('Bcc') != '') $add_recips = array_merge($add_recips, $this->_extract_names($this->getHeader('Bcc')));
 					foreach($add_recips as $add_recip) {
 						if(!$add_recip['mail']) continue;
-						fputs($this->_smtp_conn, 'RCPT TO: <' . $this->_encodeHeader($add_recip['mail'], $this->mail_charset) . '>' . $this->_crlf);
-						$response = fgets($this->_smtp_conn, 515);
+						if(!$this->_smtp_cmd('RCPT TO: <' . $this->_encodeHeader($add_recip['mail'], $this->mail_charset) . '>', array(250, 251))) {
+							$result = false;
+							break 2;
+						}
 					}
 					unset($add_recips);
 					$bcc_cc_sent = true;
 				}
 
 				//The Email
-				fputs($this->_smtp_conn, 'DATA' . $this->_crlf);
-				$response = fgets($this->_smtp_conn, 515);
+				if(!$this->_smtp_cmd('DATA', 354)) {
+					$result = false;
+					break;
+				}
 
 				//Construct Headers
 				if($recipname && !is_numeric($recipname)) $this->setHeader('To', $recipname . ' <' . $recip . '>');
@@ -825,11 +869,9 @@ class ispcmail {
 
 				//* SMTP line ends, a line starting with a dot gets a second one (the server removes it)
 				$mail_content = preg_replace(array('/\r\n|\r|\n/', '/^\./m'), array("\r\n", '..'), $mail_content);
-				fputs($this->_smtp_conn, $mail_content . $this->_crlf . '.' . $this->_crlf);
-				$response = fgets($this->_smtp_conn, 515);
-
-				// hopefully message was correctly sent now
-				$result = true;
+				//* the dot line ends the message, the answer tells if the server took it
+				$result = $this->_smtp_cmd($mail_content . $this->_crlf . '.', 250);
+				if(!$result) break;
 			}
 		} else {
 			if($this->getHeader('Bcc') != '') $headers[] = 'Bcc: ' . $this->_encodeHeader($this->getHeader('Bcc'), $this->mail_charset);
