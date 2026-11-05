@@ -2508,6 +2508,9 @@ class nginx_plugin {
 
 		$app->uses('system');
 
+		//* a user that moves to another folder is removed from the old folder first
+		if($event_name == 'web_folder_user_update' && $data['old']['web_folder_id'] != $data['new']['web_folder_id']) $this->web_folder_user('web_folder_user_delete', array('old' => $data['old'], 'new' => $data['old']));
+
 		if($event_name == 'web_folder_user_delete') {
 			$folder_id = $data['old']['web_folder_id'];
 		} else {
