@@ -7,7 +7,7 @@ if(!defined('INSTALLER_RUN')) die('Patch update file access violation.');
 // and the owner and mode of the home base directory of the websites,
 // shell history files only readable for the shell user, obsolete files removed
 
-class upd_dev_collection extends installer_patch_update {
+class upd_0108 extends installer_patch_update {
 
 	public function onAfterSQL() {
 		global $inst, $conf;
