@@ -2052,6 +2052,9 @@ class system{
 
 		if($login == '') $login = $username;
 
+		//* The backup copies (~ files) are created readable by root only, the existing files keep their mode
+		$old_umask = umask(0077);
+
 		//* Change values in /etc/passwd
 		$passwd_file_array = file('/etc/passwd');
 		if(is_array($passwd_file_array)) {
@@ -2141,6 +2144,7 @@ class system{
 			}
 			unset($shadow_file_array);
 		}
+		umask($old_umask);
 	}
 
 	function intval($string, $force_numeric = false) {

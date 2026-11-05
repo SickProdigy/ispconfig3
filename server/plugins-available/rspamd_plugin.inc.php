@@ -592,7 +592,11 @@ class rspamd_plugin {
 				$tpl->setLoop('local_addrs', $local_addrs);
 			}
 
+			//* the files with passwords are created readable by root only, group and mode are set below
+			$old_umask = umask();
+			if(in_array($f, array('redis.conf', 'classifier-bayes.conf'))) umask(0077);
 			$app->system->file_put_contents("/etc/rspamd/local.d/{$f}", $tpl->grab());
+			umask($old_umask);
 
 			if($mail_config['content_filter'] == 'rspamd'){
 				$app->services->restartServiceDelayed('rspamd', 'reload');

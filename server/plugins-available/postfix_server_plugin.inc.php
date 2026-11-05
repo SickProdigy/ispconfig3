@@ -454,7 +454,10 @@ class postfix_server_plugin {
 			$tpl = new tpl();
 			$tpl->newTemplate('rspamd_worker-controller.inc.master');
 			$tpl->setVar('rspamd_password', $rspamd_password);
+			//* created readable by root only, group and mode are set below
+			$old_umask = umask(0077);
 			$app->system->file_put_contents('/etc/rspamd/local.d/worker-controller.inc', $tpl->grab());
+			umask($old_umask);
 			$app->system->chgrp('/etc/rspamd/local.d/worker-controller.inc', '_rspamd');
 			$app->system->chmod('/etc/rspamd/local.d/worker-controller.inc', 0640);
 			//* The controller requires the password from every address (replaces the secure_ip list of the package configuration), other settings in the file stay

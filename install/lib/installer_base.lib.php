@@ -2442,7 +2442,11 @@ class installer_base extends stdClass {
 				$tpl->setLoop('local_addrs', $local_addrs);
 			}
 
+			//* the files with passwords are created readable by root only, group and mode are set below
+			$old_umask = umask();
+			if(in_array($f, array('redis.conf', 'classifier-bayes.conf'))) umask(0077);
 			wf("/etc/rspamd/local.d/{$f}", $tpl->grab());
+			umask($old_umask);
 		}
 
 
@@ -2545,7 +2549,8 @@ class installer_base extends stdClass {
 			}
 		}
 
-		exec('chmod a+r,-x+X /etc/rspamd/local.d/* /etc/rspamd/local.d/maps.d/* /etc/rspamd/override.d/*');
+		//* the files with passwords keep their mode, it is set below
+		exec('find /etc/rspamd/local.d /etc/rspamd/local.d/maps.d /etc/rspamd/override.d -mindepth 1 -maxdepth 1 ! -path /etc/rspamd/local.d/redis.conf ! -path /etc/rspamd/local.d/classifier-bayes.conf ! -path /etc/rspamd/local.d/worker-controller.inc -exec chmod a+r,-x+X {} + 2>/dev/null');
 		# protect passwords in these files
 		exec('chgrp _rspamd /etc/rspamd/local.d/redis.conf /etc/rspamd/local.d/classifier-bayes.conf');
 		exec('chmod 640 /etc/rspamd/local.d/redis.conf /etc/rspamd/local.d/classifier-bayes.conf');
@@ -2591,7 +2596,9 @@ class installer_base extends stdClass {
 			$rspamd_password = $crypted_password;
 		}
 		$tpl->setVar('rspamd_password', $this->rspamd_ucl_string($rspamd_password));
+		$old_umask = umask(0077);
 		wf('/etc/rspamd/local.d/worker-controller.inc', $tpl->grab());
+		umask($old_umask);
 		exec('chgrp _rspamd /etc/rspamd/local.d/worker-controller.inc');
 		chmod('/etc/rspamd/local.d/worker-controller.inc', 0640);
 		//* The controller requires the password from every address (replaces the secure_ip list of the package configuration), other settings in the file stay

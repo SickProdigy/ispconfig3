@@ -6,6 +6,9 @@
 
 set -e
 
+# The output file holds passwords, it is created readable by root only
+umask 077
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -40,6 +43,11 @@ echo -n "Output file path [$OUTPUT_FILE]: "
 read -r user_output
 if [ -n "$user_output" ]; then
     OUTPUT_FILE="$user_output"
+fi
+
+if [ -L "$OUTPUT_FILE" ]; then
+    echo -e "${RED}Error: $OUTPUT_FILE is a symlink${NC}"
+    exit 1
 fi
 
 # Check if file already exists
