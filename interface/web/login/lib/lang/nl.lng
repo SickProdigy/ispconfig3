@@ -56,4 +56,5 @@ $wb['password_strength_txt'] = 'Wachtwoord sterkte';
 $wb['password_mismatch_txt'] = 'De wachtwoorden komen niet overeen';
 $wb['password_match_txt'] = 'De wachtwoorden komen overeen';
 
+$wb['pw_reset_request_txt'] = 'If the username and email address belong to an account, a password reset link has been sent to the email address. Please visit the link to confirm your password reset request.';
 ?>

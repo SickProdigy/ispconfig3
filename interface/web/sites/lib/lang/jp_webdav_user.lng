@@ -18,3 +18,4 @@ $wb['generate_password_txt'] = 'パスワード生成';
 $wb['repeat_password_txt'] = 'パスワード再入力';
 $wb['password_mismatch_txt'] = 'The passwords do not match. / パスワードが一致しません。';
 $wb['password_match_txt'] = 'The passwords do match. / パスワードが一致しました。';
+$wb['dir_error_regex'] = 'Invalid directory. Use letters, digits, _, - and . (not as first character), at most 64 characters.';

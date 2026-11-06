@@ -92,13 +92,20 @@ class postfix_server_plugin {
 
 		if ($mail_config['relayhost'].$mail_config['relayhost_user'].$mail_config['relayhost_password'] != $old_ini_data['mail']['relayhost'].$old_ini_data['mail']['relayhost_user'].$old_ini_data['mail']['relayhost_password']) {
 			$content = file_exists('/etc/postfix/sasl_passwd') ? file_get_contents('/etc/postfix/sasl_passwd') : '';
-			$content = preg_replace('/^'.preg_quote($old_ini_data['email']['relayhost'], '/').'\s+[^\n]*(:?\n|)/m','',$content);
+			//* the entries of the old and the current relay host are replaced by the new entry
+			foreach(array_unique(array($old_ini_data['mail']['relayhost'], $mail_config['relayhost'])) as $relayhost) {
+				if($relayhost != '') $content = preg_replace('/^'.preg_quote($relayhost, '/').'\s+[^\n]*(?:\n|)/m','',$content);
+			}
 
 			if (!empty($mail_config['relayhost_user']) || !empty($mail_config['relayhost_password'])) {
 				$content .= "\n".$mail_config['relayhost'].'   '.$mail_config['relayhost_user'].':'.$mail_config['relayhost_password'];
 			}
 
-			if (preg_replace('/^(#[^\n]*|\s+)(:?\n+|)/m','',$content) != '') {
+			//* other password maps (relay hosts of the mail domains) are kept
+			$sasl_maps = preg_split('/[\s,]+/', trim((string)shell_exec('postconf -h smtp_sasl_password_maps 2>/dev/null')), -1, PREG_SPLIT_NO_EMPTY);
+			$other_maps = array_filter($sasl_maps, function($map) { return strpos($map, '/etc/postfix/sasl_passwd') === false; });
+
+			if (preg_replace('/^(#[^\n]*|\s+)(:?\n+|)/m','',$content) != '' || !empty($other_maps)) {
 				exec("postconf -e 'smtp_sasl_auth_enable = yes'");
 			} else {
 				exec("postconf -e 'smtp_sasl_auth_enable = no'");
@@ -109,11 +116,15 @@ class postfix_server_plugin {
 			chmod('/etc/postfix/sasl_passwd', 0600);
 			chown('/etc/postfix/sasl_passwd', 'root');
 			chgrp('/etc/postfix/sasl_passwd', 'root');
-			$map_type = trim(shell_exec('postconf -h default_database_type 2>/dev/null'));
-			if ($map_type === '' || $map_type === false) $map_type = 'hash';
-			exec("postconf -e 'smtp_sasl_password_maps = " . $map_type . ":/etc/postfix/sasl_passwd'");
+			if (count($other_maps) == count($sasl_maps)) {
+				$map_type = trim(shell_exec('postconf -h default_database_type 2>/dev/null'));
+				if ($map_type === '' || $map_type === false) $map_type = 'hash';
+				$app->system->exec_safe("postconf -e ?", 'smtp_sasl_password_maps = '.implode(', ', array_merge($other_maps, array($map_type.':/etc/postfix/sasl_passwd'))));
+			}
 			exec("postconf -e 'smtp_sasl_security_options ='");
 			exec('postmap /etc/postfix/sasl_passwd');
+			//* the indexed maps contain the passwords too
+			foreach(glob('/etc/postfix/sasl_passwd.*') as $map) $app->system->chmod($map, 0600);
 			$postfix_restart=true;
 		}
 
@@ -152,39 +163,6 @@ class postfix_server_plugin {
 				}
 			}
 			$app->system->exec_safe("postconf -e ?", 'smtpd_client_restrictions = '.implode(", ", $new_options));
-		}
-
-		if (isset($mail_config['reject_sender_login_mismatch']) && $mail_config['reject_sender_login_mismatch'] != $old_ini_data['mail']['reject_sender_login_mismatch']) {
-			$options = preg_split("/,\s*/", exec("postconf -h smtpd_sender_restrictions"));
-			$new_options = array();
-			foreach ($options as $key => $value) {
-				$value = trim($value);
-				if ($value == '') continue;
-				if (preg_match('/reject_(authenticated_)?sender_login_mismatch/', $value)) {
-					continue;
-				}
-				$new_options[] = $value;
-			}
-
-			if ($mail_config['reject_sender_login_mismatch'] == 'y') {
-				// insert before permit_mynetworks
-				for ($i = 0; isset($new_options[$i]); $i++) {
-					if ($new_options[$i] == 'permit_mynetworks') {
-						array_splice($new_options, $i, 0, array('reject_authenticated_sender_login_mismatch'));
-						break;
-					}
-				}
-
-				// insert before permit_sasl_authenticated
-				for ($i = 0; isset($new_options[$i]); $i++) {
-					if ($new_options[$i] == 'permit_sasl_authenticated') {
-						array_splice($new_options, $i, 0, array('reject_sender_login_mismatch'));
-						break;
-					}
-				}
-			}
-
-			$app->system->exec_safe("postconf -e ?", 'smtpd_sender_restrictions = '.implode(", ", $new_options));
 		}
 
 		if (isset($mail_config['reject_unknown'])) {
@@ -365,9 +343,6 @@ class postfix_server_plugin {
 		}
 		exec("postconf -e 'smtpd_recipient_restrictions = ".implode(", ", $new_options)."'");
 
-		$rslm = (isset($mail_config['reject_sender_login_mismatch']) && $mail_config['reject_sender_login_mismatch'] == 'y') ? "reject_sender_login_mismatch," : "";
-		$raslm = (isset($mail_config['reject_sender_login_mismatch']) && $mail_config['reject_sender_login_mismatch'] == 'y') ? "reject_authenticated_sender_login_mismatch," : "";
-
 		if($mail_config['content_filter'] == 'rspamd'){
 			exec("postconf -X 'receive_override_options'");
 			exec("postconf -X 'content_filter'");
@@ -379,8 +354,6 @@ class postfix_server_plugin {
 			exec("postconf -e 'milter_protocol = 6'");
 			exec("postconf -e 'milter_mail_macros = i {mail_addr} {client_addr} {client_name} {auth_authen}'");
 			exec("postconf -e 'milter_default_action = accept'");
-
-			exec("postconf -e 'smtpd_sender_restrictions = {$raslm} permit_mynetworks, check_sender_access proxy:mysql:/etc/postfix/mysql-virtual_sender.cf, {$rslm} permit_sasl_authenticated, reject_non_fqdn_sender, reject_unlisted_sender'");
 
 			$new_options = array();
 			$options = preg_split("/,\s*/", exec("postconf -h smtpd_recipient_restrictions"));
@@ -420,10 +393,52 @@ class postfix_server_plugin {
 
 			exec("postconf -e 'receive_override_options = no_address_mappings'");
 			exec("postconf -e 'content_filter = " . ($configure_lmtp ? "lmtp" : "amavis" ) . ":[127.0.0.1]:10024'");
-
-			// fixme: should read this from conf templates
-			exec("postconf -e 'smtpd_sender_restrictions = {$raslm} check_sender_access regexp:/etc/postfix/tag_as_originating.re, permit_mynetworks, check_sender_access proxy:mysql:/etc/postfix/mysql-virtual_sender.cf, {$rslm} permit_sasl_authenticated, reject_non_fqdn_sender, reject_unlisted_sender, check_sender_access regexp:/etc/postfix/tag_as_foreign.re'");
 		}
+
+		//* smtpd_sender_restrictions is edited in place: content filter and login mismatch entries, the rest of the list is kept
+		$options = preg_split("/,\s*/", exec("postconf -h smtpd_sender_restrictions"));
+		$new_options = array();
+		foreach ($options as $value) {
+			$value = trim($value);
+			if ($value == '') continue;
+			if ($mail_config['content_filter'] == 'rspamd' && preg_match('/tag_as_(originating|foreign)\.re/', $value)) continue;
+			if (preg_match('/reject_(authenticated_)?sender_login_mismatch/', $value)) continue;
+			$new_options[] = $value;
+		}
+		if ($mail_config['content_filter'] != 'rspamd') {
+			if (!preg_grep('/tag_as_originating\.re/', $new_options)) {
+				$i = array_search('permit_mynetworks', $new_options);
+				array_splice($new_options, ($i === false ? 0 : $i), 0, array("check_sender_access regexp:{$config_dir}/tag_as_originating.re"));
+			}
+			if (!preg_grep('/tag_as_foreign\.re/', $new_options)) {
+				$new_options[] = "check_sender_access regexp:{$config_dir}/tag_as_foreign.re";
+			}
+		}
+		//* the sender access check of the panel comes before permit_mynetworks
+		$i = array_search('permit_mynetworks', $new_options);
+		$sender_access = preg_grep("|^check_sender_access\s+proxy:mysql:{$quoted_postfix_config_dir}/mysql-virtual_sender\.cf$|", $new_options);
+		if ($i !== false && !empty($sender_access) && key($sender_access) > $i) {
+			unset($new_options[key($sender_access)]);
+			array_splice($new_options, $i, 0, array(reset($sender_access)));
+		}
+		if (isset($mail_config['reject_sender_login_mismatch']) && $mail_config['reject_sender_login_mismatch'] == 'y') {
+			// insert before permit_mynetworks
+			for ($i = 0; isset($new_options[$i]); $i++) {
+				if ($new_options[$i] == 'permit_mynetworks') {
+					array_splice($new_options, $i, 0, array('reject_authenticated_sender_login_mismatch'));
+					break;
+				}
+			}
+
+			// insert before permit_sasl_authenticated
+			for ($i = 0; isset($new_options[$i]); $i++) {
+				if ($new_options[$i] == 'permit_sasl_authenticated') {
+					array_splice($new_options, $i, 0, array('reject_sender_login_mismatch'));
+					break;
+				}
+			}
+		}
+		$app->system->exec_safe("postconf -e ?", 'smtpd_sender_restrictions = '.implode(", ", $new_options));
 
 		if($mail_config['content_filter'] == 'rspamd' && ($mail_config['rspamd_password'] != $old_ini_data['mail']['rspamd_password'] || $mail_config['content_filter'] != $old_ini_data['mail']['content_filter'])) {
 			$app->load('tpl');
@@ -433,17 +448,29 @@ class postfix_server_plugin {
 			if($crypted_password) {
 				$rspamd_password = $crypted_password;
 			}
+			// value of a double quoted string in the Rspamd configuration
+			$rspamd_password = addcslashes(preg_replace('/[\x00-\x1F\x7F]/', '', $rspamd_password), '\\"');
 
 			$tpl = new tpl();
 			$tpl->newTemplate('rspamd_worker-controller.inc.master');
 			$tpl->setVar('rspamd_password', $rspamd_password);
+			//* created readable by root only, group and mode are set below
+			$old_umask = umask(0077);
 			$app->system->file_put_contents('/etc/rspamd/local.d/worker-controller.inc', $tpl->grab());
-			chmod('/etc/rspamd/local.d/worker-controller.inc', 0644);
+			umask($old_umask);
+			$app->system->chgrp('/etc/rspamd/local.d/worker-controller.inc', '_rspamd');
+			$app->system->chmod('/etc/rspamd/local.d/worker-controller.inc', 0640);
+			//* The controller requires the password from every address (replaces the secure_ip list of the package configuration), other settings in the file stay
+			$controller_override = '/etc/rspamd/override.d/worker-controller.inc';
+			if(is_dir('/etc/rspamd/override.d')) {
+				$controller_override_content = is_file($controller_override) ? (string)$app->system->file_get_contents($controller_override) : '';
+				if(!preg_match('/^\s*secure_ip\b/m', $controller_override_content)) $app->system->file_put_contents($controller_override, ltrim(rtrim($controller_override_content)."\nsecure_ip = [];\n"));
+			}
 			$app->services->restartServiceDelayed('rspamd', 'reload');
 		}
 
-		exec("postconf -e 'mailbox_size_limit = ".intval($mail_config['mailbox_size_limit']*1024*1024)."'");
-		exec("postconf -e 'message_size_limit = ".intval($mail_config['message_size_limit']*1024*1024)."'");
+		exec("postconf -e 'mailbox_size_limit = ".(intval($mail_config['mailbox_size_limit'])*1024*1024)."'");
+		exec("postconf -e 'message_size_limit = ".(intval($mail_config['message_size_limit'])*1024*1024)."'");
 		$app->services->restartServiceDelayed('postfix', ($postfix_restart ? 'restart' : 'reload'));
 	}
 } // end class

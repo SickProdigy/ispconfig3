@@ -210,3 +210,6 @@ $wb['password_click_to_set_txt'] = 'Click to set';
 $wb['Reseller'] = 'Reseller';
 $wb['Address'] = 'Address';
 $wb['Limits'] = 'Limits';
+$wb['limit_mailaliasdomain_error_notint'] = 'Το όριο των ψευδωνύμων email domain πρέπει να είναι αριθμός';
+$wb['limit_web_quota_error_notint'] = 'The web quota limit must be a number.';
+$wb['limit_traffic_quota_error_notint'] = 'Το Όριο ταχύτητας πρέπει να είναι αριθμός.';

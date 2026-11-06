@@ -100,14 +100,10 @@ class cronjob_monitor_disk_usage extends cronjob {
 				 */
 				$usePercent = floatval($data[$i]['percent']);
 
-				//* get the free memsize
-				if(substr($data[$i]['available'], -1) == 'G') {
-					$freesize = floatval($data[$i]['available'])*1024;
-				} elseif(substr($data[$i]['available'], -1) == 'T') {
-					$freesize = floatval($data[$i]['available'])*1024*1024;
-				} else {
-					$freesize = floatval($data[$i]['available']);
-				}
+				//* get the free size in MB (df -h: K, M, G, T, P, bytes without a unit)
+				$units = array('K' => 1 / 1024, 'M' => 1, 'G' => 1024, 'T' => 1024 * 1024, 'P' => 1024 * 1024 * 1024);
+				$unit = strtoupper(substr($data[$i]['available'], -1));
+				$freesize = floatval($data[$i]['available']) * (isset($units[$unit]) ? $units[$unit] : 1 / (1024 * 1024));
 
 				//* We don't want to check some filesystem which have no sensible filling levels
 				switch ($data[$i]['type']) {

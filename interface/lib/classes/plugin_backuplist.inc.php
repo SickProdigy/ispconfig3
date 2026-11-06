@@ -50,8 +50,13 @@ class plugin_backuplist extends plugin_base {
 		global $app;
 
 		$mode = $_GET['make_backup'];
+		if($mode != 'web' && $mode != 'database') $app->error('Invalid backup type.');
 		$action_type = ($mode == 'web') ? 'backup_web_files' : 'backup_database';
 		$domain_id = intval($this->form->id);
+
+		//* starting a backup needs the update permission on the website
+		$get_domain = $app->db->queryOneRecord("SELECT domain_id FROM web_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('u'), $domain_id);
+		if($domain_id <= 0 || !$get_domain) $app->error($app->tform->lng('no_domain_perm'));
 
 		$sql = "SELECT count(action_id) as number FROM sys_remoteaction WHERE action_state = 'pending' AND action_type = ? AND action_param = ?";
 		$tmp = $app->db->queryOneRecord($sql, $action_type, $domain_id);
@@ -225,13 +230,13 @@ class plugin_backuplist extends plugin_base {
 							break;
 					}
 				}
+				$rec['backup_encrypted'] = (!empty($rec['backup_password']) && self::isPasswordBackupFormat($backup_format)) ? $wb["yes_txt"] : $wb["no_txt"];
 				$rec['backup_type'] = $wb[('backup_type_' . $rec['backup_type'])];
 				$backup_format = (!empty($backup_format)) ? $wb[('backup_format_' . $backup_format . '_txt')] : $wb["backup_format_unknown_txt"];
 				if (empty($backup_format))
 					$backup_format = $wb["backup_format_unknown_txt"];
 
 				$rec['backup_format'] = $backup_format;
-				$rec['backup_encrypted'] = empty($rec['backup_password']) ? $wb["no_txt"] : $wb["yes_txt"];
 				$backup_manual_prefix = 'manual-';
 				$rec['backup_job'] = (substr($rec['filename'], 0, strlen($backup_manual_prefix)) == $backup_manual_prefix) ? $wb["backup_job_manual_txt"] : $wb["backup_job_auto_txt"];
 
@@ -326,6 +331,17 @@ class plugin_backuplist extends plugin_base {
 			return '.tar.7z';
 		}
 		return null;
+	}
+
+	/**
+	 * Returns true when backups in the specified format are protected with the backup password
+	 * @param string $format backup format
+	 * @return bool
+	 */
+	protected static function isPasswordBackupFormat($format)
+	{
+		$format = (string)$format;
+		return in_array($format, array('zip', 'zip_bzip2', 'rar')) || strpos($format, '7z_') === 0 || strpos($format, 'tar_7z_') === 0;
 	}
 
 	protected static function getDefaultBackupFormat($backup_mode, $backup_type)

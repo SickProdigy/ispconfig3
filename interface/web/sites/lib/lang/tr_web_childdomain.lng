@@ -121,4 +121,5 @@ $wb['available_apache_directive_snippets_txt'] = 'Kullanılabilecek Apache Yöne
 $wb['available_nginx_directive_snippets_txt'] = 'Kullanılabilecek nginx Yönerge Kod Parçaları:';
 $wb['Domain'] = 'Takma Etki Alanı Adı';
 $wb['ssl_letsencrypt_exclude_txt'] = 'Let\'s Encrypt sertifikası eklenmesin';
+$wb['nginx_directive_blocked_error'] = 'nginx yönergesi güvenlik ayarları tarafından engellendi:';
 ?>

@@ -101,7 +101,7 @@
 	<tmpl_if name="mailrelay_found">
 		<div class="form-group">
 			<label for="resync_mailrelay" class="col-sm-2 control-label">{tmpl_var name="resync_mailrelay_txt"}</label>
-			<div class="col-sm-1"><input type="checkbox" id="resync_mailtransport" value="1" name="resync_mailrelay"></div>
+			<div class="col-sm-1"><input type="checkbox" id="resync_mailrelay" value="1" name="resync_mailrelay"></div>
 			<div class="col-sm-3"><select name="mailrelay_server_id" id="mailrelay_server_id" class="form-control">{tmpl_var name='mailrelay_server_id'}</select></div>
 		</div>
 	</tmpl_if>
@@ -125,14 +125,6 @@
 			<div class="col-sm-3"><select name="vserver_server_id" id="vserver_server_id" class="form-control">{tmpl_var name='vserver_server_id'}</select></div>
 		</div>
 	</tmpl_if>
-</tmpl_if>
-	
-<tmpl_if name="firewall_server_found">
-	<div class="form-group">
-		<label for="resync_firewall" class="col-sm-2 control-label">{tmpl_var name="resync_firewall_txt"}</label>
-		<div class="col-sm-1"><input type="checkbox" id="resync_firewall" value="1" name="resync_firewall"></div>
-		<div class="col-sm-3"><select name="firewall_server_id" id="firewall_server_id" class="form-control">{tmpl_var name='firewall_server_id'}</select></div>
-	</div>
 </tmpl_if>
 	
 <div class="form-group">

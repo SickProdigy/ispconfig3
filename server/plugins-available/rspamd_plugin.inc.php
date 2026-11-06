@@ -65,16 +65,13 @@ class rspamd_plugin {
 			return false; // first or last sign is dot
 		} elseif(strpos($local, '..') !== false) {
 			return false; // two dots not allowed
-		} elseif(!preg_match('/^[A-Za-z0-9\\-\\.]+$/', $domain)) {
+		} elseif(!preg_match('/^[A-Za-z0-9\\-\\.]+$/D', $domain)) {
 			return false; // invalid character
 		} elseif(strpos($domain, '..') !== false) {
 			return false; // two dots not allowed
-		} elseif($local && !preg_match('/^(\\\\.|[A-Za-z0-9!#%&`_=\\/$\'*+?^{}|~.-])+$/', str_replace("\\\\", "", $local))) {
-			// character not valid in local part unless
-			// local part is quoted
-			if(!preg_match('/^"(\\\\"|[^"])+"$/', str_replace("\\\\", "", $local))) {
-				return false;
-			}
+		} elseif($local && !preg_match('/^[A-Za-z0-9!#%&`_=\\/$\'*+?^{}|~.-]+$/D', $local)) {
+			// the address is written into a quoted string of the Rspamd configuration, so no quoted local part and no backslash
+			return false;
 		}
 
 		$domain_array = explode('.', $domain);
@@ -213,6 +210,12 @@ class rspamd_plugin {
 			return;
 		}
 
+		//* The settings file name is built from the address, so only valid addresses without a slash get one
+		if(!$this->isValidEmail($app->functions->idn_encode($email_address)) || strpos($email_address, '/') !== false) {
+			$app->log('Invalid address in rspamd_plugin, settings file skipped: ' . $type . ' ' . $entry_id, LOGLEVEL_WARN);
+			return;
+		}
+
 		$entries_to_update = [
 			'mail_user' => [],
 			'mail_forwarding' => []
@@ -307,86 +310,47 @@ class rspamd_plugin {
 						unlink($settings_file);
 					}
 				} else {
-
-					$app->load('tpl');
-
-					$tpl = new tpl();
-					if (file_exists($conf['rootpath']."/conf-custom/install/rspamd_users.inc.conf.master")) {
-						$tpl->newTemplate($conf['rootpath']."/conf-custom/install/rspamd_users.inc.conf.master");
-					} else {
-						$tpl->newTemplate("rspamd_users.inc.conf.master");
-					}
-
-					$tpl->setVar('record_identifier', 'ispc_' . $type . '_' . $entry_id);
-					$tpl->setVar('priority', $settings_priority);
-
-					if($type === 'spamfilter_user') {
-						if($data[$use_data]['local'] === 'Y') {
-							$tpl->setVar('to_email', $app->functions->idn_encode($email_address));
-						} else {
-							$tpl->setVar('from_email', $app->functions->idn_encode($email_address));
-						}
-						// unneded? $spamfilter appears unused
-						$spamfilter = $data[$use_data];
-					} else {
-						$tpl->setVar('to_email', $app->functions->idn_encode($email_address));
-
-						// need to get matching spamfilter user if any
-						// unneded? $spamfilter appears unused
-						$spamfilter = $app->db->queryOneRecord('SELECT * FROM spamfilter_users WHERE `email` = ?', $email_address);
-					}
-
-					if(!isset($policy['rspamd_spam_tag_level'])) {
-						$policy['rspamd_spam_tag_level'] = 6.0;
-					}
-					if(!isset($policy['rspamd_spam_tag_method'])) {
-						$policy['rspamd_spam_tag_method'] = 'add_header';
-					}
-					if(!isset($policy['rspamd_spam_kill_level'])) {
-						$policy['rspamd_spam_kill_level'] = 15.0;
-					}
-					if(!isset($policy['rspamd_virus_kill_level'])) {
-						$policy['rspamd_virus_kill_level'] = floatval($policy['rspamd_spam_kill_level']) + 1000;
-					}
-
-					$tpl->setVar('rspamd_spam_tag_level', floatval($policy['rspamd_spam_tag_level']));
-					$tpl->setVar('rspamd_spam_tag_method', $policy['rspamd_spam_tag_method']);
-					$tpl->setVar('rspamd_spam_kill_level', floatval($policy['rspamd_spam_kill_level']));
-					$tpl->setVar('rspamd_virus_kill_level', floatval($policy['rspamd_spam_kill_level']) + 1000);
-
-					if(isset($policy['spam_lover']) && $policy['spam_lover'] == 'Y') {
-						$tpl->setVar('spam_lover', true);
-					}
-					if(isset($policy['virus_lover']) && $policy['virus_lover'] == 'Y') {
-						$tpl->setVar('virus_lover', true);
-					}
-
-					$tpl->setVar('greylisting', $greylisting);
-
-					if(isset($policy['rspamd_spam_greylisting_level'])) {
-						$tpl->setVar('greylisting_level', floatval($policy['rspamd_spam_greylisting_level']));
-					} else {
-						$tpl->setVar('greylisting_level', 0.1);
-					}
-
-					$app->system->file_put_contents($settings_file, $tpl->grab());
+					$email_field = ($data[$use_data]['local'] === 'Y' ? 'to_email' : 'from_email');
+					$this->write_user_settings($settings_file, 'ispc_' . $type . '_' . $entry_id, $settings_priority, $email_field, $email_address, $policy, $greylisting);
+				}
+			} elseif(!$is_domain && !$app->db->queryOneRecord('SELECT id FROM spamfilter_users WHERE `server_id` = ? AND `email` = ?', $conf['server_id'], $email_address)) {
+				//* an address without own spamfilter user record gets a settings file only when it greylists and its domain policy does not
+				if($policy && $greylisting === 'y' && $policy['rspamd_greylisting'] === 'n' && $this->isValidEmail($app->functions->idn_encode($email_address))) {
+					$this->write_user_settings($settings_file, 'ispc_' . $type . '_' . $entry_id, $settings_priority, 'to_email', $email_address, $policy, $greylisting);
+				} elseif(is_file($settings_file)) {
+					unlink($settings_file);
 				}
 			}
 		}
 
 		if($is_domain === true) {
+			//* the addresses of the domain still exist when the domain record is deleted, their settings are built again
+			$child_mode = ($mode === 'delete') ? 'update' : $mode;
 			foreach($entries_to_update['mail_user'] as $entry) {
-				$this->user_settings_update('mail_user_' . $mode, ['old' => $entry, 'new' => $entry], true);
+				$this->user_settings_update('mail_user_' . $child_mode, ['old' => $entry, 'new' => $entry], true);
 			}
 			foreach($entries_to_update['mail_forwarding'] as $entry) {
-				$this->user_settings_update('mail_forwarding_' . $mode, ['old' => $entry, 'new' => $entry], true);
+				$this->user_settings_update('mail_forwarding_' . $child_mode, ['old' => $entry, 'new' => $entry], true);
+			}
+		}
+
+		//* without its own spamfilter user record an address gets the settings it inherits again
+		if($mode === 'delete' && $type === 'spamfilter_user' && !$is_domain) {
+			$entry = $app->db->queryOneRecord('SELECT * FROM mail_user WHERE `server_id` = ? AND `email` = ?', $conf['server_id'], $email_address);
+			if($entry) {
+				$this->user_settings_update('mail_user_update', ['old' => $entry, 'new' => $entry], true);
+			}
+			$entry = $app->db->queryOneRecord('SELECT * FROM mail_forwarding WHERE `server_id` = ? AND `source` = ?', $conf['server_id'], $email_address);
+			if($entry) {
+				$this->user_settings_update('mail_forwarding_update', ['old' => $entry, 'new' => $entry], true);
 			}
 		}
 
 		//* The settings file of an address is written by its spamfilter user record, so changes
 		//* of the mailbox or forwarding itself, e.g. of the greylisting setting, have to be
-		//* applied by rewriting the settings file of that record, see #7027
-		if($mode !== 'delete' && ($type === 'mail_user' || $type === 'mail_forwarding')) {
+		//* applied by rewriting the settings file of that record, see #7027. This also writes
+		//* the file again when a mailbox, forward or catchall with the same address is deleted.
+		if($type === 'mail_user' || $type === 'mail_forwarding') {
 			$spamfilter_user = $app->db->queryOneRecord('SELECT * FROM spamfilter_users WHERE `server_id` = ? AND `email` = ?', $conf['server_id'], $email_address);
 			if($spamfilter_user) {
 				$this->user_settings_update('spamfilter_users_update', ['old' => $spamfilter_user, 'new' => $spamfilter_user], true);
@@ -396,6 +360,55 @@ class rspamd_plugin {
 		if($internal !== true && $mail_config['content_filter'] == 'rspamd'){
 			$app->services->restartServiceDelayed('rspamd', 'reload');
 		}
+	}
+
+	private function write_user_settings($settings_file, $record_identifier, $priority, $email_field, $email_address, $policy, $greylisting) {
+		global $app, $conf;
+
+		$app->load('tpl');
+
+		$tpl = new tpl();
+		if (file_exists($conf['rootpath']."/conf-custom/install/rspamd_users.inc.conf.master")) {
+			$tpl->newTemplate($conf['rootpath']."/conf-custom/install/rspamd_users.inc.conf.master");
+		} else {
+			$tpl->newTemplate("rspamd_users.inc.conf.master");
+		}
+
+		$tpl->setVar('record_identifier', $record_identifier);
+		$tpl->setVar('priority', $priority);
+		$tpl->setVar($email_field, $app->functions->idn_encode($email_address));
+
+		if(!isset($policy['rspamd_spam_tag_level'])) {
+			$policy['rspamd_spam_tag_level'] = 6.0;
+		}
+		if(!isset($policy['rspamd_spam_tag_method'])) {
+			$policy['rspamd_spam_tag_method'] = 'add_header';
+		}
+		if(!isset($policy['rspamd_spam_kill_level'])) {
+			$policy['rspamd_spam_kill_level'] = 15.0;
+		}
+
+		$tpl->setVar('rspamd_spam_tag_level', floatval($policy['rspamd_spam_tag_level']));
+		$tpl->setVar('rspamd_spam_tag_method', $policy['rspamd_spam_tag_method']);
+		$tpl->setVar('rspamd_spam_kill_level', floatval($policy['rspamd_spam_kill_level']));
+		$tpl->setVar('rspamd_virus_kill_level', floatval($policy['rspamd_spam_kill_level']) + 1000);
+
+		if(isset($policy['spam_lover']) && $policy['spam_lover'] == 'Y') {
+			$tpl->setVar('spam_lover', true);
+		}
+		if(isset($policy['virus_lover']) && $policy['virus_lover'] == 'Y') {
+			$tpl->setVar('virus_lover', true);
+		}
+
+		$tpl->setVar('greylisting', $greylisting);
+
+		if(isset($policy['rspamd_spam_greylisting_level'])) {
+			$tpl->setVar('greylisting_level', floatval($policy['rspamd_spam_greylisting_level']));
+		} else {
+			$tpl->setVar('greylisting_level', 0.1);
+		}
+
+		$app->system->file_put_contents($settings_file, $tpl->grab());
 	}
 
 	function spamfilter_wblist_insert($event_name, $data) {
@@ -423,7 +436,7 @@ class rspamd_plugin {
 					'from' => ($data['new']['type'] === 'sender' ? $app->functions->idn_encode($data['new']['source']) : ''),
 					'rcpt' => ($data['new']['type'] === 'recipient' ? $app->functions->idn_encode($data['new']['source']) : ''),
 					'ip' => ($data['new']['type'] === 'client' && $this->_is_valid_ip_address($data['new']['source']) ? $data['new']['source'] : ''),
-					'hostname' => ($data['new']['type'] === 'client' && !$this->_is_valid_ip_address($data['new']['source']) ? $data['new']['source'] : '')
+					'hostname' => ($data['new']['type'] === 'client' && !$this->_is_valid_ip_address($data['new']['source']) && preg_match('/^[A-Za-z0-9._-]+$/D', $data['new']['source']) ? $data['new']['source'] : '')
 				);
 			} else {
 				$record_id = intval($data['new']['wblist_id']);
@@ -471,7 +484,7 @@ class rspamd_plugin {
 				if(!$this->isValidEmail($filter_rcpt)) {
 					$filter_rcpt = '';
 				}
-				if(($global_filter === true && !$filter_from && !$filter_rcpt) || ($global_filter === false && (!$filter_from || !$filter_rcpt))) {
+				if(($global_filter === true && !$filter_from && !$filter_rcpt && !$filter['ip'] && !$filter['hostname']) ||($global_filter === false && (!$filter_from || !$filter_rcpt))) {
 					if(is_file($wblist_file)) {
 						unlink($wblist_file);
 					}
@@ -572,15 +585,21 @@ class rspamd_plugin {
 			if(!isset($mail_config['rspamd_redis_bayes_password'])) $mail_config['rspamd_redis_bayes_password'] = '';
 
 			$tpl->setVar('dkim_path', $mail_config['dkim_path']);
-			$tpl->setVar('rspamd_redis_servers', $mail_config['rspamd_redis_servers']);
-			$tpl->setVar('rspamd_redis_password', $mail_config['rspamd_redis_password']);
-			$tpl->setVar('rspamd_redis_bayes_servers', $mail_config['rspamd_redis_bayes_servers']);
-			$tpl->setVar('rspamd_redis_bayes_password', $mail_config['rspamd_redis_bayes_password']);
+			$tpl->setVar('rspamd_dkim_sign_local', isset($mail_config['rspamd_dkim_sign_local']) ? $mail_config['rspamd_dkim_sign_local'] : 'n');
+			$tpl->setVar('reject_sender_login_mismatch', isset($mail_config['reject_sender_login_mismatch']) ? $mail_config['reject_sender_login_mismatch'] : 'n');
+			$tpl->setVar('rspamd_redis_servers', $this->ucl_string($mail_config['rspamd_redis_servers']));
+			$tpl->setVar('rspamd_redis_password', $this->ucl_string($mail_config['rspamd_redis_password']));
+			$tpl->setVar('rspamd_redis_bayes_servers', $this->ucl_string($mail_config['rspamd_redis_bayes_servers']));
+			$tpl->setVar('rspamd_redis_bayes_password', $this->ucl_string($mail_config['rspamd_redis_bayes_password']));
 			if(count($local_addrs) > 0) {
 				$tpl->setLoop('local_addrs', $local_addrs);
 			}
 
+			//* the files with passwords are created readable by root only, group and mode are set below
+			$old_umask = umask();
+			if(in_array($f, array('redis.conf', 'classifier-bayes.conf'))) umask(0077);
 			$app->system->file_put_contents("/etc/rspamd/local.d/{$f}", $tpl->grab());
+			umask($old_umask);
 
 			if($mail_config['content_filter'] == 'rspamd'){
 				$app->services->restartServiceDelayed('rspamd', 'reload');
@@ -632,5 +651,10 @@ class rspamd_plugin {
 		} else {
 			return false;
 		}
+	}
+
+	//* Value for a double quoted string of the Rspamd configuration
+	private function ucl_string($value) {
+		return addcslashes(preg_replace('/[\x00-\x1F\x7F]/', '', (string)$value), '\\"');
 	}
 } // end class

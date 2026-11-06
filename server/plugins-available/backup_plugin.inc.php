@@ -92,32 +92,6 @@ class backup_plugin {
 					$action_result = backup::downloadBackup($backup['backup_format'], trim($backup['backup_password']), $backup_dir, $backup['filename'], $backup['backup_mode'], $backup['backup_type'], $web);
 				}
 
-				//* Restore a MongoDB backup
-				if($action_name == 'backup_restore' && $backup['backup_type'] == 'mongodb') {
-					if(file_exists($backup_dir.'/'.$backup['filename'])) {
-						//$parts = explode('_',$backup['filename']);
-						//$db_name = $parts[1];
-						preg_match('@^db_(.+)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.tar\.gz$@', $backup['filename'], $matches);
-						$db_name = $matches[1];
-
-						// extract tar.gz archive
-						$dump_directory = str_replace(".tar.gz", "", $backup['filename']);
-						$extracted = "/usr/local/ispconfig/server/temp";
-						$app->system->exec_safe("tar -xzvf ? --directory=?", $backup_dir.'/'.$backup['filename'], $extracted);
-						$restore_directory = $extracted."/".$dump_directory."/".$db_name;
-
-						// mongorestore -h 127.0.0.1 -u root -p 123456 --authenticationDatabase admin -d c1debug --drop ./toRestore
-						$command = "mongorestore -h 127.0.0.1 --port 27017 -u root -p 123456 --authenticationDatabase admin -d ? --drop ?";
-						$app->system->exec_safe($command, $db_name, $restore_directory);
-						$app->system->exec_safe("rm -rf ?", $extracted."/".$dump_directory);
-					}
-
-					unset($clientdb_host);
-					unset($clientdb_user);
-					unset($clientdb_password);
-					$app->log('Restored MongoDB backup '.$backup_dir.'/'.$backup['filename'], LOGLEVEL_DEBUG);
-				}
-
 				//* Restore a mysql backup
 				if($action_name == 'backup_restore' && $backup['backup_type'] == 'mysql') {
 					$action_result = backup::restoreBackupDatabase($backup['backup_format'], trim($backup['backup_password']), $backup_dir, $backup['filename'], $backup['backup_mode'], $backup['backup_type']);
@@ -125,7 +99,13 @@ class backup_plugin {
 
 				//* Restore a web backup
 				if($action_name == 'backup_restore' && $backup['backup_type'] == 'web') {
-					$action_result = backup::restoreBackupWebFiles($backup['backup_format'], trim($backup['backup_password']), $backup_dir, $backup['filename'], $backup['backup_mode'], $backup['backup_type'], $web['document_root'], $web['system_user'], $web['system_group'], $web['domain']);
+					//* The website must still be on this server (or on the server this one mirrors)
+					if(!is_array($web) || ($web['server_id'] != $conf['server_id'] && (empty($conf['mirror_server_id']) || $web['server_id'] != $conf['mirror_server_id']))) {
+						$app->log('Restore of web backup ID '.$backup_id.' refused, the website is not on this server.', LOGLEVEL_ERROR);
+						$action_result = false;
+					} else {
+						$action_result = backup::restoreBackupWebFiles($backup['backup_format'], trim($backup['backup_password']), $backup_dir, $backup['filename'], $backup['backup_mode'], $backup['backup_type'], $web['document_root'], $web['system_user'], $web['system_group'], $web['domain'], $web['backup_excludes']);
+					}
 				}
 				
 				if($action_name == 'backup_delete') {
@@ -169,16 +149,17 @@ class backup_plugin {
 
 		switch ($action_name) {
 			case 'backup_web_files':
-				backup::run_backup($domain_id, 'web', "manual");
+				$ok = backup::run_backup($domain_id, 'web', "manual");
 				break;
 			case 'backup_database':
-				backup::run_backup($domain_id, 'mysql', "manual");
+				$ok = backup::run_backup($domain_id, 'mysql', "manual");
 				break;
 			default:
 				$app->log('Unknown backup action name: ' . $action_name, LOGLEVEL_ERROR);
+				$ok = false;
 				break;
 		}
-		return 'ok';
+		return $ok ? 'ok' : 'error';
 	}
 
 	//* Restore a mail backup - florian@schaal-24.de
@@ -199,11 +180,12 @@ class backup_plugin {
 			if( $server_config['backup_dir_is_mount'] == 'y' && !$app->system->mount_backup_dir($backup_dir) ) $backup_dir_is_ready = false;
 	
 			if($backup_dir_is_ready){
+				$action_result = true;
 				$mail_config = $app->getconf->get_server_config($conf['server_id'], 'mail');
 				$domain_rec = $app->db->queryOneRecord("SELECT * FROM mail_domain WHERE domain_id = ?", $mail_backup['parent_domain_id']);
 			
-				$backup_dir = $server_config['backup_dir'].'/mail'.$domain_rec['domain_id'];
-				$mail_backup_file = $backup_dir.'/'.$mail_backup['filename'];
+				$mail_backup_dir = $server_config['backup_dir'].'/mail'.$domain_rec['domain_id'];
+				$mail_backup_file = $mail_backup_dir.'/'.$mail_backup['filename'];
 			
 				$sql = "SELECT * FROM mail_user WHERE server_id = ? AND mailuser_id = ?";
 				$record = $app->db->queryOneRecord($sql, $conf['server_id'], $mail_backup['mailuser_id']);
@@ -225,7 +207,8 @@ class backup_plugin {
 				}
 			
 				if ($action_name == 'backup_restore_mail') {
-					if(file_exists($mail_backup_file) && $record['homedir'] != '' && $record['homedir'] != '/' && !stristr($mail_backup_file,'..') && !stristr($mail_backup_file,'etc') && $mail_config['homedir_path'] == $record['homedir'] && is_dir($domain_dir) && is_dir($record['maildir'])) {
+					$action_result = false;
+					if(file_exists($mail_backup_file) && !is_link($mail_backup_file) && $record['homedir'] != '' && $record['homedir'] != '/' && !stristr($mail_backup_file,'..') && !stristr($mail_backup_file,'etc') && $mail_config['homedir_path'] == $record['homedir'] && is_dir($domain_dir) && is_dir($record['maildir'])) {
 						if ($record['maildir_format'] == 'mdbox') {
 							$retval = -1;
 							// First unzip backupfile to local backup-folder
@@ -253,6 +236,7 @@ class backup_plugin {
 							}
 							
 							if($retval == 0){
+								$action_result = true;
 								$app->log('Restored Mail backup '.$mail_backup_file,LOGLEVEL_DEBUG);
 							} else {
 								// cleanup
@@ -272,6 +256,7 @@ class backup_plugin {
 								$tmp_output = $app->system->last_exec_out();
 								unlink($domain_dir.'/'.$mail_backup['filename']);
 								if($retval == 0){
+									$action_result = true;
 									$app->log('Restored Mail backup '.$mail_backup_file,LOGLEVEL_DEBUG);
 								} else {
 									$app->log('Unable to restore Mail backup '.$mail_backup_file.' '.$tmp_output,LOGLEVEL_ERROR);
@@ -283,6 +268,7 @@ class backup_plugin {
 								$retval = $app->system->last_exec_retcode();
 								$tmp_output = $app->system->last_exec_out();
 								if($retval == 0){
+									$action_result = true;
 									$app->log('Restored Mail backup '.$mail_backup_file,LOGLEVEL_DEBUG);
 								} else {
 									$app->log('Unable to restore Mail backup '.$mail_backup_file.' '.$tmp_output,LOGLEVEL_ERROR);
@@ -298,16 +284,22 @@ class backup_plugin {
 						$sql = "DELETE FROM mail_backup WHERE server_id = ? AND parent_domain_id = ? AND filename = ?";
 						$app->db->query($sql, $conf['server_id'], $mail_backup['parent_domain_id'], $mail_backup['filename']);
 						if($app->running_on_slaveserver()) $app->dbmaster->query($sql, $conf['server_id'], $mail_backup['parent_domain_id'], $mail_backup['filename']);
-						$app->log('unlink '.$backup_dir.'/'.$mail_backup['filename'], LOGLEVEL_DEBUG);
+						$app->log('unlink '.$mail_backup_file, LOGLEVEL_DEBUG);
 					}
 				}
 				
 				if( $server_config['backup_dir_is_mount'] == 'y' ) $app->system->umount_backup_dir($backup_dir);
+				if(!$action_result) {
+					$app->log('Backup action '.$action_name.' failed for mail backup ID '.$backup_id, LOGLEVEL_ERROR);
+					return 'error';
+				}
 			} else {
 				$app->log('Backup directory not ready.', LOGLEVEL_DEBUG);
+				return 'error';
 			}
 		} else {
 			$app->log('No backup with ID '.$backup_id.' found.', LOGLEVEL_DEBUG);
+			return 'error';
 		}
 
 		return 'ok';

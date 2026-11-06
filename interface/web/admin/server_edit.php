@@ -53,24 +53,6 @@ $app->load('tform_actions');
 
 class page_action extends tform_actions {
 
-	function onShowEnd() {
-		global $app, $conf;
-
-		// Getting Servers
-		$sql = "SELECT server_id,server_name FROM server WHERE server_id != ? AND mirror_server_id != ? ORDER BY server_name";
-		$mirror_servers = $app->db->queryAllRecords($sql, $this->id, $this->id);
-		$mirror_server_select = '<option value="0">'.$app->tform->lng('- None -').'</option>';
-		if(is_array($mirror_servers)) {
-			foreach( $mirror_servers as $mirror_server) {
-				$selected = ($mirror_server["server_id"] == $this->dataRecord['mirror_server_id'])?'SELECTED':'';
-				$mirror_server_select .= "<option value='$mirror_server[server_id]' $selected>" . $app->functions->htmlentities($mirror_server['server_name']) . "</option>\r\n";
-			}
-		}
-		$app->tpl->setVar("mirror_server_id", $mirror_server_select);
-
-		parent::onShowEnd();
-	}
-
 	function onSubmit() {
 		global $app;
 

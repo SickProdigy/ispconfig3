@@ -20,7 +20,21 @@ $app->uses('listform_actions');
 // Optional limit
 // $app->listform_actions->SQLExtWhere = 'type = 'alias'';
 
+class list_action extends listform_actions {
+
+	//* Notice when the remote API is switched off in security_settings.ini
+	public function onShowEnd() {
+		global $app;
+
+		$security_config = $app->getconf->get_security_config('permissions');
+		$app->tpl->setVar('remote_api_disabled', ($security_config['remote_api_allowed'] ?? '') != 'yes' ? 1 : 0);
+		parent::onShowEnd();
+	}
+
+}
+
 // Start the form rendering and action ahndling
-$app->listform_actions->onLoad();
+$list = new list_action;
+$list->onLoad();
 
 ?>

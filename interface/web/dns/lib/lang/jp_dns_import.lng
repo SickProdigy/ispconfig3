@@ -23,3 +23,4 @@ $wb['ignore_record_unknown_type'] = 'Ignoring DNS record, unknown type. / 未知
 $wb['ignore_record_invalid_owner'] = 'Ignoring DNS record, invalid owner name. / 所有者名を検証できないため、このレコードを無視しました。';
 $wb['zone_file_import_fail'] = 'The zone file did not import. / ゾーンファイルのインポートに失敗しました。';
 $wb['ignore_ns_records_txt'] = 'NSレコードを無視する';
+$wb['ignore_record_outside_zone'] = 'Ignoring DNS record, the name is not in the zone.';

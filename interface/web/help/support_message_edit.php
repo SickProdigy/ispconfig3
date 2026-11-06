@@ -17,6 +17,9 @@ $app->load('tform_actions');
 //* Creating a class page_action that extends the tform_actions base class
 class page_action extends tform_actions {
 
+	private $mail_recipient = array();
+	private $mail_sender = array();
+
 	//* Custom onSubmit Event handler
 	function onSubmit()
 	{
@@ -31,68 +34,70 @@ class page_action extends tform_actions {
 		//* Set the sender_id field to the ID of the current user
 		$this->dataRecord['sender_id'] = $_SESSION['s']['user']['userid'];
 
-		//* Get recipient email address
-		$recipient_sender_email = '';
-		$recipient_reply_to = '';
-		if($this->dataRecord['recipient_id'] > 1){
-			$sql = "SELECT client.email FROM sys_user, client WHERE sys_user.userid = ? AND sys_user.client_id = client.client_id";
-			$client = $app->db->queryOneRecord($sql, $this->dataRecord['recipient_id']);
-			$recipient_email = $client['email'];
-			$recipient_sender_email = $recipient_email;
-		} else {
-			$app->uses('ini_parser,getconf');
-			$system_config_mail_settings = $app->getconf->get_global_config('mail');
-			$recipient_email = $system_config_mail_settings['admin_mail'];
-			//* Mails of the admin are sent from the server sender address, see #7028
-			$recipient_sender_email = (!empty($system_config_mail_settings['server_sender_mail']) ? $system_config_mail_settings['server_sender_mail'] : $recipient_email);
-			if($recipient_email != '' && $recipient_email != $recipient_sender_email) $recipient_reply_to = $recipient_email;
-		}
-
-		//* Get sender email address
-		$sender_reply_to = '';
-		if($this->dataRecord['sender_id'] > 1){
-			$sql = "SELECT client.email FROM sys_user, client WHERE sys_user.userid = ? AND sys_user.client_id = client.client_id";
-			$client = $app->db->queryOneRecord($sql, $this->dataRecord['sender_id']);
-			$sender_email = $client['email'];
-			$sender_contact_email = $sender_email;
-		} else {
-			$app->uses('ini_parser,getconf');
-			$system_config_mail_settings = $app->getconf->get_global_config('mail');
-			//* Messages of the admin are sent from the server sender address, the administrators
-			//* contact address is used as reply address and stays the recipient of the
-			//* confirmation mail, see #7028
-			$sender_contact_email = $system_config_mail_settings['admin_mail'];
-			$sender_email = (!empty($system_config_mail_settings['server_sender_mail']) ? $system_config_mail_settings['server_sender_mail'] : $sender_contact_email);
-			if($sender_contact_email != '' && $sender_contact_email != $sender_email) $sender_reply_to = $sender_contact_email;
-		}
-
-		$email_regex = '/^(\w+[\w\.\-\+]*\w{0,}@\w+[\w.-]*\.[a-z\-]{2,10}){0,1}$/i';
-		if(preg_match($email_regex, $sender_email, $match) && preg_match($email_regex, $recipient_email, $match)){
-			$subject = $app->tform->lng('support_request_subject_txt').': '.$this->dataRecord['subject'];
-			if($this->dataRecord['recipient_id'] == 1){
-				$message = $app->tform->lng('support_request_txt');
-			} else {
-				$message = $app->tform->lng('answer_to_support_request_txt');
+		//* Get the email addresses of recipient and sender, the mails are sent after the message is saved
+		$this->mail_recipient = $this->get_mail_addresses($this->dataRecord['recipient_id']);
+		$this->mail_sender = $this->get_mail_addresses($this->dataRecord['sender_id']);
+		foreach(array($this->mail_recipient['email'], $this->mail_recipient['from'], $this->mail_sender['email'], $this->mail_sender['from']) as $email) {
+			if($email != '' && !$this->is_valid_email($email)) {
+				$app->tform->errorMessage .= $app->tform->lng("recipient_or_sender_email_address_not_valid_txt")."<br />";
+				break;
 			}
-			$message .= "\n\n".$app->tform->lng('message_txt').": \"".$this->dataRecord['message']."\"";
-			$message .= "\n\nISPConfig: ".($_SERVER['HTTPS'] == 'on' ? 'https://' : 'http://').$_SERVER['HTTP_HOST'];
-			$app->functions->mail($recipient_email, $subject, $message, $sender_email, '', 'application/pdf', '', '', '', '', $sender_reply_to);
-
-			//* Send confirmation email to sender
-			if($this->dataRecord['sender_id'] == 1){
-				$confirmation_message = $app->tform->lng('answer_to_support_request_sent_txt');
-			} else {
-				$confirmation_message = $app->tform->lng('support_request_sent_txt');
-			}
-			$confirmation_message .= "\n\n".$app->tform->lng('message_txt').": \"".$this->dataRecord['message']."\"";
-			$confirmation_message .= "\n\nISPConfig: ".($_SERVER['HTTPS'] == 'on' ? 'https://' : 'http://').$_SERVER['HTTP_HOST'];
-			if ($this->dataRecord['subject'] != '' && $this->dataRecord['message'] != '') $app->functions->mail($sender_contact_email, $subject, $confirmation_message, $recipient_sender_email, '', 'application/pdf', '', '', '', '', $recipient_reply_to);
-		} else {
-			$app->tform->errorMessage .= $app->tform->lng("recipient_or_sender_email_address_not_valid_txt")."<br />";
 		}
 
 		//* call the onSubmit function of the parent class
 		parent::onSubmit();
+	}
+
+	//* Email addresses of a user: client users use the client address, admin users the system mail settings
+	private function get_mail_addresses($userid)
+	{
+		global $app;
+
+		$user = $app->db->queryOneRecord("SELECT sys_user.client_id, client.email FROM sys_user LEFT JOIN client ON client.client_id = sys_user.client_id WHERE sys_user.userid = ?", $userid);
+		if(is_array($user) && $user['client_id'] > 0) {
+			return array('is_client' => true, 'email' => (string)$user['email'], 'from' => (string)$user['email'], 'reply_to' => '');
+		}
+
+		$app->uses('ini_parser,getconf');
+		$system_config_mail_settings = $app->getconf->get_global_config('mail');
+		$email = (string)$system_config_mail_settings['admin_mail'];
+		//* Mails of the admin are sent from the server sender address, the administrators
+		//* contact address is used as reply address and stays the recipient of the
+		//* confirmation mail, see #7028
+		$from = (!empty($system_config_mail_settings['server_sender_mail']) ? $system_config_mail_settings['server_sender_mail'] : $email);
+		$reply_to = ($email != '' && $email != $from) ? $email : '';
+		return array('is_client' => false, 'email' => $email, 'from' => $from, 'reply_to' => $reply_to);
+	}
+
+	private function is_valid_email($email)
+	{
+		return (bool)preg_match('/^\w+[\w\.\-\+]*\w{0,}@\w+[\w.-]*\.[a-z\-]{2,10}$/i', $email);
+	}
+
+	//* Sends the message to the recipient and a confirmation to the sender, a mail without address is skipped
+	private function send_mails()
+	{
+		global $app;
+
+		$recipient = $this->mail_recipient;
+		$sender = $this->mail_sender;
+		$subject = $app->tform->lng('support_request_subject_txt').': '.$this->dataRecord['subject'];
+		$text = "\n\n".$app->tform->lng('message_txt').": \"".$this->dataRecord['message']."\"";
+		//* panel link from the server name and port, nginx passes the server name "_"
+		$https = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] == 'on';
+		$host = (isset($_SERVER['SERVER_NAME']) && $_SERVER['SERVER_NAME'] != '' && $_SERVER['SERVER_NAME'] != '_') ? $_SERVER['SERVER_NAME'] : preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST']);
+		$port = (int)$_SERVER['SERVER_PORT'];
+		$text .= "\n\nISPConfig: ".($https ? 'https://' : 'http://').$host.($port == ($https ? 443 : 80) ? '' : ':'.$port);
+
+		if($recipient['email'] != '' && $sender['from'] != '') {
+			$message = $app->tform->lng($recipient['is_client'] ? 'answer_to_support_request_txt' : 'support_request_txt').$text;
+			$app->functions->mail($recipient['email'], $subject, $message, $sender['from'], '', 'application/pdf', '', '', '', '', $sender['reply_to']);
+		}
+
+		if($sender['email'] != '' && $recipient['from'] != '') {
+			$confirmation_message = $app->tform->lng($sender['is_client'] ? 'support_request_sent_txt' : 'answer_to_support_request_sent_txt').$text;
+			$app->functions->mail($sender['email'], $subject, $confirmation_message, $recipient['from'], '', 'application/pdf', '', '', '', '', $recipient['reply_to']);
+		}
 	}
 
 	//* Custom onShow Event handler
@@ -128,6 +133,8 @@ class page_action extends tform_actions {
 		if($_SESSION['s']['user']['typ'] == 'admin') {
 			$app->db->query("UPDATE support_message SET sys_userid = ? WHERE support_message_id = ?", $this->dataRecord['recipient_id'], $this->id);
 		}
+
+		$this->send_mails();
 
 	}
 

@@ -109,17 +109,22 @@ error_reporting(E_ALL ^ E_NOTICE);
 //** Get commandline options
 $cmd_opt = getopt('', array('autoinstall::'));
 
+//** A relative autoinstall path is looked up in the directory the installer was started from first, a missing or unusable file stops the installer
+if(isset($cmd_opt['autoinstall'])) {
+	if(is_string($cmd_opt['autoinstall']) && $cmd_opt['autoinstall'] != '' && substr($cmd_opt['autoinstall'], 0, 1) != '/' && is_file($cur_dir.'/'.$cmd_opt['autoinstall'])) $cmd_opt['autoinstall'] = $cur_dir.'/'.$cmd_opt['autoinstall'];
+	if(!is_string($cmd_opt['autoinstall']) || !is_file($cmd_opt['autoinstall']) || !in_array(pathinfo($cmd_opt['autoinstall'], PATHINFO_EXTENSION), array('php', 'ini'))) {
+		echo "Autoinstall file not found or not a .php or .ini file. Use --autoinstall=<path to the .ini or .php file>\n";
+		exit(1);
+	}
+}
+
 //** Load autoinstall file
 if(isset($cmd_opt['autoinstall']) && is_file($cmd_opt['autoinstall'])) {
 	$path_parts = pathinfo($cmd_opt['autoinstall']);
 	if($path_parts['extension'] == 'php') {
 		include_once $cmd_opt['autoinstall'];
 	} elseif($path_parts['extension'] == 'ini') {
-		if(is_file('autoinstall.ini')) {
-			$tmp = ini_to_array(file_get_contents('autoinstall.ini'));
-		} else {
-			$tmp = ini_to_array(file_get_contents($cmd_opt['autoinstall']));
-		}
+		$tmp = ini_to_array(file_get_contents($cmd_opt['autoinstall']));
 		if(!is_array($tmp['install'])) $tmp['install'] = array();
 		if(!is_array($tmp['ssl_cert'])) $tmp['ssl_cert'] = array();
 		if(!is_array($tmp['expert'])) $tmp['expert'] = array();
@@ -188,6 +193,8 @@ if(!$conf['cron']['installed']) {
 }
 
 //** Select the language and set default timezone
+//* an autoinstall file may name the language with its region or encoding (en_US, de-DE, en_US.UTF-8)
+if(isset($autoinstall['language']) && preg_match('/^([a-z]{2})([_-][a-z]{2})?(\.[\w-]+)?$/i', $autoinstall['language'], $lang_match)) $autoinstall['language'] = strtolower($lang_match[1]);
 $conf['language'] = $inst->simple_query('Select language', array('en', 'de'), 'en','language');
 $conf['timezone'] = get_system_timezone();
 
@@ -294,14 +301,18 @@ if($install_mode == 'expert' && strtolower($inst->simple_query('Shall this serve
 		$tmp_mysql_server_admin_user = $inst->free_query('MySQL master server root username', $conf['mysql']['master_admin_user'],'mysql_master_root_user');
 		$tmp_mysql_server_admin_password = $inst->free_query('MySQL master server root password', $conf['mysql']['master_admin_password'],'mysql_master_root_password');
 		$tmp_mysql_server_database = $inst->free_query('MySQL master server database name', $conf['mysql']['master_database'],'mysql_master_database');
+		$tmp_mysql_server_client_flags = (strtolower($inst->simple_query('Connect to the MySQL master server with SSL', array('y', 'n'), 'n','mysql_master_ssl')) == 'y') ? MYSQLI_CLIENT_SSL : 0;
 
 		//* Initialize the MySQL server connection
-		if(@mysqli_connect($tmp_mysql_server_host, $tmp_mysql_server_admin_user, $tmp_mysql_server_admin_password, $tmp_mysql_server_database, (int)$tmp_mysql_server_port)) {
+		$tmp_link = mysqli_init();
+		if(@mysqli_real_connect($tmp_link, $tmp_mysql_server_host, $tmp_mysql_server_admin_user, $tmp_mysql_server_admin_password, $tmp_mysql_server_database, (int)$tmp_mysql_server_port, null, $tmp_mysql_server_client_flags)) {
+			mysqli_close($tmp_link);
 			$conf['mysql']['master_host'] = $tmp_mysql_server_host;
 			$conf['mysql']['master_port'] = $tmp_mysql_server_port;
 			$conf['mysql']['master_admin_user'] = $tmp_mysql_server_admin_user;
 			$conf['mysql']['master_admin_password'] = $tmp_mysql_server_admin_password;
 			$conf['mysql']['master_database'] = $tmp_mysql_server_database;
+			$conf['mysql']['master_client_flags'] = $tmp_mysql_server_client_flags;
 			$finished = true;
 		} else {
 			swriteln($inst->lng('Unable to connect to mysql server').' '.mysqli_connect_error());
@@ -317,6 +328,7 @@ if($install_mode == 'expert' && strtolower($inst->simple_query('Shall this serve
 	$inst->dbmaster = new db();
 	if($inst->dbmaster->linkId) $inst->dbmaster->closeConn();
 	$inst->dbmaster->setDBData($conf['mysql']["master_host"], $conf['mysql']["master_admin_user"], $conf['mysql']["master_admin_password"], $conf['mysql']['master_port']);
+	$inst->dbmaster->setDBClientFlags($conf['mysql']['master_client_flags']);
 	$inst->dbmaster->setDBName($conf['mysql']["master_database"]);
 
 } else {
@@ -450,6 +462,7 @@ $force = @($conf['pureftpd']['installed']) ? true : $inst->force_configure_app('
 if($force) {
 	swriteln('Configuring Pureftpd');
 	$inst->configure_pureftpd();
+	$conf['services']['file'] = true;
 }
 
 //** Configure DNS
@@ -505,7 +518,7 @@ if($install_mode == 'standard' || strtolower($inst->simple_query('Configure Web 
 			swriteln('Configuring Squid');
 			$inst->configure_squid();
 			$conf['services']['proxy'] = true;
-			if($conf['squid']['init_script'] != '' && is_executable($conf['init_scripts'].'/'.$conf['squid']['init_script']))system($conf['init_scripts'].'/'.$conf['squid']['init_script'].' restart &> /dev/null');
+			if($conf['squid']['init_script'] != '' && is_executable($conf['init_scripts'].'/'.$conf['squid']['init_script']))system($conf['init_scripts'].'/'.$conf['squid']['init_script'].' restart > /dev/null 2>&1');
 		}
 */
 	}
@@ -660,6 +673,20 @@ $inst->install_crontab();
 swriteln('Detect IP addresses');
 $inst->detect_ips();
 
+//* Enable the configured services at boot, EL packages are not enabled by default
+if($dist['baseid'] == 'fedora' && is_executable('/usr/bin/systemctl')) {
+	$enable_units = array();
+	foreach(array('mysql', 'postfix', 'saslauthd', 'amavis', 'rspamd', 'dovecot', 'mailman', 'apache', 'nginx', 'pureftpd', 'mydns', 'powerdns', 'bind', 'ufw', 'xmpp') as $service) {
+		if(!empty($conf[$service]['installed']) && !empty($conf[$service]['init_script'])) $enable_units[] = $conf[$service]['init_script'];
+	}
+	if(!empty($conf['clamav']['installed']) && !empty($conf['amavis']['installed']) && !empty($conf['clamav']['init_script'])) $enable_units[] = $conf['clamav']['init_script'];
+	if((!empty($conf['apache']['installed']) || !empty($conf['nginx']['installed'])) && !empty($conf['nginx']['php_fpm_init_script'])) $enable_units[] = $conf['nginx']['php_fpm_init_script'];
+	foreach($enable_units as $unit) {
+		exec('systemctl enable ' . escapeshellarg($unit . '.service') . ' >/dev/null 2>&1', $out, $retval);
+		swriteln(($retval == 0 ? 'Enabled service ' : 'Could not enable service ') . $unit);
+	}
+}
+
 swriteln('Restarting services ...');
 if($conf['mysql']['installed'] == true && isset($conf['mysql']['init_script']) && $conf['mysql']['init_script'] != '') system($inst->getinitcommand($conf['mysql']['init_script'], 'restart').' >/dev/null 2>&1');
 if($conf['postfix']['installed'] == true && isset($conf['postfix']['init_script']) && $conf['postfix']['init_script'] != '') system($inst->getinitcommand($conf['postfix']['init_script'], 'restart'));
@@ -683,22 +710,23 @@ if($conf['nginx']['installed'] == true){
 	if(isset($conf['nginx']['init_script']) && $conf['nginx']['init_script'] != '') system($inst->getinitcommand($conf['nginx']['init_script'], 'reload'));
 }
 if($conf['pureftpd']['installed'] == true && isset($conf['pureftpd']['init_script']) && $conf['pureftpd']['init_script'] != '') system($inst->getinitcommand($conf['pureftpd']['init_script'], 'restart'));
-if($conf['mydns']['installed'] == true && isset($conf['mydns']['init_script']) && $conf['mydns']['init_script'] != '') system($inst->getinitcommand($conf['mydns']['init_script'], 'restart').' &> /dev/null');
-if($conf['powerdns']['installed'] == true && isset($conf['powerdns']['init_script']) && $conf['powerdns']['init_script'] != '') system($inst->getinitcommand($conf['powerdns']['init_script'], 'restart').' &> /dev/null');
-if($conf['bind']['installed'] == true && isset($conf['bind']['init_script']) && $conf['bind']['init_script'] != '') system($inst->getinitcommand($conf['bind']['init_script'], 'restart').' &> /dev/null');
-//if($conf['squid']['installed'] == true && isset($conf['squid']['init_script']) && $conf['squid']['init_script'] != '' && is_file($conf['init_scripts'].'/'.$conf['squid']['init_script']))     system($conf['init_scripts'].'/'.$conf['squid']['init_script'].' restart &> /dev/null');
-if($conf['nginx']['installed'] == true && isset($conf['nginx']['init_script']) && $conf['nginx']['init_script'] != '') system($inst->getinitcommand($conf['nginx']['init_script'], 'restart').' &> /dev/null');
-if(isset($conf['ufw']['installed']) && $conf['ufw']['installed'] == true && isset($conf['ufw']['init_script']) && $conf['ufw']['init_script'] != '') system($inst->getinitcommand($conf['ufw']['init_script'], 'restart').' &> /dev/null');
-if(isset($conf['xmpp']['installed']) && $conf['xmpp']['installed'] == true && isset($conf['xmpp']['init_script']) && $conf['xmpp']['init_script'] != '') system($inst->getinitcommand($conf['xmpp']['init_script'], 'restart').' &> /dev/null');
+if($conf['mydns']['installed'] == true && isset($conf['mydns']['init_script']) && $conf['mydns']['init_script'] != '') system($inst->getinitcommand($conf['mydns']['init_script'], 'restart').' > /dev/null 2>&1');
+if($conf['powerdns']['installed'] == true && isset($conf['powerdns']['init_script']) && $conf['powerdns']['init_script'] != '') system($inst->getinitcommand($conf['powerdns']['init_script'], 'restart').' > /dev/null 2>&1');
+if($conf['bind']['installed'] == true && isset($conf['bind']['init_script']) && $conf['bind']['init_script'] != '') system($inst->getinitcommand($conf['bind']['init_script'], 'restart').' > /dev/null 2>&1');
+//if($conf['squid']['installed'] == true && isset($conf['squid']['init_script']) && $conf['squid']['init_script'] != '' && is_file($conf['init_scripts'].'/'.$conf['squid']['init_script']))     system($conf['init_scripts'].'/'.$conf['squid']['init_script'].' restart > /dev/null 2>&1');
+if($conf['nginx']['installed'] == true && isset($conf['nginx']['init_script']) && $conf['nginx']['init_script'] != '') system($inst->getinitcommand($conf['nginx']['init_script'], 'restart').' > /dev/null 2>&1');
+if(isset($conf['ufw']['installed']) && $conf['ufw']['installed'] == true && isset($conf['ufw']['init_script']) && $conf['ufw']['init_script'] != '') system($inst->getinitcommand($conf['ufw']['init_script'], 'restart').' > /dev/null 2>&1');
+if(isset($conf['xmpp']['installed']) && $conf['xmpp']['installed'] == true && isset($conf['xmpp']['init_script']) && $conf['xmpp']['init_script'] != '') system($inst->getinitcommand($conf['xmpp']['init_script'], 'restart').' > /dev/null 2>&1');
 
 
 $inst->create_mount_script();
 
 //* Create md5 filelist
-$md5_filename = '/usr/local/ispconfig/security/data/file_checksums_'.date('Y-m-d_h-i').'.md5';
+$md5_filename = '/usr/local/ispconfig/security/data/file_checksums_'.date('Y-m-d_H-i').'.md5';
 exec('find /usr/local/ispconfig -type f -print0 | xargs -0 md5sum > '.$md5_filename);
-chmod($md5_filename,0700);
+chmod($md5_filename,0600);
 
+$inst->vlogger_perl_module_warning();
 
 echo "Installation completed.\n";
 

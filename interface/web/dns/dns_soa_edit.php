@@ -266,6 +266,12 @@ function onSubmit() {
 		unset($this->dataRecord["client_group_id"]);
 	}
 
+	//* The DNSSEC info and the rendered zone are written by the server, the form keeps the stored values
+	$tmp = $this->id > 0 ? $app->db->queryOneRecord("SELECT dnssec_info, rendered_zone FROM dns_soa WHERE id = ?", $this->id) : null;
+	$this->dataRecord['dnssec_info'] = is_array($tmp) ? (string)$tmp['dnssec_info'] : '';
+	$this->dataRecord['rendered_zone'] = is_array($tmp) ? (string)$tmp['rendered_zone'] : '';
+	unset($tmp);
+
 	if ($app->tform->getCurrentTab() == 'dns_soa') {
 		/* check if the domain module is used - and check if the selected domain can be used! */
 		$app->uses('ini_parser,getconf');
@@ -295,6 +301,16 @@ function onSubmit() {
 				$app->error($app->tform->wordbook['error_not_allowed_server_id']);
 			}
 
+			//* DNSSEC is not offered when a DNS server of the client has a mirror server (see onShowEnd), a stored value is kept
+			if(isset($this->dataRecord['dnssec_wanted']) && is_string($this->dataRecord['dnssec_wanted']) && strtoupper($this->dataRecord['dnssec_wanted']) == 'Y') {
+				$tmp = $app->db->queryOneRecord("SELECT count(*) AS count FROM server WHERE mirror_server_id IN ?", $client['dns_servers_ids']);
+				$stored = ($this->id > 0) ? $app->db->queryOneRecord("SELECT dnssec_wanted FROM dns_soa WHERE id = ?", $this->id) : null;
+				if($tmp['count'] > 0 && !(is_array($stored) && $stored['dnssec_wanted'] == 'Y')) {
+					$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['dnssec_wanted_txt']).'<br />';
+				}
+				unset($tmp, $stored);
+			}
+
 			// When the record is updated
 			if($this->id > 0) {
 				// restore the server ID if the user is not admin and record is edited
@@ -315,12 +331,18 @@ function onSubmit() {
 
 		//* Check if soa, ns and mbox have a dot at the end
 		if(strlen($this->dataRecord["origin"]) > 0 && substr($this->dataRecord["origin"], -1, 1) != '.') $this->dataRecord["origin"] .= '.';
+		//* A one-label ns or mbox is a name in the zone, as BIND reads it
+		if(strlen($this->dataRecord["origin"]) > 0) {
+			if(strlen($this->dataRecord["ns"]) > 0 && strpos($this->dataRecord["ns"], '.') === false) $this->dataRecord["ns"] .= '.'.$this->dataRecord["origin"];
+			if(strlen($this->dataRecord["mbox"]) > 0 && strpos($this->dataRecord["mbox"], '.') === false && strpos($this->dataRecord["mbox"], '@') === false) $this->dataRecord["mbox"] .= '.'.$this->dataRecord["origin"];
+		}
 		if(strlen($this->dataRecord["ns"]) > 0 && substr($this->dataRecord["ns"], -1, 1) != '.') $this->dataRecord["ns"] .= '.';
 		if(strlen($this->dataRecord["mbox"]) > 0 && substr($this->dataRecord["mbox"], -1, 1) != '.') $this->dataRecord["mbox"] .= '.';
 
-		//* Replace @ in mbox
-		if(stristr($this->dataRecord["mbox"], '@')) {
-			$this->dataRecord["mbox"] = str_replace('@', '.', $this->dataRecord["mbox"]);
+		//* Replace @ in mbox, dots of the local part are escaped
+		$at = strrpos($this->dataRecord["mbox"], '@');
+		if($at !== false) {
+			$this->dataRecord["mbox"] = str_replace('.', '\.', substr($this->dataRecord["mbox"], 0, $at)).'.'.substr($this->dataRecord["mbox"], $at + 1);
 		}
 
 		$this->dataRecord["xfer"] = preg_replace('/\s+/', '', $this->dataRecord["xfer"]);
@@ -337,6 +359,7 @@ function onSubmit() {
 		//* server_id must be > 0
 		if(isset($this->dataRecord["server_id"]) && $this->dataRecord["server_id"] < 1) $app->tform->errorMessage .= $app->lng("server_id_0_error_txt");
 	}
+	if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 	parent::onSubmit();
 }
 

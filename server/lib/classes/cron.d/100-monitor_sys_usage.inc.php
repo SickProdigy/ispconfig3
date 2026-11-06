@@ -76,7 +76,7 @@ class cronjob_monitor_sys_usage extends cronjob {
 
         // Set tstamp
         if(isset($data['tstamp'])) {
-            $interval_seconds = time() - $data['tstamp'];
+            $interval_seconds = max(1, time() - $data['tstamp']);
         } else {
             $interval_seconds = 60;
         }
@@ -118,7 +118,7 @@ class cronjob_monitor_sys_usage extends cronjob {
 
         // Calculate used memory and memory usage percentage
         $used_mem = $total_mem - $available_mem;
-        $memory_usage_percent = round(($used_mem / $total_mem) * 100, 2);
+        $memory_usage_percent = $total_mem > 0 ? round(($used_mem / $total_mem) * 100, 2) : 0;
 
         // Trim array size
         if(isset($data['mem']) && count($data['mem']) >= $max_data_points) {
@@ -248,9 +248,11 @@ class cronjob_monitor_sys_usage extends cronjob {
         $data = file('/proc/net/dev');
         if(!empty($data)) {
             foreach ($data as $line) {
-                if (strpos($line, $interface) !== false) {
-                    $parts = preg_split('/\s+/', trim($line));
-                    return [$parts[1], $parts[9]]; // RX bytes and TX bytes
+                // Lines are "<interface>: <rx bytes> ... <tx bytes> ..."
+                $parts = explode(':', $line, 2);
+                if (count($parts) == 2 && trim($parts[0]) === $interface) {
+                    $values = preg_split('/\s+/', trim($parts[1]));
+                    return [$values[0], $values[8]]; // RX bytes and TX bytes
                 }
             }
         }

@@ -285,7 +285,7 @@ function get_distname() {
 			$distname = 'Debian';
 			$distver = 'Unknown';
 			$distid = 'debian60';
-			$distconfid = 'debian120';
+			$distconfid = 'debian130';
 			$distbaseid = 'debian';
 			swriteln("Operating System: Debian or compatible, unknown version.\n");
 		}
@@ -462,6 +462,35 @@ function error($msg){
 	die($msg."\n");
 }
 
+/*
+ * Returns the --defaults-extra-file option with the connection data of the MySQL admin user for the mysql
+ * command line tools, so the password is not on the command line. It must be the first option of the command.
+ * The option file (mode 0600) is removed when the script ends.
+ */
+function mysql_admin_option() {
+	global $conf;
+	static $files = array();
+
+	$quote = function($value) {
+		return '"' . str_replace(array("\\", '"', "'", "\n", "\r"), array("\\\\", '\\"', "\\'", "\\n", "\\r"), $value) . '"';
+	};
+	$content = "[client]\nhost=" . $quote($conf['mysql']['host']) . "\nuser=" . $quote($conf['mysql']['admin_user']) . "\n";
+	if(!empty($conf['mysql']['port'])) $content .= 'port=' . intval($conf['mysql']['port']) . "\n";
+	if($conf['mysql']['admin_password'] != '') $content .= 'password=' . $quote($conf['mysql']['admin_password']) . "\n";
+
+	$key = md5($content);
+	if(!isset($files[$key])) {
+		$file = tempnam(sys_get_temp_dir(), 'ispconfig-mysql-');
+		chmod($file, 0600);
+		file_put_contents($file, $content);
+		register_shutdown_function(function() use ($file) {
+			if(is_file($file)) unlink($file);
+		});
+		$files[$key] = $file;
+	}
+	return '--defaults-extra-file=' . escapeshellarg($files[$key]);
+}
+
 function caselog($command, $file = '', $line = '', $success = '', $failure = ''){
 	exec($command, $arr, $ret_val);
 	$arr = NULL;
@@ -533,9 +562,7 @@ function wf($file, $content){
 	if(!$ret_val = mkdirs(dirname($file))) return false;
 	if(!$fp = fopen($file, 'wb')){
 		ilog('WARNING: could not open file '.$file);
-		// implicitly returned false because the following fwrite and fclose both fail,
-		// but to be explicit:
-		$ret_val = false;
+		return false;
 	}
 	fwrite($fp, $content) or $ret_val = false;
 	fclose($fp) or $ret_val = false;
@@ -546,7 +573,7 @@ function af($file, $content){
 	if(!$ret_val = mkdirs(dirname($file))) return false;
 	if(!$fp = fopen($file, 'ab')){
 		ilog('WARNING: could not open file '.$file);
-		$ret_val = false;
+		return false;
 	}
 	fwrite($fp, $content) or $ret_val = false;
 	fclose($fp) or $ret_val = false;
@@ -557,7 +584,7 @@ function aftsl($file, $content){
 	$ret_val = true;
 	if(!$fp = fopen($file, 'ab')){
 		ilog('WARNING: could not open file '.$file);
-		$ret_val = false;
+		return false;
 	}
 	fwrite($fp, $content) or $ret_val = false;
 	fclose($fp) or $ret_val = false;
@@ -836,7 +863,7 @@ function removeLine($filename, $search_pattern, $strict = 0) {
 					$out .= $line;
 				}
 			} else {
-				if(!trim($line) == $search_pattern) {
+				if(trim($line) != $search_pattern) {
 					$out .= $line;
 				}
 			}
@@ -1036,7 +1063,7 @@ function getapacheversion($get_minor = false) {
 	}
 
 	exec($cmd, $output, $return_var);
-	if($return_var != 0 || !$output[0]) {
+	if($return_var != 0 || empty($output[0])) {
 		ilog("Could not check apache version, apachectl did not return any data.");
 		return '2.2';
 	}
@@ -1061,7 +1088,7 @@ function getapachemodules() {
 	}
 
 	exec($cmd . ' 2>/dev/null', $output, $return_var);
-	if($return_var != 0 || !$output[0]) {
+	if($return_var != 0 || empty($output[0])) {
 		ilog("Could not check apache modules, apachectl did not return any data.");
 		return array();
 	}

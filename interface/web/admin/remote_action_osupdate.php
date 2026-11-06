@@ -75,15 +75,17 @@ if (isset($_POST['server_select'])) {
 		}
 	}
 	else {
-		/* We need only the selected Server */
-		$servers[] = $_POST['server_select'];
+		/* We need only the selected Server, it must exist */
+		foreach ($sysServers as $server) {
+			if ($server['server_id'] == $app->functions->intval($_POST['server_select'])) $servers[] = $app->functions->intval($server['server_id']);
+		}
 	}
 	foreach ($servers as $serverId) {
 		$sql = "INSERT INTO sys_remoteaction (server_id, tstamp, action_type, action_param, action_state, response) " .
 			"VALUES (?, UNIX_TIMESTAMP(), 'os_update', '', 'pending', '')";
 		$app->db->query($sql, $serverId);
 	}
-	$msg = $wb['action_scheduled'];
+	if (!empty($servers)) $msg = $wb['action_scheduled'];
 }
 
 $app->tpl->setVar('msg', $msg);

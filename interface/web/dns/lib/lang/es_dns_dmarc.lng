@@ -47,4 +47,5 @@ $wb['no_zone_perm'] = 'Usted no tiene permisos para agregar un registro a esta z
 $wb['record_exists_txt'] = 'El registro DNS ya existe';
 $wb['ttl_range_error'] = 'El tiempo mín. de TTL es 60 segundos.';
 $wb['ttl_txt'] = 'TTL';
+$wb['name_error_regex'] = 'El nombre del host tiene un formato incorrecto.';
 ?>

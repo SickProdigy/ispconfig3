@@ -15,4 +15,5 @@ $wb['data_error_empty'] = 'E-posta sunucusu adı boş olamaz';
 $wb['data_error_regex'] = 'E-posta sunucusu adı biçimi geçersiz';
 $wb['duplicate_mx_record_txt'] = 'Bu MX kaydı zaten var.';
 $wb['ttl_range_error'] = 'En düşük TTL süresi 60 saniyedir.';
+$wb['aux_range_error'] = 'The priority must be between 0 and 65535.';
 ?>

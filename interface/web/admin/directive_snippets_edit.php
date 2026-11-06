@@ -43,6 +43,7 @@ require_once '../../lib/app.inc.php';
 
 //* Check permissions for module
 $app->auth->check_module_permissions('admin');
+$app->auth->check_security_permissions('admin_allow_server_config');
 if(!$app->auth->is_admin()) die('Allowed for administrators only.');
 
 // Loading classes
@@ -54,8 +55,7 @@ class page_action extends tform_actions {
 		global $app;
 
 		if($this->dataRecord['type'] === 'php') {
-			$rlike = $this->dataRecord['id'].'|,'.$this->dataRecord['id'].'|'.$this->dataRecord['id'].',';
-			$affected_snippets = $app->db->queryAllRecords('SELECT directive_snippets_id FROM directive_snippets WHERE required_php_snippets REGEXP ?', $rlike);
+			$affected_snippets = $app->db->queryAllRecords('SELECT directive_snippets_id FROM directive_snippets WHERE FIND_IN_SET(?, required_php_snippets)', $app->functions->intval($this->dataRecord['id']));
 			if(is_array($affected_snippets) && !empty($affected_snippets)) {
 				foreach($affected_snippets as $snippet) {
 					$sql_in[] = $snippet['directive_snippets_id'];

@@ -105,17 +105,17 @@ $form["tabs"]['dns'] = array (
 		'data' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
-			'validators' => array (  
-				0 => array ( 
-					'type' => 'NOTEMPTY', 
+			'validators' => array (
+				0 => array (
+					'type' => 'NOTEMPTY',
 					'errmsg'=> 'data_error_empty'
 				),
-			//TODO Regex check... I guess I had an error in this regex as I'm not used to RegEx. Further the check did never actually take place...
-			//	1 => array ( 
-			//		'type' => 'REGEX', 
-			//		'regex' => "/^(\d+\s)(\d+\s)?(\d+\s)?[NS]{1}\s(\d\s)(\d+\s)?(\d+\s)?[EW]{1}(\s\d+m?)(\s\d+m?)?(\s\d+m?)?(\s\d+m?)?$/s", 
-			//		'errmsg'=> 'invalid_type_dkim'
-			//	),
+				//* RFC 1876: latitude, longitude, altitude and optional size and precisions
+				1 => array (
+					'type' => 'REGEX',
+					'regex' => '/^\d{1,2}(\s+\d{1,2}(\s+\d{1,2}(\.\d{1,3})?)?)?\s+[NS]\s+\d{1,3}(\s+\d{1,2}(\s+\d{1,2}(\.\d{1,3})?)?)?\s+[EW]\s+-?\d{1,8}(\.\d{1,2})?m?(\s+\d{1,8}(\.\d{1,2})?m?){0,3}$/',
+					'errmsg'=> 'data_error_regex'
+				),
 			),
 			'default' => '',
 			'value'  => '',
@@ -163,9 +163,9 @@ $form["tabs"]['dns'] = array (
 );
 
 if($_SESSION["s"]["user"]["typ"] == 'admin') {
-	unset($form["tabs"]['dns']['fields']['data']['validators']);
-	$form["tabs"]['dns']['fields']['data']['validators'][0]['type'] = 'NOTEMPTY';
-	$form["tabs"]['dns']['fields']['data']['validators'][0]['errmsg'] = 'data_error_empty';
 	$form["tabs"]['dns']['fields']['data']['maxlength'] = 512;
 }
+
+//* name and data are written into one line of the zone file
+foreach(array('name', 'data') as $key) $form['tabs']['dns']['fields'][$key]['validators'][] = array('type' => 'CUSTOM', 'class' => 'validate_dns', 'function' => 'validate_no_line_break');
 ?>

@@ -48,6 +48,29 @@ class dns_page_action extends tform_actions {
 		return false;
 	}
 
+	//* Returns the name with a trailing dot when it is the zone or a name in the zone, typed without the dot
+	protected function zoneNameDot( $name, $origin ) {
+		global $app;
+		$zone = strtolower(rtrim($origin, '.'));
+		$lname = strtolower($app->functions->idn_encode($name));
+		if($zone != '' && ($lname == $zone || substr($lname, -strlen($zone) - 1) == '.' . $zone)) return $name . '.';
+		return $name;
+	}
+
+	//* Stores full names of the zone and host name targets absolute, a PTR target is always absolute
+	protected function addZoneDots( $origin ) {
+		global $app;
+		$type = $app->tform->formDef['tabs']['dns']['fields']['type']['default'];
+		if(isset($this->dataRecord['name'])) $this->dataRecord['name'] = $this->zoneNameDot($this->dataRecord['name'], $origin);
+		$field = ($type == 'SRV') ? 'target' : 'data';
+		if(!isset($this->dataRecord[$field])) return;
+		if(in_array($type, array('ALIAS', 'CNAME', 'DNAME', 'MX', 'NS', 'SRV'))) {
+			$this->dataRecord[$field] = $this->zoneNameDot($this->dataRecord[$field], $origin);
+		} elseif($type == 'PTR' && $this->dataRecord[$field] != '' && substr($this->dataRecord[$field], -1) != '.') {
+			$this->dataRecord[$field] .= '.';
+		}
+	}
+
 	protected function zoneFileEscape( $str ) {
 		// escape backslash and double quotes
 		$ret = str_replace( '\\', '\\\\', $str );
@@ -95,9 +118,11 @@ class dns_page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app, $conf;
+		//* The record type is the one of the form, not a posted value
+		$this->dataRecord['type'] = $app->tform->formDef['tabs']['dns']['fields']['type']['default'];
 
 		// Get the parent soa record of the domain
-		$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('r'), $_POST["zone"]);
+		$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('u'), $_POST["zone"]);
 
 		// Check if Domain belongs to user
 		if($soa["id"] != $_POST["zone"]) $app->tform->errorMessage .= $app->tform->wordbook["no_zone_perm"];
@@ -127,6 +152,8 @@ class dns_page_action extends tform_actions {
 			$this->dataRecord["name"] = '*.' . $soa['origin'];
 		}
 
+		if(is_array($soa)) $this->addZoneDots($soa['origin']);
+
 		if($this->checkDuplicate()) $app->tform->errorMessage .= $app->tform->lng("cname_conflict_txt")."<br>";
 
 		// Remove accidental quotes around a record
@@ -142,6 +169,8 @@ class dns_page_action extends tform_actions {
 		$soa = $app->db->queryOneRecord("SELECT serial FROM dns_rr WHERE id = ?", $this->id);
 		$this->dataRecord["serial"] = $app->validate_dns->increase_serial($soa["serial"]);
 		$this->dataRecord["stamp"] = date('Y-m-d H:i:s');
+
+		if($this->id > 0 && isset($app->tform->formDef['keep_stored_values'])) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}

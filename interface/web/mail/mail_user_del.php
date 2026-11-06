@@ -74,6 +74,14 @@ class page_action extends tform_actions {
 			}
 		}
 
+		// delete the fetchmail accounts that deliver into this mailbox
+		$tmp_mailgets = $app->db->queryAllRecords("SELECT mailget_id FROM mail_get WHERE destination = ?", $this->dataRecord["email"]);
+		if(is_array($tmp_mailgets)) {
+			foreach($tmp_mailgets as $tmp) {
+				$app->db->datalogDelete('mail_get', 'mailget_id', $tmp["mailget_id"]);
+			}
+		}
+
 	}
 
 }

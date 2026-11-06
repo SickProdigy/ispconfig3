@@ -58,7 +58,8 @@ if($_SESSION["s"]["user"]["typ"] == 'user') {
 
 // import variables
 $template_id = (isset($_POST['template_id']))?$app->functions->intval($_POST['template_id']):0;
-if (isset($_POST['client_group_id'])) {
+//* clients import for their own group, resellers also for the groups of their clients
+if (isset($_POST['client_group_id']) && ($_SESSION["s"]["user"]["typ"] == 'admin' || $app->auth->is_allowed_client_group_id($_POST['client_group_id']))) {
 	$sys_groupid = $app->functions->intval($_POST['client_group_id']);
 } else {
 	$sys_groupid = $_SESSION["s"]["user"]["default_group"];
@@ -101,7 +102,7 @@ $template_id_option = '';
 $n = 0;
 foreach($records as $rec){
 	$checked = ($rec['template_id'] == $template_id)?' SELECTED':'';
-	$template_id_option .= '<option value="'.$rec['template_id'].'"'.$checked.'>'.$rec['name'].'</option>';
+	$template_id_option .= '<option value="'.$rec['template_id'].'"'.$checked.'>'.htmlspecialchars($rec['name']).'</option>';
 	if($n == 0 && $template_id == 0) $template_id = $rec['template_id'];
 	$n++;
 }
@@ -256,6 +257,36 @@ function origin_name( $owner, $origin ) {
 
 }
 
+/** Removes the comment, parentheses and repeated blanks outside of quoted strings, $depth counts the open parentheses */
+function dns_import_clean_line( $line, &$depth ) {
+	$out = '';
+	$quoted = false;
+	$len = strlen($line);
+	for ($i = 0; $i < $len; $i++) {
+		$c = $line[$i];
+		if ($c == '\\') {
+			$out .= substr($line, $i, 2);
+			$i++;
+			continue;
+		}
+		if ($quoted) {
+			$out .= $c;
+			if ($c == '"') $quoted = false;
+			continue;
+		}
+		if ($c == ';') break;
+		if ($c == '(') $depth++;
+		if ($c == ')') $depth--;
+		if ($c == '(' || $c == ')' || ctype_space($c)) {
+			if (substr($out, -1) != ' ') $out .= ' ';
+			continue;
+		}
+		if ($c == '"') $quoted = true;
+		$out .= $c;
+	}
+	return rtrim($out);
+}
+
 /** Returns full name for an owner with given $origin in effect */
 function fqdn_name( $owner, $origin ) {
 	if (substr($owner, -1) == ".") {
@@ -289,43 +320,29 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 
 	$lines = file($_FILES['file']['tmp_name']);
 
-	// Remove empty lines, comments, whitespace, tabs, etc.
+	// Remove empty lines, comments, parentheses and repeated blanks outside of quoted strings
+	// and join a record written over several lines in parentheses into one line (the SOA record is read line by line)
 	$new_lines = array();
+	$open_line = '';
+	$depth = 0;
 	foreach($lines as $line){
 		$line = rtrim($line);
 		$line = preg_replace('/^\s+/', ' ', $line);
-		if ($line != '' && substr($line, 0, 1) != ';'){
-			if(preg_match("/\sNAPTR\s/i", $line)) {
-				// NAPTR contains regex strings, there's not much we can safely clean up.
-				// remove a comment if found after the ending period (and comment doesn't contain period)
-				$line = preg_replace( '/^(.+\.)(\s*;[^\.]*)$/', '\1', $line );
-			} else {
-				if(strpos($line, ";") !== FALSE) {
-					if(!preg_match("/\"[^\"]+;[^\"]*\"/", $line)) {
-						$line = substr($line, 0, strpos($line, ";"));
-					}
-				}
-				if(strpos($line, "(") !== FALSE ) {
-					if (!preg_match("/v=DKIM/",$line)) {
-						$line = substr($line, 0, strpos($line, "("));
-					}
-				}
-				if(strpos($line, ")") !== FALSE ) {
-					if (!preg_match("/v=DKIM/",$line)) {
-						$line = substr($line, 0, strpos($line, ")"));
-					}
-				}
-			}
-			
-			$line = rtrim($line);
-			if ($line != ''){
-				// this of course breaks TXT when it includes whitespace
-				$sPattern = '/\s+/m';
-				$sReplace = ' ';
-				$new_lines[] = preg_replace($sPattern, $sReplace, $line);
-			}
+		if ($line == '' || substr($line, 0, 1) == ';') continue;
+		$line = dns_import_clean_line($line, $depth);
+		if ($open_line != '') {
+			if (trim($line) != '') $open_line .= ' ' . ltrim($line);
+			if ($depth > 0) continue;
+			$line = $open_line;
+			$open_line = '';
+		} elseif ($depth > 0 && $line != '' && !in_array('soa', explode(' ', strtolower($line)))) {
+			$open_line = $line;
+			continue;
 		}
+		$depth = 0;
+		if ($line != '') $new_lines[] = $line;
 	}
+	if ($open_line != '') $new_lines[] = $open_line;
 	unset($lines);
 	$lines = $new_lines;
 	unset($new_lines);
@@ -366,10 +383,12 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 			$owner = fqdn_name( $parts[0], $origin );
 		}
 
-		// make elements lowercase
+		// make owner, TTL, class and type lowercase, the record data keeps its case
 		$new_parts = array();
-		foreach($parts as $part){
+		$is_data = false;
+		foreach($parts as $k => $part){
 		if(
+			!$is_data &&
 			(strpos($part, ';') === false) &&
 			(!preg_match("/^\"/", $part)) &&
 			(!preg_match("/\"$/", $part))
@@ -378,6 +397,8 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 			} else {
 				$new_parts[] = $part;
 			}
+			// the first part after the owner that is not a TTL (with or without unit) or class is the type (or the value of a $ directive)
+			if($k > 0 && !preg_match('/^\d+[smhdw]?$/i', $part) && !in_array(strtolower($part), array('in', 'ch', 'hs'))) $is_data = true;
 		}
 		unset($parts);
 		$parts = $new_parts;
@@ -430,9 +451,8 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 				$soa_domain = fqdn_name( $parts[0], $origin );
 
 				if ($domain !== NULL){
-					// domain was given, check that domain and SOA domain share some root
-					if (    ( strpos( $soa_domain, origin_name( $domain, '.' ) ) !== FALSE )
-					     || ( strpos( origin_name( $domain, '.' ), $soa_domain ) !== FALSE ) ) {
+					// domain was given, the SOA must be the one of this domain
+					if (strtolower($soa_domain) === strtolower(origin_name( $domain, '.' ))) {
 						$valid_zone_file = TRUE;
 					}
 				} else {
@@ -557,8 +577,9 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 			$dns_rr[$r]['name'] = fqdn_name( $owner, $soa['name'] );
 			array_shift($parts);  // shift record owner from $parts[0]
 
-			if(is_numeric($parts[0])) {
-				$dns_rr[$r]['ttl'] = $app->functions->intval($parts[0]);
+			if(preg_match('/^(\d+)([smhdw]?)$/', $parts[0], $ttl_parts)) {
+				$ttl_units = array('' => 1, 's' => 1, 'm' => 60, 'h' => 3600, 'd' => 86400, 'w' => 604800);
+				$dns_rr[$r]['ttl'] = $app->functions->intval($ttl_parts[1]) * $ttl_units[$ttl_parts[2]];
 				array_shift($parts);  // shift ttl from $parts[0]
 			} else {
 				$dns_rr[$r]['ttl'] = $ttl;
@@ -621,7 +642,7 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 				continue;
 			}
 
-			if(!in_array($dns_rr[$r]['type'],array('A','AAAA','ALIAS','CNAME','DS','HINFO','LOC','MX','NAPTR','NS','PTR','RP','SRV','TXT','TLSA','DNSKEY'))) {
+			if(!in_array($dns_rr[$r]['type'],array('A','AAAA','ALIAS','CNAME','DS','HINFO','LOC','MX','NAPTR','NS','PTR','RP','SRV','TXT','TLSA'))) {
 				$error[] = $wb['ignore_record_unknown_type'] . " (" . htmlspecialchars($dns_rr[$r]['type']) . ")";
 				unset( $dns_rr[$r] );
 				continue;
@@ -655,7 +676,6 @@ if(isset($_FILES['file']['name']) && is_uploaded_file($_FILES['file']['tmp_name'
 	) {
 		$valid_zone_file = false;
 		$error[] = $wb['zone_file_soa_parser'];
-$error[] = print_r( $soa, true );
 	}
 
   $tmp_soa_name = trim($soa['name'], ".");
@@ -670,7 +690,7 @@ $error[] = print_r( $soa, true );
 	if(isset($soa['name']) && !empty($soa['name'])) {
 		$sanitized_origin = strip_tags($soa['name']);
 		// Validate using ISPConfig's DNS origin regex
-		if(!preg_match('/^[a-zA-Z0-9\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/', $sanitized_origin)) {
+		if(!preg_match('/^(?=.{1,254}$)(?:_[a-zA-Z0-9-]{1,62}|[a-zA-Z0-9-]{1,63})(?:\/[a-zA-Z0-9-]{1,63})?(?:\.(?:_[a-zA-Z0-9-]{1,62}|[a-zA-Z0-9-]{1,63}))*\.[a-zA-Z0-9-]{2,63}\.?$/D', $sanitized_origin)) {
 			$valid_zone_file = false;
 			$error[] = 'Invalid origin domain in zone file. Origin contains invalid characters.';
 		} else {
@@ -683,7 +703,7 @@ $error[] = print_r( $soa, true );
 	if(isset($soa['mbox']) && !empty($soa['mbox'])) {
 		$sanitized_mbox = strip_tags($soa['mbox']);
 		// Validate using ISPConfig's DNS mbox regex
-		if(!preg_match('/^[a-zA-Z0-9\.\-\_\+]{0,255}\.$/', $sanitized_mbox)) {
+		if(!preg_match('/^([a-zA-Z0-9\.\-\_\+]|\\\\\.){0,255}\.$/', $sanitized_mbox)) {
 			$valid_zone_file = false;
 			$error[] = 'Invalid mbox (email) in zone file. Mbox contains invalid characters.';
 		} else {
@@ -701,6 +721,10 @@ $error[] = print_r( $soa, true );
 	$records = $app->db->queryAllRecords("SELECT id FROM dns_soa WHERE origin = ?", $soa['name']);
 	if (count($records) > 0) {
 		$error[] = $wb['zone_already_exists'];
+	} elseif ($app->validate_dns->zone_of_other_owner($soa['name'])) {
+		$error[] = $wb['zone_not_allowed'];
+	} elseif ($_SESSION["s"]["user"]["typ"] != 'admin' && !in_array($server_id, $client_dns['dns_servers_ids'])) {
+		$error[] = $wb['error_not_allowed_server_id'];
 	} elseif ($valid_zone_file) {
 		$insert_data = array(
 			"sys_userid" => $sys_userid,
@@ -731,6 +755,7 @@ $error[] = print_r( $soa, true );
 				// ensure record name is within $soa['name'] zone
 				if(fqdn_name( $rr['name'], $soa['name'] ) != $soa['name']
 				   && (strpos( fqdn_name( $rr['name'], $soa['name'] ), ".".$soa['name'] ) === FALSE ) ){
+					$warn[] = $wb['ignore_record_outside_zone'] . " (" . htmlspecialchars($rr['name'] . ' ' . $rr['type']) . ")";
 					continue;
 				}
 				$insert_data = array(

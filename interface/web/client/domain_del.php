@@ -57,34 +57,10 @@ class page_action extends tform_actions {
 		$lng_file = 'lib/lang/'.$app->functions->check_language($_SESSION['s']['language']).'.lng';
 		include $lng_file;
 
-		/*
-		 * We can only delete domains if they are NOT in use
-		 */
-		$domain = $this->dataRecord['domain'];
-
-		$sql = "SELECT id FROM dns_soa WHERE origin = ?";
-		$res = $app->db->queryOneRecord($sql, $domain.".");
-		if (is_array($res)){
-			$app->error($wb['error_domain_in dnsuse']);
-		}
-
-		$sql = "SELECT id FROM dns_slave WHERE origin = ?";
-		$res = $app->db->queryOneRecord($sql, $domain.".");
-		if (is_array($res)){
-			$app->error($wb['error_domain_in dnsslaveuse']);
-		}
-
-		$sql = "SELECT domain_id FROM mail_domain WHERE domain = ?";
-		$res = $app->db->queryOneRecord($sql, $domain);
-		if (is_array($res)){
-			$app->error($wb['error_domain_in mailuse']);
-		}
-
-		$sql = "SELECT domain_id FROM web_domain WHERE (domain = ? AND type IN ('alias', 'vhost', 'vhostalias')) OR (domain LIKE ? AND type IN ('subdomain', 'vhostsubdomain'))";
-		$res = $app->db->queryOneRecord($sql, $domain, '%.' . $domain);
-		if (is_array($res)){
-			$app->error($wb['error_domain_in webuse']);
-		}
+		//* We can only delete domains if they are NOT in use
+		$app->uses('tools_sites');
+		$usage = $app->tools_sites->domain_usage($this->dataRecord['domain']);
+		if($usage != '') $app->error($wb[$usage]);
 	}
 
 }

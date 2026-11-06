@@ -23,3 +23,5 @@ $wb['globalsearch_suggestions_text_txt'] = 'Vorschläge';
 $wb['limit_database_user_txt'] = 'The max. number of database users is reached.';
 $wb['database_password_error_empty'] = 'Datenbank-Passwort ist leer.';
 $wb['error_del_db_user_in_use_txt'] = 'Der Benutzer kann nicht gelöscht werden. Er wird noch von einer Datenbank verwendet.';
+$wb['database_user_client_change_used_txt'] = 'Der Kunde kann nicht geändert werden, solange die Datenbank {database} eines anderen Kunden diesen Datenbank-Benutzer verwendet.';
+$wb['database_user_error_prefix_digit'] = 'Der Datenbank-Benutzername darf nicht mit einer Ziffer beginnen, wenn das Präfix mit einer Ziffer endet.';

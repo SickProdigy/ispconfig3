@@ -130,7 +130,7 @@ $form["tabs"]['server_ip'] = array (
 			'value'  => '',
 			'separator' => '',
 			'width'  => '15',
-			'maxlength' => '15',
+			'maxlength' => '39',
 			'rows'  => '',
 			'cols'  => '',
 			'searchable' => 1
@@ -145,7 +145,7 @@ $form["tabs"]['server_ip'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
 			'validators' => array (  0 => array ( 'type' => 'REGEX',
-					'regex' => '/^([0-9]{1,5}\,{0,1}){1,}$/i',
+					'regex' => '/^([0-9]{1,5}\,{0,1}){1,}$/iD',
 					'errmsg'=> 'error_port_syntax'),
 			),
 			'default' => '80,443',

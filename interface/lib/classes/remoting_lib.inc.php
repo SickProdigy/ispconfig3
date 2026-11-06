@@ -78,6 +78,10 @@ class remoting_lib extends tform_base {
 	var $client_id;
 	var $dataRecord;
 
+	//* password hashes and login secrets, returned only when the security settings allow it
+	var $secret_keys = array('password', 'passwort', 'database_password', 'database_password_sha2', 'database_password_postgres', 'database_password_mongo',
+		'stats_password', 'otp_data', 'otp_recovery', 'lost_password_hash', 'id_rsa', 'remote_password');
+
 
 	//* Load the form definition from file. - special version for remoting
 	// module parameter is only for compatibility with base class
@@ -254,15 +258,19 @@ class remoting_lib extends tform_base {
 			$sql_where = '';
 			$params = array($this->formDef['db_table']);
 			foreach($primary_id as $key => $val) {
+				//* the column as MySQL sees it: no backticks, without the table name, any case
+				$column = strtolower(str_replace('`', '', (string)$key));
+				$column = substr(strrchr('.'.$column, '.'), 1);
+				if(in_array($column, $this->secret_keys, true) && !$this->password_hashes_allowed()) {
+					throw new SoapFault('invalid_filter', 'The field '.$key.' can not be used as filter.');
+				}
 				if($key == '#OFFSET#') $sql_offset = $app->functions->intval($val);
 				elseif($key == '#LIMIT#') $sql_limit = $app->functions->intval($val);
-				elseif(stristr($val, '%')) {
-					$sql_where .= "?? like ? AND ";
-				} else {
-					$sql_where .= "?? = ? AND ";
+				else {
+					$sql_where .= (stristr($val, '%') ? "?? like ? AND " : "?? = ? AND ");
+					$params[] = (string)$key;
+					$params[] = (string)$val;
 				}
-				$params[] = (string)$key;
-				$params[] = (string)$val;
 			}
 			$sql_where = substr($sql_where, 0, -5);
 			if($sql_where == '') $sql_where = '1';
@@ -273,6 +281,23 @@ class remoting_lib extends tform_base {
 			throw new SoapFault('invalid_id', 'The ID must be either an integer or an array.');
 			return array();
 		}
+	}
+
+	function password_hashes_allowed() {
+		global $app;
+		$app->uses('getconf');
+		$security_config = $app->getconf->get_security_config('permissions');
+		return isset($security_config['remote_api_password_hashes']) && $security_config['remote_api_password_hashes'] == 'yes';
+	}
+
+	//* Removes the secret keys at any depth of a remote API result
+	function hide_secrets($data) {
+		if(!is_array($data) || $this->password_hashes_allowed()) return $data;
+		foreach($data as $key => $value) {
+			if(in_array((string)$key, $this->secret_keys, true)) unset($data[$key]);
+			elseif(is_array($value)) $data[$key] = $this->hide_secrets($value);
+		}
+		return $data;
 	}
 
 	function ispconfig_sysuser_add($params, $insert_id){
@@ -331,7 +356,7 @@ class remoting_lib extends tform_base {
 	function ispconfig_sysuser_update($params, $client_id){
 		global $app, $conf;
 		$username = $params["username"];
-		$clear_password = $params["password"];
+		$clear_password = $params["password"] ?? '';
 		$language = $params['language'];
 		// Validate language code (2 lowercase letters)
 		if(!empty($language) && !preg_match('/^[a-z]{2}$/', $language)) {
@@ -382,8 +407,9 @@ class remoting_lib extends tform_base {
 		$client_id = $app->functions->intval($client_id);
 		$sql = "DELETE FROM sys_user WHERE client_id = ?";
 		$app->db->query($sql, $client_id);
-		$sql = "DELETE FROM sys_group WHERE client_id = ?";
-		$app->db->query($sql, $client_id);
+		foreach($app->db->queryAllRecords("SELECT groupid FROM sys_group WHERE client_id = ?", $client_id) as $group) {
+			$app->db->datalogDelete('sys_group', 'groupid', $group['groupid']);
+		}
 	}
 
 }

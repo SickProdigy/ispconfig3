@@ -69,7 +69,7 @@ $form["tabs"]['services'] = array (
 			),
 			'validators' => array(
 					0 => array( 'type' => 'REGEX',
-					'regex' => '/^[a-zA-Z0-9\s\-\._()]+$/',
+					'regex' => '/^[a-zA-Z0-9 \-\._()]+$/D',
 					'errmsg' => 'server_name_error_regex')
 			),
 			'default' => '',
@@ -121,9 +121,13 @@ $form["tabs"]['services'] = array (
 		),
 		'mirror_server_id' => array (
 			'datatype' => 'INTEGER',
-			'formtype' => 'TEXT',
-			'default' => '',
-			'value'  => ''
+			'formtype' => 'SELECT',
+			'default' => '0',
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class'=> 'custom_datasource',
+				'function'=> 'admin_mirror_servers'
+			),
+			'value'  => array(0 => '- None -')
 		),
 		/*
 		'update' => array (

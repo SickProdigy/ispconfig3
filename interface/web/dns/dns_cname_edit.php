@@ -68,6 +68,7 @@ class page_action extends dns_page_action {
 		if($this->dataRecord["data"] === '@') {
 			$this->dataRecord["data"] = $soa['origin'];
 		}
+		if(is_array($soa)) $this->addZoneDots($soa['origin']);
 
 		// The target name should either end in a . or exist in the current zone.
 		if (!empty($this->dataRecord["data"]) && substr($this->dataRecord["data"], -1) != '.') {

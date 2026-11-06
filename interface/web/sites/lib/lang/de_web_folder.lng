@@ -5,4 +5,5 @@ $wb['path_txt'] = 'Pfad';
 $wb['active_txt'] = 'Aktiv';
 $wb['path_error_regex'] = 'Ungültiger Pfad.';
 $wb['error_folder_already_protected_txt'] = 'Für diesen Ordner existiert schon ein Eintrag.';
+$wb['server_change_error_txt'] = 'Der Ordner kann nicht zu einer Webseite auf einem anderen Server verschoben werden.';
 ?>

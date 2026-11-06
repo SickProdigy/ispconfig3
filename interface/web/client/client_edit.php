@@ -99,9 +99,9 @@ class page_action extends tform_actions {
 		chdir('../client');
 
 		$tmp = $app->db->queryOneRecord("SELECT company_name, contact_firstname, contact_name, email FROM client WHERE client_id = ?", $current_client_id);
-		$app->tpl->setVar('company_name', $tmp['company_name']);
-		$app->tpl->setVar('contact_name', $tmp['contact_name']);
-		$app->tpl->setVar('email', $tmp['email']);
+		$app->tpl->setVar('company_name', $tmp['company_name'], true);
+		$app->tpl->setVar('contact_name', $tmp['contact_name'], true);
+		$app->tpl->setVar('email', $tmp['email'], true);
 
 		$app->uses('getconf,system');
 		$web_config = $app->getconf->get_global_config('sites');
@@ -143,25 +143,26 @@ class page_action extends tform_actions {
 			}
 		}
 
-		if($this->id != 0) {
-			$this->oldTemplatesAssigned = $app->db->queryAllRecords('SELECT * FROM `client_template_assigned` WHERE `client_id` = ?', $this->id);
-			if(!is_array($this->oldTemplatesAssigned) || count($this->oldTemplatesAssigned) < 1) {
-				// check previous type of storing templates
-				$tpls = explode('/', $this->oldDataRecord['template_additional']);
-				$this->oldTemplatesAssigned = array();
-				foreach($tpls as $item) {
-					$item = trim($item);
-					if(!$item) continue;
-					$this->oldTemplatesAssigned[] = array('assigned_template_id' => 0, 'client_template_id' => $item, 'client_id' => $this->id);
-				}
-				unset($tpls);
-			}
-		} else {
-			$this->oldTemplatesAssigned = array();
-		}
-
 		$this->_template_additional = (isset($this->dataRecord['template_additional']) && $this->dataRecord['template_additional'] != '')?explode('/', $this->dataRecord['template_additional']):array();
 		$this->dataRecord['template_additional'] = '';
+
+		$app->uses('client_templates');
+		if(!$app->client_templates->check_additional_templates($this->id, $this->_template_additional)) {
+			$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['template_additional_txt']).'<br />';
+		}
+
+		//* The reseller of the client must be one of the select field or the current one
+		if($app->auth->is_admin() && isset($this->dataRecord['parent_client_id'])) {
+			$app->uses('custom_datasource');
+			$resellers = array_map('strval', array_keys($app->custom_datasource->client_resellers(array(), array('client_id' => $this->id))));
+			if($this->id > 0) {
+				$tmp = $app->db->queryOneRecord('SELECT parent_client_id FROM client WHERE client_id = ?', $this->id);
+				if(is_array($tmp)) $resellers[] = (string)$tmp['parent_client_id'];
+			}
+			if(!in_array((string)$this->dataRecord['parent_client_id'], $resellers, true)) {
+				$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['parent_client_id_txt']).'<br />';
+			}
+		}
 
 		parent::onSubmit();
 	}
@@ -170,14 +171,11 @@ class page_action extends tform_actions {
 
 		global $app;
 
-		$sql = "SELECT template_id,template_name FROM client_template WHERE template_type = 'a' and ".$app->tform->getAuthSQL('r')." ORDER BY template_name ASC";
-		$tpls = $app->db->queryAllRecords($sql);
+		$app->uses('custom_datasource');
+		$tpl = $app->functions->htmlentities($app->custom_datasource->client_additional_templates(array(), $this->dataRecord));
 		$option = '';
-		$tpl = array();
-		$tpls = $app->functions->htmlentities($tpls);
-		foreach($tpls as $item){
-			$option .= '<option value="' . $item['template_id'] . '|' .  $item['template_name'] . '">' . $item['template_name'] . '</option>';
-			$tpl[$item['template_id']] = $item['template_name'];
+		foreach($tpl as $template_id => $template_name){
+			$option .= '<option value="' . $template_id . '|' .  $template_name . '">' . $template_name . '</option>';
 		}
 		$app->tpl->setVar('tpl_add_select', $option);
 
@@ -276,19 +274,13 @@ class page_action extends tform_actions {
 
 		if($app->auth->is_admin()) {
 			// Fill the client select field
-			$sql = "SELECT client.client_id, sys_group.groupid, sys_group.name, CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.client_id > 0 AND client.limit_client != 0 ORDER BY client.company_name, client.contact_name, sys_group.name";
-			$clients = $app->db->queryAllRecords($sql);
-			$clients = $app->functions->htmlentities($clients);
-			$client_select = "<option value='0'>- ".$app->tform->lng('none_txt')." -</option>";
-			//$tmp_data_record = $app->tform->getDataRecord($this->id);
-			if(is_array($clients)) {
-				$selected_client_id = 0; // needed to get list of PHP versions
-				foreach($clients as $client) {
-					if(is_array($this->dataRecord) && ($client["client_id"] == $this->dataRecord['parent_client_id']) && !$selected_client_id) $selected_client_id = $client["client_id"];
-					$selected = @(is_array($this->dataRecord) && ($client["client_id"] == $this->dataRecord['parent_client_id']))?'SELECTED':'';
-					if($selected == 'SELECTED') $selected_client_id = $client["client_id"];
-					$client_select .= "<option value='$client[client_id]' $selected>$client[contactname]</option>\r\n";
-				}
+			$clients = $app->functions->htmlentities($app->custom_datasource->client_resellers(array(), array('client_id' => $this->id)));
+			//* After an error the record holds only the form fields of the tab, the reseller select is not one of them
+			$parent_client_id = isset($this->dataRecord['parent_client_id']) ? $this->dataRecord['parent_client_id'] : ($_POST['parent_client_id'] ?? 0);
+			$client_select = '';
+			foreach($clients as $client_id => $contactname) {
+				$selected = ($client_id > 0 && $client_id == $parent_client_id)?'SELECTED':'';
+				$client_select .= "<option value='$client_id' $selected>$contactname</option>\r\n";
 			}
 			$app->tpl->setVar("parent_client_id", $client_select);
 		}
@@ -330,7 +322,7 @@ class page_action extends tform_actions {
 		$type = 'user';
 		$active = 1;
 		$language = $this->dataRecord["language"];
-		$password = $app->auth->crypt_password($password);
+		$password = $app->auth->crypt_password(stripslashes($password));
 
 		// Create the controlpaneluser for the client
 		//Generate ssh-rsa-keys
@@ -488,7 +480,7 @@ class page_action extends tform_actions {
 		// password changed
 		if(isset($conf['demo_mode']) && $conf['demo_mode'] != true && isset($this->dataRecord["password"]) && $this->dataRecord["password"] != '') {
 			$password = $this->dataRecord["password"];
-			$password = $app->auth->crypt_password($password);
+			$password = $app->auth->crypt_password(stripslashes($password));
 			$client_id = $this->id;
 			$sql = "UPDATE sys_user SET passwort = ? WHERE client_id = ?";
 			$app->db->query($sql, $password, $client_id);

@@ -35,4 +35,10 @@ $wb['bad_header_admin_txt'] = 'Kötü üst bilgi yönetici';
 $wb['spam_admin_txt'] = 'Önemsiz ileti yönetici';
 $wb['message_size_limit_txt'] = 'İleti boyutu sınırı';
 $wb['banned_rulenames_txt'] = 'Yasak kural adları';
+$wb['policyname_error_notempty'] = 'Policy name is empty.';
+$wb['rspamd_greylisting_txt'] = 'Use greylisting';
+$wb['quarantine_to_error_regex'] = 'A quarantine destination must be empty, a mail address or a file name without a path.';
+$wb['addr_extension_error_regex'] = 'An address extension may contain only letters, digits, dot, underscore and hyphen.';
+$wb['admin_email_error_isemail'] = 'A notification address (admin) must be empty or a valid email address.';
+$wb['banned_rulenames_error_regex'] = 'Banned rulenames must be a comma separated list of names (letters, digits, dot, underscore, hyphen).';
 ?>

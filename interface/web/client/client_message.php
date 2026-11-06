@@ -62,6 +62,14 @@ if(isset($_POST) && count($_POST) > 1) {
 
 	//* Send message
 	if($error == '') {
+		//* Resellers send only to their own clients
+		$owner_clause = '';
+		if($_SESSION["s"]["user"]["typ"] != 'admin'){
+			$client_id = $app->functions->intval($_SESSION['s']['user']['client_id']);
+			if($client_id == 0) die('Invalid Client ID.');
+			$owner_clause = " AND parent_client_id = $client_id";
+		}
+
 		if($app->functions->intval($_POST['recipient']) > 0){
 			$circle = $app->db->queryOneRecord("SELECT client_ids FROM client_circle WHERE active = 'y' AND circle_id = ? AND ".$app->tform->getAuthSQL('r'), $_POST['recipient']);
 			if(isset($circle['client_ids']) && $circle['client_ids'] != ''){
@@ -71,19 +79,14 @@ if(isset($_POST) && count($_POST) > 1) {
 					$where[] = 'client_id = '.$app->functions->intval($tmp_client_id);
 				}
 				if(!empty($where)) $where_clause = ' AND ('.implode(' OR ', $where).')';
-				$sql = "SELECT * FROM client WHERE canceled != 'y' AND email != ''".$where_clause;
+				$sql = "SELECT * FROM client WHERE canceled != 'y' AND email != ''".$where_clause.$owner_clause;
 			} else {
-				$sql = "SELECT * FROM client WHERE canceled != 'y'";
+				//* A circle without members (or not found) has no recipients
+				$sql = "SELECT * FROM client WHERE 0 = 1";
 			}
 		} else {
 			//* Select all clients and resellers
-			if($_SESSION["s"]["user"]["typ"] == 'admin'){
-				$sql = "SELECT * FROM client WHERE email != '' AND canceled != 'y'";
-			} else {
-				$client_id = $app->functions->intval($_SESSION['s']['user']['client_id']);
-				if($client_id == 0) die('Invalid Client ID.');
-				$sql = "SELECT * FROM client WHERE email != '' AND canceled != 'y' AND parent_client_id = '$client_id'";
-			}
+			$sql = "SELECT * FROM client WHERE email != '' AND canceled != 'y'".$owner_clause;
 		}
 
 		//* Get clients
@@ -99,10 +102,10 @@ if(isset($_POST) && count($_POST) > 1) {
 						$message = str_replace('{'.$key.'}', '---', $message);
 						break;
 					case 'gender':
-						$message = str_replace('{salutation}', $wb['gender_'.$val.'_txt'], $message);
+						$message = str_replace('{salutation}', $wb['gender_'.$val.'_txt'] ?? '', $message);
 						break;
 					default:
-						$message = str_replace('{'.$key.'}', $val, $message);
+						$message = str_replace('{'.$key.'}', (string)$val, $message);
 					}
 				}
 

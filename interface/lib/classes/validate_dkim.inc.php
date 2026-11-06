@@ -49,15 +49,25 @@ class validate_dkim {
 	 * Validator function for private DKIM-Key
 	 */
 	function check_private_key($field_name, $field_value, $validator) {
-		global $app;
+		global $app, $page;
 		
-		$dkim_enabled=$_POST['dkim'];
-		if ($dkim_enabled == 'y') {
+		//* the dkim value of the record that is saved (panel or remote API)
+		$record = isset($app->remoting_lib->primary_id) ? $app->remoting_lib->dataRecord : $page->dataRecord;
+		if (isset($record['dkim']) && $record['dkim'] == 'y') {
 			if (empty($field_value)) return $this->get_error($validator['errmsg']);
 			$app->system->exec_safe('echo ?|openssl rsa -check', $field_value);
 			$result = $app->system->last_exec_retcode();
 			if($result != 0) return $this->get_error($validator['errmsg']);
 		}
+	}
+
+	/**
+	 * The public key (PEM) of a private DKIM key, empty when the key can not be read
+	 */
+	function get_public_key($private_key) {
+		$key = ($private_key != '' && function_exists('openssl_pkey_get_private')) ? @openssl_pkey_get_private($private_key) : false;
+		$details = $key ? openssl_pkey_get_details($key) : false;
+		return $details ? $details['key'] : '';
 	}
 
 	/**

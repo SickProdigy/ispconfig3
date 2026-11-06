@@ -826,7 +826,7 @@ CREATE TABLE `iptables` (
   `target` varchar(10) DEFAULT NULL COMMENT 'ACCEPT DROP REJECT LOG',
   `active` enum('n','y') NOT NULL DEFAULT 'y',
   PRIMARY KEY (`iptables_id`)
-) AUTO_INCREMENT=5 DEFAULT CHARSET=utf8;
+) AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4;
 
 -- --------------------------------------------------------
 
@@ -1296,7 +1296,7 @@ CREATE TABLE IF NOT EXISTS `openvz_traffic` (
   `traffic_date` date NULL DEFAULT NULL,
   `traffic_bytes` bigint(32) unsigned NOT NULL DEFAULT '0',
   UNIQUE KEY (`veid`,`traffic_date`)
-) DEFAULT CHARSET=utf8;
+) DEFAULT CHARSET=utf8mb4;
 
 --
 -- Dumping data for table `openvz_traffic`
@@ -1341,7 +1341,7 @@ CREATE TABLE IF NOT EXISTS `openvz_vm` (
   `create_dns` varchar(1) NOT NULL DEFAULT 'n',
   `capability` text,
   `features` text,
-  `iptabless` text,
+  `iptables` text,
   `config` mediumtext,
   `custom` text,
   PRIMARY KEY (`vm_id`)
@@ -1659,7 +1659,7 @@ CREATE TABLE `sys_config` (
   `name` varchar(64) NOT NULL DEFAULT '',
   `value` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`group`, `name`)
-) DEFAULT CHARSET=utf8;
+) DEFAULT CHARSET=utf8mb4;
 
 
 -- --------------------------------------------------------
@@ -1675,7 +1675,7 @@ CREATE TABLE IF NOT EXISTS `sys_cron` (
   `running` tinyint(1) UNSIGNED NOT NULL DEFAULT '0',
   `pid` int(11) unsigned NULL DEFAULT NULL,
   PRIMARY KEY (`name`)
-) DEFAULT CHARSET=utf8;
+) DEFAULT CHARSET=utf8mb4;
 
 
 -- --------------------------------------------------------
@@ -1834,7 +1834,7 @@ CREATE TABLE `sys_remoteaction` (
   `action_id` int(11) unsigned NOT NULL AUTO_INCREMENT,
   `server_id` int(11) unsigned NOT NULL DEFAULT '0',
   `tstamp` int(11) NOT NULL DEFAULT '0',
-  `action_type` varchar(20) NOT NULL DEFAULT '',
+  `action_type` varchar(64) NOT NULL DEFAULT '',
   `action_param` mediumtext,
   `action_state` enum('pending','ok','warning','error') NOT NULL DEFAULT 'pending',
   `response` mediumtext,

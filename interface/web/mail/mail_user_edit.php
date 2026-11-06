@@ -112,14 +112,12 @@ class page_action extends tform_actions {
 		// Get the spamfilter policies for the user
 		$tmp_user = $app->db->queryOneRecord("SELECT policy_id FROM spamfilter_users WHERE email = ?", $this->dataRecord["email"]);
 		if (isset($_POST['policy'])) $tmp_user['policy_id'] = intval($_POST['policy']);
-		$sql = "SELECT id, policy_name FROM spamfilter_policy WHERE ".$app->tform->getAuthSQL('r') . " ORDER BY policy_name";
-		$policies = $app->db->queryAllRecords($sql);
+		$app->uses('custom_datasource');
+		$policies = $app->custom_datasource->mail_spamfilter_policies(array(), $this->dataRecord);
 		$policy_select = "<option value='0'".(($tmp_user['policy_id'] == 0) ? " SELECTED>":">").$app->tform->lng("inherit_policy")."</option>";
-		if(is_array($policies)) {
-			foreach( $policies as $p) {
-				$selected = ($p["id"] == $tmp_user["policy_id"])?'SELECTED':'';
-				$policy_select .= "<option value='$p[id]' $selected>" . $app->functions->htmlentities($p['policy_name']) . "</option>\r\n";
-			}
+		foreach($policies as $policy_id => $policy_name) {
+			$selected = ($policy_id == $tmp_user["policy_id"])?'SELECTED':'';
+			$policy_select .= "<option value='$policy_id' $selected>" . $app->functions->htmlentities($policy_name) . "</option>\r\n";
 		}
 		$app->tpl->setVar("policy", $policy_select);
 		unset($policies);
@@ -192,11 +190,29 @@ class page_action extends tform_actions {
 	function onSubmit() {
 		global $app, $conf;
 
+		//* The spamfilter policy must be one of the policies of the select field or the policy that is already set
+		if(isset($this->dataRecord["policy"])) {
+			$app->uses('custom_datasource');
+			$policy_id = $app->functions->intval($this->dataRecord["policy"]);
+			$policies = $app->custom_datasource->mail_spamfilter_policies(array(), $this->dataRecord);
+			if($policy_id != 0 && !isset($policies[$policy_id])) {
+				$tmp = ($this->id > 0) ? $app->db->queryOneRecord("SELECT spamfilter_users.policy_id FROM mail_user, spamfilter_users WHERE mail_user.mailuser_id = ? AND spamfilter_users.email = mail_user.email", $this->id) : null;
+				if(!is_array($tmp) || $tmp['policy_id'] != $policy_id) $app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->lng('policy_txt'))."<br />";
+				unset($tmp);
+			}
+			unset($policy_id, $policies);
+		}
+
 		if(isset($this->dataRecord["quota"])) {
 			if(trim($this->dataRecord["quota"]) !== '' && !is_numeric($this->dataRecord["quota"])) {
 				$app->tform->errorMessage .= $app->tform->lng("quota_error_isint")."<br>";
 			}
 			$this->dataRecord["quota"] = $app->functions->intval($this->dataRecord["quota"]);
+		}
+
+		//* The mailbox tab always takes the address from the local part and a mail domain of the user
+		if($app->tform->getCurrentTab() == 'mailuser' && (!isset($_POST["email_local_part"]) || !isset($_POST["email_domain"]))) {
+			$app->tform->errorMessage .= $app->tform->lng("email_error_isemail")."<br>";
 		}
 
 		//* Check if Domain belongs to user
@@ -271,7 +287,7 @@ class page_action extends tform_actions {
 
 		// Set Maildir format
 		if ($this->id == 0) {
-			$this->dataRecord['maildir_format'] = $mail_config['maildir_format'];
+			$this->dataRecord['maildir_format'] = empty($mail_config['maildir_format']) ? 'maildir' : $mail_config['maildir_format'];
 		}
 		else {
 			// restore Maildir format
@@ -343,6 +359,8 @@ class page_action extends tform_actions {
 			$this->dataRecord['autoresponder_start_date'] = '';
 			$this->dataRecord['autoresponder_end_date'] = '';
 		}
+
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}
@@ -457,14 +475,28 @@ class page_action extends tform_actions {
 			}
 
 			//* Update the aliases
-			$forwardings = $app->db->queryAllRecords("SELECT * FROM mail_forwarding WHERE destination = ?", $this->oldDataRecord['email']);
+			$forwardings = $app->db->queryAllRecords("SELECT * FROM mail_forwarding WHERE destination LIKE ?", '%'.$this->oldDataRecord['email'].'%');
 			if(is_array($forwardings)) {
 				foreach($forwardings as $rec) {
-					$destination = $this->dataRecord['email'];
+					//* replace the old address in the list of targets, keep the other targets
+					$targets = preg_split('/[,;\s]+/', trim($rec['destination']));
+					if(!in_array(strtolower($this->oldDataRecord['email']), array_map('strtolower', $targets), true)) continue;
+					foreach($targets as $key => $target) {
+						if(strtolower($target) == strtolower($this->oldDataRecord['email'])) $targets[$key] = $this->dataRecord['email'];
+					}
+					$destination = implode(', ', array_unique($targets));
 					$update_data = array(
 						'destination' => $destination,
 					);
 					$app->db->datalogUpdate('mail_forwarding', $update_data, 'forwarding_id', $rec['forwarding_id']);
+				}
+			}
+
+			//* Update the fetchmail accounts
+			$mailgets = $app->db->queryAllRecords("SELECT mailget_id FROM mail_get WHERE destination = ?", $this->oldDataRecord['email']);
+			if(is_array($mailgets)) {
+				foreach($mailgets as $rec) {
+					$app->db->datalogUpdate('mail_get', array('destination' => $this->dataRecord['email']), 'mailget_id', $rec['mailget_id']);
 				}
 			}
 
@@ -499,15 +531,6 @@ class page_action extends tform_actions {
 			);
 			$app->db->datalogInsert('spamfilter_users', $insert_data, 'id');
 		}
-
-		//* Change backup options when user mail backup options have been changed
-		if(isset($this->dataRecord['backup_interval']) && ($this->dataRecord['backup_interval'] != $this->oldDataRecord['backup_interval'] || $this->dataRecord['backup_copies'] != $this->oldDataRecord['backup_copies'])) {
-			$backup_interval = $this->dataRecord['backup_interval'];
-			$backup_copies = $app->functions->intval($this->dataRecord['backup_copies']);
-			$app->db->datalogUpdate('mail_user', array("backup_interval" => $backup_interval, "backup_copies" => $backup_copies), 'mailuser_id', $rec['mailuser_id']);
-			unset($backup_copies);
-			unset($backup_interval);
-		} // end if backup options changed
 
 	}
 

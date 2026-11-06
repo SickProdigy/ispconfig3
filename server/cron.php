@@ -76,6 +76,12 @@ ini_set('error_reporting', E_ALL & ~E_NOTICE);
 // make sure server_id is always an int
 $conf['server_id'] = intval($conf['server_id']);
 
+//* The cron jobs need the local and the master database
+if(!is_object($app->db) || !is_object($app->dbmaster)) {
+	$app->log('Unable to connect to the ' . (is_object($app->db) ? 'master' : 'local') . ' database, cron jobs skipped.', LOGLEVEL_WARN);
+	@unlink($lockFile);
+	exit;
+}
 
 // Load required base-classes
 $app->uses('modules,ini_parser,file,services,getconf,system,cron,functions,plugins');
@@ -131,7 +137,13 @@ foreach($files as $f) {
 		}
 		if($conf['log_priority'] <= LOGLEVEL_DEBUG) print 'Included ' . $class_name . ' from ' . $path . '/' . $f . ' -> will now run job.' . "\n";
 
-		$cronjob->run();
+		//* a failing job does not stop the jobs after it
+		try {
+			$cronjob->run();
+		} catch(Throwable $e) {
+			$app->log('Cron job ' . $class_name . ' failed: ' . get_class($e) . ': ' . $e->getMessage(), LOGLEVEL_ERROR);
+			cronjob::releaseRunningJobOnShutdown();
+		}
 
 		if($conf['log_priority'] <= LOGLEVEL_DEBUG) print 'run job (' . $class_name . ') done.' . "\n";
 

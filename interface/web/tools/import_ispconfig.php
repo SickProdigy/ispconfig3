@@ -53,6 +53,12 @@ if(isset($_POST['connected'])) {
 	//* CSRF Check
 	$app->auth->csrf_token_check();
 	
+	//* The certificate of the remote server is verified unless the admin accepts any certificate
+	$ssl_options = array();
+	if(!empty($_POST['ignore_ssl_cert'])) {
+		$ssl_options = array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true);
+	}
+	
 	$connected = $app->functions->intval($_POST['connected']);
 	if($connected == 0) {
 
@@ -64,16 +70,7 @@ if(isset($_POST['connected'])) {
 		if($error == '') {
 			try {
 				
-				//* Allow connections to self signed SSL certs
-				$context = stream_context_create(
-					array(
-						'ssl' => array (
-						'verify_peer' => false,
-						'verify_peer_name' => false,
-						'allow_self_signed' => true
-						)
-					)
-				);
+				$context = stream_context_create(array('ssl' => $ssl_options));
 				
 				$client = new SoapClient(null, array('location' => $_POST['remote_server'],
 						'uri'      => $_POST['remote_server'].'/index.php',
@@ -83,11 +80,13 @@ if(isset($_POST['connected'])) {
 
 				if($remote_session_id = $client->login($_POST['remote_user'], $_POST['remote_password'])) {
 					$connected = 1;
+					//* The remote session stays on the server side, bound to the remote server it belongs to
+					$_SESSION['s']['import_ispconfig'] = array('server' => $_POST['remote_server'], 'session_id' => $remote_session_id);
 					$msg .= 'Successfully connected to remote server.';
 				}
 			} catch (SoapFault $e) {
 				//echo $client->__getLastResponse();
-				$error .= $e->getMessage();
+				$error .= $app->functions->htmlentities($e->getMessage());
 				$connected = 0;
 			}
 		}
@@ -120,16 +119,7 @@ if(isset($_POST['connected'])) {
 		$app->tpl->setVar("local_server_id", $mail_server_select);
 
 		try {
-			//* Allow connections to self signed SSL certs
-			$context = stream_context_create(
-				array(
-					'ssl' => array (
-					'verify_peer' => false,
-					'verify_peer_name' => false,
-					'allow_self_signed' => true
-					)
-				)
-			);
+			$context = stream_context_create(array('ssl' => $ssl_options));
 				
 			$client = new SoapClient(null, array('location' => $_POST['remote_server'],
 					'uri'      => $_POST['remote_server'].'/index.php',
@@ -137,27 +127,35 @@ if(isset($_POST['connected'])) {
 					'exceptions' => 1,
 					'stream_context' => $context));
 
-			if(!isset($remote_session_id)) $remote_session_id = $_POST['remote_session_id'];
+			if(!isset($remote_session_id)) {
+				$remote_session_id = (isset($_SESSION['s']['import_ispconfig']) && $_SESSION['s']['import_ispconfig']['server'] == $_POST['remote_server']) ? $_SESSION['s']['import_ispconfig']['session_id'] : '';
+			}
 
 			//* Get all email domains
-			$mail_domains = $client->mail_domain_get($remote_session_id, array('active' => 'y'));
+			$mail_domains = $client->mail_domain_get($remote_session_id, array());
 			$mail_domain_select = '<option value="">-- select domain --</option>';
 			if(is_array($mail_domains)) {
 				foreach( $mail_domains as $mail_domain) {
 					$selected = @($mail_domain['domain'] == $_POST['mail_domain'])?'SELECTED':'';
-					$mail_domain_select .= "<option value='$mail_domain[domain]' $selected>$mail_domain[domain]</option>\r\n";
+					$domain = $app->functions->htmlentities($mail_domain['domain']);
+					$mail_domain_select .= "<option value='$domain' $selected>$domain</option>\r\n";
 				}
 			}
 			$app->tpl->setVar("mail_domain", $mail_domain_select);
 
-			//* Do the import
-			if($_POST['mail_domain'] != '') start_domain_import($_POST['mail_domain']);
+			//* Do the import, then end the remote session
+			if($_POST['mail_domain'] != '') {
+				start_domain_import($_POST['mail_domain']);
+				$client->logout($remote_session_id);
+				unset($_SESSION['s']['import_ispconfig']);
+				$connected = 0;
+			}
 
 
 
 		} catch (SoapFault $e) {
 			//echo $client->__getLastResponse();
-			$error .= $e->getMessage();
+			$error .= $app->functions->htmlentities($e->getMessage());
 			$connected = 0;
 		}
 
@@ -167,12 +165,10 @@ if(isset($_POST['connected'])) {
 
 $app->tpl->setVar('remote_server', $_POST['remote_server'], true);
 $app->tpl->setVar('remote_user', $_POST['remote_user'], true);
-$app->tpl->setVar('remote_password', $_POST['remote_password'], true);
+$app->tpl->setVar('ignore_ssl_cert', empty($_POST['ignore_ssl_cert']) ? 0 : 1);
 $app->tpl->setVar('connected', $connected);
-$app->tpl->setVar('remote_session_id', $remote_session_id);
 $app->tpl->setVar('msg', $msg);
 $app->tpl->setVar('error', $error);
-$app->tpl->setVar('local_server_id', $_POST['local_server_id'], true);
 
 //* SET csrf token
 $csrf_token = $app->auth->csrf_token_get('ispconfig_import');
@@ -209,7 +205,7 @@ function start_domain_import($mail_domain) {
 	if(is_array($mail_domain_rec)) {
 		$mail_domain_rec = $mail_domain_rec[0];
 		$tmp = $app->db->queryOneRecord("SELECT count(domain_id) as number FROM mail_domain WHERE domain = ?", $mail_domain);
-		if($tmp['number'] > 0) $error .= 'Domain '.$mail_domain.' exists already in local database.<br />';
+		if($tmp['number'] > 0) $error .= 'Domain '.$app->functions->htmlentities($mail_domain).' exists already in local database.<br />';
 		unset($tmp);
 
 		//* Change the record owner and remove the index field
@@ -221,7 +217,7 @@ function start_domain_import($mail_domain) {
 		//* Insert domain if no error occurred
 		if($error == '') {
 			$app->db->datalogInsert('mail_domain', $mail_domain_rec, 'domain_id');
-			$msg .= "Imported mail domain ".$mail_domain_rec['domain']."<br />";
+			$msg .= "Imported mail domain ".$app->functions->htmlentities($mail_domain_rec['domain'])."<br />";
 		} else {
 			return false;
 		}
@@ -240,11 +236,15 @@ function start_domain_import($mail_domain) {
 						$mail_user['server_id'] = $server_id;
 						$remote_mailuser_id = $mail_user['mailuser_id'];
 						unset($mail_user['mailuser_id']);
+						//* the filter rules of the remote filters are created again for the imported filters
 						if(!isset($_POST['import_user_filter'])) $mail_user['custom_mailfilter'] = '';
+						$mail_user['custom_mailfilter'] = preg_replace('/^### BEGIN FILTER_ID:(\d+)\r?$.*?^### END FILTER_ID:\1\r?$\R?/ms', '', (string)$mail_user['custom_mailfilter']);
 
 						//* Insert record in DB
 						$local_mailuser_id = $app->db->datalogInsert('mail_user', $mail_user, 'mailuser_id');
-						$msg .= "Imported mailbox ".$mail_user['email']."<br />";
+						$msg .= "Imported mailbox ".$app->functions->htmlentities($mail_user['email'])."<br />";
+						//* ISPConfig 3.3.3 and newer return password hashes only with remote_api_password_hashes=yes in security_settings.ini
+						if(empty($mail_user['password'])) $error .= "Mailbox ".$app->functions->htmlentities($mail_user['email'])." was imported without a password. Set a new password for the mailbox, or set remote_api_password_hashes=yes in security_settings.ini on the source server before the import.<br />";
 
 						//* Import mail user filters
 						if(isset($_POST['import_user_filter']) && $_POST['import_user_filter'] == 1 && $local_mailuser_id > 0) {
@@ -259,14 +259,15 @@ function start_domain_import($mail_domain) {
 									$mail_user_filter['server_id'] = $server_id;
 									unset($mail_user_filter['filter_id']);
 
-									//* Insert record in DB
-									$app->db->datalogInsert('mail_user_filter', $mail_user_filter, 'filter_id');
-									$msg .= "Imported mailbox filter ".$mail_user['email'].": ".$mail_user_filter['rulename']."<br />";
+									//* Insert record in DB and add its rule to the custom mail filter of the mailbox
+									$filter_id = $app->db->datalogInsert('mail_user_filter', $mail_user_filter, 'filter_id');
+									if($filter_id > 0) $app->plugin->raiseEvent('mail:mail_user_filter:on_after_insert', (object)array('id' => $filter_id, 'dataRecord' => $mail_user_filter));
+									$msg .= "Imported mailbox filter ".$app->functions->htmlentities($mail_user['email'].": ".$mail_user_filter['rulename'])."<br />";
 								}
 							}
 						}
 					} else {
-						$error .= "Mailbox ".$mail_user['email']." exists in local database. Skipped import of mailbox<br />";
+						$error .= "Mailbox ".$app->functions->htmlentities($mail_user['email'])." exists in local database. Skipped import of mailbox<br />";
 					}
 
 				}
@@ -275,7 +276,7 @@ function start_domain_import($mail_domain) {
 
 		//* Import email aliases
 		if(isset($_POST['import_alias']) && $_POST['import_alias'] == 1) {
-			$mail_aliases = $client->mail_alias_get($remote_session_id, array('type' => 'alias', 'destination' => '%@'.$mail_domain));
+			$mail_aliases = $client->mail_alias_get($remote_session_id, array('type' => 'alias', 'source' => '%@'.$mail_domain));
 			if(is_array($mail_aliases)) {
 				foreach($mail_aliases as $mail_alias) {
 					$tmp = $app->db->queryOneRecord("SELECT count(forwarding_id) as number FROM mail_forwarding WHERE `type` = 'alias' AND source = ? AND destination = ?", $mail_alias['source'], $mail_alias['destination']);
@@ -285,9 +286,9 @@ function start_domain_import($mail_domain) {
 						$mail_alias['server_id'] = $server_id;
 						unset($mail_alias['forwarding_id']);
 						$app->db->datalogInsert('mail_forwarding', $mail_alias, 'forwarding_id');
-						$msg .= "Imported email alias ".$mail_alias['source']."<br />";
+						$msg .= "Imported email alias ".$app->functions->htmlentities($mail_alias['source'])."<br />";
 					} else {
-						$error .= "Email alias ".$mail_alias['source']." exists in local database. Skipped import.<br />";
+						$error .= "Email alias ".$app->functions->htmlentities($mail_alias['source'])." exists in local database. Skipped import.<br />";
 					}
 
 				}
@@ -299,6 +300,12 @@ function start_domain_import($mail_domain) {
 			$mail_aliases = $client->mail_alias_get($remote_session_id, array('type' => 'aliasdomain', 'destination' => '@'.$mail_domain));
 			if(is_array($mail_aliases)) {
 				foreach($mail_aliases as $mail_alias) {
+					//* the source domain of the alias domain must exist locally
+					$source_domain = $app->db->queryOneRecord("SELECT domain_id FROM mail_domain WHERE domain = ?", ltrim($mail_alias['source'], '@'));
+					if(!$source_domain) {
+						$error .= "Email aliasdomain ".$app->functions->htmlentities($mail_alias['source'])." skipped, the domain does not exist in local database.<br />";
+						continue;
+					}
 					$tmp = $app->db->queryOneRecord("SELECT count(forwarding_id) as number FROM mail_forwarding WHERE `type` = 'aliasdomain' AND source = ? AND destination = ?", $mail_alias['source'], $mail_alias['destination']);
 					if($tmp['number'] == 0) {
 						$mail_alias['sys_userid'] = $sys_userid;
@@ -306,9 +313,9 @@ function start_domain_import($mail_domain) {
 						$mail_alias['server_id'] = $server_id;
 						unset($mail_alias['forwarding_id']);
 						$app->db->datalogInsert('mail_forwarding', $mail_alias, 'forwarding_id');
-						$msg .= "Imported email aliasdomain ".$mail_alias['source']."<br />";
+						$msg .= "Imported email aliasdomain ".$app->functions->htmlentities($mail_alias['source'])."<br />";
 					} else {
-						$error .= "Email aliasdomain ".$mail_alias['source']." exists in local database. Skipped import.<br />";
+						$error .= "Email aliasdomain ".$app->functions->htmlentities($mail_alias['source'])." exists in local database. Skipped import.<br />";
 					}
 
 				}
@@ -327,9 +334,30 @@ function start_domain_import($mail_domain) {
 						$mail_forward['server_id'] = $server_id;
 						unset($mail_forward['forwarding_id']);
 						$app->db->datalogInsert('mail_forwarding', $mail_forward, 'forwarding_id');
-						$msg .= "Imported email forward ".$mail_forward['source']."<br />";
+						$msg .= "Imported email forward ".$app->functions->htmlentities($mail_forward['source'])."<br />";
 					} else {
-						$error .= "Email forward ".$mail_forward['source']." exists in local database. Skipped import.<br />";
+						$error .= "Email forward ".$app->functions->htmlentities($mail_forward['source'])." exists in local database. Skipped import.<br />";
+					}
+
+				}
+			}
+		}
+
+		//* Import catch-all
+		if(isset($_POST['import_catchall']) && $_POST['import_catchall'] == 1) {
+			$mail_catchalls = $client->mail_catchall_get($remote_session_id, array('type' => 'catchall', 'source' => '@'.$mail_domain));
+			if(is_array($mail_catchalls)) {
+				foreach($mail_catchalls as $mail_catchall) {
+					$tmp = $app->db->queryOneRecord("SELECT count(forwarding_id) as number FROM mail_forwarding WHERE `type` = 'catchall' AND source = ?", $mail_catchall['source']);
+					if($tmp['number'] == 0) {
+						$mail_catchall['sys_userid'] = $sys_userid;
+						$mail_catchall['sys_groupid'] = $sys_groupid;
+						$mail_catchall['server_id'] = $server_id;
+						unset($mail_catchall['forwarding_id']);
+						$app->db->datalogInsert('mail_forwarding', $mail_catchall, 'forwarding_id');
+						$msg .= "Imported email catch-all ".$app->functions->htmlentities($mail_catchall['source'])."<br />";
+					} else {
+						$error .= "Email catch-all ".$app->functions->htmlentities($mail_catchall['source'])." exists in local database. Skipped import.<br />";
 					}
 
 				}
@@ -348,9 +376,9 @@ function start_domain_import($mail_domain) {
 						$mail_spamfilter['server_id'] = $server_id;
 						unset($mail_spamfilter['id']);
 						$app->db->datalogInsert('spamfilter_users', $mail_spamfilter, 'id');
-						$msg .= "Imported spamfilter user ".$mail_spamfilter['email']."<br />";
+						$msg .= "Imported spamfilter user ".$app->functions->htmlentities($mail_spamfilter['email'])."<br />";
 					} else {
-						$error .= "Spamfilter user ".$mail_spamfilter['email']." exists in local database. Skipped import.<br />";
+						$error .= "Spamfilter user ".$app->functions->htmlentities($mail_spamfilter['email'])." exists in local database. Skipped import.<br />";
 					}
 
 				}

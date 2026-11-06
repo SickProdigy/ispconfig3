@@ -104,17 +104,15 @@ class validate_cron {
 		//* check general form
 		$is_ok = true;
 		$field_value = str_replace(" ", "", $field_value); // spaces are not needed
-		$used_times = array();
 
 		if(preg_match("'^[0-9\-\,\/\*]+$'", $field_value) == false) return $this->get_error($validator['errmsg']); // allowed characters are 0-9, comma, *, -, /
 		elseif(preg_match("'[\-\,\/][\-\,\/]'", $field_value) == true) return $this->get_error($validator['errmsg']); // comma, - and / never stand together
-		//* now split list and check each entry. store used values in array for later limit-check
+		//* now split list and check each entry
 		$time_list = explode(",", $field_value);
 		if(count($time_list) < 1) return $this->get_error($validator['errmsg']);
 
 		$max_entry = 0;
 		$min_entry = 0;
-		$in_minutes = 1;
 		//* get maximum value of entry for each field type (name)
 		switch($field_name) {
 		case "run_min":
@@ -122,21 +120,17 @@ class validate_cron {
 			break;
 		case "run_hour":
 			$max_entry = 23;
-			$in_minutes = 60;
 			break;
 		case "run_mday":
 			$max_entry = 31;
 			$min_entry = 1;
-			$in_minutes = 1440;
 			break;
 		case "run_month":
 			$max_entry = 12;
 			$min_entry = 1;
-			$in_minutes = 1440 * 28; // not exactly but enough
 			break;
 		case "run_wday":
 			$max_entry = 7;
-			$in_minutes = 1440;
 			break;
 		}
 
@@ -164,11 +158,7 @@ class validate_cron {
 			//* 6       =>      empty if step was not used
 			//* 7       =>      step
 
-			$loop_step = 1;
-			$loop_from = $min_entry;
-			$loop_to = $max_entry;
-
-			//* calculate used values
+			//* check the values
 			if($matches[1] == "*") {
 				//* not to check
 			} else {
@@ -179,52 +169,66 @@ class validate_cron {
 					//* check if value is in allowed range and not less or equal to first value
 					return $this->get_error($validator['errmsg']);
 				}
-
-				$loop_from = $matches[3];
-				$loop_to = $matches[3];
-				if($matches[4]) $loop_to = $matches[5];
 			}
 			if($matches[6] && ($matches[7] < 2 || $matches[7] > $max_entry - 1)) {
 				//* check if step value is valid
 				return $this->get_error($validator['errmsg']);
 			}
-			if($matches[7]) $loop_step = $matches[7];
-
-			//* loop through values to set used times
-			for($t = $loop_from; $t <= $loop_to; $t = $t + $loop_step) {
-				$used_times[] = $t;
-			}
 		} //* end foreach entry loop
-
-		//* sort used times and erase doubles
-		sort($used_times);
-		$used_times = array_unique($used_times);
-
-		//* get minimum frequency and store it in $app->tform->cron_min_freq for usage in onUpdateSave and onInsertSave!
-		$min_freq = -1;
-		$prev_time = -1;
-		foreach($used_times as $curtime) {
-			if($prev_time != -1) {
-				$freq = $curtime - $prev_time;
-				if($min_freq == -1 || $freq < $min_freq) $min_freq = $freq;
-			}
-			$prev_time = $curtime;
-		}
-
-		//* check last against first (needed because e.g. wday 1,4,7 has diff 1 not 3
-		$prev_time = $used_times[0];
-		$freq = ($prev_time - $min_entry) + ($max_entry - $curtime) + 1;
-		if($min_freq == -1 || $freq < $min_freq) $min_freq = $freq;
-
-		if($min_freq > 0 && $min_freq <= $max_entry) { //* only store if > 1 && < $max_entry!
-			$min_freq = $min_freq * $in_minutes; // we have to overwrite $app->tform->cron_min_freq if this is higher value
-			if(!$app->tform->cron_min_freq || $app->tform->cron_min_freq > $min_freq) $app->tform->cron_min_freq = $min_freq;
-		}
-
-		//return "DEBUG: " . $app->tform->cron_min_freq . " ($min_freq) --- " . var_export($used_times, true) . "<br />";
 	}
 
+	//* values of a cron time field as array keys
+	private function field_values($field_value, $min_entry, $max_entry) {
+		$values = array();
+		foreach(explode(',', str_replace(' ', '', (string)$field_value)) as $entry) {
+			if(!preg_match('/^(?:\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/', $entry, $matches)) continue;
+			$step = isset($matches[3]) ? max(1, (int)$matches[3]) : 1;
+			if(isset($matches[1]) && $matches[1] !== '') {
+				$from = (int)$matches[1];
+				$to = (isset($matches[2]) && $matches[2] !== '') ? (int)$matches[2] : (isset($matches[3]) ? $max_entry : $from);
+			} else {
+				$from = $min_entry;
+				$to = $max_entry;
+			}
+			for($v = $from; $v <= $to; $v += $step) $values[$v] = true;
+		}
+		return $values;
+	}
 
+	/*
+		Shortest time in minutes between two runs of a cron job, PHP_INT_MAX when it does not run repeatedly.
+	*/
+	function min_interval($run_min, $run_hour, $run_mday, $run_month, $run_wday) {
+		if(trim((string)$run_month) == '@reboot') return PHP_INT_MAX;
 
+		$times = array();
+		foreach(array_keys($this->field_values($run_hour, 0, 23)) as $hour) {
+			foreach(array_keys($this->field_values($run_min, 0, 59)) as $minute) $times[] = $hour * 60 + $minute;
+		}
+		if(empty($times)) return 0;
+		sort($times);
+		$interval = PHP_INT_MAX;
+		for($i = 1; $i < count($times); $i++) $interval = min($interval, $times[$i] - $times[$i - 1]);
+		$day_span = end($times) - $times[0];
+
+		$mdays = $this->field_values($run_mday, 1, 31);
+		$months = $this->field_values($run_month, 1, 12);
+		$wdays = $this->field_values($run_wday, 0, 7);
+		if(isset($wdays[7])) $wdays[0] = true;
+		//* cron runs on the day of month OR the day of week when both are restricted
+		$any_day = (substr(trim((string)$run_mday), 0, 1) == '*' || substr(trim((string)$run_wday), 0, 1) == '*');
+
+		//* eight years contain every day pattern twice, also February 29
+		$last_day = null;
+		for($day = 0; $day < 8 * 366; $day++) {
+			list($mday, $month, $wday) = explode(' ', gmdate('j n w', gmmktime(0, 0, 0, 1, 1 + $day, 2000)));
+			if(!isset($months[$month])) continue;
+			$runs = $any_day ? (isset($mdays[$mday]) && isset($wdays[$wday])) : (isset($mdays[$mday]) || isset($wdays[$wday]));
+			if(!$runs) continue;
+			if($last_day !== null) $interval = min($interval, ($day - $last_day) * 1440 - $day_span);
+			$last_day = $day;
+		}
+		return $interval;
+	}
 
 }

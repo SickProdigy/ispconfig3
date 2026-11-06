@@ -8,4 +8,5 @@ $wb['source_destination_identical_txt'] = 'Les domaines source et cible sont ide
 $wb['source_error_empty'] = 'Le domaine source est vide.';
 $wb['source_error_unique'] = 'Domaine source dupliqué.';
 $wb['source_error_regex'] = 'Nom de domaine source invalide.';
+$wb['destination_error_regex'] = 'Invalid destination domain name.';
 ?>

@@ -269,15 +269,7 @@ class cron_jailkit_plugin {
 	{
 		global $app, $conf;
 
-		$options = array();
-
-		if(isset($this->jailkit_config) && isset($this->jailkit_config['jailkit_hardlinks'])) {
-			if($this->jailkit_config['jailkit_hardlinks'] == 'yes') {
-				$options = array('hardlink');
-			}
-		} else {
-			$options = array('allow_hardlink');
-		}
+		$options = $app->system->jailkit_link_options($this->jailkit_config);
 
 		$sections = isset($this->jailkit_config['jailkit_chroot_app_sections'])
 			? (is_array($this->jailkit_config['jailkit_chroot_app_sections'])
@@ -368,7 +360,7 @@ class cron_jailkit_plugin {
 		// add the user to the chroot
 		$jailkit_chroot_userhome = $this->_get_home_dir($this->parent_domain['system_user']);
 
-		if(!is_dir($this->parent_domain['document_root'].'/etc')) $app->system->mkdir($this->parent_domain['document_root'].'/etc', 0755, true);
+		if(!is_dir($this->parent_domain['document_root'].'/etc')) $app->system->mkdir($this->parent_domain['document_root'].'/etc', false, 0755, true);
 		if(!is_file($this->parent_domain['document_root'].'/etc/passwd')) $app->system->exec_safe('touch ?', $this->parent_domain['document_root'].'/etc/passwd');
 
 		// IMPORTANT!
@@ -378,7 +370,7 @@ class cron_jailkit_plugin {
 		$app->system->create_jailkit_user($this->parent_domain['system_user'], $this->parent_domain['document_root'], $jailkit_chroot_userhome);
 
 		if(!is_dir($this->parent_domain['document_root'].$jailkit_chroot_userhome)) {
-			$app->system->mkdir($this->parent_domain['document_root'].$jailkit_chroot_userhome, 0750, true);
+			$app->system->mkdir($this->parent_domain['document_root'].$jailkit_chroot_userhome, false, 0750, true);
 		}
 
 		$app->system->chown($this->parent_domain['document_root'].$jailkit_chroot_userhome, $this->parent_domain['system_user']);

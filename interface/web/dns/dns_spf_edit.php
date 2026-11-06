@@ -50,6 +50,14 @@ $app->load('tform_actions');
 
 class page_action extends tform_actions {
 
+	//* Options of the mechanism select field: value => lang key
+	private $spf_mechanisms = array(
+		'-' => 'spf_mechanism_fail_txt',
+		'~' => 'spf_mechanism_softfail_txt',
+		'?' => 'spf_mechanism_neutral_txt',
+		'+' => 'spf_mechanism_pass_txt'
+	);
+
 	function onShowNew() {
 		global $app, $conf;
 		// we will check only users, not admins
@@ -78,6 +86,11 @@ class page_action extends tform_actions {
 
 		// if there is no existing SPF record, assume we want a new active record
 		$app->tpl->setVar('active', 'CHECKED');
+		//* a new record starts with SoftFail
+		$spf_mechanism = '~';
+		$spf_hostname = '';
+		$spf_ip = '';
+		$spf_domain = '';
 
 		//* check for an existing spf-record
 		$sql = "SELECT data, active FROM dns_rr WHERE id = ? AND " . $app->tform->getAuthSQL('r');
@@ -89,10 +102,6 @@ class page_action extends tform_actions {
 			$app->tpl->setVar("data", $old_data, true);
 			if ($rec['active'] == 'Y') $app->tpl->setVar("active", "CHECKED"); else $app->tpl->setVar("active", "UNCHECKED");
 
-			$spf_hostname = '';
-			$spf_ip = '';
-			$spf_domain = '';
-			$spf_mechanism = '';
 
 			// browse through data
 			$temp = explode(' ', $old_data);
@@ -115,15 +124,9 @@ class page_action extends tform_actions {
 		$app->tpl->setVar("spf_hostname", $spf_hostname, true);
 		$app->tpl->setVar("spf_domain", $spf_domain, true);
 		//create spf-mechanism-list
-		$spf_mechanism_value = array( 
-			'+' => 'spf_mechanism_pass_txt',
-			'-' => 'spf_mechanism_fail_txt',
-			'~' => 'spf_mechanism_softfail_txt',
-			'?' => 'spf_mechanism_neutral_txt'
-		);
 		$spf_mechanism_list='';
-		foreach($spf_mechanism_value as $value => $txt) {
-			$selected = @($spf_mechanism == $value)?' selected':'';
+		foreach($this->spf_mechanisms as $value => $txt) {
+			$selected = ($spf_mechanism == $value)?' selected':'';
 			$spf_mechanism_list .= "<option value='$value'$selected>".$app->tform->wordbook[$txt]."</option>\r\n";
 		}
 		$app->tpl->setVar('spf_mechanism', $spf_mechanism_list);
@@ -134,9 +137,11 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app, $conf;
+		//* The record type is the one of the form, not a posted value
+		$this->dataRecord['type'] = $app->tform->formDef['tabs']['dns']['fields']['type']['default'];
 
 		// Get the parent soa record of the domain
-		$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('r'), $app->functions->intval($_POST["zone"]));
+		$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('u'), $app->functions->intval($_POST["zone"]));
 
 		// Check if Domain belongs to user
 		if($soa["id"] != $_POST["zone"]) $app->tform->errorMessage .= $app->tform->wordbook["no_zone_perm"];
@@ -184,6 +189,11 @@ class page_action extends tform_actions {
 
 				$app->error($existing_record_error_txt);
 			}
+		}
+
+		//* the mechanism must be one of the options of the select field
+		if(!isset($this->dataRecord['spf_mechanism']) || !is_string($this->dataRecord['spf_mechanism']) || !isset($this->spf_mechanisms[$this->dataRecord['spf_mechanism']])) {
+			$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['spf_mechanism_txt']).'<br />';
 		}
 
 		// Create spf-record

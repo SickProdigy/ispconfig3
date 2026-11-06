@@ -26,6 +26,8 @@ $wb['error_domain_regex'] = 'Dominio contiene caratteri non validi.';
 $wb['error_ns1_regex'] = 'NS1 contiene caratteri non validi.';
 $wb['error_ns2_regex'] = 'NS2 contiene caratteri non validi.';
 $wb['error_email_regex'] = 'Email non contiene un indirizzo mail valido.';
+$wb['error_ip_regex'] = 'Invalid IPv4 address.';
+$wb['error_ipv6_regex'] = 'Invalid IPv6 address.';
 $wb['dns_zone_txt'] = 'Zona DNS';
 $wb['globalsearch_resultslimit_of_txt'] = 'di';
 $wb['globalsearch_resultslimit_results_txt'] = 'risultati';
@@ -42,4 +44,6 @@ $wb['error_no_server_id'] = 'Nessun server indicato.';
 $wb['error_not_allowed_server_id'] = 'Il server selezionato non è abilitato per il tuo profilo.';
 $wb['dnssec_txt'] = 'Firma zona (DNSSEC)';
 $wb['limit_dns_zone_txt'] = 'Hai raggiunto il massimo numero di zone DNS per il tuo profilo.';
+$wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
+$wb['error_zone_exists'] = 'There is already a zone with this name.';
 ?>

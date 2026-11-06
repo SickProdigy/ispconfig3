@@ -94,7 +94,7 @@ $form["tabs"]['mailget'] = array (
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'source_server_error_isempty'),
 				1 => array ( 'type' => 'REGEX',
-					'regex' => '/^([\w\.\-]{2,64}\.[a-zA-Z\-]{2,10}|(?:[0-9]{1,3}\.){3}[0-9]{1,3})$/',
+					'regex' => '/^([\w\.\-]{2,64}\.[a-zA-Z0-9\-]{2,63}|(?:[0-9]{1,3}\.){3}[0-9]{1,3})$/D',
 					'errmsg'=> 'source_server_error_regex'),
 			),
 			'default' => '',

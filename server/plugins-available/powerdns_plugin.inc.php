@@ -132,8 +132,7 @@ class powerdns_plugin {
 
 		$origin = substr($data["new"]["origin"], 0, -1);
 		$ispconfig_id = $data["new"]["id"];
-		$serial = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ?", $ispconfig_id);
-		$serial_id = $serial["serial"];
+		$serial_id = $data["new"]["serial"];
 		$app->db->query("INSERT INTO powerdns.domains (name, type, notified_serial, ispconfig_id) VALUES (?, ?, ?, ?)", $origin, 'MASTER', $serial_id, $ispconfig_id);
 		$zone_id = $app->db->insertID();
 		if(substr($data["new"]["ns"], -1) == '.'){
@@ -278,6 +277,8 @@ class powerdns_plugin {
 		if ( is_array($exists) ) return;
 
 		$zone = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ?", $data["new"]["zone"]);
+		//* the zone was deleted in the meantime
+		if(!is_array($zone)) return;
 		$origin = substr($zone["origin"], 0, -1);
 		$powerdns_zone = $app->db->queryOneRecord("SELECT * FROM powerdns.domains WHERE ispconfig_id = ? AND type = 'MASTER'", $data["new"]["zone"]);
 		//* If PowerDNS domain doesn't exist yet (SOA not active), skip - records will be created when SOA is activated
@@ -311,19 +312,15 @@ class powerdns_plugin {
 			}
 			break;
 		case "HINFO":
-			$content = $data["new"]["data"];
-			$quote1 = strpos($content, '"');
-			if($quote1 !== FALSE){
-				$quote2 = strpos(substr($content, ($quote1 + 1)), '"');
-			}
-			if($quote1 !== FALSE && $quote2 !== FALSE){
-				$text_between_quotes = str_replace(' ', '_', substr($content, ($quote1 + 1), (($quote2 - $quote1))));
-				$content = $text_between_quotes.substr($content, ($quote2 + 2));
-			}
+			$content = $this->hinfo_content($data["new"]["data"]);
+			break;
+		case "TXT":
+			$content = $this->txt_content($data["new"]["data"]);
 			break;
 		default:
 			$content = $data["new"]["data"];
 		}
+		if(!$this->content_ok($data["new"], $content)) return;
 
 		$ttl = $data["new"]["ttl"];
 		$prio = $data["new"]["aux"];
@@ -346,9 +343,9 @@ class powerdns_plugin {
 			$exists = $app->db->queryOneRecord("SELECT * FROM powerdns.records WHERE ispconfig_id = ?", $data["new"]["id"]);
 			if($data["old"]["active"] == 'Y' && is_array($exists)){
 				$zone = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ?", $data["new"]["zone"]);
+				//* the zone was deleted in the meantime, its records are removed with it
+				if(!is_array($zone)) return;
 				$origin = substr($zone["origin"], 0, -1);
-				$powerdns_zone = $app->db->queryOneRecord("SELECT * FROM powerdns.domains WHERE ispconfig_id = ? AND type = 'MASTER'", $data["new"]["zone"]);
-				$zone_id = $powerdns_zone["id"];
 
 				$type = $data["new"]["type"];
 
@@ -377,18 +374,17 @@ class powerdns_plugin {
 					}
 					break;
 				case "HINFO":
-					$content = $data["new"]["data"];
-					$quote1 = strpos($content, '"');
-					if($quote1 !== FALSE){
-						$quote2 = strpos(substr($content, ($quote1 + 1)), '"');
-					}
-					if($quote1 !== FALSE && $quote2 !== FALSE){
-						$text_between_quotes = str_replace(' ', '_', substr($content, ($quote1 + 1), (($quote2 - $quote1))));
-						$content = $text_between_quotes.substr($content, ($quote2 + 2));
-					}
+					$content = $this->hinfo_content($data["new"]["data"]);
+					break;
+				case "TXT":
+					$content = $this->txt_content($data["new"]["data"]);
 					break;
 				default:
 					$content = $data["new"]["data"];
+				}
+				if(!$this->content_ok($data["new"], $content)) {
+					$this->rr_delete($event_name, $data);
+					return;
 				}
 
 				$ttl = $data["new"]["ttl"];
@@ -686,6 +682,27 @@ class powerdns_plugin {
 			$app->dbmaster->query('UPDATE dns_soa SET dnssec_info=?, dnssec_initialized=? WHERE id=?', $dnssec_info, 'N', intval($data['new']['id']));
 		}
 		$app->db->query('UPDATE dns_soa SET dnssec_info=?, dnssec_initialized=? WHERE id=?', $dnssec_info, 'N', intval($data['new']['id']));
+	}
+
+	//* HINFO data as two quoted strings (CPU and OS), data with quotes is written as it is
+	function hinfo_content($data) {
+		if(strpos($data, '"') !== false) return $data;
+		$parts = preg_split('/\s+/', trim($data), 2);
+		return '"'.$parts[0].'" "'.(isset($parts[1]) ? $parts[1] : '').'"';
+	}
+
+	//* A record whose content does not fit one line of a zone file is not written
+	function content_ok($rec, $content) {
+		global $app;
+		if(strpbrk($content, "\r\n") === false && $app->functions->dns_zone_value_ok($content)) return true;
+		$app->log('DNS record '.$rec['id'].' skipped: line break, quotes, parentheses or semicolon in the data.', LOGLEVEL_WARN);
+		return false;
+	}
+
+	//* TXT data as quoted strings of at most 255 characters, as in the BIND zone files
+	function txt_content($data) {
+		global $app;
+		return '"'.$app->functions->dns_txt_split($data).'"';
 	}
 
 	function rectifyZone($data) {

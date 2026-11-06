@@ -15,12 +15,12 @@
 
 <div class="form-group">
     <label class="col-sm-2 control-label">{tmpl_var name='ca_wildcard_txt'}</label>
-	<div class="col-sm-6"><input type="checkbox" value="{tmpl_var name='ca_wildcard'}" id="ca_wildcard" name="ca_wildcard" <tmpl_if name='ca_wildcard' op='==' value='Y'>checked</tmpl_if> /></div>
+	<div class="col-sm-6"><input type="checkbox" value="Y" id="ca_wildcard" name="ca_wildcard" <tmpl_if name='ca_wildcard' op='==' value='Y'>checked</tmpl_if> /></div>
 </div>
 
 <div class="form-group">
     <label class="col-sm-2 control-label">{tmpl_var name='ca_critical_txt'}</label>
-	<div class="col-sm-6"><input type="checkbox" value="{tmpl_var name='ca_critical'}" id="ca_critical" name="ca_critical" <tmpl_if name='ca_critical'>checked</tmpl_if> /></div>
+	<div class="col-sm-6"><input type="checkbox" value="1" id="ca_critical" name="ca_critical" <tmpl_if name='ca_critical'>checked</tmpl_if> /></div>
 </div>
 <!--
 <div class="form-group">
@@ -30,7 +30,7 @@
 -->
 <div class="form-group">
     <label class="col-sm-2 control-label">{tmpl_var name='active_txt'}</label>
-	<div class="col-sm-6"><input type="checkbox" value="{tmpl_var name='active'}" id="active" name="active" <tmpl_if name='active' op='==' value='Y'>checked</tmpl_if> /></div>
+	<div class="col-sm-6"><input type="checkbox" value="Y" id="active" name="active" <tmpl_if name='active' op='==' value='Y'>checked</tmpl_if> /></div>
 </div>
 
 </div>

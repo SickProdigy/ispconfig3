@@ -59,4 +59,15 @@ $wb['create_certificate_txt'] = 'Zertifikat erstlellen';
 $wb['delete_certificate_txt'] = 'Zertifikat löschen';
 $wb['ssl_error_isemail'] = 'Bitte geben Sie eine gültige E-Mail-Adresse für die Generierung des SSL-Zertifikats ein';
 $wb['limit_xmppdomain_txt'] = 'Die maximale Anzahl von XMPP-Domains für Ihr Konto ist erreicht.';
+$wb['domain_error_empty'] = 'Domain ist leer.';
+$wb['domain_error_unique'] = 'Die Domain existiert bereits.';
+$wb['domain_error_regex'] = 'Ungültiger Domainname.';
+$wb['redirect_error_regex'] = 'Ungültige Registrierungs URL.';
+$wb['domain_admins_error_regex'] = 'Ungültige Domain-Administratoren. Bitte eine durch Kommas getrennte Liste von JIDs (user@domain) eingeben.';
+$wb['muc_admins_error_regex'] = 'Ungültige MUC Admins. Bitte eine durch Kommas getrennte Liste von JIDs (user@domain) eingeben.';
+$wb['muc_name_error_regex'] = 'Ungültiger MUC-Name. Eine Zeile ohne doppelte Anführungszeichen und Backslashes, max. 30 Zeichen.';
+$wb['pastebin_trigger_error_regex'] = 'Ungültiger Pastebin-Trigger. Max. 10 Zeichen ohne Leerzeichen, doppelte Anführungszeichen und Backslashes.';
+$wb['error_ssl_cert_invalid'] = 'Das SSL-Zertifikat kann nicht gelesen werden.';
+$wb['error_ssl_key_invalid'] = 'Der SSL-Schlüssel kann nicht gelesen werden oder passt nicht zum Zertifikat.';
+$wb['error_ssl_request_invalid'] = 'Der SSL-Request kann nicht gelesen werden.';
 ?>

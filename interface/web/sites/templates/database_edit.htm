@@ -53,6 +53,7 @@
                     </select></div>
                 </tmpl_if>
             </div>
+            <tmpl_if name="backup_available">
             <div class="form-group">
                 <label for="backup_interval" class="col-sm-3 control-label">{tmpl_var name='backup_interval_txt'}</label>
                 <div class="col-sm-9">
@@ -61,6 +62,7 @@
                     </select>
                 </div>
             </div>
+            </tmpl_if>
 			<div class="form-group">
                 <label for="database_name" class="col-sm-3 control-label">{tmpl_var name='database_name_txt'}</label>
                 <div class="col-sm-9">

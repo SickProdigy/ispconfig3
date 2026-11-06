@@ -7,8 +7,15 @@ class extension_installer {
 	private $download_url = 'https://repo.ispconfig.com/packages/';
 	private $repo_list_url = 'https://repo.ispconfig.com/api/v1/list/';
 	private $repo_cache = [];
+	// Trusted package signing keys (key id => base64 of the Ed25519 public key): the current and the next key.
+	// The same list is in interface/lib/classes/extension_installer.inc.php.
+	private $package_keys = [
+		'ispconfig-2026' => 'P1Uz46UfGbP18Cr+3/rvTt3l20IDTxbr9h61XZYxSBM=',
+		'ispconfig-2027' => 'KbTLt6SqdRYJ33SuaWA+sxh4jK78YLQa30F7HaNm9rE=',
+	];
 
 	public $errors = [];
+	public $warnings = [];
 
 	// get functions for properties
 	public function getExtensionBasedir() {
@@ -34,9 +41,25 @@ class extension_installer {
 		return $this->errors;
 	}
 
+	// get warnings, e.g. a package that was used without a valid signature
+	public function getWarnings() {
+		return $this->warnings;
+	}
+
 	// add Error message
 	public function addError($error) {
 		$this->errors[] = $error;
+	}
+
+	//* An extension name is the name of its directory in the extensions folder
+	private function validExtensionName($name) {
+		global $app;
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/D', (string)$name)) {
+			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
+			$this->addError('Invalid extension name: '.$name);
+			return false;
+		}
+		return true;
 	}
 
 	/**
@@ -54,7 +77,7 @@ class extension_installer {
         }
 
         // Check for invalid chars
-        if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$extension_name)) {
+        if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/D',$extension_name)) {
             $this->addError('Extension name contains invalid characters.');
             return false;
         }
@@ -98,17 +121,12 @@ class extension_installer {
 	public function enable_files($name) {
 		global $app, $conf;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->addError('Invalid extension name: '.$name);
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
 		// check name against regex
-		if(!preg_match('/^[a-zA-Z0-9_]+$/', $name)) {
+		if(!preg_match('/^[a-zA-Z0-9_]+$/D', $name)) {
 			$app->log('Enabling extension'.$name.'failed. Invalid name.',LOGLEVEL_WARN);
 			$this->addError('Enabling extension'.$name.'failed. Invalid name.');
 			return false;
@@ -214,8 +232,9 @@ class extension_installer {
 						if(is_link($this->ispconfig_dir.'/'.$target)) unlink($this->ispconfig_dir.'/'.$target);
 						symlink($source, $this->ispconfig_dir.'/'.$target);
 						// if target starts with 'interface'
+						// only the link belongs to the panel, the target in the extension directory stays root's
 						if (substr($target, 0, 9) == 'interface') {
-							exec('chown ispconfig:ispconfig '.escapeshellarg($this->ispconfig_dir.'/'.$target));
+							exec('chown -h ispconfig:ispconfig '.escapeshellarg($this->ispconfig_dir.'/'.$target));
 						} else {
 							exec('chown root:root '.escapeshellarg($this->ispconfig_dir.'/'.$target));
 						}
@@ -259,12 +278,7 @@ class extension_installer {
 	public function disable_files($name) {
 		global $app, $conf;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->errors[] = 'Invalid extension name: '.$name;
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
@@ -367,15 +381,10 @@ class extension_installer {
 	 * @param mixed $name
 	 * @return void
 	 */
-	public function download_extension($name, $version = null, $force = false) {
+	public function download_extension($name, $version = null, $force = false, $allow_unsigned = false) {
 		global $app, $conf;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->addError('Invalid extension name: '.$name);
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		// check if extension exists in repository
 		$repo_extensions = $this->getRepoExtensions();
@@ -415,11 +424,12 @@ class extension_installer {
 			return true;
 		}
 
-		// Create the directory if it does not exist
-		if(!is_dir($ext_dir)) {
+		// Create the directory if it does not exist, a failed download removes it again
+		$created_dir = !is_dir($ext_dir);
+		if($created_dir) {
 			mkdir($ext_dir, 0750, true);
-			// change to user and group ispconfig
-			exec('chown -R ispconfig:ispconfig '.escapeshellarg($ext_dir));
+			// root owns the extension, the panel may read it
+			exec('chown -R root:ispconfig '.escapeshellarg($ext_dir));
 		}
 
 		// Download the extension using php curl
@@ -453,13 +463,15 @@ class extension_installer {
 			$app->log('cURL error when downloading extension '.$name.': '.$error, LOGLEVEL_WARN);
 			$this->addError('Failed to download extension: '.$name.' - '.$error);
 			fclose($fp);
-			curl_close($curl);
+			if(PHP_VERSION_ID < 80000) curl_close($curl);
+			unlink($package_file);
+			if($created_dir) $this->remove_extension_dir($ext_dir);
 			return false;
 		}
 		
 		// Get HTTP status code
 		$http_code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-		curl_close($curl);
+		if(PHP_VERSION_ID < 80000) curl_close($curl);
 		fclose($fp);
 		
 		// Check if the file was downloaded successfully
@@ -468,6 +480,7 @@ class extension_installer {
 			$this->addError('Failed to download extension: '.$name.'. HTTP status: '.$http_code);
 			// Remove empty file if it exists
 			if(file_exists($package_file)) unlink($package_file);
+			if($created_dir) $this->remove_extension_dir($ext_dir);
 			return false;
 		}
 
@@ -478,99 +491,59 @@ class extension_installer {
 				$app->log('Checksum mismatch for extension package '.$name, LOGLEVEL_WARN);
 				$this->addError('Checksum mismatch for extension package: '.$name);
 				unlink($package_file);
+				if($created_dir) $this->remove_extension_dir($ext_dir);
 				return false;
 			}
 		}
 
-		// unpack the zip archive
-		// check if zip extension in PHP is enabled, if not, use unzip command on the shell
+		// Without a valid signature of a trusted key the package is only used when the administrator confirmed it
+		$signature_problem = $this->packageSignatureProblem($repo_extension, $package_file);
+		if($signature_problem != '') {
+			if(!$allow_unsigned) {
+				$this->signatureLog($signature_problem);
+				$this->addError($signature_problem.' Confirm the install or update to use it anyway (CLI: --allow-unsigned).');
+				unlink($package_file);
+				if($created_dir) $this->remove_extension_dir($ext_dir);
+				return false;
+			}
+			$this->signatureLog($signature_problem.' Used with the confirmation of the administrator.');
+			$this->warnings[] = $signature_problem.' Used with the confirmation of the administrator.';
+		}
+
+		// unpack into a new directory, then replace the extension directory with it
+		$temp_dir = $this->extension_basedir.'/.'.$name.'.temp';
+		$this->remove_extension_dir($temp_dir);
+		mkdir($temp_dir, 0750, true);
+		// use the unzip command when the zip extension of PHP is not loaded
 		if (!extension_loaded('zip')) {
-			// Create a temporary directory for extraction to avoid nested folders
-			$temp_dir = $ext_dir.'_temp';
-			if(!is_dir($temp_dir)) {
-				mkdir($temp_dir, 0750, true);
-				exec('chown -R ispconfig:ispconfig '.escapeshellarg($temp_dir));
-			}
-			
-			// Extract to temp directory
-			exec('unzip -o '.escapeshellarg($package_file).' -d '.escapeshellarg($temp_dir));
-			
-			// Check if we have a nested directory with the same name
-			if(is_dir($temp_dir.'/'.$name)) {
-				// Copy the contents of the nested directory to the extension directory
-				// ('/.' also covers dotfiles; a quoted '*' glob would not expand)
-				exec('cp -rf '.escapeshellarg($temp_dir.'/'.$name).'/. '.escapeshellarg($ext_dir.'/'));
-			} else {
-				// No nested directory, just copy everything
-				exec('cp -rf '.escapeshellarg($temp_dir).'/. '.escapeshellarg($ext_dir.'/'));
-			}
-			// Remove temporary directory and the downloaded package
-			$this->remove_extension_dir($temp_dir);
-			unlink($package_file);
+			// unzip exit code 1: warnings only
+			exec('unzip -o '.escapeshellarg($package_file).' -d '.escapeshellarg($temp_dir), $output, $retval);
+			$unpacked = ($retval <= 1);
 		} else {
 			$zip = new ZipArchive();
-			if ($zip->open($package_file) === TRUE) {
-				// Create a temporary directory for extraction to avoid nested folders
-				$temp_dir = $ext_dir.'_temp';
-				if(!is_dir($temp_dir)) {
-					mkdir($temp_dir, 0750, true);
-					exec('chown -R ispconfig:ispconfig '.escapeshellarg($temp_dir));
-				}
-				
-				// Extract to temp directory
-				$zip->extractTo($temp_dir);
+			$unpacked = false;
+			if($zip->open($package_file) === true) {
+				$unpacked = $zip->extractTo($temp_dir);
 				$zip->close();
-				
-				// Check if we have a nested directory with the same name
-				if(is_dir($temp_dir.'/'.$name)) {
-					// Get all files and directories in the nested directory
-					$files = scandir($temp_dir.'/'.$name);
-					foreach($files as $file) {
-						if($file != '.' && $file != '..') {
-							$source = $temp_dir.'/'.$name.'/'.$file;
-							$target = $ext_dir.'/'.$file;
-							
-							if(is_dir($source)) {
-								// For directories, use recursive copy
-								$app->system->exec_safe('cp -rf ? ?', $source, $ext_dir);
-							} else {
-								// For files, just copy
-								copy($source, $target);
-							}
-						}
-					}
-				} else {
-					// No nested directory, just move everything
-					$files = scandir($temp_dir);
-					foreach($files as $file) {
-						if($file != '.' && $file != '..') {
-							$source = $temp_dir.'/'.$file;
-							$target = $ext_dir.'/'.$file;
-							
-							if(is_dir($source)) {
-								// For directories, use recursive copy
-								$app->system->exec_safe('cp -rf ? ?', $source, $ext_dir);
-							} else {
-								// For files, just copy
-								copy($source, $target);
-							}
-						}
-					}
-				}
-				
-				// Remove temporary directory
-				$this->remove_extension_dir($temp_dir);
-			} else {
-				$app->log('Failed to extract extension '.$name, LOGLEVEL_WARN);
-				$this->addError('Failed to extract extension: '.$name);
-				return false;
 			}
-			unlink($package_file);
 			unset($zip);
 		}
+		unlink($package_file);
+		// the package may contain a directory with the name of the extension
+		$new_dir = is_dir($temp_dir.'/'.$name) ? $temp_dir.'/'.$name : $temp_dir;
+		if($unpacked) {
+			$unpacked = $this->switch_extension_dir($name, $new_dir);
+		}
+		$this->remove_extension_dir($temp_dir);
+		if(!$unpacked) {
+			$app->log('Failed to extract extension '.$name, LOGLEVEL_WARN);
+			$this->addError('Failed to extract extension: '.$name);
+			if($created_dir) $this->remove_extension_dir($ext_dir);
+			return false;
+		}
 
-		// Change all extension files to ispconfig:ispconfig
-        exec('chown -R ispconfig:ispconfig '.escapeshellarg($ext_dir.'/'));
+		// root owns all extension files, the panel may read them
+        exec('chown -R root:ispconfig '.escapeshellarg($ext_dir.'/'));
         // chmod
         exec('chmod -R 750 '.escapeshellarg($ext_dir.'/'));
 		
@@ -593,12 +566,7 @@ class extension_installer {
 	public function load_install_sql($name) {
 		global $app;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->addError('Invalid extension name: '.$name);
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
@@ -639,12 +607,7 @@ class extension_installer {
 	public function run_uninstall_sql($name) {
 		global $app;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->addError('Invalid extension name: '.$name);
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
@@ -689,12 +652,7 @@ class extension_installer {
 	public function run_sql_migrations($name) {
 		global $app;
 
-		// check name validity
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/',$name)) {
-			$app->log('Invalid extension name: '.$name, LOGLEVEL_WARN);
-			$this->addError('Invalid extension name: '.$name);
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		$ext_dir = $this->extension_basedir.'/'.$name;
 
@@ -852,6 +810,78 @@ class extension_installer {
 	}
 
 	/**
+	 * Write a message about a package signature to the system log of the panel, also when log_priority hides warnings.
+	 */
+	private function signatureLog($message) {
+		global $app, $conf;
+
+		$app->log($message, LOGLEVEL_WARN, false);
+		$app->dbmaster->query("INSERT INTO sys_log (server_id, datalog_id, loglevel, tstamp, message) VALUES (?, 0, ?, UNIX_TIMESTAMP(), ?)", $conf['server_id'], LOGLEVEL_WARN, $message);
+	}
+
+	/**
+	 * Check the signature of a downloaded package against its catalog entry.
+	 * @return string empty for a valid signature of a trusted key, otherwise the reason
+	 */
+	private function packageSignatureProblem($repo_extension, $package_file) {
+		$label = $repo_extension['name'].' '.$repo_extension['version'];
+		if(empty($repo_extension['signature']) || empty($repo_extension['signature_key_id'])) {
+			return 'The package of extension '.$label.' is not signed.';
+		}
+		$key_id = (string)$repo_extension['signature_key_id'];
+		if(!isset($this->package_keys[$key_id])) {
+			return 'The package of extension '.$label.' is signed with an unknown key '.preg_replace('/[^a-z0-9-]/', '', $key_id).'.';
+		}
+		// the signed message binds the file to the generation (3), the name and the version of the catalog entry
+		$message = "ispconfig-package-signature-v1\n3\n".$repo_extension['name']."\n".$repo_extension['version']."\n".hash_file('sha256', $package_file)."\n";
+		$signature = base64_decode((string)$repo_extension['signature'], true);
+		$public_key = base64_decode($this->package_keys[$key_id], true);
+		if($signature === false || strlen($signature) != 64 || $public_key === false || strlen($public_key) != 32) {
+			$valid = false;
+		} else {
+			$valid = $this->verifyEd25519($signature, $message, $public_key);
+		}
+		if($valid === null) {
+			return 'The signature of the package of extension '.$label.' can not be checked on this server (no Ed25519 support in PHP sodium, PHP openssl or the openssl command).';
+		}
+		if(!$valid) {
+			return 'The signature of the package of extension '.$label.' is invalid.';
+		}
+		return '';
+	}
+
+	/**
+	 * Verify an Ed25519 signature with PHP sodium, PHP openssl (PHP 8.4 and newer) or the openssl command (OpenSSL 3.0 and newer).
+	 * @return bool|null null when none of them can check it
+	 */
+	private function verifyEd25519($signature, $message, $public_key) {
+		global $app;
+
+		if(function_exists('sodium_crypto_sign_verify_detached')) {
+			return sodium_crypto_sign_verify_detached($signature, $message, $public_key);
+		}
+
+		// public key in the PEM form of openssl (DER prefix of an Ed25519 public key)
+		$pem = "-----BEGIN PUBLIC KEY-----\n".base64_encode(hex2bin('302a300506032b6570032100').$public_key)."\n-----END PUBLIC KEY-----\n";
+		if(PHP_VERSION_ID >= 80400 && function_exists('openssl_verify')) {
+			$result = openssl_verify($message, $signature, $pem, 0);
+			if($result === 1 || $result === 0) return $result === 1;
+		}
+
+		$files = array();
+		foreach(array('key' => $pem, 'message' => $message, 'signature' => $signature) as $part => $content) {
+			$files[$part] = tempnam(sys_get_temp_dir(), 'ispc_sig');
+			file_put_contents($files[$part], $content);
+		}
+		$app->system->exec_safe('openssl pkeyutl -verify -pubin -inkey ? -rawin -in ? -sigfile ? 2>&1', $files['key'], $files['message'], $files['signature']);
+		$output = implode("\n", (array)$app->system->last_exec_out());
+		foreach($files as $file) unlink($file);
+		if(strpos($output, 'Signature Verified Successfully') !== false) return true;
+		if(strpos($output, 'Signature Verification Failure') !== false) return false;
+		return null;
+	}
+
+	/**
 	 * Read the MySQL root credentials of this server from mysql_clientdb.conf, the file
 	 * the installer writes on every server. The extension installer runs as root, so
 	 * the file (mode 0600) is readable for it.
@@ -924,8 +954,8 @@ class extension_installer {
 	 * @return string|false normalized privilege list or false
 	 */
 	private function validate_master_grant($name, $table, $privileges) {
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/', $name)) return false;
-		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/', $table)) return false;
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $name)) return false;
+		if(!preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $table)) return false;
 		if(strpos($table, $name.'_') !== 0) return false;
 
 		$allowed = array('SELECT', 'INSERT', 'UPDATE', 'DELETE');
@@ -1141,7 +1171,7 @@ class extension_installer {
 				
 				// check version
 				if(file_exists($extension_directory.'/version')) {
-					$version = file_get_contents($extension_directory.'/version');
+					$version = trim(file_get_contents($extension_directory.'/version'));
 				} else {
 					$version = 'Unknown';
 				}
@@ -1203,17 +1233,18 @@ class extension_installer {
 	 * @return bool
 	 */
 
-	 public function install_extension($name, $version = null, $install_dependencies = true) {
+	 public function install_extension($name, $version = null, $install_dependencies = true, $allow_unsigned = false, $parents = []) {
 		global $app;
+
+		if(!$this->validExtensionName($name)) return false;
 
 		// Check if the extension has dependencies
 		if($install_dependencies) {
+			//* the extensions whose dependencies are being installed, to stop at a dependency cycle
+			$parents[] = $name;
 			$repo_extension = $this->getRepoExtension($name);
 			if(!empty($repo_extension['dependencies'])) {
-				// split dependencies by ","
-				$dependencies = explode(',', $repo_extension['dependencies']);
-				foreach($dependencies as $dependency) {
-					$dependency = trim($dependency);
+				foreach($this->repoDependencies($repo_extension) as $dependency) {
 					if($dependency == $name) {
 						continue;
 					}
@@ -1221,7 +1252,11 @@ class extension_installer {
 						$app->log("Dependency {$dependency} already installed", LOGLEVEL_DEBUG);
 						continue;
 					}
-					if(!$this->install_extension($dependency, null, $install_dependencies)) {
+					if(in_array($dependency, $parents, true)) {
+						$this->addError('Dependency cycle: '.implode(' -> ', $parents).' -> '.$dependency);
+						return false;
+					}
+					if(!$this->install_extension($dependency, null, $install_dependencies, $allow_unsigned, $parents)) {
 						$this->addError("Failed to install dependency {$dependency}");
 						return false;
 					} else {
@@ -1232,11 +1267,13 @@ class extension_installer {
 		}
 
 		// download extension if not already downloaded
+		$downloaded = false;
         if(!is_dir($this->extension_basedir.'/'.$name)) {
-            if(!$this->download_extension($name,$version)) {
+            if(!$this->download_extension($name,$version,false,$allow_unsigned)) {
                 $this->addError("Failed to download extension {$name}");
                 return false;
             }
+            $downloaded = true;
         }
 
 		// check if installer.php exists
@@ -1255,8 +1292,13 @@ class extension_installer {
             return false;
         }
 
-        // Install extension
-        $installer->install($name);
+        // Install extension, the installer class stops the install by returning false or throwing an exception
+        $error = $this->runInstallerStep($installer, 'install', $name);
+        if($error != '') {
+            $this->addError($error);
+            if($downloaded) $this->remove_extension_dir($this->extension_basedir.'/'.$name);
+            return false;
+        }
 
         // Load install SQL (node part on every server, master part only where the master database is local)
         if(!$this->load_install_sql($name)) {
@@ -1276,11 +1318,11 @@ class extension_installer {
 		return true;
 	}
 
-	public function update_extension($name, $version = null) {
+	public function update_extension($name, $version = null, $allow_unsigned = false) {
 		global $app;
 
 		// download extension
-        if(!$this->download_extension($name,$version,true)) {
+        if(!$this->download_extension($name,$version,true,$allow_unsigned)) {
             if(empty($version)) {
                 $this->errors[] = 'Error: Failed to download extension '.$name;
             } else {
@@ -1305,8 +1347,12 @@ class extension_installer {
             return false;
         }
 
-        // Update extension
-        $installer->update($name);
+        // Update extension, the installer class stops the update by returning false or throwing an exception
+        $error = $this->runInstallerStep($installer, 'update', $name);
+        if($error != '') {
+            $this->addError($error);
+            return false;
+        }
 
         // Apply pending schema migrations
         if(!$this->run_sql_migrations($name)) {
@@ -1334,10 +1380,30 @@ class extension_installer {
 	public function uninstall_extension($name) {
 		global $app;
 
+		if(!$this->validExtensionName($name)) return false;
+
 		// check if extension is installed
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
 			$this->addError('Extension - '.$name.' - is not installed.');
 			return false;
+		}
+
+		// Refuse while an installed extension lists this one as dependency in the catalog
+		$repo_extensions = $this->getRepoExtensions();
+		if(empty($repo_extensions)) {
+			$app->log('Extension repository not reachable, the dependencies on '.$name.' were not checked before the uninstall', LOGLEVEL_WARN);
+			$this->warnings[] = 'Extension repository not reachable, the dependencies on '.$name.' were not checked.';
+		} else {
+			$dependants = [];
+			foreach($repo_extensions as $repo_extension) {
+				if($repo_extension['name'] != $name && $this->isExtensionInstalled($repo_extension['name']) && in_array($name, $this->repoDependencies($repo_extension), true)) {
+					$dependants[] = $repo_extension['name'];
+				}
+			}
+			if(!empty($dependants)) {
+				$this->addError('Extension '.$name.' is required by: '.implode(', ', $dependants));
+				return false;
+			}
 		}
 
 		// check if installer.php exists
@@ -1377,6 +1443,8 @@ class extension_installer {
 	public function enable_extension($name) {
 		global $app;
 
+		if(!$this->validExtensionName($name)) return false;
+
 		// check if extension is installed
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
 			$this->addError('Extension - '.$name.' - is not installed.');
@@ -1407,6 +1475,8 @@ class extension_installer {
 
 	public function disable_extension($name) {
 		global $app;
+
+		if(!$this->validExtensionName($name)) return false;
 
 		// check if extension is installed
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
@@ -1495,14 +1565,10 @@ class extension_installer {
 	public function updateLicense($name, $server_id, $license) {
 		global $app;
 
-		// check name with regex
-		if (!preg_match('/^[a-zA-Z0-9\-]+$/', $name)) {
-			$this->addError('Invalid extension name.');
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		// check license
-		if (!empty($license) && !preg_match('/^[a-zA-Z0-9\-]+$/', $license)) {
+		if (!empty($license) && !preg_match('/^[a-zA-Z0-9\-]+$/D', $license)) {
 			$this->addError('Invalid license.');
 			return false;
 		}
@@ -1517,7 +1583,7 @@ class extension_installer {
 		$license_file = $this->extension_basedir.'/'.$name.'/license';
 		file_put_contents($license_file, $license);
 		chmod($license_file, 0640);
-		chown($license_file, 'ispconfig');
+		chown($license_file, 'root');
 		chgrp($license_file, 'ispconfig');
 
 		$app->log('License updated for extension - '.$name.' - on server - '.$server_id.' -', LOGLEVEL_DEBUG);
@@ -1537,11 +1603,7 @@ class extension_installer {
 	public function getLicense($name, $server_id) {
 		global $app;
 
-		// check name with regex
-		if (!preg_match('/^[a-zA-Z0-9\-]+$/', $name)) {
-			$this->addError('Invalid extension name.');
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		// check if extension is installed
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
@@ -1570,11 +1632,7 @@ class extension_installer {
 	public function deleteLicense($name, $server_id) {
 		global $app;
 
-		// check name with regex
-		if (!preg_match('/^[a-zA-Z0-9\-]+$/', $name)) {
-			$this->addError('Invalid extension name.');
-			return false;
-		}
+		if(!$this->validExtensionName($name)) return false;
 
 		// check if extension is installed
 		if(!is_dir($this->extension_basedir.'/'.$name)) {
@@ -1604,13 +1662,24 @@ class extension_installer {
 	 * @return array
 	 */
 	public function getRepoExtensions() {
+		global $app;
+
 		if(empty($this->repo_cache)) {
-			$context = stream_context_create(array('http' => array('timeout' => 30)));
+			//* The catalog comes only from the configured repository URL, redirects are not followed
+			$context = stream_context_create(array('http' => array('timeout' => 30, 'follow_location' => 0)));
 			$response = @file_get_contents($this->getRepoListUrl(), false, $context);
 			if (empty($response)) {
 				return [];
 			} else {
-				$this->repo_cache = json_decode($response, true);
+				$catalog = json_decode($response, true);
+				//* the catalog is a list of extensions, entries without a valid name are left out
+				if(!is_array($catalog) || array_values($catalog) !== $catalog) {
+					$app->log('The answer of the extension repository is not a list of extensions.', LOGLEVEL_WARN);
+					return [];
+				}
+				$this->repo_cache = array_values(array_filter($catalog, function($ext) {
+					return is_array($ext) && isset($ext['name']) && is_string($ext['name']) && preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $ext['name']);
+				}));
 			}
 		}
 		
@@ -1634,6 +1703,70 @@ class extension_installer {
 		} else {
 			return null;
 		}
+	}
+
+	/**
+	 * Replace the directory of an extension by $new_dir. The files active, license and dbversion
+	 * of the installed version are kept, the files of its file.list are disabled first and the files
+	 * of the new file.list are enabled when the extension is active.
+	 * @param string $name
+	 * @param string $new_dir
+	 * @return bool
+	 */
+	private function switch_extension_dir($name, $new_dir) {
+		$ext_dir = $this->extension_basedir.'/'.$name;
+		$old_dir = $this->extension_basedir.'/.'.$name.'.old';
+
+		$active = file_exists($ext_dir.'/active');
+		foreach(array('active', 'license', 'dbversion') as $file) {
+			if(file_exists($ext_dir.'/'.$file) && !copy($ext_dir.'/'.$file, $new_dir.'/'.$file)) return false;
+		}
+		if(file_exists($ext_dir.'/install/file.list')) $this->disable_files($name);
+
+		$this->remove_extension_dir($old_dir);
+		if(!rename($ext_dir, $old_dir)) {
+			if($active) $this->enable_files($name);
+			return false;
+		}
+		if(!rename($new_dir, $ext_dir)) {
+			rename($old_dir, $ext_dir);
+			if($active) $this->enable_files($name);
+			return false;
+		}
+		$this->remove_extension_dir($old_dir);
+		// the extension stays usable when the update stops before enable()
+		if($active) $this->enable_files($name);
+
+		return true;
+	}
+
+	/**
+	 * Run install() or update() of the installer class of an extension
+	 * @return string error message, empty on success (any return value except false)
+	 */
+	private function runInstallerStep($installer, $method, $name) {
+		global $app;
+
+		try {
+			$error = ($installer->$method($name) === false) ? 'The installer of extension '.$name.' stopped the '.$method.'.' : '';
+		} catch(Throwable $e) {
+			$error = 'The '.$method.' of extension '.$name.' failed: '.$e->getMessage();
+		}
+		if($error != '') $app->log($error, LOGLEVEL_WARN);
+		return $error;
+	}
+
+	/**
+	 * The dependencies of a catalog entry: a list or a string separated by ","
+	 * @param array $repo_extension
+	 * @return array
+	 */
+	private function repoDependencies($repo_extension) {
+		if(empty($repo_extension['dependencies'])) return [];
+		$dependencies = is_array($repo_extension['dependencies']) ? $repo_extension['dependencies'] : explode(',', (string)$repo_extension['dependencies']);
+		return array_map(function($dependency) {
+			return trim((string)$dependency);
+		}, $dependencies);
 	}
 
 	/**

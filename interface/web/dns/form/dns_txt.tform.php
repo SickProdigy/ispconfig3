@@ -44,6 +44,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "dns";
 $form["list_default"] = "dns_a_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('data');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -176,4 +177,9 @@ if($app->auth->is_admin()) {
 	$form["tabs"]['dns']['fields']['data']['validators'][0]['errmsg'] = 'data_error_empty';
 	$form["tabs"]['dns']['fields']['data']['maxlength'] = 512;
 }
+
+//* name and data are written into one line of the zone file
+foreach(array('name', 'data') as $key) $form['tabs']['dns']['fields'][$key]['validators'][] = array('type' => 'CUSTOM', 'class' => 'validate_dns', 'function' => 'validate_no_line_break');
+//* the data is written inside quotes
+$form['tabs']['dns']['fields']['data']['validators'][] = array('type' => 'CUSTOM', 'class' => 'validate_dns', 'function' => 'validate_txt_data');
 ?>

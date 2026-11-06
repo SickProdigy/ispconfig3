@@ -19,4 +19,5 @@ $wb['naptr_error_regex'] = 'Invalid NAPTR record.  The NAPTR record must include
 $wb['ttl_range_error'] = 'Min. TTL time is 60 seconds.';
 $wb['record_parse_error'] = 'Could not parse the record found in database.';
 $wb['cname_conflict_txt'] = 'A CNAME record already exists for this hostname. CNAME records cannot coexist with other record types at the same hostname.';
+$wb['aux_range_error'] = 'The order must be between 0 and 65535.';
 ?>

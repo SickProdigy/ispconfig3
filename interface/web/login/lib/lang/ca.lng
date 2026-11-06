@@ -56,4 +56,5 @@ $wb['password_strength_txt'] = 'Força de la contrasenya';
 $wb['password_mismatch_txt'] = 'Les contrasenyes no coincideixen';
 $wb['password_match_txt'] = 'Les contrasenyes coincideixen';
 ?>
+$wb['pw_reset_request_txt'] = 'If the username and email address belong to an account, a password reset link has been sent to the email address. Please visit the link to confirm your password reset request.';
 ?>

@@ -64,6 +64,19 @@ class page_action extends tform_actions {
 
 		$this->id = $app->functions->intval($_SESSION['s']['user']['mailuser_id']);
 
+		//* The spamfilter policy must be one of the policies of the select field or the policy that is already set
+		if(isset($this->dataRecord["policy"])) {
+			$app->uses('custom_datasource');
+			$policy_id = $app->functions->intval($this->dataRecord["policy"]);
+			$policies = $app->custom_datasource->mailuser_spamfilter_policies(array(), $this->dataRecord);
+			if($policy_id != 0 && !isset($policies[$policy_id])) {
+				$tmp = $app->db->queryOneRecord("SELECT spamfilter_users.policy_id FROM mail_user, spamfilter_users WHERE mail_user.mailuser_id = ? AND spamfilter_users.email = mail_user.email", $this->id);
+				if(!is_array($tmp) || $tmp['policy_id'] != $policy_id) $app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->lng('policy_txt'))."<br />";
+				unset($tmp);
+			}
+			unset($policy_id, $policies);
+		}
+
 		parent::onSubmit();
 
 	}
@@ -113,14 +126,12 @@ class page_action extends tform_actions {
 
 		// Get the spamfilter policies for the user
 		$tmp_user = $app->db->queryOneRecord("SELECT policy_id FROM spamfilter_users WHERE email = ?", $rec['email']);
-		$sql = "SELECT id, policy_name FROM spamfilter_policy WHERE ".$app->tform->getAuthSQL('r');
-		$policies = $app->db->queryAllRecords($sql);
+		$app->uses('custom_datasource');
+		$policies = $app->custom_datasource->mailuser_spamfilter_policies(array(), $rec);
 		$policy_select = "<option value='0'".(($tmp_user['policy_id'] == 0)?" SELECTED>":">").$app->tform->lng("inherit_policy")."</option>";
-		if(is_array($policies)) {
-			foreach( $policies as $p) {
-				$selected = ($p["id"] == $tmp_user["policy_id"])?'SELECTED':'';
-				$policy_select .= "<option value='$p[id]' $selected>" . $app->functions->htmlentities($p['policy_name']) . "</option>\r\n";
-			}
+		foreach($policies as $policy_id => $policy_name) {
+			$selected = ($policy_id == $tmp_user["policy_id"])?'SELECTED':'';
+			$policy_select .= "<option value='$policy_id' $selected>" . $app->functions->htmlentities($policy_name) . "</option>\r\n";
 		}
 		$app->tpl->setVar("policy", $policy_select);
 		unset($policies);

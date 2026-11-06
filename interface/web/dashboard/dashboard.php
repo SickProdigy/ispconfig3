@@ -35,7 +35,7 @@ $app->auth->check_module_permissions('dashboard');
 
 //* Hide modules
 if(isset($_GET['hide'])) {
-	if($_GET['hide'] == 'donate') {
+	if($_GET['hide'] == 'donate' && $app->auth->is_admin()) {
 		$timeout = time()+31536000;
 		$tmp = $app->db->queryOneRecord("SELECT `value` FROM `sys_config` WHERE `group` = 'interface' AND `name` = 'hide_donation_dashlet'");
 		if(is_array($tmp)) {
@@ -121,7 +121,7 @@ if(isset($_SESSION['show_error_msg'])) {
 */
 if($_SESSION["s"]["user"]["typ"] == 'admin') {
 	if(!isset($_SESSION['s']['new_ispconfig_version'])) {
-		$new_version = @file_get_contents('https://www.ispconfig.org/downloads/ispconfig3_version.txt');
+		$new_version = @file_get_contents('https://www.ispconfig.org/downloads/ispconfig3_version.txt', false, stream_context_create(array('http' => array('timeout' => 5))));
 		$_SESSION['s']['new_ispconfig_version'] = trim($new_version);
 	}
 	$v1 = ISPC_APP_VERSION;
@@ -145,10 +145,10 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 
 	$this_fullversion = str_pad($this_version[0], 2, '0', STR_PAD_LEFT).str_pad($this_version[1], 2, '0', STR_PAD_LEFT).@str_pad($this_version[2], 2, '0', STR_PAD_LEFT).@str_pad($this_version[3], 2, '0', STR_PAD_LEFT);
 	$new_fullversion = str_pad($new_version[0], 2, '0', STR_PAD_LEFT).str_pad($new_version[1], 2, '0', STR_PAD_LEFT).@str_pad($new_version[2], 2, '0', STR_PAD_LEFT).@str_pad($new_version[3], 2, '0', STR_PAD_LEFT);
-	if($new_fullversion > $this_fullversion) {
+	if($new_fullversion > $this_fullversion && preg_match('/^[0-9]+(\.[0-9]+)*[a-z0-9]*$/i', $v2)) {
 		$info[] = array('info_msg' => '<p>There is a new Version of ISPConfig 3 available!</p>' .
 			'<p>This Version: <b>' . $v1 . '</b></p>' .
-			'<p>New Version : <b>' . $v2 .  '</b></p>' .
+			'<p>New Version : <b>' . $app->functions->htmlentities($v2) .  '</b></p>' .
 			'<p><a href="https://www.ispconfig.org/ispconfig-3/download" target="ISPC">See more...</a></p>');
 	}
 }
@@ -158,9 +158,15 @@ $app->uses('message');
 $messages = $app->message->get_current_messages();
 if(!empty($messages)) {
 	foreach($messages as $message) {
-		if($message['message_state'] == 'info') $info[] = array('info_msg' => '<p>'.$message['message'].'</p>');
-		if($message['message_state'] == 'warning') $warning[] = array('warning_msg' => '<p>'.$message['message'].'</p>');
-		if($message['message_state'] == 'error') $error[] = array('error_msg' => '<p>'.$message['message'].'</p>');
+		if($message['message_state'] == 'info') $info[] = array('info_msg' => '<p>'.$app->functions->htmlentities($message['message']).'</p>');
+		if($message['message_state'] == 'warning') $warning[] = array('warning_msg' => '<p>'.$app->functions->htmlentities($message['message']).'</p>');
+		if($message['message_state'] == 'error') $error[] = array('error_msg' => '<p>'.$app->functions->htmlentities($message['message']).'</p>');
+	}
+	//* closing a message box hides the messages of its state, each box gets its own token
+	foreach(array_unique(array_column($messages, 'message_state')) as $state) {
+		$csrf = $app->auth->csrf_token_get('message_ack_'.$state);
+		$app->tpl->setVar('_csrf_id_'.$state, $csrf['csrf_id']);
+		$app->tpl->setVar('_csrf_key_'.$state, $csrf['csrf_key']);
 	}
 }
 

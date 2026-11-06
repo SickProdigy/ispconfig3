@@ -65,43 +65,17 @@ class page_action extends tform_actions {
 		parent::onShowNew();
 	}
 
-	function onShowEnd() {
-		global $app, $conf;
-
-		// Get the spamfilter policies for the user
-		$tmp_user = $app->db->queryOneRecord("SELECT policy_id FROM spamfilter_users WHERE email = ?", $this->dataRecord["email"]);
-		if (isset($_POST['policy_id'])) $tmp_user['policy_id'] = intval($_POST['policy_id']);
-		$sql = "SELECT id, policy_name FROM spamfilter_policy WHERE ".$app->tform->getAuthSQL('r') . " ORDER BY policy_name";
-		$policies = $app->db->queryAllRecords($sql);
-		$policy_select = "<option value='0'".(($tmp_user['policy_id'] == 0) ? " SELECTED>":">").$app->tform->lng("inherit_policy")."</option>";
-		if(is_array($policies)) {
-			foreach( $policies as $p) {
-				$selected = ($p["id"] == $tmp_user["policy_id"])?'SELECTED':'';
-				$policy_select .= "<option value='$p[id]' $selected>" . $app->functions->htmlentities($p['policy_name']) . "</option>\r\n";
-			}
-		}
-		$app->tpl->setVar("policy_id", $policy_select);
-		unset($policies);
-		unset($policy_select);
-		unset($tmp_user);
-
-		parent::onShowEnd();
-	}
-
 	function onBeforeUpdate() {
 		global $app, $conf;
 
 		//* Check if the server has been changed
-		// We do this only for the admin or reseller users, as normal clients can not change the server ID anyway
-		if($_SESSION["s"]["user"]["typ"] == 'admin' || $app->auth->has_clients($_SESSION['s']['user']['userid'])) {
-			$rec = $app->db->queryOneRecord("SELECT server_id from spamfilter_users WHERE id = ?", $this->id);
-			if($rec['server_id'] != $this->dataRecord["server_id"]) {
-				//* Add a error message and switch back to old server
-				$app->tform->errorMessage .= $app->lng('The Server can not be changed.');
-				$this->dataRecord["server_id"] = $rec['server_id'];
-			}
-			unset($rec);
+		$rec = $app->db->queryOneRecord("SELECT server_id from spamfilter_users WHERE id = ?", $this->id);
+		if($rec['server_id'] != $this->dataRecord["server_id"]) {
+			//* Add a error message and switch back to old server
+			$app->tform->errorMessage .= $app->lng('The Server can not be changed.');
+			$this->dataRecord["server_id"] = $rec['server_id'];
 		}
+		unset($rec);
 	}
 
 	function onSubmit() {
@@ -121,7 +95,21 @@ class page_action extends tform_actions {
 				}
 				unset($tmp);
 			}
+
+			//* The email field must be an address or @domain of one of the mail domains of the user
+			$email = is_string($this->dataRecord["email"]) ? strtolower($app->functions->idn_encode(trim($this->dataRecord["email"]))) : '';
+			$stored = ($this->id > 0) ? $app->db->queryOneRecord("SELECT email FROM spamfilter_users WHERE id = ?", $this->id) : null;
+			if(!is_array($stored) || $stored['email'] !== $email) {
+				$domain = null;
+				if(preg_match('/^([^@\/\\\\\s]*)@([^@]+)$/', $email, $matches) && ($matches[1] == '' || filter_var($email, FILTER_VALIDATE_EMAIL))) {
+					$domain = $app->db->queryOneRecord("SELECT domain_id FROM mail_domain WHERE domain = ? AND server_id = ? AND ".$app->tform->getAuthSQL('r'), $matches[2], $this->dataRecord["server_id"]);
+				}
+				if(!is_array($domain)) $app->tform->errorMessage .= $app->tform->lng("no_domain_perm")."<br>";
+			}
+			unset($email, $stored, $domain, $matches);
 		} // end if user is not admin
+
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}

@@ -31,7 +31,6 @@ $liste['file']    = 'datalog_list.php';
 $liste['edit_file']   = 'datalog_list.php';
 
 //* Script file to delete
-$liste['delete_file']  = 'datalog_del.php';
 
 //* Paging template
 $liste['paging_tpl']  = 'templates/paging.tpl.htm';

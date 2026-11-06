@@ -52,6 +52,9 @@ class cronjob_file_cleanup extends cronjob {
 
 		/* rspamd config file cleanup */
 		if (is_dir("/etc/rspamd/local.d/users/")) {
+			//* a failed query must not look like a table without records
+			$app->db->errorNumber = 0;
+
 			$mail_access = array();
 			$sql = "SELECT access_id as id FROM mail_access WHERE active = 'y' AND server_id = ?";
 			$records = $app->db->queryAllRecords($sql, $server_id);
@@ -95,6 +98,12 @@ class cronjob_file_cleanup extends cronjob {
 				foreach($records as $rec){
 					$mail_forwarding[$rec['id']] = $rec['id'];
 				}
+			}
+
+			if($app->db->errorNumber != 0) {
+				$app->log('Rspamd settings cleanup skipped, a database query failed.', LOGLEVEL_WARN);
+				parent::onRunJob();
+				return;
 			}
 
 			foreach (glob('/etc/rspamd/local.d/users/*.conf') as $file) {

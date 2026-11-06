@@ -35,4 +35,7 @@ $wb['client_not_admin_err'] = 'Un utente che appartiene ad un cliente non può e
 $wb['lost_password_function_txt'] = 'La funzione password dimenticata è disponibile';
 $wb['no_user_insert'] = 'CP-Utente di tipo -utente- viene aggiunto automaticamente quando aggiungi un cliente o un rivenditore.';
 $wb['otp_auth_txt'] = '2-Factor Authentication';
+$wb['otp_auth_empty'] = 'No 2-Factor Authentication method selected.';
+$wb['otp_auth_regex'] = 'Invalid 2-Factor Authentication method.';
+$wb['otp_unlock_txt'] = 'Unlock second factor';
 ?>

@@ -21,7 +21,9 @@ if(isset($_POST) && count($_POST) > 1) {
 	//* CSRF Check
 	$app->auth->csrf_token_check();
 }
-$vm = $app->db->queryOneRecord("SELECT server_id, veid FROM openvz_vm WHERE vm_id = ?", $vm_id);
+$app->uses('tform');
+$vm = $app->db->queryOneRecord("SELECT server_id, veid FROM openvz_vm WHERE vm_id = ? AND ".$app->tform->getAuthSQL('u'), $vm_id);
+if(!is_array($vm)) die('Invalid VM ID');
 $veid = $app->functions->intval($vm['veid']);
 $server_id = $app->functions->intval($vm['server_id']);
 
@@ -77,11 +79,11 @@ if($action == 'show') {
 	$app->tpl->setVar('msg', $wb['restart_exec_txt']);
 	$options['restart_option_enabled'] = 'checked="checked"';
 
-} elseif ($action == 'ostemplate') {
+} elseif ($action == 'ostemplate' && $app->auth->is_admin()) {
 
 	$ostemplate_name = $_POST['ostemplate_name'];
 
-	if(!preg_match("/^[a-zA-Z0-9\.\-\_]{1,50}$/i", $ostemplate_name)) {
+	if(!preg_match("/^[a-zA-Z0-9\.\-\_]{1,50}$/iD", $ostemplate_name)) {
 		$error_msg .= $wb['ostemplate_name_error'].'<br />';
 		$app->tpl->setVar('ostemplate_name', $ostemplate_name);
 	}

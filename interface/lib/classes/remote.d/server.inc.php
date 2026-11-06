@@ -57,6 +57,14 @@ class remoting_server extends remoting {
 		}
 		$sql = "SELECT server_id FROM server_ip WHERE ip_address  = ?";
 		$all = $app->db->queryOneRecord($sql, $ipaddress);
+		//* An IPv6 address may be stored in another notation
+		if(!$all && filter_var($ipaddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			$address = inet_pton($ipaddress);
+			$records = $app->db->queryAllRecords("SELECT server_id, ip_address FROM server_ip WHERE ip_type = 'IPv6'");
+			foreach($records as $rec) {
+				if(@inet_pton($rec['ip_address']) === $address) return array('server_id' => $rec['server_id']);
+			}
+		}
 		return $all;
 	}
 
@@ -81,6 +89,7 @@ class remoting_server extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->checkSecurityPermission('admin_allow_server_ip');
 		return $this->insertQuery('../admin/form/server_ip.tform.php', $client_id, $params);
 	}
 
@@ -91,6 +100,7 @@ class remoting_server extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->checkSecurityPermission('admin_allow_server_ip');
 		$affected_rows = $this->updateQuery('../admin/form/server_ip.tform.php', $client_id, $ip_id, $params);
 		return $affected_rows;
 	}
@@ -98,9 +108,19 @@ class remoting_server extends remoting {
 	//* Delete IP address record
 	public function server_ip_delete($session_id, $ip_id)
 	{
+		global $app, $conf;
+
 		if(!$this->checkPerm($session_id, 'server_ip_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
+		}
+		$this->checkSecurityPermission('admin_allow_server_ip');
+		//* The address can not be deleted while a website of the server uses it (remote API version 1: no check)
+		if(!isset($conf['remote_api_version']) || $conf['remote_api_version'] >= 2) {
+			$ip = $app->db->queryOneRecord('SELECT server_id, ip_address FROM server_ip WHERE server_ip_id = ?', $app->functions->intval($ip_id));
+			if($ip && $app->db->queryOneRecord('SELECT domain_id FROM web_domain WHERE server_id = ? AND (ip_address = ? OR ipv6_address = ?) LIMIT 1', $ip['server_id'], $ip['ip_address'], $ip['ip_address'])) {
+				throw new SoapFault('ip_in_use', 'The IP address is used by a website.');
+			}
 		}
 		$affected_rows = $this->deleteQuery('../admin/form/server_ip.tform.php', $ip_id);
 		return $affected_rows;
@@ -158,8 +178,10 @@ class remoting_server extends remoting {
 				throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 				return false;
 			}
+			$this->checkSecurityPermission('admin_allow_server_config');
 			if (!empty($server_id) && $server_id > 0 && $section != '' && $key != '') {
 				$app->uses('remoting_lib,getconf,ini_parser');
+				$value = $this->checkConfigValue('../admin/form/server_config.tform.php', $section, $key, $value, $app->getconf->get_server_config($server_id), $server_id);
 				// Use the raw (escaped) config as base, the modified array is written back to the database below.
 				$server_config_array = $app->getconf->get_server_config_raw($server_id);
 				$server_config_array[$section][$key] = $app->db->quote($value);
@@ -247,7 +269,7 @@ class remoting_server extends remoting {
 		if (!empty($session_id)) {
 			if($server_id == 0) $ispc_app_version = array('ispc_app_version' => ISPC_APP_VERSION);
 			else {
-				$rec = $app->db->queryOneRecord("SELECT data FROM monitor_data WHERE type = 'ispc_info' AND server_id = ?", $server_id);
+				$rec = $app->db->queryOneRecord("SELECT data FROM monitor_data WHERE type = 'ispc_info' AND server_id = ? ORDER BY created DESC", $server_id);
 				$rec = unserialize($rec['data'], ['allowed_classes' => false]);
 				$ispc_app_version = array('ispc_app_version' => $rec['version']);
 				unset($rec);

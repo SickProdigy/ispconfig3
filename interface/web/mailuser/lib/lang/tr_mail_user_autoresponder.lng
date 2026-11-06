@@ -11,4 +11,6 @@ $wb['autoresponder_start_date_is_required'] = 'Start date must be set when Autor
 $wb['autoresponder_active'] = 'Etkinleştir';
 $wb['now_txt'] = 'Şimdi';
 $wb['autoresponder_subject_txt'] = 'Otoyanıt';
+$wb['autoresponder_start_date_is_no_date'] = 'Start date is not a valid date.';
+$wb['autoresponder_end_date_is_no_date'] = 'End date is not a valid date.';
 ?>

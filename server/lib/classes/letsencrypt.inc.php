@@ -42,7 +42,7 @@ class letsencrypt {
 		}
 	}
 
-	public function get_acme_command($domains, $key_file, $bundle_file, $cert_file, $server_type = 'apache', &$cert_type = 'RSA') {
+	public function get_acme_command($domains, $key_file, $bundle_file, $cert_file, $server_type = 'apache', &$cert_type = 'RSA', $renew_hook = '') {
 		global $app, $conf;
 
 		if(empty($domains)) {
@@ -85,7 +85,7 @@ class letsencrypt {
 
 		$commands = [
 			'R=0 ; C=0',
-			$acme_sh . ' --issue ' . $domain_args . ' -w /usr/local/ispconfig/interface/acme --always-force-new-domain-key ' . $conf_selection_arg . $certificate_type_arg,
+			$acme_sh . ' --issue ' . $domain_args . ' -w /usr/local/ispconfig/interface/acme --always-force-new-domain-key ' . $conf_selection_arg . $certificate_type_arg . ($renew_hook ? ' --renew-hook ' . escapeshellarg($renew_hook) : ''),
 			'R=$?',
 			'if [ $R -eq 0 ] || [ $R -eq 2 ]; then :',
 			'  ' . $acme_sh . ' --install-cert ' . $domain_args . $conf_selection_arg . $files_to_install . ' --reloadcmd ' . escapeshellarg($this->get_reload_command($server_type)),
@@ -161,7 +161,7 @@ class letsencrypt {
 
 		if($cert_type == 'ECDSA' && version_compare($letsencrypt_version, '2.0', '>=')) {
 			$app->log('LE version is ' . $letsencrypt_version . ', so using --elliptic-curve secp256r1 instead of --rsa-key-size 4096', LOGLEVEL_DEBUG);
-			$certificate_type_arg = "--elliptic-curve secp256r1";
+			$certificate_type_arg = "--key-type ecdsa --elliptic-curve secp256r1";
 			$name_suffix = '_ecc';
 		} else {
 			$certificate_type_arg = "--rsa-key-size 4096";
@@ -169,6 +169,10 @@ class letsencrypt {
 			if($cert_type != 'RSA') {
 				$cert_type = 'RSA';
 				$app->log($cert_type . ' was requested by we use RSA because certbot version is ' . $letsencrypt_version, LOGLEVEL_DEBUG);
+			}
+			//* --key-type (certbot 1.10+) overrides a key type set in the certbot cli.ini
+			if(version_compare($letsencrypt_version, '1.10', '>=')) {
+				$certificate_type_arg = "--key-type rsa " . $certificate_type_arg;
 			}
 		}
 
@@ -188,7 +192,7 @@ class letsencrypt {
 			$cert_selection_command = "--expand";
 		}
 
-		return $letsencrypt . " certonly -n --text --agree-tos $cert_selection_command --authenticator webroot --server $acme_version $certificate_type_arg --email " . escapeshellarg('webmaster@' . $primary_domain) . " $webroot_args";
+		return $letsencrypt . " certonly -n --text --agree-tos $cert_selection_command --authenticator webroot --server $acme_version $certificate_type_arg --register-unsafely-without-email $webroot_args";
 	}
 
 	private function get_reload_command($server_type) {
@@ -295,7 +299,7 @@ class letsencrypt {
 		global $app;
 
 		$domain = $data['new']['ssl_domain'];
-		if(!$domain) {
+		if(!$domain || !$this->is_domain_name_or_wildcard($domain)) {
 			$domain = $data['new']['domain'];
 		}
 
@@ -303,7 +307,7 @@ class letsencrypt {
 			$domain = $data['new']['domain'];
 			if(substr($domain, 0, 2) === '*.') {
 				// wildcard domain not yet supported by letsencrypt!
-				$app->log('Wildcard domains not yet supported by letsencrypt, so changing ' . $domain . ' to ' . substr($domain, 2), LOGLEVEL_WARN);
+				$app->log('Wildcard domains not yet supported by letsencrypt, so changing ' . $domain . ' to ' . substr($domain, 2), LOGLEVEL_DEBUG);
 				$domain = substr($domain, 2);
 			}
 		}
@@ -339,7 +343,7 @@ class letsencrypt {
 	}
 
 
-	private function assemble_domains_to_request($data, $main_domain, $do_check) {
+	public function assemble_domains_to_request($data, $main_domain, $do_check) {
 		global $app, $conf;
 
 		$certificate_domains = array($main_domain);
@@ -371,6 +375,15 @@ class letsencrypt {
 		// prevent duplicate
 		$certificate_domains = array_values(array_unique($certificate_domains));
 
+		//* wildcard names can not be validated with the http challenge, so they are left out
+		foreach($certificate_domains as $key => $certificate_domain) {
+			if(strpos($certificate_domain, '*') !== false) {
+				$app->log("Wildcard domain " . $certificate_domain . " is not supported by the let's encrypt http challenge, so excluding it from let's encrypt request.", LOGLEVEL_WARN);
+				unset($certificate_domains[$key]);
+			}
+		}
+		$certificate_domains = array_values($certificate_domains);
+
 		// check if domains are reachable to avoid let's encrypt verification errors
 		if($do_check) {
 			$le_rnd_file = uniqid('le-', true) . '.txt';
@@ -381,8 +394,9 @@ class letsencrypt {
 			file_put_contents('/usr/local/ispconfig/interface/acme/.well-known/acme-challenge/' . $le_rnd_file, $le_rnd_hash);
 
 			$checked_domains = [];
+			$context = stream_context_create(array('http' => array('timeout' => 10)));
 			foreach($certificate_domains as $domain_to_check) {
-				$le_hash_check = trim(@file_get_contents('http://' . $domain_to_check . '/.well-known/acme-challenge/' . $le_rnd_file));
+				$le_hash_check = trim(@file_get_contents('http://' . $domain_to_check . '/.well-known/acme-challenge/' . $le_rnd_file, false, $context));
 				if($le_hash_check == $le_rnd_hash) {
 					$checked_domains[] = $domain_to_check;
 					$app->log("Verified domain " . $domain_to_check . " should be reachable for let's encrypt.", LOGLEVEL_DEBUG);
@@ -433,7 +447,7 @@ class letsencrypt {
 		$server_config = $app->getconf->get_server_config($conf['server_id'], 'server');
 
 		if(!in_array($desired_signature_type, ['RSA', 'ECDSA'])) {
-			$desired_signature_type = $web_config['le_signature_type'] ?: 'RSA';
+			$desired_signature_type = !empty($web_config['le_signature_type']) ? $web_config['le_signature_type'] : 'ECDSA';
 		}
 
 		$certificate_paths = $this->get_website_certificate_paths($data);
@@ -460,7 +474,14 @@ class letsencrypt {
 
 		if($use_acme) {
 			if(!$migration_mode) {
-				$letsencrypt_cmd = $this->get_acme_command($certificate_domains, $key_file, $bundle_file, $crt_file, $server_type, $desired_signature_type);
+				//* the certificate of the server host name is installed as the certificate of the ISPConfig services, the website links to it
+				$server_cert = isset($server_config['hostname']) && strtolower($main_domain) == strtolower($server_config['hostname']);
+				if($server_cert) {
+					$renew_hook = is_file('/usr/local/bin/letsencrypt_renew_hook.sh') ? '/usr/local/bin/letsencrypt_renew_hook.sh' : '';
+					$letsencrypt_cmd = $this->get_acme_command($certificate_domains, '/usr/local/ispconfig/interface/ssl/ispserver.key', $bundle_file, '/usr/local/ispconfig/interface/ssl/ispserver.crt', $server_type, $desired_signature_type, $renew_hook);
+				} else {
+					$letsencrypt_cmd = $this->get_acme_command($certificate_domains, $key_file, $bundle_file, $crt_file, $server_type, $desired_signature_type);
+				}
 				// Cleanup ssl cert symlinks, if exists so that amcme.sh can install copies of its files to the target location
 				if(@is_link($key_file)) unlink($key_file);
 				if(@is_link($bundle_file)) unlink($bundle_file);
@@ -468,11 +489,16 @@ class letsencrypt {
 
 				$app->log("Create Let's Encrypt SSL Cert for " . $main_domain . ' (' . $desired_signature_type . ') via acme.sh, domains to include: ' . join(', ', $certificate_domains), LOGLEVEL_DEBUG);
 				$old_umask = umask(0022);  # work around acme.sh permission bug, see #6015
-				$success = $letsencrypt_cmd && $app->system->_exec($letsencrypt_cmd, [2]);
+				$output = '';
+				$success = $letsencrypt_cmd && $this->exec_client($letsencrypt_cmd, $output, [2]);
 				umask($old_umask);
 				if(!$success) {
-					$app->log("Let's Encrypt SSL Cert for " . $main_domain . ' via acme.sh could not be issued. Used command: ' . $letsencrypt_cmd, LOGLEVEL_WARN);
+					$app->log("Let's Encrypt SSL Cert for " . $main_domain . ' via acme.sh could not be issued. Used command: ' . $letsencrypt_cmd . "\nOutput (last lines):\n" . $output, LOGLEVEL_WARN);
 					return false;
+				}
+				if($server_cert) {
+					$this->link_file($key_file, '/usr/local/ispconfig/interface/ssl/ispserver.key');
+					$this->link_file($crt_file, '/usr/local/ispconfig/interface/ssl/ispserver.crt');
 				}
 			}
 			// acme.sh directly installs a copy of the certificate at the place we expect them to be, so we are done here
@@ -482,9 +508,10 @@ class letsencrypt {
 				$letsencrypt_cmd = $this->get_certbot_command($certificate_domains, $desired_signature_type);
 				// get_certbot_command sets $this->certbot_use_certcommand
 				$app->log("Create Let's Encrypt SSL Cert for " . $main_domain . ' (' . $desired_signature_type . ') via certbot, domains to include: ' . join(', ', $certificate_domains), LOGLEVEL_DEBUG);
-				$success = $letsencrypt_cmd && $app->system->_exec($letsencrypt_cmd);
+				$output = '';
+				$success = $letsencrypt_cmd && $this->exec_client($letsencrypt_cmd, $output);
 				if(!$success) {
-					$app->log("Let's Encrypt SSL Cert for " . $main_domain . ' via certbot could not be issued. Used command: ' . $letsencrypt_cmd, LOGLEVEL_WARN);
+					$app->log("Let's Encrypt SSL Cert for " . $main_domain . ' via certbot could not be issued. Used command: ' . $letsencrypt_cmd . "\nOutput (last lines):\n" . $output, LOGLEVEL_WARN);
 					return false;
 				}
 			}
@@ -505,6 +532,18 @@ class letsencrypt {
 		}
 	}
 
+	//* runs a Let's Encrypt client command, $output gets the last 10 lines of its stdout and stderr
+	private function exec_client($cmd, &$output, $allow_return_codes = []) {
+		global $app;
+
+		$out = [];
+		$ret = 0;
+		$app->log('exec: ' . $cmd, LOGLEVEL_DEBUG);
+		exec('(' . $cmd . ') 2>&1', $out, $ret);
+		$output = implode("\n", array_slice($out, -10));
+		return $ret == 0 || in_array($ret, $allow_return_codes);
+	}
+
 	/**
 	 * Gets a list of all installed certificates on this server.
 	 *
@@ -522,128 +561,11 @@ class letsencrypt {
 
 		$candidates = [];
 		if($use_acme) {
-			// Use an inline shell script to get the configured acme.sh certificate home.
-			// We use a shell script because acme.sh config file is a shell script itself - to support even dynamic configs, we will evaluate the config file.
-			// The used --info command was not always there, so we try to auto-upgrade acme.sh when the command fails
-			$home_extract_cmd = join(' ; ', [
-				'_info() { :',
-				'  _info_stdout=$(' . escapeshellarg($shell_script) . ' --info 2>/dev/null)',
-				'  _info_ret=$?',
-				'}',
-				'_echo_home() { :',
-				'  eval "$_info_stdout"',
-				'  _info_ret=$?',
-				'  if [ $_info_ret -eq 0 ]; then :',
-				'    if [ -z "$CERT_HOME" ]',
-				'      then echo "$LE_CONFIG_HOME"',
-				'      else echo "$CERT_HOME"',
-				'    fi',
-				'   else :',
-				'     echo "Error eval-ing --info output (exit code $_info_ret). stdout was: $_info_stdout"',
-				'     exit 1',
-				'  fi',
-				'}',
-				'_info',
-				'if [ $_info_ret -eq 0 ]; then :',
-				'  _echo_home',
-				'else :',
-				'  if ' . escapeshellarg($shell_script) . ' --upgrade 2>&1; then :',
-				'    _info',
-				'    if [ $_info_ret -eq 0 ]; then :',
-				'      _echo_home',
-				'    else :',
-				'      echo "--info failed (exit code $_info_ret). stdout was: $_info_stdout"',
-				'      exit 1',
-				'    fi',
-				'  else :',
-				'    echo "--info failed (exit code $_info_ret) and auto-upgrade failed, too. Initial info stdout was: $_info_stdout"',
-				'    exit 1',
-				'  fi',
-				'fi',
-			]);
-			$ret = 0;
-			$cert_home = [];
-			exec($home_extract_cmd, $cert_home, $ret);
-			$cert_home = trim(implode("\n", $cert_home));
-			if($ret != 0 || empty($cert_home) || !is_dir($cert_home)) {
-				$app->log('get_certificate_list: could not find certificate home. Error: ' . $cert_home . '. Command used: ' . $home_extract_cmd, LOGLEVEL_ERROR);
-				return [];
-			}
-			$app->log('get_certificate_list: discovered cert home as ' . $cert_home . '. Command used: ' . $home_extract_cmd, LOGLEVEL_DEBUG);
-			$dir = opendir($cert_home);
-			if(!$dir) {
-				$app->log('get_certificate_list: could not open certificate home ' . $cert_home, LOGLEVEL_ERROR);
-				return [];
-			}
-			while($path = readdir($dir)) {
-				$full_path = $cert_home . '/' . $path;
-				// valid conf dirs have a . in them
-				if($path === '.' || $path === '..' || strpos($path, '.') === false || !is_dir($full_path)) {
-					continue;
-				}
-				$domain = $path;
-				if(preg_match('/_ecc$/', $path)) {
-					$domain = substr($path, 0, -4);
-				}
-				if(!$this->is_readable_link_or_file($full_path . '/' . $domain . '.conf')) {
-					$app->log('get_certificate_list: skip ' . $full_path . '/' . $domain . '.conf because it is not readable', LOGLEVEL_DEBUG);
-					continue;
-				}
-				$candidates[] = [
-					'source' => 'acme.sh',
-					'id' => $path,
-					'conf' => $full_path,
-					'cert_paths' => [
-						'cert' => "$full_path/$domain.cer",
-						'privkey' => "$full_path/$domain.key",
-						'chain' => "$full_path/ca.cer",
-						'fullchain' => "$full_path/fullchain.cer",
-					]
-				];
-			}
-		} else {
-			if(!is_dir($this->renew_config_path)) {
-				$app->log('get_certificate_list: certbot renew dir not found: ' . $this->renew_config_path, LOGLEVEL_ERROR);
-				return [];
-			}
-			$dir = opendir($this->renew_config_path);
-			if(!$dir) {
-				$app->log('get_certificate_list: could not open certbot renew dir', LOGLEVEL_ERROR);
-				return [];
-			}
-			while($file = readdir($dir)) {
-				$file_path = $this->renew_config_path . $conf['fs_div'] . $file;
-				if($file === '.' || $file === '..' || substr($file, -5) !== '.conf' || !$this->is_readable_link_or_file($file_path)) {
-					continue;
-				}
-				$fp = fopen($file_path, 'r');
-				if(!$fp) continue;
-				$certificate = [
-					'source' => 'certbot',
-					'id' => substr($file, 0, -5),
-					'conf' => $file_path,
-					'cert_paths' => [
-						'cert' => '',
-						'privkey' => '',
-						'chain' => '',
-						'fullchain' => ''
-					]
-				];
-				while(!feof($fp) && $line = fgets($fp)) {
-					$line = trim($line);
-					if($line === '') continue;
-					if($line == '[[webroot_map]]') break;
-					$tmp = explode('=', $line, 2);
-					if(count($tmp) != 2) continue;
-					$key = trim($tmp[0]);
-					if($key == 'cert' || $key == 'privkey' || $key == 'chain' || $key == 'fullchain') {
-						$certificate['cert_paths'][$key] = trim($tmp[1]);
-					}
-				}
-				fclose($fp);
-				$candidates[] = $certificate;
-			}
-			closedir($dir);
+			$candidates = $this->get_acme_certificate_candidates($shell_script);
+		}
+		//* certbot certificates are listed also when acme.sh is used, so they can still be removed
+		if(!$use_acme || ($this->get_certbot_script() && is_dir($this->renew_config_path))) {
+			$candidates = array_merge($candidates, $this->get_certbot_certificate_candidates());
 		}
 
 		$certificates = [];
@@ -665,6 +587,141 @@ class letsencrypt {
 			}
 		}
 		return $certificates;
+	}
+
+	private function get_acme_certificate_candidates($shell_script) {
+		global $app;
+
+		$candidates = [];
+		// Use an inline shell script to get the configured acme.sh certificate home.
+		// We use a shell script because acme.sh config file is a shell script itself - to support even dynamic configs, we will evaluate the config file.
+		// The used --info command was not always there, so we try to auto-upgrade acme.sh when the command fails
+		$home_extract_cmd = join(' ; ', [
+			'_info() { :',
+			'  _info_stdout=$(' . escapeshellarg($shell_script) . ' --info 2>/dev/null)',
+			'  _info_ret=$?',
+			'}',
+			'_echo_home() { :',
+			'  eval "$_info_stdout"',
+			'  _info_ret=$?',
+			'  if [ $_info_ret -eq 0 ]; then :',
+			'    if [ -z "$CERT_HOME" ]',
+			'      then echo "$LE_CONFIG_HOME"',
+			'      else echo "$CERT_HOME"',
+			'    fi',
+			'   else :',
+			'     echo "Error eval-ing --info output (exit code $_info_ret). stdout was: $_info_stdout"',
+			'     exit 1',
+			'  fi',
+			'}',
+			'_info',
+			'if [ $_info_ret -eq 0 ]; then :',
+			'  _echo_home',
+			'else :',
+			'  if ' . escapeshellarg($shell_script) . ' --upgrade 2>&1; then :',
+			'    _info',
+			'    if [ $_info_ret -eq 0 ]; then :',
+			'      _echo_home',
+			'    else :',
+			'      echo "--info failed (exit code $_info_ret). stdout was: $_info_stdout"',
+			'      exit 1',
+			'    fi',
+			'  else :',
+			'    echo "--info failed (exit code $_info_ret) and auto-upgrade failed, too. Initial info stdout was: $_info_stdout"',
+			'    exit 1',
+			'  fi',
+			'fi',
+		]);
+		$ret = 0;
+		$cert_home = [];
+		exec($home_extract_cmd, $cert_home, $ret);
+		$cert_home = trim(implode("\n", $cert_home));
+		if($ret != 0 || empty($cert_home) || !is_dir($cert_home)) {
+			$app->log('get_certificate_list: could not find certificate home. Error: ' . $cert_home . '. Command used: ' . $home_extract_cmd, LOGLEVEL_ERROR);
+			return [];
+		}
+		$app->log('get_certificate_list: discovered cert home as ' . $cert_home . '. Command used: ' . $home_extract_cmd, LOGLEVEL_DEBUG);
+		$dir = opendir($cert_home);
+		if(!$dir) {
+			$app->log('get_certificate_list: could not open certificate home ' . $cert_home, LOGLEVEL_ERROR);
+			return [];
+		}
+		while($path = readdir($dir)) {
+			$full_path = $cert_home . '/' . $path;
+			// valid conf dirs have a . in them
+			if($path === '.' || $path === '..' || strpos($path, '.') === false || !is_dir($full_path)) {
+				continue;
+			}
+			$domain = $path;
+			if(preg_match('/_ecc$/', $path)) {
+				$domain = substr($path, 0, -4);
+			}
+			if(!$this->is_readable_link_or_file($full_path . '/' . $domain . '.conf')) {
+				$app->log('get_certificate_list: skip ' . $full_path . '/' . $domain . '.conf because it is not readable', LOGLEVEL_DEBUG);
+				continue;
+			}
+			$candidates[] = [
+				'source' => 'acme.sh',
+				'id' => $path,
+				'conf' => $full_path,
+				'cert_paths' => [
+					'cert' => "$full_path/$domain.cer",
+					'privkey' => "$full_path/$domain.key",
+					'chain' => "$full_path/ca.cer",
+					'fullchain' => "$full_path/fullchain.cer",
+				]
+			];
+		}
+		return $candidates;
+	}
+
+	private function get_certbot_certificate_candidates() {
+		global $app, $conf;
+
+		$candidates = [];
+		if(!is_dir($this->renew_config_path)) {
+			$app->log('get_certificate_list: certbot renew dir not found: ' . $this->renew_config_path, LOGLEVEL_ERROR);
+			return [];
+		}
+		$dir = opendir($this->renew_config_path);
+		if(!$dir) {
+			$app->log('get_certificate_list: could not open certbot renew dir', LOGLEVEL_ERROR);
+			return [];
+		}
+		while($file = readdir($dir)) {
+			$file_path = $this->renew_config_path . $conf['fs_div'] . $file;
+			if($file === '.' || $file === '..' || substr($file, -5) !== '.conf' || !$this->is_readable_link_or_file($file_path)) {
+				continue;
+			}
+			$fp = fopen($file_path, 'r');
+			if(!$fp) continue;
+			$certificate = [
+				'source' => 'certbot',
+				'id' => substr($file, 0, -5),
+				'conf' => $file_path,
+				'cert_paths' => [
+					'cert' => '',
+					'privkey' => '',
+					'chain' => '',
+					'fullchain' => ''
+				]
+			];
+			while(!feof($fp) && $line = fgets($fp)) {
+				$line = trim($line);
+				if($line === '') continue;
+				if($line == '[[webroot_map]]') break;
+				$tmp = explode('=', $line, 2);
+				if(count($tmp) != 2) continue;
+				$key = trim($tmp[0]);
+				if($key == 'cert' || $key == 'privkey' || $key == 'chain' || $key == 'fullchain') {
+					$certificate['cert_paths'][$key] = trim($tmp[1]);
+				}
+			}
+			fclose($fp);
+			$candidates[] = $certificate;
+		}
+		closedir($dir);
+		return $candidates;
 	}
 
 	/** @var array|null */
@@ -884,9 +941,11 @@ class letsencrypt {
 		$now = new DateTime();
 		$is_valid = $valid_from <= $now && $now <= $valid_to;
 		$is_revoked = null;
+		//* the type is the type of the certificate key, not the one the CA signed it with
 		$signature_type = 'RSA';
-		$long_type = strtolower(isset($info['signatureTypeLN']) ? $info['signatureTypeLN'] : '?');
-		if(strpos($long_type, 'ecdsa') !== false) {
+		$public_key = openssl_pkey_get_public($cert_file_or_contents);
+		$key_details = $public_key ? openssl_pkey_get_details($public_key) : false;
+		if($key_details && $key_details['type'] == OPENSSL_KEYTYPE_EC) {
 			$signature_type = 'ECDSA';
 		}
 		return [
@@ -917,13 +976,15 @@ class letsencrypt {
 		return $matches[0];
 	}
 
-	private function is_domain_name_or_wildcard($input) {
+	public function is_domain_name_or_wildcard($input) {
+		global $app;
+
 		$input = filter_var($input, FILTER_VALIDATE_DOMAIN);
 		if(!$input) {
 			return false;
 		}
 		// $input can still be something like "some. invalid . domain % name", so we check with a simple regex that no unusual things are in domain name
-		return preg_match("/^(\*\.)?[\w\p{L}0-9._-]+$/u", $input);
+		return $app->system->is_valid_host_name($input);
 	}
 
 	private function is_readable_link_or_file($path) {

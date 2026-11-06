@@ -83,6 +83,17 @@ require_once 'lib/update.lib.php';
 //** Include the base class of the installer class
 require_once 'lib/installer_base.lib.php';
 
+//** Allow only one update run at a time, the lock is released when this process ends
+$update_lock = @fopen('/run/lock/ispconfig-update.lock', 'ce');
+if($update_lock && !flock($update_lock, LOCK_EX | LOCK_NB)) {
+	die('Another ISPConfig update is running on this server (PID '.trim((string)@file_get_contents('/run/lock/ispconfig-update.lock')).').'."\n");
+}
+if($update_lock) {
+	ftruncate($update_lock, 0);
+	fwrite($update_lock, getmypid());
+	fflush($update_lock);
+}
+
 //** Ensure that current working directory is install directory
 $cur_dir = getcwd();
 if(realpath(dirname(__FILE__)) != $cur_dir) die("Please run installation/update from _inside_ the install directory!\n");
@@ -127,23 +138,20 @@ if(isset($cmd_opt['autoinstall'])) {
 		// Set default
 		$cmd_opt['autoinstall'] = "/usr/local/ispconfig/server/lib/autoinstall.conf.php";
 	}
-	if (!is_file($cmd_opt['autoinstall'])) {
-		die("Autoinstall config file not found. (default is /usr/local/ispconfig/server/lib/autoinstall.conf.php)");
+	if (!is_file($cmd_opt['autoinstall']) || !in_array(pathinfo($cmd_opt['autoinstall'], PATHINFO_EXTENSION), array('php', 'ini'))) {
+		echo "Autoinstall config file not found or not a .php or .ini file. (default is /usr/local/ispconfig/server/lib/autoinstall.conf.php)\n";
+		exit(1);
 	}
 	$path_parts = pathinfo($cmd_opt['autoinstall']);
 	if($path_parts['extension'] == 'php') {
 		include_once $cmd_opt['autoinstall'];
 	} elseif($path_parts['extension'] == 'ini') {
-		if(is_file('autoinstall.ini')) {
-			$tmp = ini_to_array(file_get_contents('autoinstall.ini'));
-		} else {
-			$tmp = ini_to_array(file_get_contents($cmd_opt['autoinstall']));
-		}
+		$tmp = ini_to_array(file_get_contents($cmd_opt['autoinstall']));
 		if(!is_array($tmp['install'])) $tmp['install'] = array();
 		if(!is_array($tmp['ssl_cert'])) $tmp['ssl_cert'] = array();
 		if(!is_array($tmp['expert'])) $tmp['expert'] = array();
 		if(!is_array($tmp['update'])) $tmp['update'] = array();
-		$autoinstall = $tmp['install'] + $tmp['ssl_cert'] + $tmp['expert'] + $tmp['update'];
+		$autoinstall = $tmp['update'] + $tmp['install'] + $tmp['ssl_cert'] + $tmp['expert'];
 		unset($tmp);
 	}
 	unset($path_parts);
@@ -348,11 +356,7 @@ checkDbHealth();
 /*
  * Check command line mysql login
  */
-if( !empty($conf["mysql"]["admin_password"]) ) {
-	$cmd = "mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -p".escapeshellarg($conf['mysql']['admin_password'])." -P ".escapeshellarg($conf['mysql']['port'])." -D ".escapeshellarg($conf['mysql']['database'])." -e ". escapeshellarg('SHOW DATABASES');
-} else {
-	$cmd = "mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -P ".escapeshellarg($conf['mysql']['port'])." -D ".escapeshellarg($conf['mysql']['database'])." -e ". escapeshellarg('SHOW DATABASES');
-}
+$cmd = "mysql ".mysql_admin_option()." --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force -D ".escapeshellarg($conf['mysql']['database'])." -e ". escapeshellarg('SHOW DATABASES');
 $retval = 0;
 $retout = array();
 exec($cmd, $retout, $retval);
@@ -386,6 +390,13 @@ if($reconfigure_master_database_rights_answer == 'yes') {
 
 //** Detect the installed applications
 $inst->find_installed_apps();
+
+//* Only the configured web server counts as installed, also when the binary of the other one exists
+if($conf['webserver']['server_type'] == 'nginx') {
+	$conf['apache']['installed'] = false;
+} else {
+	$conf['nginx']['installed'] = false;
+}
 
 //** Check for current service config state and compare to our results
 if ($conf['mysql']['master_slave_setup'] == 'y') $current_svc_config = $inst->dbmaster->queryOneRecord("SELECT mail_server,web_server,dns_server,xmpp_server,firewall_server,vserver_server,db_server FROM ?? WHERE server_id=?", $conf['mysql']['master_database'] . '.server', $conf['server_id']);
@@ -432,10 +443,18 @@ unset($current_svc_config);
 
 
 //** Write new decisions into DB
-$sql = "UPDATE ?? SET mail_server = '{$conf['services']['mail']}', web_server = '{$conf['services']['web']}', dns_server = '{$conf['services']['dns']}', file_server = '{$conf['services']['file']}', db_server = '{$conf['services']['db']}', vserver_server = '{$conf['services']['vserver']}', proxy_server = '{$conf['services']['proxy']}', firewall_server = '{$conf['services']['firewall']}', xmpp_server = '{$conf['services']['xmpp']}' WHERE server_id = ?";
-$inst->db->query($sql, $conf['mysql']['database'].'.server', $conf['server_id']);
+$service_flags = array();
+foreach(array('mail', 'web', 'dns', 'file', 'db', 'vserver', 'proxy', 'firewall', 'xmpp') as $service) {
+	$service_flags[] = $service.'_server = '.(int)$conf['services'][$service];
+}
+$sql = "UPDATE ?? SET ".implode(', ', $service_flags)." WHERE server_id = ?";
+if(!$inst->db->query($sql, $conf['mysql']['database'].'.server', $conf['server_id'])) {
+	swriteln('WARNING: The service settings of this server could not be saved in the local database.');
+}
 if($conf['mysql']['master_slave_setup'] == 'y') {
-	$inst->dbmaster->query($sql, $conf['mysql']['master_database'].'.server', $conf['server_id']);
+	if(!$inst->dbmaster->query($sql, $conf['mysql']['master_database'].'.server', $conf['server_id'])) {
+		swriteln('WARNING: The service settings of this server could not be saved in the master database.');
+	}
 }
 
 //** Is the ISPConfg Panel installed on this host? This might partially override user's preferences later.
@@ -448,6 +467,11 @@ elseif($conf['nginx']['installed'] == true){
 else {
 	// If neither webserver is installed then this can't be the server that hosts the ispconfig interface.
 	$inst->install_ispconfig_interface = false;
+}
+
+//* Remote users are not replicated to a slave without the interface
+if($conf['mysql']['master_slave_setup'] == 'y' && $conf['server_id'] != 1 && !$inst->install_ispconfig_interface) {
+	$inst->db->query('DELETE FROM ??', $conf['mysql']['database'].'.remote_user');
 }
 
 //* Check and install rsync (required for secure backup restoration)
@@ -660,6 +684,12 @@ if(!$issue_asked) {
 $inst->update_acme();
 
 $inst->install_ispconfig();
+$inst->disable_unused_remote_api();
+
+if($conf['services']['db']) {
+	$inst->migrate_db_grant_names();
+	$inst->migrate_pg_database_access();
+}
 
 // Cleanup
 $inst->cleanup_ispconfig();
@@ -708,22 +738,22 @@ if($reconfigure_services_answer == 'yes') {
 		if($conf['pureftpd']['installed'] == true && isset($conf['pureftpd']['init_script']) && $conf['pureftpd']['init_script'] != '') system($inst->getinitcommand($conf['pureftpd']['init_script'], 'restart'));
 	}
 	if($conf['services']['dns']) {
-		if($conf['mydns']['installed'] == true && isset($conf['mydns']['init_script']) && $conf['mydns']['init_script'] != '') system($inst->getinitcommand($conf['mydns']['init_script'], 'restart').' &> /dev/null');
-		if($conf['powerdns']['installed'] == true && isset($conf['powerdns']['init_script']) && $conf['powerdns']['init_script'] != '') system($inst->getinitcommand($conf['powerdns']['init_script'], 'restart').' &> /dev/null');
-		if($conf['bind']['installed'] == true && isset($conf['bind']['init_script']) && $conf['bind']['init_script'] != '') system($inst->getinitcommand($conf['bind']['init_script'], 'restart').' &> /dev/null');
+		if($conf['mydns']['installed'] == true && isset($conf['mydns']['init_script']) && $conf['mydns']['init_script'] != '') system($inst->getinitcommand($conf['mydns']['init_script'], 'restart').' > /dev/null 2>&1');
+		if($conf['powerdns']['installed'] == true && isset($conf['powerdns']['init_script']) && $conf['powerdns']['init_script'] != '') system($inst->getinitcommand($conf['powerdns']['init_script'], 'restart').' > /dev/null 2>&1');
+		if($conf['bind']['installed'] == true && isset($conf['bind']['init_script']) && $conf['bind']['init_script'] != '') system($inst->getinitcommand($conf['bind']['init_script'], 'restart').' > /dev/null 2>&1');
 	}
 
     if($conf['services']['xmpp']) {
-        if($conf['xmpp']['installed'] == true && isset($conf['xmpp']['init_script']) && $conf['xmpp']['init_script'] != '') system($inst->getinitcommand($conf['xmpp']['init_script'], 'restart').' &> /dev/null');
+        if($conf['xmpp']['installed'] == true && isset($conf['xmpp']['init_script']) && $conf['xmpp']['init_script'] != '') system($inst->getinitcommand($conf['xmpp']['init_script'], 'restart').' > /dev/null 2>&1');
     }
 
 	if($conf['services']['proxy']) {
-		// if($conf['squid']['installed'] == true && isset($conf['squid']['init_script']) && $conf['squid']['init_script'] != '' && is_executable($conf['init_scripts'].'/'.$conf['squid']['init_script']))     system($conf['init_scripts'].'/'.$conf['squid']['init_script'].' restart &> /dev/null');
-		if($conf['nginx']['installed'] == true && isset($conf['nginx']['init_script']) && $conf['nginx']['init_script'] != '') system($inst->getinitcommand($conf['nginx']['init_script'], 'restart').' &> /dev/null');
+		// if($conf['squid']['installed'] == true && isset($conf['squid']['init_script']) && $conf['squid']['init_script'] != '' && is_executable($conf['init_scripts'].'/'.$conf['squid']['init_script']))     system($conf['init_scripts'].'/'.$conf['squid']['init_script'].' restart > /dev/null 2>&1');
+		if($conf['nginx']['installed'] == true && isset($conf['nginx']['init_script']) && $conf['nginx']['init_script'] != '') system($inst->getinitcommand($conf['nginx']['init_script'], 'restart').' > /dev/null 2>&1');
 	}
 
 	if($conf['services']['firewall']) {
-		if(isset($conf['ufw']['installed']) && $conf['ufw']['installed'] == true && isset($conf['ufw']['init_script']) && $conf['ufw']['init_script'] != '' && is_executable($conf['init_scripts'].'/'.$conf['ufw']['init_script']))     system($conf['init_scripts'].'/'.$conf['ufw']['init_script'].' restart &> /dev/null');
+		if(isset($conf['ufw']['installed']) && $conf['ufw']['installed'] == true && isset($conf['ufw']['init_script']) && $conf['ufw']['init_script'] != '' && is_executable($conf['init_scripts'].'/'.$conf['ufw']['init_script']))     system($conf['init_scripts'].'/'.$conf['ufw']['init_script'].' restart > /dev/null 2>&1');
 	}
 }
 
@@ -733,13 +763,80 @@ setDefaultServers();
 $inst->create_mount_script();
 
 //* Create md5 filelist
-$md5_filename = '/usr/local/ispconfig/security/data/file_checksums_'.date('Y-m-d_h-i').'.md5';
+$md5_filename = '/usr/local/ispconfig/security/data/file_checksums_'.date('Y-m-d_H-i').'.md5';
 exec('find /usr/local/ispconfig -type f -print0 | xargs -0 md5sum > '.$md5_filename . ' 2>/dev/null');
-chmod($md5_filename,0700);
+chmod($md5_filename,0600);
 
 // TODO: In a future update, stop the update script when running courier
 if ($conf['courier']['installed'] == true) {
 	swriteln('WARNING: You are running Courier. We are removing support for Courier from ISPConfig. Migrate your system to Dovecot as soon as possible. See https://www.howtoforge.com/community/threads/migrate-from-courier-to-dovecot-on-your-ispconfig-managed-mailserver.88523/ for more information.');
+}
+
+//* Panel and remote users with a password hash that is not encrypted with crypt can not log in
+if($conf['mysql']['master_slave_setup'] != 'y') {
+	$tmp = $inst->db->queryAllRecords("SELECT username AS name FROM sys_user WHERE passwort NOT LIKE '\$%' AND passwort != '' UNION SELECT remote_username AS name FROM remote_user WHERE remote_password NOT LIKE '\$%' AND remote_password != ''");
+	if(is_array($tmp) && !empty($tmp)) {
+		swriteln('WARNING: These panel or remote users have an old password hash and can not log in until they get a new password (panel users: ispc user set-password <username>): '.implode(', ', array_column($tmp, 'name')));
+	}
+	unset($tmp);
+}
+
+//* Subdomains, alias domains, shell and FTP users of websites that no longer exist
+if($conf['mysql']['master_slave_setup'] != 'y') {
+	$tmp = $inst->db->queryAllRecords("SELECT CONCAT('domain ', c.domain) AS name FROM web_domain c LEFT JOIN web_domain p ON p.domain_id = c.parent_domain_id WHERE c.type != 'vhost' AND p.domain_id IS NULL
+		UNION SELECT CONCAT('shell user ', s.username) FROM shell_user s LEFT JOIN web_domain p ON p.domain_id = s.parent_domain_id WHERE p.domain_id IS NULL
+		UNION SELECT CONCAT('FTP user ', f.username) FROM ftp_user f LEFT JOIN web_domain p ON p.domain_id = f.parent_domain_id WHERE p.domain_id IS NULL");
+	if(is_array($tmp) && !empty($tmp)) {
+		swriteln('WARNING: These records belong to a website that no longer exists, delete them in the panel under Sites: '.implode(', ', array_column($tmp, 'name')));
+	}
+	unset($tmp);
+}
+
+//* Websites whose PHP-FPM pool listens on a TCP port instead of a socket
+if($conf['mysql']['master_slave_setup'] != 'y') {
+	$tmp = $inst->db->queryAllRecords("SELECT CONCAT(d.domain, ' (', IFNULL(s.server_name, d.server_id), ')') AS domain FROM web_domain d LEFT JOIN server s ON s.server_id = d.server_id WHERE d.type IN ('vhost', 'vhostsubdomain', 'vhostalias') AND d.php IN ('php-fpm', 'hhvm') AND d.php_fpm_use_socket = 'n'");
+	if(is_array($tmp) && !empty($tmp)) {
+		swriteln('WARNING: These websites run PHP-FPM on a TCP port that other system users on this server can connect to, enable "Use Socket For PHP-FPM" on their Options tab: '.implode(', ', array_column($tmp, 'domain')));
+	}
+	unset($tmp);
+}
+
+//* Inactive shell users of this server get an expired account, so no login works (the server does this on every change since 3.3.3)
+$tmp = $inst->dbmaster->queryAllRecords("SELECT username FROM shell_user WHERE server_id = ? AND active != 'y'", $conf['server_id']);
+if(is_array($tmp)) {
+	foreach($tmp as $rec) exec('usermod -e 1 -- ' . escapeshellarg($rec['username']) . ' 2>/dev/null');
+}
+unset($tmp);
+
+//* The relay host password map and its indexed copies are readable by root only
+if(isset($conf['postfix']['installed']) && $conf['postfix']['installed'] == true && !empty($conf['postfix']['config_dir'])) {
+	foreach(glob($conf['postfix']['config_dir'].'/sasl_passwd*') as $tmp) if(!is_link($tmp)) chmod($tmp, 0600);
+	unset($tmp);
+}
+
+//* Protected folders of this server that belong to root are given to the website user (since 3.3.3 the server writes their files as the website user)
+$tmp = $inst->dbmaster->queryAllRecords("SELECT f.path, d.document_root, d.type, d.web_folder, d.system_user, d.system_group FROM web_folder f JOIN web_domain d ON d.domain_id = f.parent_domain_id WHERE f.server_id = ?", $conf['server_id']);
+if(is_array($tmp)) {
+	$cwd = getcwd();
+	foreach($tmp as $rec) {
+		$web_folder = ($rec['type'] == 'vhostsubdomain' || $rec['type'] == 'vhostalias') ? $rec['web_folder'] : 'web';
+		$folder_path = rtrim($rec['document_root'].'/'.$web_folder.'/'.trim($rec['path'], '/'), '/');
+		//* only a folder whose real path is this path
+		if($rec['system_user'] == '' || !@chdir($folder_path) || getcwd() !== $folder_path) continue;
+		if(fileowner('.') === 0) {
+			chown('.', $rec['system_user']);
+			chgrp('.', $rec['system_group']);
+		}
+	}
+	chdir($cwd);
+}
+unset($tmp);
+
+$inst->vlogger_perl_module_warning();
+
+//* nginx servers were installed without the file service before
+if($conf['webserver']['server_type'] == 'nginx' && $conf['pureftpd']['installed'] == true && !$conf['services']['file']) {
+	$inst->warning('Pure-FTPd is installed, but the file service of this server is off. Enable it under System > Server Services if this server shall provide FTP.');
 }
 
 echo "Update finished.\n";

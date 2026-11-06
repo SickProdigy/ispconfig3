@@ -4,4 +4,6 @@ $wb['list_desc_txt'] = 'Belirli varsayılan tema ayarları buradan değiştirile
 $wb['no_settings_txt'] = 'Varsayılan tema için herhangi bir ayar yok.';
 $wb['btn_start_txt'] = 'Kaydet';
 $wb['btn_cancel_txt'] = 'Geri';
+$wb['language_is_empty'] = 'Language is empty.';
+$wb['language_regex_mismatch'] = 'Invalid language.';
 ?>

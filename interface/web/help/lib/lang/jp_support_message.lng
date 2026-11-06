@@ -13,3 +13,5 @@ $wb['answer_to_support_request_sent_txt'] = 'Your reply to the support request h
 $wb['support_request_sent_txt'] = 'Your support request has been sent. / サポート依頼を送信しました。担当者からの回答をお待ちください。';
 $wb['recipient_or_sender_email_address_not_valid_txt'] = 'The message could not be sent. Email address is not valid. / 送信先または送信元のメールアドレスが正しくないため、送信できませんでした。';
 $wb['subject_is_empty'] = 'The subject can not be empty. / 件名を入力してください。';
+$wb['recipient_id_is_not_integer'] = 'Invalid recipient or sender.';
+$wb['message_is_empty'] = 'The message can not be empty.';

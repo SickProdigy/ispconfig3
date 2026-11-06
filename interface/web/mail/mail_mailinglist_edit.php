@@ -218,25 +218,23 @@ class page_action extends tform_actions {
 		// also make sure that the user can not delete domain created by a admin
 		if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE mail_mailinglist SET sys_groupid = ?, sys_perm_group = 'ru' WHERE mailinglist_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE mail_mailinglist SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'ru' WHERE mailinglist_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE mail_mailinglist SET sys_groupid = ?, sys_perm_group = 'riud' WHERE mailinglist_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE mail_mailinglist SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'riud' WHERE mailinglist_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 	}
 
 	function onBeforeUpdate() {
 		global $app, $conf;
 
-		//* Check if the server has been changed
-		// We do this only for the admin or reseller users, as normal clients can not change the server ID anyway
-		if($_SESSION["s"]["user"]["typ"] == 'admin' || $app->auth->has_clients($_SESSION['s']['user']['userid'])) {
-			$rec = $app->db->queryOneRecord("SELECT server_id, domain from mail_mailinglist WHERE mailinglist_id = ?", $this->id);
-			$this->dataRecord["server_id"] = $rec['server_id'];
-			unset($rec);
-			//* If the user is neither admin nor reseller
-		} else {
+		//* The server can not be changed
+		$rec = $app->db->queryOneRecord("SELECT server_id from mail_mailinglist WHERE mailinglist_id = ?", $this->id);
+		$this->dataRecord["server_id"] = $rec['server_id'];
+		unset($rec);
+
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && !$app->auth->has_clients($_SESSION['s']['user']['userid'])) {
 			//* We do not allow users to change a domain which has been created by the admin
 			$rec = $app->db->queryOneRecord("SELECT domain from mail_mailinglist WHERE mailinglist_id = ?", $this->id);
 			if($rec['domain'] != $this->dataRecord["domain"] && $app->tform->checkPerm($this->id, 'u')) {
@@ -255,11 +253,11 @@ class page_action extends tform_actions {
 		// also make sure that the user can not delete domain created by a admin
 		if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE mail_mailinglist SET sys_groupid = ?, sys_perm_group = 'ru' WHERE mailinglist_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE mail_mailinglist SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'ru' WHERE mailinglist_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE mail_mailinglist SET sys_groupid = ?, sys_perm_group = 'riud' WHERE mailinglist_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE mail_mailinglist SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'riud' WHERE mailinglist_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 	}
 

@@ -12,3 +12,5 @@ $wb['password_mismatch_txt'] = 'The passwords do not match. / パスワードが
 $wb['password_match_txt'] = 'The passwords do match. / パスワードが一致しました。';
 $wb['no_domain_perm'] = 'You have no permission for this domain. / このドメインの権限がありません。';
 $wb['limit_xmpp_user_txt'] = 'The max. number of xmpp accounts for your account is reached. / XMPPアカウントの作成上限に達しました。';
+$wb['jid_error_isemail'] = 'Invalid Jabber ID.';
+$wb['jid_error_unique'] = 'Duplicate Jabber ID.';

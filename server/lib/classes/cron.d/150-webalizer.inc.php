@@ -110,8 +110,14 @@ class cronjob_webalizer extends cronjob {
 			$webalizer = '/usr/bin/webalizer';
 			$webalizer_conf_main = '/etc/webalizer/webalizer.conf';
 			$webalizer_conf = $rec['document_root'].'/log/webalizer.conf';
+			if(!$app->system->checkpath($statsdir)) {
+				$app->log('No webalizer statistics created for '.$domain.', symlink or invalid characters in the path: '.$statsdir, LOGLEVEL_WARN);
+				continue;
+			}
+			$username = $rec['system_user'];
+			$groupname = $rec['system_group'];
 
-			if(is_file($statsdir.'/index.php')) unlink($statsdir.'/index.php');
+			if(is_file($statsdir.'/index.php')) $app->system->exec_safe('sudo -u ? rm -f ?', $username, $statsdir.'/index.php');
 
 			if(!@is_file($webalizer_conf)) {
 				copy($webalizer_conf_main, $webalizer_conf);
@@ -124,14 +130,11 @@ class cronjob_webalizer extends cronjob {
 			}
 
 
-			if(!@is_dir($statsdir)) mkdir($statsdir);
-			$username = $rec['system_user'];
-			$groupname = $rec['system_group'];
-			chown($statsdir, $username);
-			chgrp($statsdir, $groupname);
-			$app->system->exec_safe("$webalizer -c ? -n ? -s ? -r ? -q -T -p -o ? ?", $webalizer_conf, $domain, $domain, $domain, $statsdir, $logfile);
-
-			$app->system->exec_safe('chown -R ?:? ?', $username, $groupname, $statsdir);
+			if(!@is_dir($statsdir)) $app->system->mkdir($statsdir);
+			$app->system->chown($statsdir, $username);
+			$app->system->chgrp($statsdir, $groupname);
+			// webalizer reads the log of the website and writes into the stats folder as the website user
+			$app->system->exec_safe("sudo -u ? $webalizer -c ? -n ? -s ? -r ? -q -T -p -o ? ?", $username, $webalizer_conf, $domain, $domain, $domain, $statsdir, $logfile);
 		}
 
 

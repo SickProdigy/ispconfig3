@@ -121,6 +121,8 @@ class remoting_sites extends remoting {
 			return false;
 		}
 
+		$this->check_database_users($params);
+
 		$sql = $this->insertQueryPrepare('../sites/form/database.tform.php', $client_id, $params);
 		if($sql !== false) {
 			$app->uses('sites_database_plugin');
@@ -132,12 +134,10 @@ class remoting_sites extends remoting {
 			$app->sites_database_plugin->processDatabaseInsert($this);
 
 			// set correct values for backup_interval and backup_copies
-			if(isset($params['backup_interval']) || isset($params['backup_copies']) || isset($params['backup_format_web']) || isset($params['backup_format_db'])){
+			if(isset($params['backup_interval']) || isset($params['backup_copies'])){
 				$sql_set = array();
 				if(isset($params['backup_interval'])) $sql_set[] = "backup_interval = '".$app->db->quote($params['backup_interval'])."'";
 				if(isset($params['backup_copies'])) $sql_set[] = "backup_copies = ".$app->functions->intval($params['backup_copies']);
-				if(isset($params['backup_format_web'])) $sql_set[] = "backup_format_web = ".$app->functions->intval($params['backup_format_web']);
-				if(isset($params['backup_format_db'])) $sql_set[] = "backup_format_db = ".$app->functions->intval($params['backup_format_db']);
 				$this->updateQueryExecute("UPDATE web_database SET ".implode(', ', $sql_set)." WHERE database_id = ".$retval, $retval, $params);
 			}
 
@@ -157,7 +157,9 @@ class remoting_sites extends remoting {
 			return false;
 		}
 
-		$sql = $this->updateQueryPrepare('../sites/form/database.tform.php', $client_id, $primary_id, $params);
+		$this->check_database_users($params, $primary_id);
+
+		$sql = $this->updateQueryPrepare('../sites/form/database.tform.php', $this->child_client_id($client_id), $primary_id, $params);
 		if($sql !== false) {
 			$app->uses('sites_database_plugin');
 
@@ -167,11 +169,9 @@ class remoting_sites extends remoting {
 			$retval = $this->updateQueryExecute($sql, $primary_id, $params);
 
 			// set correct values for backup_interval and backup_copies
-			if(isset($params['backup_copies']) || isset($params['backup_format_web']) || isset($params['backup_format_db'])){
+			if(isset($params['backup_copies'])){
 				$sql_set = array();
 				if(isset($params['backup_copies'])) $sql_set[] = "backup_copies = ".$app->functions->intval($params['backup_copies']);
-				if(isset($params['backup_format_web'])) $sql_set[] = "backup_format_web = ".$app->functions->intval($params['backup_format_web']);
-				if(isset($params['backup_format_db'])) $sql_set[] = "backup_format_db = ".$app->functions->intval($params['backup_format_db']);
 				$this->updateQueryExecute($app->db->_build_query_string("UPDATE web_database SET ".implode(', ', $sql_set)." WHERE database_id = ?", $primary_id), $primary_id, $params);
 			}
 
@@ -179,6 +179,34 @@ class remoting_sites extends remoting {
 		}
 
 		return false;
+	}
+
+	//* Updates of child records keep the owner of the record (remote API v1: the given client becomes the owner)
+	private function child_client_id($client_id) {
+		global $conf;
+
+		return (isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) ? $client_id : 0;
+	}
+
+	//* The database users of a database belong to the client of its website, as in the panel
+	private function check_database_users($params, $primary_id = 0) {
+		global $app, $conf;
+
+		if(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return;
+		$rec = $primary_id > 0 ? $app->db->queryOneRecord('SELECT parent_domain_id, database_user_id, database_ro_user_id FROM web_database WHERE database_id = ?', $primary_id) : array();
+		if(!is_array($rec)) $rec = array();
+		foreach(array('parent_domain_id', 'database_user_id', 'database_ro_user_id') as $key) {
+			if(isset($params[$key])) $rec[$key] = $params[$key];
+		}
+		if(empty($rec['parent_domain_id'])) return;
+		$web = $app->db->queryOneRecord('SELECT sys_groupid FROM web_domain WHERE domain_id = ?', $rec['parent_domain_id']);
+		foreach(array('database_user_id', 'database_ro_user_id') as $key) {
+			if(empty($rec[$key])) continue;
+			$user = $app->db->queryOneRecord('SELECT sys_groupid FROM web_database_user WHERE database_user_id = ?', $rec[$key]);
+			if(!is_array($web) || !is_array($user) || $user['sys_groupid'] != $web['sys_groupid']) {
+				throw new SoapFault('database_client_differs', 'The client of the parent web and the database do not match.');
+			}
+		}
 	}
 
 	//* Delete a record
@@ -221,7 +249,18 @@ class remoting_sites extends remoting {
 			return false;
 		}
 
+		$params = $this->database_user_password_hashes($params);
 		return $this->insertQuery('../sites/form/database_user.tform.php', $client_id, $params);
+	}
+
+	//* Copy a sent plain password into the SHA2 and PostgreSQL password fields, as the panel form does (not the stored hash sent back)
+	private function database_user_password_hashes($params, $old_rec = array()) {
+		if(isset($params['database_password']) && $params['database_password'] !== '' && (!isset($params['_ispconfig_pw_crypted']) || $params['_ispconfig_pw_crypted'] != 1)
+			&& (!isset($old_rec['database_password']) || $params['database_password'] !== $old_rec['database_password'])) {
+			$params['database_password_sha2'] = $params['database_password'];
+			$params['database_password_postgres'] = $params['database_password'];
+		}
+		return $params;
 	}
 
 	//* Update a record
@@ -237,6 +276,7 @@ class remoting_sites extends remoting {
 		$app->remoting_lib->loadFormDef('../sites/form/database_user.tform.php');
 		$old_rec = $app->remoting_lib->getDataRecord($primary_id);
 
+		$params = $this->database_user_password_hashes($params, $old_rec);
 		$result = $this->updateQuery('../sites/form/database_user.tform.php', $client_id, $primary_id, $params);
 
 		$new_rec = $app->remoting_lib->getDataRecord($primary_id);
@@ -371,6 +411,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		//* no chroot is stored as 'no'
+		if(!isset($params['chroot']) || $params['chroot'] == '') $params['chroot'] = 'no';
 		return $this->insertQuery('../sites/form/shell_user.tform.php', $client_id, $params);
 	}
 
@@ -381,6 +423,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		//* no chroot is stored as 'no'
+		if(isset($params['chroot']) && $params['chroot'] == '') $params['chroot'] = 'no';
 		$affected_rows = $this->updateQuery('../sites/form/shell_user.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -431,6 +475,7 @@ class remoting_sites extends remoting {
 		if($params['system_user'] == '') $params['system_user'] = '-';
 		if($params['system_group'] == '') $params['system_group'] = '-';
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		if($params['vhost_type'] == '') $params['vhost_type'] = 'name';
 		if($params['ip_address'] == '') $params['ip_address'] = '*';
@@ -440,9 +485,10 @@ class remoting_sites extends remoting {
 		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
 		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		if(!isset($params['php_fpm_use_socket'])) $params['php_fpm_use_socket'] = 'y';
 
 		$domain_id = $this->insertQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $params, 'sites:web_vhost_domain:on_after_insert');
-		if ($readonly === true)
+		if (in_array($readonly, array(true, 1, '1', 'y', 'yes', 'true'), true))
 			$app->db->query("UPDATE web_domain SET `sys_userid` = '1' WHERE domain_id = ?", $domain_id);
 		return $domain_id;
 	}
@@ -454,8 +500,11 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->check_web_domain_type($primary_id, 'vhost');
+		$params['type'] = 'vhost';
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		//* Set a few defaults for nginx servers
 		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
@@ -470,12 +519,54 @@ class remoting_sites extends remoting {
 	//* Delete a record
 	public function sites_web_domain_delete($session_id, $primary_id)
 	{
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'sites_web_domain_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$app->uses('tools_sites');
+		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
 		return $affected_rows;
+	}
+
+	//* An alias or subdomain belongs to the group of its website, as in the panel (remote API v1: unchanged)
+	private function child_domain_parent_group($primary_id) {
+		global $app, $conf;
+
+		if(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return;
+		$rec = $app->db->queryOneRecord('SELECT parent.sys_groupid FROM web_domain child, web_domain parent WHERE child.domain_id = ? AND parent.domain_id = child.parent_domain_id', $app->functions->intval($primary_id));
+		if(is_array($rec)) $app->db->query('UPDATE web_domain SET sys_groupid = ? WHERE domain_id = ?', $rec['sys_groupid'], $app->functions->intval($primary_id));
+	}
+
+	//* The stored type of a web_domain record, '' when it does not exist
+	private function web_domain_type($primary_id) {
+		global $app;
+		$rec = $app->db->queryOneRecord('SELECT type FROM web_domain WHERE domain_id = ?', $app->functions->intval($primary_id));
+		return is_array($rec) ? $rec['type'] : '';
+	}
+
+	//* Refuses the id of a web_domain record of another type
+	private function check_web_domain_type($primary_id, $type) {
+		if($this->web_domain_type($primary_id) !== $type) {
+			throw new SoapFault('invalid_id', 'The ID is not the ID of a web domain record of the type '.$type.'.');
+		}
+	}
+
+	//* Returns only web_domain records of the given type (remote API v1: records of any type)
+	private function web_domain_get_type($formdef_file, $primary_id, $type) {
+		global $app, $conf;
+
+		$app->uses('remoting_lib');
+		$app->remoting_lib->loadFormDef($formdef_file);
+		if(!isset($conf['remote_api_version']) || $conf['remote_api_version'] >= 2) {
+			if(is_object($primary_id)) $primary_id = get_object_vars($primary_id);
+			if(is_array($primary_id)) $primary_id['type'] = $type;
+			elseif(is_numeric($primary_id) && $primary_id == -1) $primary_id = array('type' => $type);
+			elseif(is_numeric($primary_id) && $primary_id > 0 && $this->web_domain_type($primary_id) !== $type) return array();
+		}
+		return $app->remoting_lib->getDataRecord($primary_id);
 	}
 
 	// ----------------------------------------------------------------------------------------------------------
@@ -489,9 +580,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../sites/form/web_vhost_domain.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->web_domain_get_type('../sites/form/web_vhost_domain.tform.php', $primary_id, 'vhostalias');
 	}
 
 	//* Add a record
@@ -508,14 +597,16 @@ class remoting_sites extends remoting {
 		if($params['system_user'] == '') $params['system_user'] = '-';
 		if($params['system_group'] == '') $params['system_group'] = '-';
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		//* Set a few defaults for nginx servers
 		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
 		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
 		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		if(!isset($params['php_fpm_use_socket'])) $params['php_fpm_use_socket'] = 'y';
 
-		$domain_id = $this->insertQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $params, 'sites:web_vhost_aliasdomain:on_after_insert');
+		$domain_id = $this->insertQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $params, 'sites:web_vhost_domain:on_after_insert');
 		return $domain_id;
 	}
 
@@ -526,8 +617,11 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->check_web_domain_type($primary_id, 'vhostalias');
+		$params['type'] = 'vhostalias';
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		//* Set a few defaults for nginx servers
 		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
@@ -535,17 +629,21 @@ class remoting_sites extends remoting {
 		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
 
-		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $primary_id, $params, 'sites:web_vhost_aliasdomain:on_after_insert');
+		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'sites:web_vhost_domain:on_after_update');
 		return $affected_rows;
 	}
 
 	//* Delete a record
 	public function sites_web_vhost_aliasdomain_delete($session_id, $primary_id)
 	{
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'sites_web_aliasdomain_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$app->uses('tools_sites');
+		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
 		return $affected_rows;
 	}
@@ -561,9 +659,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../sites/form/web_vhost_domain.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->web_domain_get_type('../sites/form/web_vhost_domain.tform.php', $primary_id, 'vhostsubdomain');
 	}
 
 	//* Add a record
@@ -580,14 +676,16 @@ class remoting_sites extends remoting {
 		if($params['system_user'] == '') $params['system_user'] = '-';
 		if($params['system_group'] == '') $params['system_group'] = '-';
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		//* Set a few defaults for nginx servers
 		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
 		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
 		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		if(!isset($params['php_fpm_use_socket'])) $params['php_fpm_use_socket'] = 'y';
 
-		$domain_id = $this->insertQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $params, 'sites:web_vhost_subdomain:on_after_insert');
+		$domain_id = $this->insertQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $params, 'sites:web_vhost_domain:on_after_insert');
 		return $domain_id;
 	}
 
@@ -598,8 +696,11 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->check_web_domain_type($primary_id, 'vhostsubdomain');
+		$params['type'] = 'vhostsubdomain';
 
 		if($params['log_retention'] == '') $params['log_retention'] = 30;
+		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
 
 		//* Set a few defaults for nginx servers
 		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
@@ -607,17 +708,21 @@ class remoting_sites extends remoting {
 		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
 
-		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $primary_id, $params, 'sites:web_vhost_subdomain:on_after_insert');
+		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'sites:web_vhost_domain:on_after_update');
 		return $affected_rows;
 	}
 
 	//* Delete a record
 	public function sites_web_vhost_subdomain_delete($session_id, $primary_id)
 	{
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'sites_web_subdomain_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$app->uses('tools_sites');
+		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
 		return $affected_rows;
 	}
@@ -633,9 +738,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../sites/form/web_childdomain.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->web_domain_get_type('../sites/form/web_childdomain.tform.php', $primary_id, 'alias');
 	}
 
 	//* Add a record
@@ -655,7 +758,10 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $client_id, $primary_id, $params);
+		$this->check_web_domain_type($primary_id, 'alias');
+		$params['type'] = 'alias';
+		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $this->child_client_id($client_id), $primary_id, $params);
+		$this->child_domain_parent_group($primary_id);
 		return $affected_rows;
 	}
 
@@ -681,9 +787,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../sites/form/web_childdomain.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->web_domain_get_type('../sites/form/web_childdomain.tform.php', $primary_id, 'subdomain');
 	}
 
 	//* Add a record
@@ -703,7 +807,10 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $client_id, $primary_id, $params);
+		$this->check_web_domain_type($primary_id, 'subdomain');
+		$params['type'] = 'subdomain';
+		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $this->child_client_id($client_id), $primary_id, $params);
+		$this->child_domain_parent_group($primary_id);
 		return $affected_rows;
 	}
 
@@ -903,7 +1010,7 @@ class remoting_sites extends remoting {
 			return false;
 		}
 		$client_id = $app->functions->intval($client_id);
-		$sql = "SELECT d.database_id, d.database_name, d.database_user_id, d.database_ro_user_id, du.database_user, du.database_password FROM web_database d LEFT JOIN web_database_user du ON (du.database_user_id = d.database_user_id) INNER JOIN sys_user s on(d.sys_groupid = s.default_group) WHERE client_id = ?";
+		$sql = "SELECT d.database_id, d.database_name, d.database_user_id, d.database_ro_user_id, du.database_user, du.database_password FROM web_database d LEFT JOIN web_database_user du ON (du.database_user_id = d.database_user_id) INNER JOIN sys_group g ON (g.groupid = d.sys_groupid) WHERE g.client_id = ?";
 		$all = $app->db->queryAllRecords($sql, $client_id);
 		return $all;
 	}
@@ -931,6 +1038,12 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+
+		if(!preg_match('/^\d+$/', (string)$primary_id)) {
+			throw new SoapFault('invalid_backup_id', 'Invalid backup_id');
+			return false;
+		}
+		$primary_id = (int)$primary_id;
 
 		//*Set variables
 		$backup_record = $app->db->queryOneRecord("SELECT * FROM `web_backup` WHERE `backup_id`= ?", $primary_id);

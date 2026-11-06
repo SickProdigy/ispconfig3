@@ -111,6 +111,15 @@ class nginx_plugin {
 
 		$ssl_dir = $data['new']['document_root'].'/ssl';
 		$domain = ($data['new']['ssl_domain'] != '') ? $data['new']['ssl_domain'] : $data['new']['domain'];
+		//* The certificate files are named after the SSL domain, so it must be a domain name
+		$app->uses('letsencrypt');
+		if(!$app->letsencrypt->is_domain_name_or_wildcard($domain)) {
+			$app->log('SSL Certificate not saved: invalid SSL domain '.$domain.' of website '.$data['new']['domain'], LOGLEVEL_WARN);
+			$app->dbmaster->datalogError('SSL Certificate not saved. The SSL domain is not a valid domain name.');
+			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+			return;
+		}
 		$key_file = $ssl_dir.'/'.$domain.'.key';
 		$csr_file = $ssl_dir.'/'.$domain.'.csr';
 		$crt_file = $ssl_dir.'/'.$domain.'.crt';
@@ -182,12 +191,14 @@ class nginx_plugin {
 				$app->system->exec_safe($openssl_cmd, $ssl_days, $openssl_cmd_key_file, $openssl_cmd_crt_file, $config_file);
 				$app->system->exec_safe("openssl req -new -sha256 -key ? -out ? -days ? -config ?", $openssl_cmd_key_file, $openssl_cmd_csr_file, $ssl_days, $config_file);
 
-				if(file_exists($web_config['CA_path'].'/openssl.cnf'))
+				if(!empty($web_config['CA_path']) && file_exists($web_config['CA_path'].'/openssl.cnf'))
 				{
-					$app->system->exec_safe("openssl ca -batch -out ? -config ? -passin pass:? -in ? -extfile ?", $openssl_cmd_crt_file, $web_config['CA_path']."/openssl.cnf", $web_config['CA_pass'], $openssl_cmd_csr_file, $ssl_ext_file);
-					$app->log("Creating CA-signed SSL Cert for: $domain", LOGLEVEL_DEBUG);
-					if(filesize($crt_file) == 0 || !file_exists($crt_file)) {
-						$app->log("CA-Certificate signing failed.  openssl ca -out $openssl_cmd_crt_file -config " . $web_config['CA_path'] . "/openssl.cnf -passin pass:" . $web_config['CA_pass'] . " -in $openssl_cmd_csr_file -extfile $ssl_ext_file", LOGLEVEL_ERROR);
+					//* The CA password is passed on stdin
+					$openssl_ca_cmd = 'openssl ca -batch -out '.escapeshellarg($openssl_cmd_crt_file).' -config '.escapeshellarg($web_config['CA_path'].'/openssl.cnf').' -passin stdin -in '.escapeshellarg($openssl_cmd_csr_file).' -extfile '.escapeshellarg($ssl_ext_file);
+					$app->system->pipe_exec($openssl_ca_cmd, ($web_config['CA_pass'] ?? '')."\n", $retval, $stderr);
+					$app->log("Creating CA-signed SSL Cert for: $domain ($openssl_ca_cmd)", LOGLEVEL_DEBUG);
+					if($retval != 0 || filesize($crt_file) == 0 || !file_exists($crt_file)) {
+						$app->log("CA-Certificate signing failed: $openssl_ca_cmd: $stderr", LOGLEVEL_ERROR);
 					}
 				}
 				if (@filesize($crt_file)==0 || !file_exists($crt_file)){
@@ -205,11 +216,11 @@ class nginx_plugin {
 			$ssl_cert = $app->system->file_get_contents($crt_file);
 			$ssl_key = $app->system->file_get_contents($key_file);
 			/* Update the DB of the (local) Server */
-			$app->db->query("UPDATE web_domain SET ssl_request = ?, ssl_cert = ?, ssl_key = ? WHERE domain = ?", $ssl_request, $ssl_cert, $ssl_key, $data['new']['domain']);
-			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+			$app->db->query("UPDATE web_domain SET ssl_request = ?, ssl_cert = ?, ssl_key = ? WHERE domain_id = ? AND server_id = ?", $ssl_request, $ssl_cert, $ssl_key, $data['new']['domain_id'], $data['new']['server_id']);
+			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			/* Update also the master-DB of the Server-Farm */
-			$app->dbmaster->query("UPDATE web_domain SET ssl_request = ?, ssl_cert = ?, ssl_key = ? WHERE domain = ?", $ssl_request, $ssl_cert, $ssl_key, $data['new']['domain']);
-			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_request = ?, ssl_cert = ?, ssl_key = ? WHERE domain_id = ? AND server_id = ?", $ssl_request, $ssl_cert, $ssl_key, $data['new']['domain_id'], $data['new']['server_id']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 		}
 
 		//* Check that the SSL key is not password protected
@@ -221,20 +232,19 @@ class nginx_plugin {
 				$app->dbmaster->datalogError('SSL Certificate not saved. The SSL key is encrypted.');
 
 				/* Update the DB of the (local) Server */
-				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 
 				/* Update also the master-DB of the Server-Farm */
-				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			}
 		}
 
 		//* and check that SSL cert does not contain subdomain of domain acme.invalid
 		if($data["new"]["ssl_action"] == 'save') {
-			$tmp = array();
+			//* the submitted certificate as text, the file on disk is still the old one
 			$crt_data = '';
-			$app->system->exec_safe('openssl x509 -noout -text -in ?', $crt_file);
-			$tmp = $app->system->last_exec_out();
-			$crt_data = implode("\n",$tmp);
+			$crt_data = '';
+			@openssl_x509_export((string)$data['new']['ssl_cert'], $crt_data, false);
 			if(stristr($crt_data,'.acme.invalid')) {
 				$data["new"]["ssl_action"] = '';
 
@@ -242,10 +252,10 @@ class nginx_plugin {
 				$app->dbmaster->datalogError('SSL Certificate not saved. The SSL cert contains domain acme.invalid.');
 
 				/* Update the DB of the (local) Server */
-				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 
 				/* Update also the master-DB of the Server-Farm */
-				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			}
 		}
 
@@ -265,7 +275,16 @@ class nginx_plugin {
 			//* Write new ssl files
 			if(trim($data["new"]["ssl_request"]) != '') $app->system->file_put_contents($csr_file, $data["new"]["ssl_request"]);
 			if(trim($data["new"]["ssl_cert"]) != '') $app->system->file_put_contents($crt_file, $data["new"]["ssl_cert"]);
-			if(trim($data["new"]["ssl_key"]) != '') $app->system->file_put_contents($key_file, $data["new"]["ssl_key"]);
+			//* Write the key file, if field is empty then import the key into the db
+			if(trim($data["new"]["ssl_key"]) != '') {
+				$app->system->file_put_contents($key_file, $data["new"]["ssl_key"]);
+			} else {
+				$ssl_key = $app->system->file_get_contents($key_file);
+				/* Update the DB of the (local) Server */
+				$app->db->query("UPDATE web_domain SET ssl_key = ? WHERE domain_id = ? AND server_id = ?", $ssl_key, $data['new']['domain_id'], $data['new']['server_id']);
+				/* Update also the master-DB of the Server-Farm */
+				$app->dbmaster->query("UPDATE web_domain SET ssl_key = ? WHERE domain_id = ? AND server_id = ?", $ssl_key, $data['new']['domain_id'], $data['new']['server_id']);
+			}
 			$app->system->chmod($key_file, 0400);
 
 			// for nginx, bundle files have to be appended to the certificate file
@@ -282,28 +301,29 @@ class nginx_plugin {
 			}
 
 			/* Update the DB of the (local) Server */
-			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 
 			/* Update also the master-DB of the Server-Farm */
-			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			$app->log('Saving SSL Cert for: '.$domain, LOGLEVEL_DEBUG);
 		}
 
 		//* Delete a SSL certificate
 		if($data['new']['ssl_action'] == 'del') {
-			if(file_exists($web_config['CA_path'].'/openssl.cnf') && !is_link($web_config['CA_path'].'/openssl.cnf'))
+			if(!empty($web_config['CA_path']) && file_exists($web_config['CA_path'].'/openssl.cnf') && !is_link($web_config['CA_path'].'/openssl.cnf'))
 			{
-				$app->system->exec_safe("openssl ca -batch -config ? -passin pass:? -revoke ?", $web_config['CA_path']."/openssl.cnf", $web_config['CA_pass'], $crt_file);
-				$app->log("Revoking CA-signed SSL Cert for: $domain", LOGLEVEL_DEBUG);
+				$openssl_ca_cmd = 'openssl ca -batch -config '.escapeshellarg($web_config['CA_path'].'/openssl.cnf').' -passin stdin -revoke '.escapeshellarg($crt_file);
+				$app->system->pipe_exec($openssl_ca_cmd, ($web_config['CA_pass'] ?? '')."\n", $retval, $stderr);
+				$app->log("Revoking CA-signed SSL Cert for: $domain ($openssl_ca_cmd)", LOGLEVEL_DEBUG);
 			};
 			$app->system->unlink($csr_file);
 			$app->system->unlink($crt_file);
 			/* Update the DB of the (local) Server */
-			$app->db->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '' WHERE domain = ? AND server_id = ?", $data['new']['domain'], $data['new']['server_id']);
-			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ? AND server_id = ?", $data['new']['domain'], $data['new']['server_id']);
+			$app->db->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			/* Update also the master-DB of the Server-Farm */
-			$app->dbmaster->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '' WHERE domain = ? AND server_id = ?", $data['new']['domain'], $data['new']['server_id']);
-			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ? AND server_id = ?", $data['new']['domain'], $data['new']['server_id']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			$app->log('Deleting SSL Cert for: '.$domain, LOGLEVEL_DEBUG);
 		}
 
@@ -320,6 +340,45 @@ class nginx_plugin {
 
 	}
 
+
+	//* Writes and loads a server block that serves the Let's Encrypt challenge for the names of the website, returns its file or ''
+	private function letsencrypt_challenge_vhost($data, $web_config) {
+		global $app;
+
+		//* names the loaded vhost of the website already serves stay there (an exact name here would win over its wildcard)
+		$served = array();
+		$vhost_file = $web_config['nginx_vhost_conf_dir'].'/'.$data['new']['domain'].'.vhost';
+		if(is_file($vhost_file) && preg_match_all('/^\s*server_name\s+([^;]+);/m', file_get_contents($vhost_file), $matches)) {
+			$served = preg_split('/\s+/', trim(implode(' ', $matches[1])));
+		}
+		$names = array();
+		foreach($app->letsencrypt->assemble_domains_to_request($data, $data['new']['ssl_domain'], false) as $name) {
+			if(!preg_match('/^[a-z0-9.\-]+$/i', $name)) continue;
+			foreach($served as $word) {
+				if($word == $name || (substr($word, 0, 2) == '*.' && substr($name, -strlen($word) + 1) == substr($word, 1))) continue 2;
+			}
+			$names[] = $name;
+		}
+		if(empty($names)) return '';
+
+		$listen = "\tlisten ".$data['new']['ip_address'].":80;\n";
+		if($data['new']['ipv6_address'] != '') $listen .= "\tlisten [".$data['new']['ipv6_address']."]:80;\n";
+		elseif($data['new']['ip_address'] == '*') $listen .= "\tlisten [::]:80;\n";
+		$file = $web_config['nginx_vhost_conf_enabled_dir'].'/999-acme-challenge.vhost';
+		$app->system->file_put_contents($file, "server {\n".$listen."\tserver_name ".implode(' ', $names).";\n"
+			."\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot /usr/local/ispconfig/interface/acme/;\n\t\ttry_files \$uri =404;\n\t}\n"
+			."\tlocation / {\n\t\treturn 404;\n\t}\n}\n");
+		exec('nginx -t 2>&1', $output, $retval);
+		if($retval != 0) {
+			$app->system->unlink($file);
+			$app->log('The temporary Let\'s Encrypt server block was not loaded: '.implode(' ', $output), LOGLEVEL_WARN);
+			return '';
+		}
+		$app->services->restartService('httpd', 'reload');
+		//* shortcut: the reload returns before the new workers run, 1s is enough on a normal server; poll the challenge URL if reports come in
+		sleep(1);
+		return $file;
+	}
 
 	function update($event_name, $data) {
 		global $app, $conf;
@@ -340,14 +399,20 @@ class nginx_plugin {
 			// If the parent_domain_id has been changed, we will have to update the old site as well.
 			if($this->action == 'update' && $data['new']['parent_domain_id'] != $data['old']['parent_domain_id']) {
 				$tmp = $app->db->queryOneRecord('SELECT * FROM web_domain WHERE domain_id = ? AND active = ?', $old_parent_domain_id, 'y');
-				$data['new'] = $tmp;
-				$data['old'] = $tmp;
-				$this->action = 'update';
-				$this->update($event_name, $data);
+				if(is_array($tmp)) {
+					$data['new'] = $tmp;
+					$data['old'] = $tmp;
+					$this->action = 'update';
+					$this->update($event_name, $data);
+				}
 			}
 
 			// This is not a vhost, so we need to update the parent record instead.
 			$tmp = $app->db->queryOneRecord('SELECT * FROM web_domain WHERE domain_id = ? AND active = ?', $new_parent_domain_id, 'y');
+			if(!is_array($tmp)) {
+				$app->log('Parent website '.$new_parent_domain_id.' does not exist or is inactive, nothing to update.', LOGLEVEL_DEBUG);
+				return 0;
+			}
 			$data['new'] = $tmp;
 			$data['old'] = $tmp;
 			$this->action = 'update';
@@ -375,8 +440,36 @@ class nginx_plugin {
 			$app->log('Problem with website user or group.  Websites cannot be owned by root or an existing user/group. User: '.$data['new']['system_user'].' Group: '.$data['new']['system_group'], LOGLEVEL_WARN);
 			return 0;
 		}
+		//* Subdomains and alias domains need their parent website and its existing system user
+		if($data['new']['type'] == 'vhostsubdomain' || $data['new']['type'] == 'vhostalias') {
+			$tmp = $app->db->queryOneRecord('SELECT `domain_id` FROM web_domain WHERE domain_id = ?', $data['new']['parent_domain_id']);
+			if(!is_array($tmp) || !$app->system->is_user($data['new']['system_user'])) {
+				$app->log('Parent website '.$data['new']['parent_domain_id'].' or its user '.$data['new']['system_user'].' does not exist, '.$data['new']['domain'].' not updated.', LOGLEVEL_WARN);
+				return 0;
+			}
+			unset($tmp);
+		}
 		if(trim($data['new']['domain']) == '') {
 			$app->log('domain is empty', LOGLEVEL_WARN);
+			return 0;
+		}
+		//* the IP addresses are written into the vhost: only empty, * or a valid address
+		$ipv4 = (string)$data['new']['ip_address'];
+		$ipv6 = (string)$data['new']['ipv6_address'];
+		if(($ipv4 != '' && $ipv4 != '*' && !filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4))
+			|| ($ipv6 != '' && $ipv6 != '*' && !filter_var($ipv6, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6))) {
+			$app->log('Invalid IP address of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
+			return 0;
+		}
+		unset($ipv4, $ipv6);
+		//* the domain and the redirect are written into the vhost
+		if(!$app->system->is_valid_web_domain_record($data['new'], true)) {
+			$app->log('Invalid domain or redirect of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
+			return 0;
+		}
+		//* the document root and open_basedir are written into the vhost and PHP config files
+		if(!$app->system->is_valid_web_paths($data['new'])) {
+			$app->log('Invalid document root or open_basedir of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
 			return 0;
 		}
 
@@ -384,6 +477,11 @@ class nginx_plugin {
 		$log_folder = 'log';
 		$old_web_folder = 'web';
 		$old_log_folder = 'log';
+		//* the folder becomes part of the root directive
+		if(!preg_match('@^(?!.*\.\.)[\w.\-/]*$@D', (string)$data['new']['web_folder'])) {
+			$app->log('Vhost ' . $data['new']['domain'] . ' is using an invalid web folder: ' . $data['new']['web_folder'], LOGLEVEL_ERROR);
+			return 0;
+		}
 		if($data['new']['type'] == 'vhost'){
 			if($data['new']['web_folder'] != ''){
 				if(substr($data['new']['web_folder'],0,1) == '/') $data['new']['web_folder'] = substr($data['new']['web_folder'],1);
@@ -437,7 +535,7 @@ class nginx_plugin {
 				$app->system->exec_safe('groupadd --gid ? ispconfigend', $connect_userid_to_webid_start + 10000);
 			}
 			if(!$app->system->is_user('ispconfigend')) {
-				$app->system->exec_safe('useradd -g ispconfigend -d /usr/local/ispconfig --uid ? ispconfigend', $connect_userid_to_webid_start + 10000);
+				$app->system->exec_safe('useradd -M -g ispconfigend -d /usr/local/ispconfig --uid ? ispconfigend', $connect_userid_to_webid_start + 10000);
 			}
 		} else {
 			$fixed_uid_param = '';
@@ -454,11 +552,11 @@ class nginx_plugin {
 		$username = $data['new']['system_user'];
 		if($data['new']['system_user'] != '' && !$app->system->is_user($data['new']['system_user'])) {
 			if($web_config['add_web_users_to_sshusers_group'] == 'y') {
-				$app->system->exec_safe('useradd -d ? -g ? ' . $fixed_uid_param . ' -G sshusers ? -s /bin/false', $data['new']['document_root'], $groupname, $username);
-				if($nginx_chrooted) $app->system->exec_safe('chroot ? useradd -d ? -g ? ' . $fixed_uid_param . ' -G sshusers ? -s /bin/false', $web_config['website_basedir'], $data['new']['document_root'], $groupname, $username);
+				$app->system->exec_safe('useradd -M -d ? -g ? ' . $fixed_uid_param . ' -G sshusers ? -s /bin/false', $data['new']['document_root'], $groupname, $username);
+				if($nginx_chrooted) $app->system->exec_safe('chroot ? useradd -M -d ? -g ? ' . $fixed_uid_param . ' -G sshusers ? -s /bin/false', $web_config['website_basedir'], $data['new']['document_root'], $groupname, $username);
 			} else {
-				$app->system->exec_safe('useradd -d ? -g ? ' . $fixed_uid_param . ' ? -s /bin/false', $data['new']['document_root'], $groupname, $username);
-				if($nginx_chrooted) $app->system->exec_safe('chroot ? useradd -d ? -g ? ' . $fixed_uid_param . ' ? -s /bin/false', $web_config['website_basedir'], $data['new']['document_root'], $groupname, $username);
+				$app->system->exec_safe('useradd -M -d ? -g ? ' . $fixed_uid_param . ' ? -s /bin/false', $data['new']['document_root'], $groupname, $username);
+				if($nginx_chrooted) $app->system->exec_safe('chroot ? useradd -M -d ? -g ? ' . $fixed_uid_param . ' ? -s /bin/false', $web_config['website_basedir'], $data['new']['document_root'], $groupname, $username);
 			}
 			$app->log('Adding the user: '.$username, LOGLEVEL_DEBUG);
 		}
@@ -498,10 +596,6 @@ class nginx_plugin {
 				unset($tmp_docroot[count($tmp_docroot)-1]);
 				$new_dir = implode('/', $tmp_docroot);
 
-				$tmp_docroot = explode('/', $data['old']['document_root']);
-				unset($tmp_docroot[count($tmp_docroot)-1]);
-				$old_dir = implode('/', $tmp_docroot);
-
 				//* Check if there is already some data in the new docroot and rename it as we need a clean path to move the existing site to the new path
 				if(@is_dir($data['new']['document_root'])) {
 					$app->system->web_folder_protection($data['new']['document_root'], false);
@@ -510,7 +604,7 @@ class nginx_plugin {
 				}
 
 				//* Unmount the old log directory bfore we move the log dir
-				$app->system->exec_safe('umount ?', $old_dir.'/log');
+				$app->system->exec_safe('umount -l ?', $data['old']['document_root'].'/log');
 
 				//* Create new base directory, if it does not exist yet
 				if(!is_dir($new_dir)) $app->system->mkdirpath($new_dir);
@@ -529,9 +623,32 @@ class nginx_plugin {
 				$command .= ' --gid ?';
 				$command .= ' ? 2>/dev/null';
 				$app->system->exec_safe($command, $data['new']['system_user'], $data['new']['document_root'], $data['new']['system_group'], $data['new']['system_user']);
+				if($nginx_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'killall -u '.escapeshellarg($data['new']['system_user']).' ; usermod --home '.escapeshellarg($data['new']['document_root']).' --gid '.escapeshellarg($data['new']['system_group']).' '.escapeshellarg($data['new']['system_user']).' 2>/dev/null');
+			} elseif($data['new']['parent_domain_id'] != $data['old']['parent_domain_id']) {
+				//* Unmount the old log folder, the fstab line is replaced below
+				$app->system->exec_safe('umount -l ? 2>/dev/null', $data['old']['document_root'].'/'.$old_log_folder);
+				//* Move the folder of the subdomain or alias domain to the new website, unless the old website or another of its domains uses it too
+				$old_web_path = $data['old']['document_root'].'/'.$old_web_folder;
+				$new_web_path = $data['new']['document_root'].'/'.$web_folder;
+				$folder_in_use = in_array(explode('/', $old_web_folder)[0], array('web', 'private', 'tmp', 'webdav', 'backup', '.ssh', '.composer'));
+				$records = $app->db->queryAllRecords("SELECT web_folder FROM web_domain WHERE document_root = ? AND domain_id != ? AND (type = 'vhostsubdomain' OR type = 'vhostalias')", $data['old']['document_root'], $data['new']['domain_id']);
+				foreach($records as $rec) {
+					if(strpos($rec['web_folder'].'/', $old_web_folder.'/') === 0 || strpos($old_web_folder.'/', $rec['web_folder'].'/') === 0) $folder_in_use = true;
+				}
+				unset($records, $rec);
+				if(is_dir($old_web_path)) {
+					if($folder_in_use || !$app->system->checkpath($old_web_path) || !$app->system->checkpath($new_web_path) || file_exists($new_web_path)) {
+						$app->log('Folder '.$old_web_path.' not moved to '.$new_web_path.': the folder is used by the old website or the target exists.', LOGLEVEL_WARN);
+					} else {
+						$app->system->web_folder_protection($data['new']['document_root'], false);
+						if(!is_dir(dirname($new_web_path))) $app->system->mkdirpath(dirname($new_web_path), 0755, $username, $groupname);
+						$app->system->exec_safe('mv ? ?', $old_web_path, $new_web_path);
+						$app->log('Moving the folder to the new website: mv '.$old_web_path.' '.$new_web_path, LOGLEVEL_DEBUG);
+					}
+				}
+				//* Protect the document root of the old website again
+				$app->system->web_folder_protection($data['old']['document_root'], true);
 			}
-
-			if($nginx_chrooted) $app->system->exec_safe('chroot ? ?', $web_config['website_basedir'], $command);
 
 			//* Change the log mount
 			$fstab_line_old = '/var/log/ispconfig/httpd/'.$data['old']['domain'].' '.$data['old']['document_root'].'/'.$old_log_folder.'    none    bind';
@@ -544,8 +661,14 @@ class nginx_plugin {
 				$app->system->replaceLine('/etc/fstab', $fstab_line_old, $fstab_line, 0, 1);
 			}
 
-			$app->system->exec_safe('mount --bind ? ?', '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
+			$app->system->exec_safe('mountpoint -q ? || mount --bind ? ?', $data['new']['document_root'].'/'.$log_folder, '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
 
+		} elseif($this->action == 'update' && $data['new']['type'] == 'vhost' && $data['new']['system_group'] != $data['old']['system_group']) {
+			//* Same document root with a new client: change the group of the website files and of the website user
+			$app->system->web_folder_protection($data['new']['document_root'], false);
+			$app->system->exec_safe('chown --recursive --from=:? :? ?', $data['old']['system_group'], $data['new']['system_group'], $data['new']['document_root']);
+			$app->system->exec_safe('usermod --gid ? ? 2>/dev/null', $data['new']['system_group'], $data['new']['system_user']);
+			if($nginx_chrooted) $app->system->exec_safe('chroot ? usermod --gid ? ? 2>/dev/null', $web_config['website_basedir'], $data['new']['system_group'], $data['new']['system_user']);
 		}
 
 		// Check if the directories are there and create them if necessary.
@@ -631,16 +754,7 @@ class nginx_plugin {
 		     ($data['old']['jailkit_chroot_app_programs'] != $data['new']['jailkit_chroot_app_programs']) ) )
 		{
 
-			if (isset($jailkit_config['jailkit_hardlinks'])) {
-				if ($jailkit_config['jailkit_hardlinks'] == 'yes') {
-					$options = array('hardlink');
-				} elseif ($jailkit_config['jailkit_hardlinks'] == 'no') {
-					$options = array();
-				}
-			} else {
-				$options = array('allow_hardlink');
-			}
-
+			$options = $app->system->jailkit_link_options($jailkit_config);
 			$options[] = 'force';
 
 			$sections = $jailkit_config['jailkit_chroot_app_sections'];
@@ -653,7 +767,7 @@ class nginx_plugin {
 			}
 
 			// don't update if last_jailkit_hash is the same
-			$tmp = $app->db->queryOneRecord('SELECT `last_jailkit_hash` FROM web_domain WHERE domain_id = ?', $data['new']['parent_domain_id']);
+			$tmp = $app->db->queryOneRecord("SELECT `last_jailkit_hash` FROM web_domain WHERE `document_root` = ? AND `type` = 'vhost' AND `server_id` = ?", $data['new']['document_root'], $conf['server_id']);
 			if ($update_hash != $tmp['last_jailkit_hash']) {
 				$app->system->update_jailkit_chroot($data['new']['document_root'], $sections, $programs, $options);
 
@@ -674,7 +788,7 @@ class nginx_plugin {
 			$app->system->removeLine('/etc/fstab', $fstab_line);
 
 			//* Unmount log directory
-			$app->system->exec_safe('umount ?', $data['old']['document_root'].'/'.$old_log_folder);
+			$app->system->exec_safe('umount -l ?', $data['old']['document_root'].'/'.$old_log_folder);
 		}
 
 		//* Create the log dir if nescessary and mount it
@@ -687,7 +801,7 @@ class nginx_plugin {
 			$app->system->chown($data['new']['document_root'].'/'.$log_folder, 'root');
 			$app->system->chgrp($data['new']['document_root'].'/'.$log_folder, $data['new']['system_group']);
 			$app->system->chmod($data['new']['document_root'].'/'.$log_folder, 0750);
-			$app->system->exec_safe('mount --bind ? ?', '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
+			$app->system->exec_safe('mountpoint -q ? || mount --bind ? ?', $data['new']['document_root'].'/'.$log_folder, '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
 			//* add mountpoint to fstab
 			$fstab_line = '/var/log/ispconfig/httpd/'.$data['new']['domain'].' '.$data['new']['document_root'].'/'.$log_folder.'    none    bind,nofail';
 			$fstab_line .= @($web_config['network_filesystem'] == 'y')?',_netdev    0 0':'    0 0';
@@ -701,12 +815,15 @@ class nginx_plugin {
 		$client_id = (is_array($client)) ? intval($client['client_id']) : 0;
 		unset($client);
 
-		// Remove old symlinks, if site is renamed
-		if($this->action == 'update' && $data['old']['domain'] != '' && $data['new']['domain'] != $data['old']['domain']) {
+		// Remove old symlinks, if site is renamed or moved to another client
+		if($this->action == 'update' && $data['old']['domain'] != '' && ($data['new']['domain'] != $data['old']['domain'] || $data['new']['sys_groupid'] != $data['old']['sys_groupid'])) {
+			$old_client = $app->dbmaster->queryOneRecord('SELECT client_id FROM sys_group WHERE sys_group.groupid = ?', $data['old']['sys_groupid']);
+			$old_client_id = (is_array($old_client)) ? intval($old_client['client_id']) : 0;
+			unset($old_client);
 			$tmp_symlinks_array = explode(':', $web_config['website_symlinks']);
 			if(is_array($tmp_symlinks_array)) {
 				foreach($tmp_symlinks_array as $tmp_symlink) {
-					$tmp_symlink = str_replace('[client_id]', $client_id, $tmp_symlink);
+					$tmp_symlink = str_replace('[client_id]', $old_client_id, $tmp_symlink);
 					$tmp_symlink = str_replace('[website_domain]', $data['old']['domain'], $tmp_symlink);
 					// Remove trailing slash
 					if(substr($tmp_symlink, -1, 1) == '/') $tmp_symlink = substr($tmp_symlink, 0, -1);
@@ -756,8 +873,11 @@ class nginx_plugin {
 
 			// Copy the error pages
 			if($data['new']['errordocs']) {
-				$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error/';
-				if (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
+				$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error';
+				$error_page_ok = $app->system->checkpath($error_page_path);
+				if(!$error_page_ok) {
+					$app->log('Error pages not copied, symlink or invalid characters in the path: '.$error_page_path, LOGLEVEL_WARN);
+				} elseif (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
 					$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
 				}
 				else {
@@ -765,14 +885,14 @@ class nginx_plugin {
 						$app->system->exec_safe('cp ?*.html ?', $conf['rootpath'] . '/conf-custom/error/', $error_page_path);
 					}
 					else {
-						$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
+						$app->system->exec_safe('cp ?* ?', $this->_language_path($conf['rootpath'] . '/conf/error/').'/', $error_page_path);
 					}
 				}
-				$app->system->exec_safe('chmod -R a+r ?', $error_page_path);
+				if($error_page_ok) $app->system->exec_safe('chmod -R a+r ?', $error_page_path);
 			}
 
 			//* Copy the web skeleton files only when there is no index.php, standard_index.html or index.html file yet
-			if(!file_exists($data['new']['document_root'].'/'.$web_folder.'/index.html') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/index.php') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/standard_index.html')) {
+			if($app->system->checkpath($data['new']['document_root'].'/'.$web_folder) && !file_exists($data['new']['document_root'].'/'.$web_folder.'/index.html') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/index.php') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/standard_index.html')) {
 				if (file_exists($conf['rootpath'] . '/conf-custom/index/standard_index.html_'.substr($conf['language'], 0, 2))) {
 					if(!file_exists($data['new']['document_root'] . '/' . $web_folder . '/standard_index.html')) {
 						$app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf-custom/index/standard_index.html_' . substr($conf['language'], 0, 2), $data['new']['document_root'] . '/' . $web_folder . '/standard_index.html');
@@ -788,7 +908,7 @@ class nginx_plugin {
 					if (file_exists($conf['rootpath'] . '/conf-custom/index/standard_index.html')) {
 						if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/standard_index.html')) $app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf-custom/index/standard_index.html', $data['new']['document_root'].'/' . $web_folder . '/standard_index.html');
 					} else {
-						if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/standard_index.html')) $app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf/index/standard_index.html_'.substr($conf['language'], 0, 2), $data['new']['document_root'].'/' . $web_folder . '/standard_index.html');
+						if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/standard_index.html')) $app->system->exec_safe('cp ? ?', $this->_language_path($conf['rootpath'] . '/conf/index/standard_index.html_'), $data['new']['document_root'].'/' . $web_folder . '/standard_index.html');
 						if(is_file($conf['rootpath'] . '/conf/index/favicon.ico')) {
 							if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/favicon.ico')) $app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf/index/favicon.ico', $data['new']['document_root'].'/' . $web_folder . '/');
 						}
@@ -801,14 +921,17 @@ class nginx_plugin {
 			// Set the a+r mod to the web_folder.
 			// Skip this for types where the target vhost already exists if the web_folder is "web". In this case, everything is setup already from the vhost setup
 			if ( ( $data['new']['type'] != 'vhostalias' && $data['new']['type'] != 'vhostsubdomain' ) || $web_folder != 'web') {
-				$app->system->exec_safe('chmod -R a+r ?', $data['new']['document_root'].'/' . $web_folder . '/');
+				if($app->system->checkpath($data['new']['document_root'].'/' . $web_folder)) $app->system->exec_safe('chmod -R a+r ?', $data['new']['document_root'].'/' . $web_folder);
 			}
 
 			//** Copy the error documents on update when the error document checkbox has been activated and was deactivated before
 		} elseif ($this->action == 'update' && ($data['new']['type'] == 'vhost' || $data['new']['type'] == 'vhostsubdomain' || $data['new']['type'] == 'vhostalias') && $data['old']['errordocs'] == 0 && $data['new']['errordocs'] == 1) {
 
-			$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error/';
-			if (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
+			$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error';
+			$error_page_ok = $app->system->checkpath($error_page_path);
+			if(!$error_page_ok) {
+				$app->log('Error pages not copied, symlink or invalid characters in the path: '.$error_page_path, LOGLEVEL_WARN);
+			} elseif (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
 				$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
 			}
 			else {
@@ -816,11 +939,11 @@ class nginx_plugin {
 					$app->system->exec_safe('cp ?*.html ?', $conf['rootpath'] . '/conf-custom/error/', $error_page_path);
 				}
 				else {
-					$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
+					$app->system->exec_safe('cp ?* ?', $this->_language_path($conf['rootpath'] . '/conf/error/').'/', $error_page_path);
 				}
 			}
-			$app->system->exec_safe('chmod -R a+r ?', $error_page_path);
-			$app->system->exec_safe('chown -R ?:? ?', $data['new']['system_user'], $data['new']['system_group'], $error_page_path);
+			if($error_page_ok) $app->system->exec_safe('chmod -R a+r ?', $error_page_path);
+			if($error_page_ok) $app->system->exec_safe('chown -R ?:? ?', $data['new']['system_user'], $data['new']['system_group'], $error_page_path);
 		}  // end copy error docs
 
 		// Set the quota for the user, but only for vhosts, not vhostsubdomains or vhostalias
@@ -840,17 +963,13 @@ class nginx_plugin {
 			$primitive_root = $df_output[1];
 
 			if($file_system == 'xfs') {
-				$app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=$mb_soft" . 'm'. " bhard=$mb_hard" . 'm'. " " . $username, $primitive_root);
-
-				// xfs only supports timers globally, not per user.
-				$app->system->exec_safe("xfs_quota -x -c 'timer -bir -i 604800' ?", $primitive_root);
+				$app->system->set_xfs_user_quota($username, $mb_soft, $mb_hard, $primitive_root);
 
 				unset($project_uid, $username_position, $xfs_projects);
 				unset($primitive_root, $df_output, $mb_hard, $mb_soft);
 			} else {
 				if($app->system->is_installed('setquota')) {
-					$app->system->exec_safe('setquota -u ? ? ? 0 0 -a &> /dev/null', $username, $blocks_soft, $blocks_hard);
-					$app->system->exec_safe('setquota -T -u ? 604800 604800 -a &> /dev/null', $username);
+					$app->system->set_user_quota($username, $blocks_soft, $blocks_hard);
 				}
 			}
 		}
@@ -863,9 +982,9 @@ class nginx_plugin {
 			}
 			// The document root itself has to be owned by root in normal level and by the web owner in security level 20
 			if($web_config['security_level'] == 20) {
-				$app->system->exec_safe('chown ?:? ?', $username, $groupname, $data['new']['document_root'].'/' . $web_folder);
+				$app->system->exec_safe('chown -h ?:? ?', $username, $groupname, $data['new']['document_root'].'/' . $web_folder);
 			} else {
-				$app->system->exec_safe('chown root:root ?', $data['new']['document_root'].'/' . $web_folder);
+				$app->system->exec_safe('chown -h root:root ?', $data['new']['document_root'].'/' . $web_folder);
 			}
 		}
 
@@ -902,12 +1021,11 @@ class nginx_plugin {
 					$command .= ' --groups sshusers';
 					$command .= ' ? 2>/dev/null';
 					$app->system->exec_safe($command, $data['new']['system_user']);
+					if($nginx_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'usermod --groups sshusers '.escapeshellarg($data['new']['system_user']).' 2>/dev/null');
 				}
 
 				//* if we have a chrooted nginx environment
 				if($nginx_chrooted) {
-					$app->system->exec_safe('chroot ? ?', $web_config['website_basedir'], $command);
-
 					//* add the nginx user to the client group in the chroot environment
 					$tmp_groupfile = $app->system->server_conf['group_datei'];
 					$app->system->server_conf['group_datei'] = $web_config['website_basedir'].'/etc/group';
@@ -998,9 +1116,9 @@ class nginx_plugin {
 				 (($this->action == 'insert') || ($web_config['set_folder_permissions_on_update'] == 'y'))) {
 
 			if($web_config['security_level'] == 20) {
-				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0710);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder, $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder, $groupname);
+				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0710, false, $username);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder . '/error', $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/error', $groupname);
 				if($data['new']['stats_type'] != '') {
@@ -1008,9 +1126,9 @@ class nginx_plugin {
 					$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/stats', $groupname);
 				}
 			} else {
-				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0755);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder, $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder, $groupname);
+				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0755, false, $username);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder . '/error', $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/error', $groupname);
 				if($data['new']['stats_type'] != '') {
@@ -1063,13 +1181,7 @@ class nginx_plugin {
 			$tpl->setVar('ipv6_enabled', 1);
 			if ($conf['serverconfig']['web']['vhost_rewrite_v6'] == 'y') {
 				if (isset($conf['serverconfig']['server']['v6_prefix']) && $conf['serverconfig']['server']['v6_prefix'] <> '') {
-					$explode_v6prefix=explode(':', $conf['serverconfig']['server']['v6_prefix']);
-					$explode_v6=explode(':', $data['new']['ipv6_address']);
-
-					for ( $i = 0; $i <= count($explode_v6prefix)-1; $i++ ) {
-						$explode_v6[$i] = $explode_v6prefix[$i];
-					}
-					$data['new']['ipv6_address'] = implode(':', $explode_v6);
+					$data['new']['ipv6_address'] = $app->functions->ipv6_replace_prefix($data['new']['ipv6_address'], $conf['serverconfig']['server']['v6_prefix']);
 					$vhost_data['ipv6_address'] = $data['new']['ipv6_address'];
 				}
 			}
@@ -1155,98 +1267,36 @@ class nginx_plugin {
 		$tpl->setLoop('rewrite_rules', $final_rewrite_rules);
 		*/
 
-		// Custom rewrite rules
+		// Custom rewrite rules, used only when every line is a known rule
 		$final_rewrite_rules = array();
-
 		if(isset($data['new']['rewrite_rules']) && trim($data['new']['rewrite_rules']) != '') {
-			$custom_rewrite_rules = trim($data['new']['rewrite_rules']);
-			$custom_rewrites_are_valid = true;
-			// use this counter to make sure all curly brackets are properly closed
-			$if_level = 0;
 			// Make sure we only have Unix linebreaks
-			$custom_rewrite_rules = str_replace("\r\n", "\n", $custom_rewrite_rules);
-			$custom_rewrite_rules = str_replace("\r", "\n", $custom_rewrite_rules);
-			$custom_rewrite_rule_lines = explode("\n", $custom_rewrite_rules);
-			if(is_array($custom_rewrite_rule_lines) && !empty($custom_rewrite_rule_lines)){
-				foreach($custom_rewrite_rule_lines as $custom_rewrite_rule_line){
-					// ignore comments
-					if(substr(ltrim($custom_rewrite_rule_line), 0, 1) == '#'){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// empty lines
-					if(trim($custom_rewrite_rule_line) == ''){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// rewrite
-					if(preg_match('@^\s*rewrite\s+(^/)?\S+(\$)?\s+\S+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					if(preg_match('@^\s*rewrite\s+(^/)?(\'[^\']+\'|"[^"]+")+(\$)?\s+(\'[^\']+\'|"[^"]+")+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					if(preg_match('@^\s*rewrite\s+(^/)?(\'[^\']+\'|"[^"]+")+(\$)?\s+\S+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					if(preg_match('@^\s*rewrite\s+(^/)?\S+(\$)?\s+(\'[^\']+\'|"[^"]+")+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// if
-					if(preg_match('@^\s*if\s+\(\s*\$\S+(\s+(\!?(=|~|~\*))\s+(\S+|\".+\"))?\s*\)\s*\{\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						$if_level += 1;
-						continue;
-					}
-					// if - check for files, directories, etc.
-					if(preg_match('@^\s*if\s+\(\s*\!?-(f|d|e|x)\s+\S+\s*\)\s*\{\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						$if_level += 1;
-						continue;
-					}
-					// break
-					if(preg_match('@^\s*break\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// return code [ text ]
-					if(preg_match('@^\s*return\s+\d\d\d.*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// return code URL
-					// return URL
-					if(preg_match('@^\s*return(\s+\d\d\d)?\s+(http|https|ftp)\://([a-zA-Z0-9\.\-]+(\:[a-zA-Z0-9\.&%\$\-]+)*\@)*((25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9])\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[0-9])|localhost|([a-zA-Z0-9\-]+\.)*[a-zA-Z0-9\-]+\.(com|edu|gov|int|mil|net|org|biz|arpa|info|name|pro|aero|coop|museum|[a-zA-Z]{2}))(\:[0-9]+)*(/($|[a-zA-Z0-9\.\,\?\'\\\+&%\$#\=~_\-]+))*\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// set
-					if(preg_match('@^\s*set\s+\$\S+\s+\S+\s*;\s*$@', $custom_rewrite_rule_line)){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						continue;
-					}
-					// closing curly bracket
-					if(trim($custom_rewrite_rule_line) == '}'){
-						$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
-						$if_level -= 1;
-						continue;
-					}
-					$custom_rewrites_are_valid = false;
-					break;
+			$custom_rewrite_rule_lines = explode("\n", str_replace(array("\r\n", "\r"), "\n", trim($data['new']['rewrite_rules'])));
+			if($this->rewrite_rules_valid($custom_rewrite_rule_lines)) {
+				foreach($custom_rewrite_rule_lines as $custom_rewrite_rule_line) {
+					$final_rewrite_rules[] = array('rewrite_rule' => $custom_rewrite_rule_line);
 				}
-			}
-			if(!$custom_rewrites_are_valid || $if_level != 0){
-				$final_rewrite_rules = array();
+			} else {
+				$app->dbmaster->datalogError('Rewrite rules not used: a line is not a valid rewrite rule.');
 			}
 		}
 		$tpl->setLoop('rewrite_rules', $final_rewrite_rules);
 
 		// Custom nginx directives
 		$final_nginx_directives = array();
+		if(intval($data['new']['directive_snippets_id']) > 0){
+			$snippet = $app->db->queryOneRecord("SELECT * FROM directive_snippets WHERE directive_snippets_id = ? AND type = 'nginx' AND active = 'y' AND customer_viewable = 'y'", $data['new']['directive_snippets_id']);
+			if(isset($snippet['snippet'])){
+				$nginx_directives = $snippet['snippet'];
+			} else {
+				$nginx_directives = $data['new']['nginx_directives'];
+			}
+		} else {
+			$nginx_directives = $data['new']['nginx_directives'];
+		}
+		if(!$nginx_directives) {
+			$nginx_directives = ''; // ensure it is not null
+		}
 		if($data['new']['enable_pagespeed'] == 'y'){
 			// if PageSpeed is already enabled, don't add configuration again
 			if(stripos($nginx_directives, 'pagespeed') !== false){
@@ -1256,32 +1306,6 @@ class nginx_plugin {
 			}
 		} else {
 			$vhost_data['enable_pagespeed'] = false;
-		}
-		if(intval($data['new']['directive_snippets_id']) > 0){
-			$snippet = $app->db->queryOneRecord("SELECT * FROM directive_snippets WHERE directive_snippets_id = ? AND type = 'nginx' AND active = 'y' AND customer_viewable = 'y'", $data['new']['directive_snippets_id']);
-			if(isset($snippet['snippet'])){
-				$nginx_directives = $snippet['snippet'];
-			} else {
-				$nginx_directives = $data['new']['nginx_directives'];
-			}
-/*
-			if($data['new']['enable_pagespeed'] == 'y'){
-				// if PageSpeed is already enabled, don't add configuration again
-				if(stripos($nginx_directives, 'pagespeed') !== false){
-					$vhost_data['enable_pagespeed'] = false;
-				} else {
-					$vhost_data['enable_pagespeed'] = true;
-				}
-			} else {
-				$vhost_data['enable_pagespeed'] = false;
-			}
-*/
-		} else {
-			$nginx_directives = $data['new']['nginx_directives'];
-//			$vhost_data['enable_pagespeed'] = false;
-		}
-		if(!$nginx_directives) {
-			$nginx_directives = ''; // ensure it is not null
 		}
 
 		// folder_directive_snippets
@@ -1298,7 +1322,7 @@ class nginx_plugin {
 					$folder_directive_snippets_folder = trim($folder_directive_snippets_folder);
 					$folder_directive_snippets_snippets_id = trim($folder_directive_snippets_snippets_id);
 
-					if($folder_directive_snippets_folder  != '' && intval($folder_directive_snippets_snippets_id) > 0 && preg_match('@^((?!(.*\.\.)|(.*\./)|(.*//))[^/][\w/_\.\-]{1,100})?$@', $folder_directive_snippets_folder)){
+					if($folder_directive_snippets_folder  != '' && intval($folder_directive_snippets_snippets_id) > 0 && preg_match('@^((?!(.*\.\.)|(.*\./)|(.*//))[\w\.\-][\w/_\.\-]{1,100})?$@', $folder_directive_snippets_folder)){
 						if(substr($folder_directive_snippets_folder, -1) != '/') $folder_directive_snippets_folder .= '/';
 						if(substr($folder_directive_snippets_folder, 0, 1) == '/') $folder_directive_snippets_folder = substr($folder_directive_snippets_folder, 1);
 
@@ -1309,33 +1333,13 @@ class nginx_plugin {
 							$nginx_directives .= "\n\n".$master_snippet['snippet'];
 
 							// create folder it it does not exist
-							if(!is_dir($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder)){
-								$app->system->mkdirpath($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder);
-								$app->system->chown($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder, $username);
-								$app->system->chgrp($data['new']['document_root'].'/' . $web_folder.$folder_directive_snippets_folder, $groupname);
+							if(!is_dir($data['new']['document_root'].'/'.$web_folder.'/'.$folder_directive_snippets_folder)){
+								$app->system->mkdirpath($data['new']['document_root'].'/'.$web_folder.'/'.$folder_directive_snippets_folder, 0755, $username, $groupname, $username);
 							}
 						}
 					}
 				}
 			}
-		}
-
-		// use vLib for template logic
-		if(trim($nginx_directives) != '') {
-			$nginx_directives_new = '';
-			$ngx_conf_tpl = new tpl();
-			$ngx_conf_tpl_tmp_file = tempnam($conf['temppath'], "ngx");
-			file_put_contents($ngx_conf_tpl_tmp_file, $nginx_directives);
-			$ngx_conf_tpl->newTemplate($ngx_conf_tpl_tmp_file);
-			$ngx_conf_tpl->setVar('use_tcp', $use_tcp);
-			$ngx_conf_tpl->setVar('use_socket', $use_socket);
-			$ngx_conf_tpl->setVar('fpm_socket', $fpm_socket);
-
-			$ngx_conf_tpl->setVar($vhost_data);
-			$nginx_directives_new = $ngx_conf_tpl->grab();
-			if(is_file($ngx_conf_tpl_tmp_file)) unlink($ngx_conf_tpl_tmp_file);
-			if($nginx_directives_new != '') $nginx_directives = $nginx_directives_new;
-			unset($nginx_directives_new);
 		}
 
 		// Make sure we only have Unix linebreaks
@@ -1379,22 +1383,25 @@ class nginx_plugin {
 			|| $this->update_letsencrypt == true
 		)) {
 
+			//* the vhost of this website is written after the request, so a new name is served by a temporary server block
+			$challenge_vhost = $this->letsencrypt_challenge_vhost($data, $web_config);
 			$success = $app->letsencrypt->request_certificates($data, 'nginx');
+			if($challenge_vhost != '') $app->system->unlink($challenge_vhost);
 			if($success) {
 				/* we don't need to store it.
 				/* Update the DB of the (local) Server */
-				$app->db->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain = ?", $data['new']['domain']);
-				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->db->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain_id = ? AND server_id = ? AND ssl_letsencrypt = 'y'", $data['new']['domain_id'], $data['new']['server_id']);
+				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 				/* Update also the master-DB of the Server-Farm */
-				$app->dbmaster->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain = ?", $data['new']['domain']);
-				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->dbmaster->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain_id = ? AND server_id = ? AND ssl_letsencrypt = 'y'", $data['new']['domain_id'], $data['new']['server_id']);
+				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			} else {
 				$data['new']['ssl_letsencrypt'] = 'n';
 				if($data['old']['ssl'] == 'n') $data['new']['ssl'] = 'n';
 				/* Update the DB of the (local) Server */
-				$app->db->query("UPDATE web_domain SET `ssl` = ?, `ssl_letsencrypt` = ? WHERE `domain` = ? AND `server_id` = ?", $data['new']['ssl'], 'n', $data['new']['domain'], $conf['server_id']);
+				$app->db->query("UPDATE web_domain SET `ssl` = ?, `ssl_letsencrypt` = ? WHERE domain_id = ? AND server_id = ?", $data['new']['ssl'], 'n', $data['new']['domain_id'], $data['new']['server_id']);
 				/* Update also the master-DB of the Server-Farm */
-				$app->dbmaster->query("UPDATE web_domain SET `ssl` = ?, `ssl_letsencrypt` = ? WHERE `domain` = ?", $data['new']['ssl'], 'n', $data['new']['domain']);
+				$app->dbmaster->query("UPDATE web_domain SET `ssl` = ?, `ssl_letsencrypt` = ? WHERE domain_id = ? AND server_id = ?", $data['new']['ssl'], 'n', $data['new']['domain_id'], $data['new']['server_id']);
 			}
 		}
 
@@ -1425,6 +1432,9 @@ class nginx_plugin {
 		$own_rewrite_rules = array();
 		$rewrite_rules = array();
 		$local_rewrite_rules = array();
+		//* Apache RewriteRule flags as nginx redirect types
+		$redirect_type_map = array('R' => 'redirect', 'R,L' => 'redirect', 'R=301,L' => 'permanent', 'L' => 'last');
+		if(isset($data['new']['redirect_type'], $redirect_type_map[$data['new']['redirect_type']])) $data['new']['redirect_type'] = $redirect_type_map[$data['new']['redirect_type']];
 		if($data['new']['redirect_type'] != '' && $data['new']['redirect_path'] != '') {
 			//if(substr($data['new']['redirect_path'], -1) != '/') $data['new']['redirect_path'] .= '/';
 			if(substr($data['new']['redirect_path'], 0, 8) == '[scheme]'){
@@ -1452,6 +1462,8 @@ class nginx_plugin {
 				$final_proxy_directives = false;
 			}
 
+			$rewrite_subdir = '';
+			$exclude_own_hostname = '';
 			switch($data['new']['subdomain']) {
 			case 'www':
 				$exclude_own_hostname = '';
@@ -1657,7 +1669,14 @@ class nginx_plugin {
 			unset($client);
 			unset($aa_search);
 			unset($aa_replace);
-			$server_alias[] .= $auto_alias.' ';
+			//* each name of the auto alias must be a host name, other names are left out
+			foreach(preg_split('/\s+/', trim($auto_alias), -1, PREG_SPLIT_NO_EMPTY) as $alias_name) {
+				if($app->system->is_valid_host_name($alias_name)) {
+					$server_alias[] = $alias_name.' ';
+				} else {
+					$app->log('Invalid auto alias '.$alias_name.' of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), left out of the vhost.', LOGLEVEL_WARN);
+				}
+			}
 		}
 
 		// get alias domains (co-domains and subdomains)
@@ -1673,6 +1692,12 @@ class nginx_plugin {
 		}
 		if(is_array($aliases)) {
 			foreach($aliases as $alias) {
+				//* alias records are written into the vhost: an invalid one is left out
+				if(!$app->system->is_valid_web_domain_record($alias, true)) {
+					$app->log('Invalid domain or redirect of alias domain '.$alias['domain'].' (ID '.$alias['domain_id'].'), left out of the vhost of '.$data['new']['domain'].'.', LOGLEVEL_WARN);
+					continue;
+				}
+				if(isset($alias['redirect_type'], $redirect_type_map[$alias['redirect_type']])) $alias['redirect_type'] = $redirect_type_map[$alias['redirect_type']];
 
 				// Custom proxy directives
 				if($alias['redirect_type'] == 'proxy' && trim($alias['proxy_directives'] != '')){
@@ -1761,6 +1786,7 @@ class nginx_plugin {
 						}
 					}
 
+					$rewrite_subdir = '';
 					switch($alias['subdomain']) {
 					case 'www':
 						if($alias['redirect_type'] == 'proxy'){
@@ -1923,6 +1949,8 @@ class nginx_plugin {
 
 		// Create basic http auth for other directories
 		$basic_auth_locations = $this->_create_web_folder_auth_configuration($data['new']);
+		//* without its location the folder would not be protected: keep the old vhost
+		if($basic_auth_locations === false) return 0;
 		if(is_array($basic_auth_locations) && !empty($basic_auth_locations)) $tpl->setLoop('basic_auth_locations', $basic_auth_locations);
 
 		$vhost_file = $web_config['nginx_vhost_conf_dir'].'/'.$data['new']['domain'].'.vhost';
@@ -1987,13 +2015,20 @@ class nginx_plugin {
 		}
 
 		// create password file for stats directory
-		if(!is_file($data['new']['document_root'].'/' . $stats_web_folder . '/stats/.htpasswd_stats') || $data['new']['stats_password'] != $data['old']['stats_password']) {
-			if(isset($data['new']['stats_password']) && !is_null($data['new']['stats_password']) && trim($data['new']['stats_password']) != '') {
+		$stats_dir = $data['new']['document_root'].'/' . $stats_web_folder . '/stats';
+		if(!$app->system->checkpath($stats_dir)) {
+			if($data['new']['stats_type'] != '') $app->log('Statistics files not written, symlink or invalid characters in the path: '.$stats_dir, LOGLEVEL_WARN);
+		} else {
+			//* the statistics folder belongs to the website user, its files are written as that user
+			if($data['new']['stats_type'] != '') {
+				$app->system->chown($stats_dir, $data['new']['system_user']);
+				$app->system->chgrp($stats_dir, $data['new']['system_group']);
+			}
+			if((!is_file($stats_dir.'/.htpasswd_stats') || $data['new']['stats_password'] != $data['old']['stats_password'])
+				&& isset($data['new']['stats_password']) && !is_null($data['new']['stats_password']) && trim($data['new']['stats_password']) != '') {
 				$htp_file = 'admin:'.trim($data['new']['stats_password']);
-				$app->system->file_put_contents($data['new']['document_root'].'/' . $stats_web_folder . '/stats/.htpasswd_stats', $htp_file);
-				$app->system->chmod($data['new']['document_root'].'/' . $stats_web_folder . '/stats/.htpasswd_stats', 0640);
-				$app->system->chown($data['new']['document_root'].'/' . $stats_web_folder . '/stats/.htpasswd_stats', $data['new']['system_user']);
-				$app->system->chgrp($data['new']['document_root'].'/' . $stats_web_folder . '/stats/.htpasswd_stats', $data['new']['system_group']);
+				$app->system->file_put_contents($stats_dir.'/.htpasswd_stats', $htp_file, false, $data['new']['system_user']);
+				$app->system->chmod($stats_dir.'/.htpasswd_stats', 0640, false, $data['new']['system_user']);
 				unset($htp_file);
 			}
 		}
@@ -2036,7 +2071,7 @@ class nginx_plugin {
 			$nginx_online_status_before_restart = $this->_checkTcp('localhost', 80);
 			$app->log('nginx status is: '.($nginx_online_status_before_restart === true? 'running' : 'down'), LOGLEVEL_DEBUG);
 
-			$retval = $app->services->restartService('httpd', 'restart'); // $retval['retval'] is 0 on success and > 0 on failure
+			$retval = $app->services->restartService('httpd', 'force-reload'); // $retval['retval'] is 0 on success and > 0 on failure
 			$app->log('nginx restart return value is: '.$retval['retval'], LOGLEVEL_DEBUG);
 
 			// wait a few seconds, before we test the apache status again
@@ -2056,6 +2091,8 @@ class nginx_plugin {
 					if($tmp_retval > 0 && is_array($tmp_output) && !empty($tmp_output)){
 						$app->log('Reason for nginx restart failure: '.implode("\n", $tmp_output), LOGLEVEL_WARN);
 						$app->dbmaster->datalogError(implode("\n", $tmp_output));
+					} else {
+						$app->dbmaster->datalogError('nginx did not restart after the configuration change, the previous configuration was restored.');
 					}
 					unset($tmp_output, $tmp_retval);
 				}
@@ -2139,9 +2176,11 @@ class nginx_plugin {
 		//* Remove the mounts
 		$log_folder = 'log';
 		$web_folder = '';
+		$subdomain_hosts = array();
+		$log_folders = array();
 		if($data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias') {
 			$tmp = $app->db->queryOneRecord('SELECT `domain`,`document_root` FROM web_domain WHERE domain_id = ?', $data['old']['parent_domain_id']);
-			if($tmp['domain'] != ''){
+			if(is_array($tmp) && $tmp['domain'] != ''){
 				$subdomain_host = preg_replace('/^(.*)\.' . preg_quote($tmp['domain'], '/') . '$/', '$1', $data['old']['domain']);
 			} else {
 				// get log folder from /etc/fstab
@@ -2162,7 +2201,7 @@ class nginx_plugin {
 				*/
 				// we are deleting the parent domain, so we can delete everything in the log directory
 				$subdomain_hosts = array();
-				$files = array_diff(scandir($data['old']['document_root'].'/'.$log_folder), array('.', '..'));
+				$files = is_dir($data['old']['document_root'].'/'.$log_folder) ? array_diff(scandir($data['old']['document_root'].'/'.$log_folder), array('.', '..')) : array();
 				if(is_array($files) && !empty($files)){
 					foreach($files as $file){
 						if(is_dir($data['old']['document_root'].'/'.$log_folder.'/'.$file)){
@@ -2188,10 +2227,10 @@ class nginx_plugin {
 		if($data['old']['type'] == 'vhost' || $data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias'){
 			if(is_array($log_folders) && !empty($log_folders)){
 				foreach($log_folders as $log_folder){
-					$app->system->exec_safe('umount ? 2>/dev/null', $data['old']['document_root'].'/'.$log_folder);
+					$app->system->exec_safe('umount -l ? 2>/dev/null', $data['old']['document_root'].'/'.$log_folder);
 				}
 			} else {
-				$app->system->exec_safe('umount ? 2>/dev/null', $data['old']['document_root'].'/'.$log_folder);
+				$app->system->exec_safe('umount -l ? 2>/dev/null', $data['old']['document_root'].'/'.$log_folder);
 			}
 		}
 
@@ -2229,6 +2268,10 @@ class nginx_plugin {
 			//* This is a alias domain or subdomain, so we have to update the website instead
 			$parent_domain_id = intval($data['old']['parent_domain_id']);
 			$tmp = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ? AND active = 'y'", $parent_domain_id);
+			if(!is_array($tmp)) {
+				$app->log('Parent website '.$parent_domain_id.' does not exist or is inactive, nothing to update.', LOGLEVEL_DEBUG);
+				return;
+			}
 			$data['new'] = $tmp;
 			$data['old'] = $tmp;
 			$this->action = 'update';
@@ -2315,7 +2358,16 @@ class nginx_plugin {
 							unset($used_paths);
 						}
 
-						if($do_delete === true && $delete_folder !== '') $app->system->exec_safe('rm -rf ?', $docroot.'/'.$delete_folder);
+						if($do_delete === true && $delete_folder !== '') {
+							//* delete from inside the real parent folder, a symlinked folder of the path is not followed
+							$cwd = getcwd();
+							if($app->system->chdir_below($docroot, (strpos($delete_folder, '/') === false) ? '' : dirname($delete_folder))) {
+								$app->system->exec_safe('rm -rf -- ?', basename($delete_folder));
+							} else {
+								$app->log('Folder '.$docroot.'/'.$delete_folder.' not deleted, it is missing or a folder of its path is a symlink.', LOGLEVEL_WARN);
+							}
+							chdir($cwd);
+						}
 
 						unset($delete_folder);
 						unset($path_elements);
@@ -2372,7 +2424,7 @@ class nginx_plugin {
 
 				// Delete the symlinks for the sites
 				$client = $app->db->queryOneRecord('SELECT client_id FROM sys_group WHERE sys_group.groupid = ?', $data['old']['sys_groupid']);
-				$client_id = intval($client['client_id']);
+				$client_id = (is_array($client) && isset($client['client_id']))?intval($client['client_id']):0;
 				unset($client);
 				$tmp_symlinks_array = explode(':', $web_config['website_symlinks']);
 				if(is_array($tmp_symlinks_array)) {
@@ -2401,7 +2453,7 @@ class nginx_plugin {
 				$command = 'killall -u ? ; userdel';
 				$command .= ' ?';
 				$app->system->exec_safe($command, $data['old']['system_user'], $data['old']['system_user']);
-				if($nginx_chrooted) $app->system->exec_safe('chroot ? ?', $web_config['website_basedir'], $command);
+				if($nginx_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'killall -u '.escapeshellarg($data['old']['system_user']).' ; userdel '.escapeshellarg($data['old']['system_user']));
 
 			}
 
@@ -2420,13 +2472,17 @@ class nginx_plugin {
 					if( $server_config['backup_dir_is_mount'] == 'y' && !$app->system->mount_backup_dir($backup_dir) ) $mount_backup = false;
 
 					if($mount_backup){
-						$web_backup_dir = $backup_dir.'/web'.$data_old['domain_id'];
+						$web_backup_dir = $backup_dir.'/web'.$data['old']['domain_id'];
 						//** do not use rm -rf $web_backup_dir because database(s) may exits
-						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/web'.$data_old['domain_id'].'_');
+						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/web'.$data['old']['domain_id'].'_');
+						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/manual-web'.$data['old']['domain_id'].'_');
+						if(is_dir($web_backup_dir.'/borg_web') && !is_link($web_backup_dir.'/borg_web')) $app->system->exec_safe('rm -rf ?', $web_backup_dir.'/borg_web');
+						//* remove the directory when no database backup is left in it
+						@rmdir($web_backup_dir);
 						//* cleanup database
-						$sql = "DELETE FROM web_backup WHERE server_id = ? AND parent_domain_id = ? AND filename LIKE ?";
-						$app->db->query($sql, $conf['server_id'], $data_old['domain_id'], "web".$data_old['domain_id']."_%");
-						if($app->running_on_slaveserver()) $app->dbmaster->query($sql, $conf['server_id'], $data_old['domain_id'], "web".$data_old['domain_id']."_%");
+						$sql = "DELETE FROM web_backup WHERE server_id = ? AND parent_domain_id = ? AND backup_type = 'web'";
+						$app->db->query($sql, $conf['server_id'], $data['old']['domain_id']);
+						if($app->running_on_slaveserver()) $app->dbmaster->query($sql, $conf['server_id'], $data['old']['domain_id']);
 
 						$app->log('Deleted the web backup files', LOGLEVEL_DEBUG);
 					}
@@ -2452,6 +2508,9 @@ class nginx_plugin {
 
 		$app->uses('system');
 
+		//* a user that moves to another folder is removed from the old folder first
+		if($event_name == 'web_folder_user_update' && $data['old']['web_folder_id'] != $data['new']['web_folder_id']) $this->web_folder_user('web_folder_user_delete', array('old' => $data['old'], 'new' => $data['old']));
+
 		if($event_name == 'web_folder_user_delete') {
 			$folder_id = $data['old']['web_folder_id'];
 		} else {
@@ -2459,7 +2518,7 @@ class nginx_plugin {
 		}
 
 		$folder = $app->db->queryOneRecord("SELECT * FROM web_folder WHERE web_folder_id = ?", $folder_id);
-		$website = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $folder['parent_domain_id']);
+		$website = is_array($folder) ? $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $folder['parent_domain_id']) : null;
 
 		if(!is_array($folder) or !is_array($website)) {
 			$app->log('Not able to retrieve folder or website record.', LOGLEVEL_DEBUG);
@@ -2483,30 +2542,28 @@ class nginx_plugin {
 
 		//* Create the folder path, if it does not exist
 		if(!is_dir($folder_path)) {
-			$app->system->mkdirpath($folder_path, 0755, $website['system_user'], $website['system_group']);
+			$app->system->mkdirpath($folder_path, 0755, $website['system_user'], $website['system_group'], $website['system_user']);
 		}
 
-		//* Create empty .htpasswd file, if it does not exist
+		//* Create empty .htpasswd file, if it does not exist (the files of the folder are written as the website user)
 		if(!is_file($folder_path.'.htpasswd')) {
-			$app->system->touch($folder_path.'.htpasswd');
-			$app->system->chmod($folder_path.'.htpasswd', 0755);
-			$app->system->chown($folder_path.'.htpasswd', $website['system_user']);
-			$app->system->chgrp($folder_path.'.htpasswd', $website['system_group']);
+			$app->system->touch($folder_path.'.htpasswd', false, $website['system_user']);
+			$app->system->chmod($folder_path.'.htpasswd', 0755, false, $website['system_user']);
 			$app->log('Created file '.$folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 		}
 
 		if(($data['new']['username'] != $data['old']['username'] || $data['new']['active'] == 'n') && $data['old']['username'] != '') {
-			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':');
+			$app->system->removeLine($folder_path.'.htpasswd', 'REGEX:/^' . preg_quote($data['old']['username'], '/') . ':/', 0, $website['system_user']);
 			$app->log('Removed user: '.$data['old']['username'], LOGLEVEL_DEBUG);
 		}
 
 		//* Add or remove the user from .htpasswd file
 		if($event_name == 'web_folder_user_delete') {
-			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':');
+			$app->system->removeLine($folder_path.'.htpasswd', 'REGEX:/^' . preg_quote($data['old']['username'], '/') . ':/', 0, $website['system_user']);
 			$app->log('Removed user: '.$data['old']['username'], LOGLEVEL_DEBUG);
 		} else {
 			if($data['new']['active'] == 'y') {
-				$app->system->replaceLine($folder_path.'.htpasswd', $data['new']['username'].':', $data['new']['username'].':'.$data['new']['password'], 0, 1);
+				$app->system->replaceLine($folder_path.'.htpasswd', 'REGEX:/^' . preg_quote($data['new']['username'], '/') . ':/', $data['new']['username'].':'.$data['new']['password'], 0, 1, $website['system_user']);
 				$app->log('Added or updated user: '.$data['new']['username'], LOGLEVEL_DEBUG);
 			}
 		}
@@ -2540,14 +2597,14 @@ class nginx_plugin {
 		if(substr($folder_path, -1) != '/') $folder_path .= '/';
 
 		//* Check if the resulting path is inside the docroot
-		if(substr($folder_path, 0, strlen($website['document_root'])) != $website['document_root']) {
+		if(strpos($folder_path, rtrim($website['document_root'], '/').'/') !== 0) {
 			$app->log('Folder path is outside of docroot.', LOGLEVEL_DEBUG);
 			return false;
 		}
 
-		//* Remove .htpasswd file
+		//* Remove .htpasswd file (as the website user, like all files of the folder)
 		if(is_file($folder_path.'.htpasswd')) {
-			$app->system->unlink($folder_path.'.htpasswd');
+			$app->system->exec_safe('sudo -u ? rm -f -- ?', $website['system_user'], $folder_path.'.htpasswd');
 			$app->log('Removed file '.$folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 		}
 
@@ -2592,24 +2649,24 @@ class nginx_plugin {
 		}
 
 		//* Check if the resulting path is inside the docroot
-		if(substr($old_folder_path, 0, strlen($website['document_root'])) != $website['document_root']) {
+		if(strpos($old_folder_path, rtrim($website['document_root'], '/').'/') !== 0) {
 			$app->log('Old folder path '.$old_folder_path.' is outside of docroot.', LOGLEVEL_DEBUG);
 			return false;
 		}
-		if(substr($new_folder_path, 0, strlen($website['document_root'])) != $website['document_root']) {
+		if(strpos($new_folder_path, rtrim($website['document_root'], '/').'/') !== 0) {
 			$app->log('New folder path '.$new_folder_path.' is outside of docroot.', LOGLEVEL_DEBUG);
 			return false;
 		}
 
 		//* Create the folder path, if it does not exist
-		if(!is_dir($new_folder_path)) $app->system->mkdirpath($new_folder_path);
+		if(!is_dir($new_folder_path)) $app->system->mkdirpath($new_folder_path, 0755, $website['system_user'], $website['system_group'], $website['system_user']);
 
 		if($data['old']['path'] != $data['new']['path']) {
 
 
 			//* move .htpasswd file
 			if(is_file($old_folder_path.'.htpasswd')) {
-				$app->system->rename($old_folder_path.'.htpasswd', $new_folder_path.'.htpasswd');
+				$app->system->exec_safe('sudo -u ? mv -f -- ? ?', $website['system_user'], $old_folder_path.'.htpasswd', $new_folder_path.'.htpasswd');
 				$app->log('Moved file '.$old_folder_path.'.htpasswd to '.$new_folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 			}
 
@@ -2633,6 +2690,11 @@ class nginx_plugin {
 		$basic_auth_locations = array();
 		if(is_array($website_auth_locations) && !empty($website_auth_locations)){
 			foreach($website_auth_locations as $website_auth_location){
+				//* the path becomes a location of the vhost
+				if(!preg_match('@^(?!(.*/)?\.\.(/|$))[\w.\-/]*$@D', (string)$website_auth_location['path'])) {
+					$app->log('Invalid path of protected folder '.$website_auth_location['web_folder_id'].' of website '.$website['domain'].', the vhost is not updated.', LOGLEVEL_WARN);
+					return false;
+				}
 				if(substr($website_auth_location['path'], 0, 1) == '/') $website_auth_location['path'] = substr($website_auth_location['path'], 1);
 				if(substr($website_auth_location['path'], -1) == '/') $website_auth_location['path'] = substr($website_auth_location['path'], 0, -1);
 				if($website_auth_location['path'] != ''){
@@ -2653,6 +2715,17 @@ class nginx_plugin {
 
 
 	//* Update the GoAccess configuration file
+	//* path of a shipped file or directory for the server language, English when none is shipped for it
+	private function _language_path($prefix) {
+		global $conf;
+		$lang = substr($conf['language'], 0, 2);
+		$aliases = array('ja' => 'jp', 'el' => 'gr');
+		foreach(array($lang, isset($aliases[$lang]) ? $aliases[$lang] : $lang) as $code) {
+			if(file_exists($prefix.$code)) return $prefix.$code;
+		}
+		return $prefix.'en';
+	}
+
 	private function goaccess_update ($data, $web_config) {
 		global $app;
 
@@ -2711,11 +2784,11 @@ class nginx_plugin {
 			$app->log('Created GoAccess config file: '.$goaccess_conf, LOGLEVEL_DEBUG);
 		}
 
-		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->unlink($data['new']['document_root']."/" . $web_folder . "/stats/index.html");
+		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->exec_safe('sudo -u ? rm -f -- ?', $data['new']['system_user'], $data['new']['document_root']."/" . $web_folder . "/stats/index.html");
 		if(file_exists("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master")) {
-			$app->system->copy("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		} else {
-			$app->system->copy("/usr/local/ispconfig/server/conf/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		}
 	}
 
@@ -2751,7 +2824,7 @@ class nginx_plugin {
 		if($data['new']['type'] == 'vhost') $web_folder = 'web';
 		$awstats_conf_dir = $web_config['awstats_conf_dir'];
 
-		if(!is_dir($data['new']['document_root']."/" . $web_folder . "/stats/")) mkdir($data['new']['document_root']."/" . $web_folder . "/stats");
+		if(!is_dir($data['new']['document_root']."/" . $web_folder . "/stats/")) $app->system->mkdir($data['new']['document_root']."/" . $web_folder . "/stats", false, 0755, false, $data['new']['system_user']);
 		if(!@is_file($awstats_conf_dir.'/awstats.'.$data['new']['domain'].'.conf') || ($data['old']['domain'] != '' && $data['new']['domain'] != $data['old']['domain'])) {
 			if ( @is_file($awstats_conf_dir.'/awstats.'.$data['old']['domain'].'.conf') ) {
 				$app->system->unlink($awstats_conf_dir.'/awstats.'.$data['old']['domain'].'.conf');
@@ -2776,11 +2849,11 @@ class nginx_plugin {
 			}
 		}
 
-		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->unlink($data['new']['document_root']."/" . $web_folder . "/stats/index.html");
+		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->exec_safe('sudo -u ? rm -f -- ?', $data['new']['system_user'], $data['new']['document_root']."/" . $web_folder . "/stats/index.html");
 		if(file_exists("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master")) {
-			$app->system->copy("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		} else {
-			$app->system->copy("/usr/local/ispconfig/server/conf/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		}
 	}
 
@@ -3030,6 +3103,11 @@ class nginx_plugin {
 					$value = trim($value);
 					if($value != ''){
 						$key = trim($key);
+						//* PHP-FPM refuses the whole configuration for a key it cannot parse
+						if(!preg_match('/^[a-zA-Z0-9._]+$/', $key)) {
+							$app->log('Custom php.ini setting of ' . $data['new']['domain'] . ' skipped, invalid key: ' . $key, LOGLEVEL_WARN);
+							continue;
+						}
 						if($key == 'session.save_path') $custom_session_save_path = true;
 						if($key == 'sendmail_path') $custom_sendmail_path = true;
 						switch (strtolower($value)) {
@@ -3464,21 +3542,54 @@ class nginx_plugin {
 		return $seo_redirects;
 	}
 
+	// Rewrite rules may only contain rewrite, if, return, set and break; an argument is one nginx token or one quoted string
+	private function rewrite_rules_valid($lines) {
+		$token = '(?:[^\s;{}#"\'\\\\]|\\\\[^\s;{}"\']|\$\{\w+\})(?:[^\s;{}"\'\\\\]|\\\\[^\s;{}"\']|\$\{\w+\})*';
+		$arg = '(?:'.$token.'|"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')';
+		$patterns = array(
+			'@^\s*rewrite\s+'.$arg.'\s+'.$arg.'(\s+(last|break|redirect|permanent))?\s*;\s*$@',
+			'@^\s*break\s*;\s*$@',
+			// return code [ text ]
+			'@^\s*return\s+\d\d\d(\s+'.$arg.')?\s*;\s*$@',
+			// return [ code ] URL
+			'@^\s*return(\s+\d\d\d)?\s+(http|https|ftp)\://([a-zA-Z0-9\.\-]+(\:[a-zA-Z0-9\.&%\$\-]+)*\@)*((25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9])\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[0-9])|localhost|([a-zA-Z0-9\-]+\.)*[a-zA-Z0-9\-]+\.(com|edu|gov|int|mil|net|org|biz|arpa|info|name|pro|aero|coop|museum|[a-zA-Z]{2}))(\:[0-9]+)*(/($|[a-zA-Z0-9\.\,\?\'\+&%\$#\=~_\-]+))*\s*;\s*$@',
+			'@^\s*set\s+\$'.$token.'\s+'.$arg.'\s*;\s*$@'
+		);
+		$if_patterns = array(
+			'@^\s*if\s+\(\s*\$'.$token.'(\s+\!?(=|~|~\*)\s+'.$arg.')?\s*\)\s*\{\s*$@',
+			// check for files, directories, etc.
+			'@^\s*if\s+\(\s*\!?-(f|d|e|x)\s+'.$arg.'\s*\)\s*\{\s*$@'
+		);
+		// use this counter to make sure all curly brackets are properly closed
+		$if_level = 0;
+		foreach($lines as $line) {
+			// comments and empty lines
+			if(substr(ltrim($line), 0, 1) == '#' || trim($line) == '') continue;
+			foreach($patterns as $pattern) {
+				if(preg_match($pattern, $line)) continue 2;
+			}
+			foreach($if_patterns as $pattern) {
+				if(preg_match($pattern, $line)) {
+					$if_level += 1;
+					continue 2;
+				}
+			}
+			if(trim($line) == '}' && $if_level > 0) {
+				$if_level -= 1;
+				continue;
+			}
+			return false;
+		}
+		return $if_level == 0;
+	}
+
 	function _setup_jailkit_chroot()
 	{
 		global $app, $conf;
 
 		$app->uses('system');
 
-		if (isset($this->jailkit_config) && isset($this->jailkit_config['jailkit_hardlinks'])) {
-			if ($this->jailkit_config['jailkit_hardlinks'] == 'yes') {
-				$options = array('hardlink');
-			} elseif ($this->jailkit_config['jailkit_hardlinks'] == 'no') {
-				$options = array();
-			}
-		} else {
-			$options = array('allow_hardlink');
-		}
+		$options = $app->system->jailkit_link_options($this->jailkit_config);
 
 		// should move return here if $this->website['new_jailkit_hash'] == $this->website['last_jailkit_hash'] ?
 
@@ -3568,7 +3679,7 @@ class nginx_plugin {
 		// add the user to the chroot
 		$jailkit_chroot_userhome = $this->_get_home_dir($this->website['system_user']);
 
-		if(!is_dir($this->website['document_root'].'/etc')) $app->system->mkdir($this->website['document_root'].'/etc', 0755, true);
+		if(!is_dir($this->website['document_root'].'/etc')) $app->system->mkdir($this->website['document_root'].'/etc', false, 0755, true);
 		if(!is_file($this->website['document_root'].'/etc/passwd')) $app->system->exec_safe('touch ?', $this->website['document_root'].'/etc/passwd');
 
 		// IMPORTANT!
@@ -3578,7 +3689,7 @@ class nginx_plugin {
 		$app->system->create_jailkit_user($this->website['system_user'], $this->website['document_root'], $jailkit_chroot_userhome);
 
 		if(!is_dir($this->website['document_root'].$jailkit_chroot_userhome)) {
-			$app->system->mkdir($this->website['document_root'].$jailkit_chroot_userhome, 0750, true);
+			$app->system->mkdir($this->website['document_root'].$jailkit_chroot_userhome, false, 0750, true);
 			$app->system->chown($this->website['document_root'].$jailkit_chroot_userhome, $this->website['system_user']);
 			$app->system->chgrp($this->website['document_root'].$jailkit_chroot_userhome, $this->website['system_group']);
 		}

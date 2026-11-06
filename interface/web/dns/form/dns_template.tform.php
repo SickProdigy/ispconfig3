@@ -94,6 +94,11 @@ $form["tabs"]['template'] = array (
 		'template' => array (
 			'datatype' => 'TEXT',
 			'formtype' => 'TEXTAREA',
+			'validators'    => array (  0 => array ('type'  => 'CUSTOM',
+					'class' => 'dns_wizard',
+					'function' => 'check_template',
+					'errmsg'=> 'template_error_lines'),
+			),
 			'default' => '',
 			'value'  => '',
 			'cols'  => '40',

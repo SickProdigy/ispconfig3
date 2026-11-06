@@ -8,4 +8,5 @@ $wb['description_txt'] = 'Descripción';
 $wb['template_name_error_empty'] = 'El nombre de la plantilla está vacío.';
 $wb['template_file_error_empty'] = 'El nombre del archivo de la plantilla está vacío.';
 $wb['Template'] = 'Plantilla';
+$wb['template_file_error_invalid'] = 'The template file may only contain letters, numbers, dots, underscores and hyphens.';
 ?>

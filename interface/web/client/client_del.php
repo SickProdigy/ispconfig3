@@ -68,10 +68,13 @@ class page_action extends tform_actions {
 		'mail_user' => 'email', 
 		'mail_user_filter' => '', 
 		'mail_domain' => 'domain',
+		'mail_transport' => 'domain',
 		'shell_user' => 'username', 
 		'spamfilter_users' => '',
 		'spamfilter_wblist' => '',
+		'spamfilter_policy' => 'policy_name',
 		'support_message' => '',
+		'webdav_user' => 'username',
 		'web_domain' => 'domain', 
 		'web_folder' => 'path', 
 		'web_folder_user' => 'username', 
@@ -114,7 +117,7 @@ class page_action extends tform_actions {
 
 				$client = $app->db->queryOneRecord("SELECT CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), IF(client.contact_firstname != '', CONCAT(client.contact_firstname, ' '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
 
-				$app->tpl->setVar('contactname', $client['contactname']);
+				$app->tpl->setVar('contactname', $client['contactname'], true);
 
 				foreach($this->tables as $table => $field) {
 					if($table != '') {
@@ -123,7 +126,7 @@ class page_action extends tform_actions {
 							$data = array();
 							$number = count($records);
 							foreach($records as $rec) {
-								if($field != '' && $field !== false) $data['data'] .= '<li>'.$rec[$field].'</li>';
+								if($field != '' && $field !== false) $data['data'] .= '<li>'.$app->functions->htmlentities($rec[$field]).'</li>';
 							}
 							$data['count'] = $number;
 							$data['table'] =  $table;
@@ -169,7 +172,9 @@ class page_action extends tform_actions {
 			$app->auth->remove_group_from_user($parent_user['userid'], $client_group['groupid']);
 
 			// delete the group of the client
-			$app->db->query("DELETE FROM sys_group WHERE client_id = ?", $client_id);
+			foreach($app->db->queryAllRecords("SELECT groupid FROM sys_group WHERE client_id = ?", $client_id) as $group) {
+				$app->db->datalogDelete('sys_group', 'groupid', $group['groupid']);
+			}
 
 			// delete the sys user(s) of the client
 			$app->db->query("DELETE FROM sys_user WHERE client_id = ?", $client_id);

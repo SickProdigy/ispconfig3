@@ -14,6 +14,9 @@
 	apply {
 		CLAM_VIRUS = 1999.0;
 		JUST_EICAR = 1999.0;
+	<tmpl_if name='greylisting' op='==' value='n'>
+		symbols_disabled = ["GREYLIST_CHECK", "GREYLIST_SAVE"];
+	</tmpl_if>
 		actions {
 			reject = null;
 	<tmpl_if name='greylisting'>
@@ -34,6 +37,9 @@
 	<tmpl_else>
 		CLAM_VIRUS = <tmpl_var name='rspamd_virus_kill_level'>;
 		JUST_EICAR = <tmpl_var name='rspamd_virus_kill_level'>;
+	</tmpl_if>
+	<tmpl_if name='greylisting' op='==' value='n'>
+		symbols_disabled = ["GREYLIST_CHECK", "GREYLIST_SAVE"];
 	</tmpl_if>
 		actions {
 			"add header" = <tmpl_var name='rspamd_spam_tag_level'>;

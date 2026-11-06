@@ -8,4 +8,5 @@ $wb['description_txt'] = 'Описание';
 $wb['template_name_error_empty'] = 'Имя шаблона пустое.';
 $wb['template_file_error_empty'] = 'Шаблон имени файла пустой.';
 $wb['Template'] = 'Шаблон';
+$wb['template_file_error_invalid'] = 'The template file may only contain letters, numbers, dots, underscores and hyphens.';
 ?>

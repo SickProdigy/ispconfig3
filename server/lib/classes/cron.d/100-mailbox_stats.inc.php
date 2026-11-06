@@ -35,6 +35,9 @@ class cronjob_mailbox_stats extends cronjob {
 	protected $mailbox_traffic = array();
 	protected $mail_boxes = array();
 	protected $mail_rewrites = array();
+	// log files with traffic lines (Amavisd in the mail log, Rspamd task lines) and the file names of their parser state; log_mail is the mail log of the distribution or the journal
+	protected $log_files = array('log_mail' => 'mail_log_parser.state', '/var/log/rspamd/rspamd.log' => 'rspamd_log_parser.state');
+	protected $state_dir = __DIR__;
 
 	/* this function is optional if it contains no custom code */
 	public function onPrepare() {
@@ -58,6 +61,9 @@ class cronjob_mailbox_stats extends cronjob {
 		//######################################################################################################
 		// store the mailbox statistics in the database
 		//######################################################################################################
+
+		// the job runs at midnight, the counted traffic belongs to the month of the day before
+		$tstamp = date('Y-m', strtotime('yesterday'));
 
 		$parse_mail_log = false;
 		$sql = "SELECT mailuser_id,maildir FROM mail_user WHERE server_id = ?";
@@ -83,10 +89,8 @@ class cronjob_mailbox_stats extends cronjob {
 				if(@is_file($rec['maildir'].'/ispconfig_mailsize_save')) unlink($rec['maildir'].'/ispconfig_mailsize_save');
 
 				// Save the traffic stats in the sql database
-				$tstamp = date('Y-m');
-
-				$sql = "SELECT * FROM mail_traffic WHERE month = '$tstamp' AND mailuser_id = ?";
-				$tr = $app->dbmaster->queryOneRecord($sql, $rec['mailuser_id']);
+				$sql = "SELECT * FROM mail_traffic WHERE month = ? AND mailuser_id = ?";
+				$tr = $app->dbmaster->queryOneRecord($sql, $tstamp, $rec['mailuser_id']);
 
 				$mail_traffic += $tr['traffic'];
 				if($tr['traffic_id'] > 0) {
@@ -103,26 +107,8 @@ class cronjob_mailbox_stats extends cronjob {
 		}
 
 		if($parse_mail_log == true) {
-			$mailbox_traffic = array();
 			$mail_boxes = array();
 			$mail_rewrites = array(); // we need to read all mail aliases and forwards because the address in amavis is not always the mailbox address
-
-			function add_mailbox_traffic(&$traffic_array, $address, $traffic,$mail_boxes, $mail_rewrites) {
-				//global $mail_boxes, $mail_rewrites;
-				//echo '##'.print_r($mail_boxes).'##';
-				$address = strtolower($address);
-				if(in_array($address, $mail_boxes) == true) {
-					if(!isset($traffic_array[$address])) $traffic_array[$address] = 0;
-					$traffic_array[$address] += $traffic;
-				} elseif(array_key_exists($address, $mail_rewrites)) {
-					foreach($mail_rewrites[$address] as $address) {
-						if(!isset($traffic_array[$address])) $traffic_array[$address] = 0;
-						$traffic_array[$address] += $traffic;
-					}
-				} else {
-					// this is not a local address - skip it
-				}
-			}
 
 			$sql = "SELECT email FROM mail_user WHERE server_id = ?";
 			$records = $app->db->queryAllRecords($sql, $conf['server_id']);
@@ -140,89 +126,16 @@ class cronjob_mailbox_stats extends cronjob {
 					}
 				}
 			}
-
-			$state_file = dirname(__FILE__) . '/mail_log_parser.state';
-			$prev_line = false;
-			$last_line = false;
-			$cur_line = false;
-
-			if(file_exists($state_file)) {
-				$prev_line = $this->parse_mail_log_line(trim(file_get_contents($state_file)));
-				//if($prev_line) echo "continuing from previous run, log position: " . $prev_line['message-id'] . " at " . strftime('%d.%m.%Y %H:%M:%S', $prev_line['timestamp']) . "\n";
-			}
-
-			if(file_exists('/var/log/mail.log')) {
-				$fp = fopen('/var/log/mail.log', 'r');
-				//echo "Parsing mail.log...\n";
-				$l = 0;
-				while($line = fgets($fp, 8192)) {
-					$l++;
-					//if($l % 1000 == 0) echo "\rline $l";
-					$cur_line = $this->parse_mail_log_line($line);
-					//print_r($cur_line);
-					if(!$cur_line) continue;
-
-					if($prev_line) {
-						// check if this line has to be processed
-						if($cur_line['timestamp'] < $prev_line['timestamp']) {
-							$parse_mail_log = false; // we do not need to parse the second file!
-							continue; // already processed
-						} elseif($cur_line['timestamp'] == $prev_line['timestamp'] && $cur_line['message-id'] == $prev_line['message-id']) {
-							$parse_mail_log = false; // we do not need to parse the second file!
-							$prev_line = false; // this line has already been processed but the next one has to be!
-							continue;
-						}
-					}
-					
-					$this->mail_boxes = $mail_boxes;
-				    $this->mail_rewrites = $mail_rewrites;
-					
-					$this->add_mailbox_traffic($cur_line['from'], $cur_line['size'],$mail_boxes, $mail_rewrites);
-					//echo "1\n";
-					//print_r($this->mailbox_traffic);
-					foreach($cur_line['to'] as $to) {
-						$this->add_mailbox_traffic($to, $cur_line['size'],$mail_boxes, $mail_rewrites);
-						//echo "2\n";
-						//print_r($this->mailbox_traffic);
-					}
-					$last_line = $line; // store for the state file
-				}
-				fclose($fp);
-				//echo "\n";
-			}
-
-			if($parse_mail_log == true && file_exists('/var/log/mail.log.1')) {
-				$fp = fopen('/var/log/mail.log.1', 'r');
-				//echo "Parsing mail.log.1...\n";
-				$l = 0;
-				while($line = fgets($fp, 8192)) {
-					$l++;
-					//if($l % 1000 == 0) echo "\rline $l";
-					$cur_line = $this->parse_mail_log_line($line);
-					if(!$cur_line) continue;
-
-					if($prev_line) {
-						// check if this line has to be processed
-						if($cur_line['timestamp'] < $prev_line['timestamp']) continue; // already processed
-						if($cur_line['timestamp'] == $prev_line['timestamp'] && $cur_line['message-id'] == $prev_line['message-id']) {
-							$prev_line = false; // this line has already been processed but the next one has to be!
-							continue;
-						}
-					}
-
-					add_mailbox_traffic($mailbox_traffic, $cur_line['from'], $cur_line['size'],$mail_boxes, $mail_rewrites);
-					foreach($cur_line['to'] as $to) {
-						add_mailbox_traffic($mailbox_traffic, $to, $cur_line['size'],$mail_boxes, $mail_rewrites);
-					}
-				}
-				fclose($fp);
-				//echo "\n";
-			}
+			$this->mail_boxes = $mail_boxes;
+			$this->mail_rewrites = $mail_rewrites;
 			unset($mail_rewrites);
 			unset($mail_boxes);
 
+			foreach($this->log_files as $log_file => $state_file) {
+				$this->parse_log_file($log_file, $this->state_dir.'/'.$state_file);
+			}
+
 			// Save the traffic stats in the sql database
-			$tstamp = date('Y-m');
 			$sql = "SELECT mailuser_id,email FROM mail_user WHERE server_id = ?";
 			$records = $app->db->queryAllRecords($sql, $conf['server_id']);
 			$mailbox_traffic = $this->mailbox_traffic;
@@ -244,7 +157,6 @@ class cronjob_mailbox_stats extends cronjob {
 			}
 
 			unset($mailbox_traffic);
-			if($last_line) file_put_contents($state_file, $last_line);
 		}
 
 
@@ -258,6 +170,73 @@ class cronjob_mailbox_stats extends cronjob {
 		parent::onAfterRun();
 	}
 	
+	/* Count the traffic of the lines of $log_file and of the rotated $log_file.1 that are newer than the line in $state_file */
+	private function parse_log_file($log_file, $state_file) {
+		global $app;
+
+		$prev_line = false;
+		$last_line = false;
+		$last_rotated_line = false;
+		$read_rotated = true;
+
+		if(file_exists($state_file)) {
+			$prev_line = $this->parse_mail_log_line(trim(file_get_contents($state_file)));
+		}
+
+		$journalmatch = '';
+		if($log_file == 'log_mail') {
+			$app->load('monitor_tools');
+			$tools = new monitor_tools();
+			list($log_file, $journalmatch) = $tools->getLogSource('log_mail');
+		}
+		$sources = array($log_file, $log_file.'.1');
+		if($log_file == '') {
+			if($journalmatch == '') return;
+			// the journal from the time of the last processed line on
+			$sources = array('journalctl --no-pager '.($prev_line && is_int($prev_line['timestamp']) ? '--since=@'.$prev_line['timestamp'].' ' : '').escapeshellcmd($journalmatch));
+		}
+
+		foreach($sources as $rotated => $file) {
+			if($log_file == '') {
+				$fp = popen($file, 'r');
+			} else {
+				// the rotated log is only read when the current log does not reach back to the last run
+				if(!file_exists($file) || ($rotated && !$read_rotated)) continue;
+				$fp = fopen($file, 'r');
+			}
+			if(!$fp) continue;
+			while($line = fgets($fp)) {
+				$cur_line = $this->parse_mail_log_line($line);
+				if(!$cur_line) continue;
+
+				if($prev_line) {
+					// check if this line has to be processed
+					if($cur_line['timestamp'] < $prev_line['timestamp']) {
+						$read_rotated = false;
+						continue; // already processed
+					} elseif($cur_line['timestamp'] == $prev_line['timestamp'] && $cur_line['message-id'] == $prev_line['message-id']) {
+						$read_rotated = false;
+						$prev_line = false; // this line has already been processed but the next one has to be!
+						continue;
+					}
+				}
+
+				$this->add_mailbox_traffic($cur_line['from'], $cur_line['size']);
+				foreach($cur_line['to'] as $to) {
+					$this->add_mailbox_traffic($to, $cur_line['size']);
+				}
+				if($rotated) $last_rotated_line = $line;
+				else $last_line = $line;
+			}
+			if($log_file == '') pclose($fp);
+			else fclose($fp);
+		}
+
+		// store the newest processed line
+		if(!$last_line) $last_line = $last_rotated_line;
+		if($last_line) file_put_contents($state_file, $last_line);
+	}
+
 	private function parse_mail_log_line($line) {
 		//Oct 31 17:35:48 mx01 amavis[32014]: (32014-05) Passed CLEAN, [IPv6:xxxxx] [IPv6:xxxxx] <xxx@yyyy> -> <aaaa@bbbb>, Message-ID: <xxxx@yyyyy>, mail_id: xxxxxx, Hits: -1.89, size: 1591, queued_as: xxxxxxx, 946 ms
 
@@ -271,6 +250,18 @@ class cronjob_mailbox_stats extends cronjob {
 		$timePatternHighPrecision = 'Y-m-d\TH:i:s.uT';
 
 		$timestampAll = $timestampSyslog . '|' . $timestampRsyslog . '|' . $timestampHighPrecision;
+
+		// 2024-01-15 10:23:45 #1234(normal) <a1b2c3>; task; rspamd_task_write_log: id: <msgid>, qid: <ABC>, ip: 192.0.2.1, from: <x@y>, (default: F (no action): [0.10/15.00] [SYMBOLS]), len: 1591, time: 85.3ms, dns req: 12, digest: <hex>, rcpts: <a@b>,<c@d>, mime_rcpts: <a@b>
+		if(preg_match('/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) .*rspamd_task_write_log: id: <([^>]*)>,(?:.*? from: <([^>]*)>,)?.*\]\), len: (\d+), time: .* rcpts: ((?:<[^>]*>,?)+)/', $line, $matches)) {
+			$timestamp = strtotime($matches[1]);
+			if(!$timestamp) return false;
+			preg_match_all('/<([^>]+)>/', $matches[5], $recipients);
+			$to = array();
+			foreach($recipients[1] as $recipient) {
+				if($recipient != $matches[3]) $to[] = $recipient;
+			}
+			return array('line' => $line, 'timestamp' => $timestamp, 'size' => $matches[4], 'from' => $matches[3], 'to' => $to, 'message-id' => $matches[2]);
+		}
 
 		if(preg_match('/^('. $timestampAll .')\s+[^ ]+\s+amavis.* <([^>]+)>\s+->\s+((<[^>]+>,)+) .*Message-ID:\s+<([^>]+)>.* size:\s+(\d+),.*$/', $line, $matches) == false) return false;
 

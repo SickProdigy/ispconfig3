@@ -167,6 +167,11 @@ $conf['timezone'] = '{timezone}';
 $conf['interface_logout_url'] = ''; // example: http://www.domain.tld/
 $conf['interface_base_url'] = ''; // example: http://www.domain.tld (no trailing slash)
 
+//** Remote API
+//* 2 = current version, 1 = behaviour of ISPConfig 3.3.2 and older for apps that depend on it (set it in config.inc.local.php)
+//* Version 2: the values of select, radio and checkbox fields must be options of the field
+$conf['remote_api_version'] = 2;
+
 
 //** Auto Load Modules
 $conf['start_db'] = true;

@@ -124,7 +124,7 @@ class cron_plugin {
 
 		$username = $parent_domain["system_user"];
 		if($parent_domain["system_user"] != '' && !$app->system->is_user($parent_domain["system_user"])) {
-			$app->system->exec_safe("useradd -d ? -g ? ? -s /bin/false", $parent_domain["document_root"], $groupname, $username);
+			$app->system->exec_safe("useradd -M -d ? -g ? ? -s /bin/false", $parent_domain["document_root"], $groupname, $username);
 			$app->log("Adding the user: $username", LOGLEVEL_DEBUG);
 		}
 
@@ -145,14 +145,10 @@ class cron_plugin {
             $primitive_root = $df_output[1];
 
             if ( in_array($file_system , array('ext2','ext3','ext4'),true) ) {
-              $app->system->exec_safe('setquota -u ? ? ? 0 0 -a &> /dev/null', $username, $blocks_soft, $blocks_hard);
-              $app->system->exec_safe('setquota -T -u ? 604800 604800 -a &> /dev/null', $username);
+              $app->system->set_user_quota($username, $blocks_soft, $blocks_hard);
             } elseif ($file_system == 'xfs') {
 
-              $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=$mb_soft" . 'm'. " bhard=$mb_hard" . 'm'. " $username", $primitive_root);
-
-              // xfs only supports timers globally, not per user.
-              $app->system->exec_safe("xfs_quota -x -c 'timer -bir -i 604800' ?", $primitive_root);
+              $app->system->set_xfs_user_quota($username, $mb_soft, $mb_hard, $primitive_root);
 
               unset($project_uid, $username_position, $xfs_projects);
               unset($primitive_root, $df_output, $mb_hard, $mb_soft);
@@ -166,9 +162,6 @@ class cron_plugin {
 				$app->system->add_user_to_group('crontab', $username);
 			}
 		}
-
-		// make temp directory writable for the apache and website users
-		$app->system->chmod($parent_domain["document_root"].'/tmp', 0777);
 
 		/** TODO READ CRON MASTER **/
 
@@ -185,7 +178,10 @@ class cron_plugin {
 		global $app;
 
 		//* get data from web
-		$parent_domain = $app->db->queryOneRecord("SELECT `domain_id`, `system_user`, `system_group`, `document_root`, `hd_quota` FROM `web_domain` WHERE `domain_id` = ?", $data["old"]["parent_domain_id"]);
+		$parent_domain = $app->db->queryOneRecord("SELECT `domain_id`, `system_user`, `system_group`, `domain`, `document_root`, `hd_quota`, `php_cli_binary`
+			FROM `web_domain`
+				LEFT JOIN server_php ON web_domain.server_php_id = server_php.server_php_id
+			WHERE `domain_id` = ?", $data["old"]["parent_domain_id"]);
 
 		if(!$parent_domain) {
 			$tmp = $app->db->queryOneRecord('SELECT * FROM sys_datalog WHERE dbtable = ? AND dbidx = ? AND `action` = ? ORDER BY `datalog_id` DESC', 'web_domain', 'domain_id:' . $data['old']['parent_domain_id'], 'd');
@@ -240,7 +236,12 @@ class cron_plugin {
 				if($job['run_month'] == '@reboot') {
 					$cron_line = "@reboot";
 				} else {
-					$cron_line = str_replace(" ", "", $job['run_min']) . "\t" . str_replace(" ", "", $job['run_hour']) . "\t" . str_replace(" ", "", $job['run_mday']) . "\t" . str_replace(" ", "", $job['run_month']) . "\t" . str_replace(" ", "", $job['run_wday']);
+					$cron_fields = array();
+					foreach(array('run_min' => 59, 'run_hour' => 23, 'run_mday' => 31, 'run_month' => 12, 'run_wday' => 7) as $field => $max) {
+						//* cron does not accept a step on a single start value (N/s), write it as the range N-max/s
+						$cron_fields[] = preg_replace('/(^|,)(\d+)\/(\d+)/', '${1}${2}-'.$max.'/${3}', str_replace(" ", "", $job[$field]));
+					}
+					$cron_line = implode("\t", $cron_fields);
 				}
 
 				$web_domain = $this->parent_domain['domain'];
@@ -254,13 +255,6 @@ class cron_plugin {
 					$log_target = '>>' . $log_root . '/cron.log 2>>' . $log_root . '/cron_error.log';
 					$log_wget_target = $log_root . '/cron_wget.log';
 				}
-
-				// Check if command contains invalid chars
-				if(strpos($job['command'], "\n") !== false || strpos($job['command'], "\r") !== false || strpos($job['command'], chr(0)) !== false) {
-					$app->log("Insecure Cron job SKIPPED: " . $job['command'], LOGLEVEL_WARN);
-					continue;
-				}
-
 
 				$cron_line .= "\t{$this->parent_domain['system_user']}"; //* running as user
 				if($job['type'] == 'url') {
@@ -276,7 +270,8 @@ class cron_plugin {
 						continue;
 					}
 
-					$cron_line .= "\t{$cron_config['wget']} --no-check-certificate --user-agent='Mozilla/5.0 (compatible; ISPConfig/3.0; +https://www.ispconfig.org/)' -q -t 1 -T 7200 -O " . $log_wget_target . " " . escapeshellarg($job['command']) . " " . $log_target;
+					//* cron reads an unescaped % as a line break
+					$cron_line .= "\t{$cron_config['wget']} --no-check-certificate --user-agent='Mozilla/5.0 (compatible; ISPConfig/3.0; +https://www.ispconfig.org/)' -q -t 1 -T 7200 -O " . $log_wget_target . " " . str_replace('%', '\\%', escapeshellarg($job['command'])) . " " . $log_target;
 
 				} else {
 
@@ -329,6 +324,12 @@ class cron_plugin {
 					$cron_line .= "\t";
 					//if($job['type'] != 'chrooted' && substr($job['command'], 0, 1) != "/") $cron_line .= $this->parent_domain['document_root'].'/';
 					$cron_line .= $job['command'] . " " . $log_target;
+				}
+
+				// Check if the line with the replaced placeholders contains invalid chars
+				if(strpos($cron_line, "\n") !== false || strpos($cron_line, "\r") !== false || strpos($cron_line, chr(0)) !== false) {
+					$app->log("Insecure Cron job SKIPPED: " . $job['command'], LOGLEVEL_WARN);
+					continue;
 				}
 
 				// Sanitize domain name for cron comment - only add if it passes validation

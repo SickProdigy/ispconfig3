@@ -84,6 +84,12 @@ class page_action extends tform_actions {
 			}
 		} // end if user is not admin
 
+		//* This form saves blacklist entries only
+		if($this->id > 0 && is_array($app->db->queryOneRecord("SELECT wblist_id FROM spamfilter_wblist WHERE wblist_id = ? AND wb != 'B'", $this->id))) {
+			$app->error($app->lng('error_no_view_permission'));
+		}
+		$this->dataRecord['wb'] = 'B';
+
 		// Check that the spamfilter user belongs to the current user and set the server_id
 		// so it matches the server_id of the spamfilter_users record
 		$tmp = $app->db->queryOneRecord("SELECT server_id FROM spamfilter_users WHERE id = ? AND ".$app->tform->getAuthSQL('r'), $app->functions->intval($this->dataRecord["rid"]));

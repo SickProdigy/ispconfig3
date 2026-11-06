@@ -57,10 +57,12 @@ class functions {
 
 		if($cc != '') $app->ispcmail->setHeader('Cc', $cc);
 		if($bcc != '') $app->ispcmail->setHeader('Bcc', $bcc);
-		if($reply_to != '') $app->ispcmail->setHeader('Reply-To', $reply_to);
+		//* a Reply-To that equals the sender or a recipient adds nothing, spam filters score Reply-To = To
+		if($reply_to != '' && strcasecmp($reply_to, $from) != 0 && !in_array(strtolower($reply_to), array_map('strtolower', array_map('trim', is_array($to) ? $to : explode(',', $to))))) $app->ispcmail->setHeader('Reply-To', $reply_to);
 
-		$app->ispcmail->send($to);
+		$result = $app->ispcmail->send($to);
 		$app->ispcmail->finish();
+		if(!$result) $app->log('Sending mail to '.(is_array($to) ? implode(', ', $to) : $to).' failed.', LOGLEVEL_ERROR);
 
 		/* left in here just for the case...
 		if($filepath != '') {
@@ -108,7 +110,7 @@ class functions {
 			mail($to, $subject, $text, $header);
 		}
 		*/
-		return true;
+		return $result;
 	}
 
 	public function array_merge($array1, $array2) {
@@ -147,7 +149,7 @@ class functions {
 		$number_format_dec_point = $app->lng('number_format_dec_point');
 		$number_format_thousands_sep = $app->lng('number_format_thousands_sep');
 		if($number_format_thousands_sep == 'number_format_thousands_sep') $number_format_thousands_sep = '';
-		return number_format((double)$number, $number_format_decimals, $number_format_dec_point, $number_format_thousands_sep);
+		return number_format((float)$number, $number_format_decimals, $number_format_dec_point, $number_format_thousands_sep);
 	}
 
 	/**
@@ -401,6 +403,10 @@ class functions {
 			$domain = substr($domain, strrpos($domain, '@') + 1);
 		}
 
+		//* nothing to convert, e.g. the record name @
+		if($domain === '') return $user_part.'@';
+
+		$input = $domain;
 		if($encode == true) {
 			if(function_exists('idn_to_ascii')) {
 				if(defined('IDNA_NONTRANSITIONAL_TO_ASCII') && defined('INTL_IDNA_VARIANT_UTS46') && constant('IDNA_NONTRANSITIONAL_TO_ASCII')) {
@@ -445,6 +451,9 @@ class functions {
 			}
 		}
 
+		//* a name the conversion refuses is shown unchanged
+		if($encode == false && ($domain === false || $domain === null)) $domain = $input;
+
 		if($user_part !== false) return $user_part . '@' . $domain;
 		else return $domain;
 	}
@@ -463,6 +472,35 @@ class functions {
 			$domains[$d] = $this->_idn_encode_decode($domains[$d], false);
 		}
 		return implode("\n", $domains);
+	}
+
+	//* A value of one zone file line: quotes balanced, no parenthesis or semicolon outside quoted strings, a backslash escapes the next character
+	public function dns_zone_value_ok($value) {
+		return (bool)preg_match('/^(?:[^"\\\\();]++|\\\\.|"(?:[^"\\\\]++|\\\\.)*+")*+$/sD', (string)$value);
+	}
+
+	//* TXT data (the strings without the outer quotes, a" "b) with every string split into strings of at most 255 characters, an escape stays in one string
+	public function dns_txt_split($data) {
+		$data = (string)$data;
+		//* other data is returned as it is
+		if(!preg_match('/^"(?:[^"\\\\]++|\\\\.)*+"(?:\s++"(?:[^"\\\\]++|\\\\.)*+")*+$/sD', '"'.$data.'"')) return $data;
+		preg_match_all('/"((?:[^"\\\\]++|\\\\.)*+)"/s', '"'.$data.'"', $strings);
+		$out = array();
+		foreach($strings[1] as $string) {
+			preg_match_all('/(?:[^\\\\]|\\\\\d{3}|\\\\.){1,255}/s', $string, $parts);
+			$out = array_merge($out, empty($parts[0]) ? array('') : $parts[0]);
+		}
+		return implode('" "', $out);
+	}
+
+	//* Replaces the leading 16-bit groups of an IPv6 address by the groups before '::' of the prefix
+	public function ipv6_replace_prefix($address, $prefix) {
+		$addr = @inet_pton($address);
+		$pfx = @inet_pton($prefix);
+		if($addr === false || $pfx === false || strlen($addr) != 16 || strlen($pfx) != 16) return $address;
+		$head = strstr($prefix, '::', true);
+		$groups = ($head === false) ? 8 : ($head === '' ? 0 : count(explode(':', $head)));
+		return inet_ntop(substr($pfx, 0, $groups * 2).substr($addr, $groups * 2));
 	}
 
 	public function generate_ssh_key($client_id, $username = ''){

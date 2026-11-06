@@ -108,7 +108,7 @@ $form["tabs"]['dns'] = array (
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'data_error_empty'),
 				1 => array ( 'type' => 'REGEX',
-					'regex' => '/^[\w\.\-]{0,64}\s[\w\.\-]{0,64}\s[\w\.\-]{0,64}$/',
+					'regex' => '/^[\w\.\-]{0,64}\s[\w\.\-]{0,64}\s(?!\d+\.\d+\.\d+\.\d+\.?$)[\w\.\-]{0,255}$/',
 					'errmsg'=> 'srv_error_regex'),
 			),
 			'default' => '',
@@ -168,6 +168,6 @@ $form["tabs"]['dns'] = array (
 	)
 );
 
-
-
+//* name and data are written into one line of the zone file
+foreach(array('name', 'data') as $key) $form['tabs']['dns']['fields'][$key]['validators'][] = array('type' => 'CUSTOM', 'class' => 'validate_dns', 'function' => 'validate_no_line_break');
 ?>

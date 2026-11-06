@@ -51,9 +51,15 @@ $app->load('tform_actions');
 class page_action extends tform_actions {
 
 	function onShowNew() {
+		$this->checkLimits();
+
+		parent::onShowNew();
+	}
+
+	//* Checks the client and reseller limits, only for users, not admins
+	function checkLimits() {
 		global $app;
 
-		// we will check only users, not admins
 		if($_SESSION['s']['user']['typ'] == 'user') {
 			if(!$app->tform->checkClientLimit('limit_database_user')) {
 				$app->error($app->tform->wordbook["limit_database_user_txt"]);
@@ -62,8 +68,6 @@ class page_action extends tform_actions {
 				$app->error('Reseller: '.$app->tform->wordbook["limit_database_user_txt"]);
 			}
 		}
-
-		parent::onShowNew();
 	}
 
 	function onShowEnd() {
@@ -142,6 +146,8 @@ class page_action extends tform_actions {
 	function onSubmit() {
 		global $app;
 
+		if($this->id == 0) $this->checkLimits();
+
 		//* A reseller may only assign a record to himself or to one of his sub clients,
 		//* so a client group that was sent with the form but may not be used is discarded here.
 		if($_SESSION["s"]["user"]["typ"] != 'admin' && isset($this->dataRecord["client_group_id"]) && !$app->auth->is_allowed_client_group_id($this->dataRecord["client_group_id"])) {
@@ -164,11 +170,21 @@ class page_action extends tform_actions {
 
 		$this->oldDataRecord = $app->db->queryOneRecord("SELECT * FROM web_database_user WHERE database_user_id = ?", $this->id);
 
+		//* The client of a database user can only change while no database of another client uses it
+		if(isset($this->dataRecord["client_group_id"]) && $this->oldDataRecord['sys_groupid'] != $this->dataRecord["client_group_id"]) {
+			$rec = $app->db->queryOneRecord("SELECT database_name FROM web_database WHERE ? IN (database_user_id, database_ro_user_id) AND sys_groupid != ?", $this->id, $app->functions->intval($this->dataRecord["client_group_id"]));
+			if(is_array($rec)) {
+				$app->tform->errorMessage .= str_replace('{database}', htmlentities($rec['database_name'], ENT_QUOTES, 'UTF-8'), $app->tform->wordbook["database_user_client_change_used_txt"]).'<br />';
+			}
+			unset($rec);
+		}
+
 		$dbuser_prefix = $app->tools_sites->getPrefix($this->oldDataRecord['database_user_prefix'], $dbuser_prefix);
 		$this->dataRecord['database_user_prefix'] = $dbuser_prefix;
 
 		//* Database username shall not be empty
 		if($this->dataRecord['database_user'] == '') $app->tform->errorMessage .= $app->tform->wordbook["database_user_error_empty"].'<br />';
+		if($this->oldDataRecord['database_user'] != $dbuser_prefix . $this->dataRecord['database_user'] && $app->tools_sites->prefixJoinsDigits($dbuser_prefix, $this->dataRecord['database_user'])) $app->tform->errorMessage .= $app->tform->wordbook["database_user_error_prefix_digit"].'<br />';
 
 		if(strlen($dbuser_prefix . $this->dataRecord['database_user']) > 32) $app->tform->errorMessage .= str_replace('{user}', htmlentities($dbuser_prefix . $this->dataRecord['database_user'], ENT_QUOTES, 'UTF-8'), $app->tform->wordbook["database_user_error_len"]).'<br />';
 
@@ -223,6 +239,7 @@ class page_action extends tform_actions {
 		$dbuser_prefix = $app->tools_sites->replacePrefix($global_config['dbuser_prefix'], $this->dataRecord);
 
 		$this->dataRecord['database_user_prefix'] = $dbuser_prefix;
+		if($app->tools_sites->prefixJoinsDigits($dbuser_prefix, $this->dataRecord['database_user'])) $app->tform->errorMessage .= $app->tform->wordbook["database_user_error_prefix_digit"].'<br />';
 
 		if(strlen($dbuser_prefix . $this->dataRecord['database_user']) > 32) $app->tform->errorMessage .= str_replace('{user}', htmlentities($dbuser_prefix . $this->dataRecord['database_user'], ENT_QUOTES, 'UTF-8'), $app->tform->wordbook["database_user_error_len"]).'<br />';
 
@@ -251,11 +268,11 @@ class page_action extends tform_actions {
 
 		if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE web_database_user SET sys_groupid = ?, sys_perm_group = 'riud' WHERE database_user_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE web_database_user SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'riud' WHERE database_user_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE web_database_user SET sys_groupid = ?, sys_perm_group = 'riud' WHERE database_user_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE web_database_user SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'riud' WHERE database_user_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 	}
 
@@ -264,11 +281,11 @@ class page_action extends tform_actions {
 
 		if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE web_database_user SET sys_groupid = ?, sys_perm_group = 'riud' WHERE database_user_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE web_database_user SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'riud' WHERE database_user_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE web_database_user SET sys_groupid = ?, sys_perm_group = 'riud' WHERE database_user_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE web_database_user SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'riud' WHERE database_user_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 	}
 

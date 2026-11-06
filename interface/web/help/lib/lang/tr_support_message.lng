@@ -13,4 +13,6 @@ $wb['answer_to_support_request_sent_txt'] = 'Destek isteğinize yazdığınız y
 $wb['support_request_sent_txt'] = 'Destek isteğiniz gönderildi. Lütfen bu e-postayı yanıtlamayın.';
 $wb['recipient_or_sender_email_address_not_valid_txt'] = 'Gönderen ya da alıcı adresi geçersiz olduğundan bu ileti gönderilemedi.';
 $wb['subject_is_empty'] = 'Konu boş olamaz.';
+$wb['recipient_id_is_not_integer'] = 'Invalid recipient or sender.';
+$wb['message_is_empty'] = 'The message can not be empty.';
 ?>

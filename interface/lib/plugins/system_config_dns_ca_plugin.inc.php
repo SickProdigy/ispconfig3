@@ -77,24 +77,34 @@ class system_config_dns_ca_plugin {
 		if(($page_form->dataRecord['ssl_letsencrypt'] == 'y') && ($global_config['le_caa_autocreate_options'] != 'n')) {
 			$domain = $page_form->dataRecord['domain'];
 			$subdomain = $page_form->dataRecord['subdomain'];
-			$temp=$app->db->queryAllRecords("SELECT * FROM dns_rr WHERE type = 'CAA' AND (name = ? OR name = ?) AND data like ?", $domain.'.', $subdomain.'.'.$domain.'.', '%letsencrypt%');
-			if(count($temp) == 0) {
+			// only a zone of the website owner gets the record
+			$web = $app->db->queryOneRecord("SELECT sys_groupid FROM web_domain WHERE domain_id = ?", $page_form->id);
+			$soa = is_array($web) ? $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE origin = ? AND sys_groupid = ?", $domain.'.', $web['sys_groupid']) : false;
+			$temp = is_array($soa) ? $app->db->queryAllRecords("SELECT * FROM dns_rr WHERE zone = ? AND type = 'CAA' AND (name = ? OR name = ?) AND data like ?", $soa['id'], $domain.'.', $subdomain.'.'.$domain.'.', '%letsencrypt%') : array();
+			if(is_array($soa) && count($temp) == 0) {
 				$caa = $app->db->queryOneRecord("SELECT * FROM dns_ssl_ca WHERE ca_issue = 'letsencrypt.org' AND active = 'Y'");
-				$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE origin = ?", $domain.'.');
-				if(is_array($caa) && is_array($soa)) {
+				if(is_array($caa)) {
 					$records = array();
 					$records[] = $domain.'.';;
-					if($subdomain != '' && $subdomain != 'www' && $subdomain != 'none') $records[] = $subdomain.'.'.$domain;
+					if($subdomain != '' && $subdomain != 'www' && $subdomain != 'none') $records[] = $subdomain.'.'.$domain.'.';
 					foreach($records as $record) {
-						$new_rr = $app->db->queryOneRecord("SELECT * FROM dns_rr WHERE name = ?", $soa['origin']);
-						unset($new_rr['id']);
+						$new_rr = array(
+							'sys_userid' => $soa['sys_userid'],
+							'sys_groupid' => $soa['sys_groupid'],
+							'sys_perm_user' => $soa['sys_perm_user'],
+							'sys_perm_group' => $soa['sys_perm_group'],
+							'sys_perm_other' => $soa['sys_perm_other'],
+							'server_id' => $soa['server_id'],
+							'zone' => $soa['id'],
+							'aux' => 0
+						);
 						$new_rr['type'] = 'CAA';
 						$new_rr['name'] = $record;
 						$new_rr['data'] = "0 issue \"$caa[ca_issue]\"";
 						$new_rr['ttl'] = $soa['ttl'];
 						$new_rr['active'] = 'Y';
 				        $new_rr['stamp'] = date('Y-m-d H:i:s');
-		        		$new_rr['serial'] = $app->validate_dns->increase_serial($new_rr['serial']);
+		        		$new_rr['serial'] = $app->validate_dns->increase_serial($soa['serial']);
 				        $app->db->datalogInsert('dns_rr', $new_rr, 'id', $new_rr['zone']);
 						$zone = $app->db->queryOneRecord("SELECT id, serial FROM dns_soa WHERE active = 'Y' AND id = ?", $new_rr['zone']);
 						$new_serial = $app->validate_dns->increase_serial($zone['serial']);

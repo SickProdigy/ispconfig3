@@ -43,19 +43,23 @@ class remoting_monitor extends remoting {
 		
 		$server_id = intval($server_id);
 		
+		//* A mirror server also processes the jobs of its master
 		if($server_id == 0) {
-			$servers = $app->db->queryAllRecords("SELECT server_id, updated FROM server");
-			$sql = 'SELECT count(datalog_id) as jobqueue_count FROM sys_datalog WHERE ';
+			$servers = $app->db->queryAllRecords("SELECT server_id, mirror_server_id, updated FROM server");
+			if(empty($servers)) return 0;
+			$conditions = array();
+			$params = array();
 			foreach($servers as $sv) {
-				$sql .= " (datalog_id > ".$sv['updated']." AND server_id IN (0,".$sv['server_id'].")) OR ";
+				$conditions[] = '(datalog_id > ? AND server_id IN ?)';
+				$params[] = $sv['updated'];
+				$params[] = array(0, $sv['server_id'], $sv['mirror_server_id']);
 			}
-			$sql = substr($sql, 0, -4);
-			$tmp = $app->db->queryOneRecord($sql);
+			$tmp = $app->db->queryOneRecord('SELECT count(datalog_id) as jobqueue_count FROM sys_datalog WHERE '.implode(' OR ', $conditions), ...$params);
 			return $tmp['jobqueue_count'];
 			
 		} else {
-			$server = $app->db->queryOneRecord("SELECT updated FROM server WHERE server_id = ?",$server_id);
-			$tmp = $app->db->queryOneRecord('SELECT count(datalog_id) as jobqueue_count FROM sys_datalog WHERE datalog_id > ? AND server_id IN ?',$server['updated'], array(0, $server_id));
+			$server = $app->db->queryOneRecord("SELECT updated, mirror_server_id FROM server WHERE server_id = ?",$server_id);
+			$tmp = $app->db->queryOneRecord('SELECT count(datalog_id) as jobqueue_count FROM sys_datalog WHERE datalog_id > ? AND server_id IN ?',$server['updated'], array(0, $server_id, $server['mirror_server_id']));
 			return $tmp['jobqueue_count'];
 		}
 	}

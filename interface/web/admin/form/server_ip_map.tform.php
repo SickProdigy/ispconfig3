@@ -54,7 +54,11 @@ $form["tabs"]['server_ip_map'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => '',
-			'value'  => ''
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class'=> 'custom_datasource',
+				'function'=> 'admin_ip_map_servers'
+			),
+			'value'  => array('' => '')
 		),
 		'source_ip' => array (
 			'datatype' => 'VARCHAR',
@@ -63,7 +67,11 @@ $form["tabs"]['server_ip_map'] = array (
 				0 => array ( 'type' => 'NOTEMPTY', 'errmsg'=> 'source_ip_empty'),
 			),
 			'default' => '',
-			'value'  => ''
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class'=> 'custom_datasource',
+				'function'=> 'admin_ip_map_source_ips'
+			),
+			'value'  => array('' => '')
 		),
 		'destination_ip' => array (
 			'datatype' => 'VARCHAR',

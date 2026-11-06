@@ -8,4 +8,5 @@ $wb['description_txt'] = 'Περιγραφή';
 $wb['template_name_error_empty'] = 'Το όνομα του προτύπου είναι κενό.';
 $wb['template_file_error_empty'] = 'Το αρχείο του προτύπου δεν έχει καθοριστεί.';
 $wb['Template'] = 'Πρότυπο';
+$wb['template_file_error_invalid'] = 'The template file may only contain letters, numbers, dots, underscores and hyphens.';
 ?>

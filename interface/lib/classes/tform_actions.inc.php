@@ -77,16 +77,21 @@ class tform_actions {
 	 */
 
 
+	//* A locked client may not change or delete anything
+	function client_is_locked() {
+		global $app;
+
+		if($app->auth->is_admin()) return false;
+		$client_group_id = $app->functions->intval($_SESSION["s"]["user"]["default_group"]);
+		$client = $app->db->queryOneRecord("SELECT client.locked FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
+		return is_array($client) && $client['locked'] == 'y';
+	}
+
 	function onSubmit() {
 		global $app, $conf;
 
-		// check if the client is locked - he may not change anything, then.
-		if(!$app->auth->is_admin()) {
-			$client_group_id = $app->functions->intval($_SESSION["s"]["user"]["default_group"]);
-			$client = $app->db->queryOneRecord("SELECT client.locked FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
-			if(is_array($client) && $client['locked'] == 'y') {
-				$app->tform->errorMessage .= $app->lng("client_you_are_locked")."<br />";
-			}
+		if($this->client_is_locked()) {
+			$app->tform->errorMessage .= $app->lng("client_you_are_locked")."<br />";
 		}
 
 		// Calling the action functions
@@ -144,6 +149,9 @@ class tform_actions {
 
 				$this->onAfterDatalogSave();
 			}
+
+			//* stored values that were kept although they fail a check, shown on the next page
+			if(!empty($app->tform->warnings)) $_SESSION['show_info_msg'] = $app->lng('stored_values_kept_txt').'<br />'.implode('', $app->tform->warnings);
 
 			if($_REQUEST["next_tab"] == '') {
 				$list_name = $_SESSION["s"]["form"]["return_to"];
@@ -301,6 +309,8 @@ class tform_actions {
 
 		// Check CSRF Token
 		$app->auth->csrf_token_check('GET');
+
+		if($this->client_is_locked()) $app->error($app->lng('client_you_are_locked'));
 
 		include_once $list_def_file;
 

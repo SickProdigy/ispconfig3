@@ -199,8 +199,6 @@ class plugin_listview extends plugin_base {
 
 		$listTpl->setVar('app_logo', $app->_conf['logo']);
 
-		$listTpl->setVar('phpsessid', session_id());
-
 		$listTpl->setVar('theme', $_SESSION['s']['theme'], true);
 		$listTpl->setVar('html_content_encoding', $app->_conf['html_content_encoding']);
 

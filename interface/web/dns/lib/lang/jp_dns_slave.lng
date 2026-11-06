@@ -12,5 +12,7 @@ $wb['origin_error_empty'] = 'Zone empty. / ゾーン名を入力してくださ�
 $wb['origin_error_unique'] = 'There is already a record for this zone. / このゾーンは既に登録されています。';
 $wb['origin_error_regex'] = 'Zone has an invalid format. / ゾーン名の形式が不正です。';
 $wb['ns_error_regex'] = 'NS has a invalid format. / ネームサーバーの形式が不正です。';
+$wb['ns_error_public'] = 'NS: only public IP addresses can be used.';
 $wb['eg_domain_tld'] = '例: domain.tld.';
 $wb['ipv4_form_txt'] = '複数のIPはカンマで区切ってください';
+$wb['xfer_error_regex'] = 'Invalid IP/Range. / ゾーン転送許可IPには正しいIPアドレスまたは "any" を入力してください。';

@@ -136,6 +136,15 @@ class installer_base extends stdClass {
 		echo 'WARNING: '.$msg."\n";
 	}
 
+	//** vlogger writes the Apache website logs and needs the Perl module Date::Format
+	public function vlogger_perl_module_warning() {
+		global $conf;
+
+		if($conf['apache']['installed'] != true) return;
+		exec('perl -MDate::Format -e1 2>/dev/null', $out, $ret);
+		if($ret != 0) $this->warning('The Perl module Date::Format is missing, vlogger can not write the website logs of Apache. Install the package libtimedate-perl (Debian, Ubuntu) or perl-TimeDate (CentOS, AlmaLinux, Rocky Linux).');
+	}
+
 	public function simple_query($query, $answers, $default, $name = '') {
 		global $autoinstall, $autoupdate;
 		$finished = false;
@@ -434,20 +443,20 @@ class installer_base extends stdClass {
 		if(count($db_tables) > 0) {
 			$this->error('Stopped: Database already contains some tables.');
 		} else {
-			if($conf['mysql']['admin_password'] == '') {
-				caselog("mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -P ".escapeshellarg($conf['mysql']['port'])." ".escapeshellarg($conf['mysql']['database'])." < '".ISPC_INSTALL_ROOT."/install/sql/ispconfig3.sql' &> /dev/null",
-					__FILE__, __LINE__, 'read in ispconfig3.sql', 'could not read in ispconfig3.sql');
-			} else {
-				caselog("mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -p".escapeshellarg($conf['mysql']['admin_password'])." -P ".escapeshellarg($conf['mysql']['port'])." ".escapeshellarg($conf['mysql']['database'])." < '".ISPC_INSTALL_ROOT."/install/sql/ispconfig3.sql' &> /dev/null",
-					__FILE__, __LINE__, 'read in ispconfig3.sql', 'could not read in ispconfig3.sql');
-			}
+			caselog("mysql ".mysql_admin_option()." --default-character-set=".escapeshellarg($conf['mysql']['charset'])." ".escapeshellarg($conf['mysql']['database'])." < '".ISPC_INSTALL_ROOT."/install/sql/ispconfig3.sql' > /dev/null 2>&1",
+				__FILE__, __LINE__, 'read in ispconfig3.sql', 'could not read in ispconfig3.sql');
 			$db_tables = $this->db->getTables();
 			if(count($db_tables) == 0) {
 				$this->error('Unable to load SQL-Dump into database table.');
 			}
 
-			//* Load system.ini into the sys_ini table
+			//* Load system.ini into the sys_ini table, a server that joins a multiserver setup takes it from the master
 			$system_ini = rf('tpl/system.ini.master');
+			if($conf['mysql']['master_slave_setup'] == 'y') {
+				$tmp = $this->dbmaster->queryOneRecord("SELECT config FROM ?? WHERE sysini_id = 1", $conf['mysql']['master_database'] . '.sys_ini');
+				if(is_array($tmp) && $tmp['config'] != '') $system_ini = $tmp['config'];
+				unset($tmp);
+			}
 			$this->db->query("UPDATE sys_ini SET config = ? WHERE sysini_id = 1", $system_ini);
 
 		}
@@ -466,7 +475,6 @@ class installer_base extends stdClass {
 
 		// Delete ISPConfig user in the local database, in case that it exists
 		$this->db->query("DROP USER ?@?", $conf['mysql']['ispconfig_user'], $from_host);
-		$this->db->query("DROP DATABASE IF EXISTS ?", $conf['mysql']['database']);
 
 		//* Create the ISPConfig database user and grant permissions in the local database
 		$query = 'CREATE USER ?@? IDENTIFIED BY ?';
@@ -651,7 +659,7 @@ class installer_base extends stdClass {
 					)', $conf['server_id'], $ip_type, $line);
 					$server_ip_id = $this->dbmaster->insertID();
 					$this->db->query('INSERT INTO server_ip (
-						server_php_id, sys_userid, sys_groupid, sys_perm_user, sys_perm_group,
+						server_ip_id, sys_userid, sys_groupid, sys_perm_user, sys_perm_group,
 						sys_perm_other, server_id, client_id, ip_type, ip_address,
 						virtualhost, virtualhost_port
 					) VALUES (
@@ -748,7 +756,8 @@ class installer_base extends stdClass {
 			}
 			foreach ($data as $item){
 				$hosts[$item['Host']]['user'] = $item['User'];
-				$hosts[$item['Host']]['db'] = $conf['mysql']['master_database'];
+				//* this server is the master, its database is the master database (dbmaster_database keeps the default name here)
+				$hosts[$item['Host']]['db'] = $conf['mysql']['database'];
 				$hosts[$item['Host']]['pwd'] = ''; // the user already exists, so we need no pwd!
 			}
 		}
@@ -820,6 +829,14 @@ class installer_base extends stdClass {
 					echo $query ."\n";
 				}
 				if(!$this->dbmaster->query($query, $value['db'] . '.web_domain', $value['user'], $host)) {
+					$this->warning('Unable to set rights of user in master database: '.$value['db']."\n Query: ".$query."\n Error: ".$this->dbmaster->errorMessage);
+				}
+
+				$query = "GRANT SELECT, UPDATE (`ssl_request`, `ssl_cert`, `ssl_action`, `ssl_key`) ON ?? TO ?@?";
+				if ($verbose){
+					echo $query ."\n";
+				}
+				if(!$this->dbmaster->query($query, $value['db'] . '.xmpp_domain', $value['user'], $host)) {
 					$this->warning('Unable to set rights of user in master database: '.$value['db']."\n Query: ".$query."\n Error: ".$this->dbmaster->errorMessage);
 				}
 
@@ -1012,6 +1029,148 @@ class installer_base extends stdClass {
 		return implode(', ', $result);
 	}
 
+	/**
+	 * Database level grants on the client databases of this server name the database exactly.
+	 * Grants that older versions made on names with "_" or "%" (wildcards in grants) are granted
+	 * again on the escaped name and then revoked. All other grants stay as they are.
+	 */
+	public function migrate_db_grant_names() {
+		global $conf;
+
+		$link = mysqli_init();
+		if(!@mysqli_real_connect($link, $conf['mysql']['host'], $conf['mysql']['admin_user'], $conf['mysql']['admin_password'], '', (int)$conf['mysql']['port'])) {
+			$this->warning('Unable to check the grants of the client databases: '.mysqli_connect_error());
+			return;
+		}
+		//* MySQL with partial_revokes reads "_" and "%" in grants literally
+		if(stripos(mysqli_get_server_info($link), 'mariadb') === false) {
+			$res = mysqli_query($link, 'SELECT @@GLOBAL.partial_revokes AS partial_revokes');
+			$row = $res ? mysqli_fetch_assoc($res) : null;
+			if(!empty($row['partial_revokes'])) {
+				mysqli_close($link);
+				return;
+			}
+		}
+
+		$master_database = $conf['mysql']['master_slave_setup'] == 'y' ? $conf['mysql']['master_database'] : $conf['mysql']['database'];
+		//* a mirror server has the databases of the server it mirrors
+		$server = $this->dbmaster->queryOneRecord('SELECT mirror_server_id FROM ?? WHERE server_id = ?', $master_database.'.server', $conf['server_id']);
+		$databases = $this->dbmaster->queryAllRecords("SELECT d.database_name, u.database_user, r.database_user AS database_ro_user FROM ?? d LEFT JOIN ?? u ON u.database_user_id = d.database_user_id LEFT JOIN ?? r ON r.database_user_id = d.database_ro_user_id WHERE d.server_id IN (?, ?) AND d.type = 'mysql'",
+			$master_database.'.web_database', $master_database.'.web_database_user', $master_database.'.web_database_user', $conf['server_id'], is_array($server) ? (int)$server['mirror_server_id'] : 0);
+		$quote = function($name) { return '`'.str_replace('`', '``', $name).'`'; };
+		$migrated = 0;
+		foreach(is_array($databases) ? $databases : array() as $database) {
+			$name = $database['database_name'];
+			$escaped = str_replace(array('\\', '_', '%'), array('\\\\', '\\_', '\\%'), $name);
+			if($escaped == $name) continue;
+			$users = array_unique(array_filter(array($database['database_user'], $database['database_ro_user'])));
+			if(empty($users)) continue;
+			$res = mysqli_query($link, "SELECT * FROM mysql.db WHERE Db = '".mysqli_real_escape_string($link, $name)."' AND User IN ('".implode("','", array_map(function($user) use ($link) { return mysqli_real_escape_string($link, $user); }, $users))."')");
+			$rows = $res ? mysqli_fetch_all($res, MYSQLI_ASSOC) : array();
+			if(empty($rows)) continue;
+			if(strlen($escaped) > 64) {
+				$this->warning('The grants on the database '.$name.' keep their wildcards, the name is too long for a grant without them.');
+				continue;
+			}
+			$res = mysqli_query($link, "SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE '".mysqli_real_escape_string($link, $name)."' AND schema_name <> '".mysqli_real_escape_string($link, $name)."'");
+			$covered = $res ? array_column(mysqli_fetch_all($res, MYSQLI_ASSOC), 'schema_name') : array();
+			if(!empty($covered)) {
+				$this->warning('The grants on the database '.$name.' also covered the databases '.implode(', ', $covered).'.');
+			}
+			foreach($rows as $row) {
+				//* the privilege sets of the client database plugin
+				$privileges = array_keys(array_filter($row, function($value, $column) { return substr($column, -5) == '_priv' && $value == 'Y'; }, ARRAY_FILTER_USE_BOTH));
+				$all = array_diff(array_keys(array_filter($row, function($column) { return substr($column, -5) == '_priv'; }, ARRAY_FILTER_USE_KEY)), array('Grant_priv'));
+				sort($privileges);
+				sort($all);
+				if($privileges == $all) {
+					$grants = 'ALL PRIVILEGES';
+				} elseif($privileges == array('Select_priv')) {
+					$grants = 'SELECT';
+				} elseif($privileges == array('Alter_priv', 'Delete_priv', 'Drop_priv', 'Select_priv')) {
+					$grants = 'SELECT, DELETE, ALTER, DROP';
+				} else {
+					$this->warning('The grant of '.$row['User'].'@'.$row['Host'].' on the database '.$name.' was changed by hand and is not migrated.');
+					continue;
+				}
+				$account = "'".mysqli_real_escape_string($link, $row['User'])."'@'".mysqli_real_escape_string($link, $row['Host'])."'";
+				if(!mysqli_query($link, 'GRANT '.$grants.' ON '.$quote($escaped).'.* TO '.$account)) {
+					$this->warning('Unable to grant '.$row['User'].'@'.$row['Host'].' on the database '.$name.': '.mysqli_error($link));
+					continue;
+				}
+				if(!mysqli_query($link, 'REVOKE ALL PRIVILEGES ON '.$quote($name).'.* FROM '.$account)) {
+					$this->warning('Unable to revoke the old grant of '.$row['User'].'@'.$row['Host'].' on the database '.$name.': '.mysqli_error($link));
+					continue;
+				}
+				$migrated++;
+			}
+		}
+		mysqli_close($link);
+		if($migrated > 0) {
+			swriteln('Grants of client databases without wildcards: '.$migrated.' updated.');
+		}
+	}
+
+	/**
+	 * Only the owner and the roles granted by ISPConfig connect to the PostgreSQL client databases of this server,
+	 * read-only users read only their own database, as for the databases created by this version.
+	 */
+	public function migrate_pg_database_access() {
+		global $conf;
+
+		$conf_file = $conf['ispconfig_install_dir'].'/server/lib/postgresql_clientdb.conf';
+		if(!is_file($conf_file)) return;
+		if(!function_exists('pg_connect')) {
+			$this->warning('Unable to check the PostgreSQL client databases, the PHP pgsql extension is missing.');
+			return;
+		}
+		$clientdb_host = $clientdb_user = $clientdb_password = '';
+		include $conf_file;
+		$link = @pg_connect('host='.$clientdb_host.' dbname=postgres user='.$clientdb_user.' password='.$clientdb_password);
+		if(!$link) {
+			$this->warning('Unable to check the PostgreSQL client databases: login failed.');
+			return;
+		}
+
+		$master_database = $conf['mysql']['master_slave_setup'] == 'y' ? $conf['mysql']['master_database'] : $conf['mysql']['database'];
+		//* a mirror server has the databases of the server it mirrors
+		$server = $this->dbmaster->queryOneRecord('SELECT mirror_server_id FROM ?? WHERE server_id = ?', $master_database.'.server', $conf['server_id']);
+		$databases = $this->dbmaster->queryAllRecords("SELECT d.database_name, d.active, r.database_user AS database_ro_user FROM ?? d LEFT JOIN ?? r ON r.database_user_id = d.database_ro_user_id WHERE d.server_id IN (?, ?) AND d.type = 'postgresql'",
+			$master_database.'.web_database', $master_database.'.web_database_user', $conf['server_id'], is_array($server) ? (int)$server['mirror_server_id'] : 0);
+		foreach(is_array($databases) ? $databases : array() as $database) {
+			$name = strtolower($database['database_name']);
+			if(in_array($name, array('postgres', 'template0', 'template1'))) continue;
+			$res = pg_query_params($link, 'SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = $1', array($name));
+			if(!$res || pg_num_rows($res) == 0) continue;
+			$owner = pg_escape_identifier($link, pg_fetch_result($res, 0, 0));
+			if(!@pg_query($link, 'REVOKE CONNECT ON DATABASE '.pg_escape_identifier($link, $name).' FROM PUBLIC')) {
+				$this->warning('Unable to revoke the connect privilege of PUBLIC on the PostgreSQL database '.$name.': '.pg_last_error($link));
+			}
+			if(empty($database['database_ro_user'])) continue;
+			//* the read-only user gets read access to this database instead of all databases (pg_read_all_data)
+			$user = pg_escape_identifier($link, strtolower($database['database_ro_user']));
+			@pg_query($link, 'REVOKE pg_read_all_data FROM '.$user);
+			if($database['active'] != 'y') continue;
+			$db_link = @pg_connect('host='.$clientdb_host." dbname='".addcslashes($name, "'\\")."' user=".$clientdb_user.' password='.$clientdb_password);
+			if(!$db_link) {
+				$this->warning('Unable to grant read access on the PostgreSQL database '.$name.' to '.$database['database_ro_user'].': login failed.');
+				continue;
+			}
+			$sql = '';
+			$res = pg_query($db_link, "SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'");
+			while($res && $row = pg_fetch_assoc($res)) {
+				$schema = pg_escape_identifier($db_link, $row['nspname']);
+				$sql .= 'GRANT USAGE ON SCHEMA '.$schema.' TO '.$user.'; GRANT SELECT ON ALL TABLES IN SCHEMA '.$schema.' TO '.$user.'; GRANT SELECT ON ALL SEQUENCES IN SCHEMA '.$schema.' TO '.$user.'; ';
+			}
+			$sql .= 'ALTER DEFAULT PRIVILEGES FOR ROLE '.$owner.' GRANT USAGE ON SCHEMAS TO '.$user.'; ALTER DEFAULT PRIVILEGES FOR ROLE '.$owner.' GRANT SELECT ON TABLES TO '.$user.'; ALTER DEFAULT PRIVILEGES FOR ROLE '.$owner.' GRANT SELECT ON SEQUENCES TO '.$user.';';
+			if(!@pg_query($db_link, $sql)) {
+				$this->warning('Unable to grant read access on the PostgreSQL database '.$name.' to '.$database['database_ro_user'].': '.pg_last_error($db_link));
+			}
+			pg_close($db_link);
+		}
+		pg_close($link);
+	}
+
 	//** writes postfix configuration files
 	public function process_postfix_config($configfile) {
 		global $conf;
@@ -1051,9 +1210,9 @@ class installer_base extends stdClass {
 		wf($full_file_name, $content);
 
 		//* Changing mode and group of the new created config file
-		caselog('chmod u=rw,g=r,o= '.escapeshellarg($full_file_name).' &> /dev/null',
+		caselog('chmod u=rw,g=r,o= '.escapeshellarg($full_file_name).' > /dev/null 2>&1',
 			__FILE__, __LINE__, 'chmod on '.$full_file_name, 'chmod on '.$full_file_name.' failed');
-		caselog('chgrp '.escapeshellarg($postfix_group).' '.escapeshellarg($full_file_name).' &> /dev/null',
+		caselog('chgrp '.escapeshellarg($postfix_group).' '.escapeshellarg($full_file_name).' > /dev/null 2>&1',
 			__FILE__, __LINE__, 'chgrp on '.$full_file_name, 'chgrp on '.$full_file_name.' failed');
 
 	}
@@ -1076,6 +1235,11 @@ class installer_base extends stdClass {
 				copy($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$jk_init.'.master', $config_dir.'/'.$dest_jk_init);
 			} else {
 				copy('tpl/'.$jk_init.'.master', $config_dir.'/'.$dest_jk_init);
+				//* [php] includes the section of the version /usr/bin/php resolves to, php_common only if there is none
+				$jk_init_content = file_get_contents($config_dir.'/'.$dest_jk_init);
+				$php_section = '';
+				if(preg_match('/php(\d+)\.(\d+)$/', (string)realpath('/usr/bin/php'), $matches) && preg_match('/^\[php'.$matches[1].'_'.$matches[2].'\]\r?$/m', $jk_init_content)) $php_section = ', php'.$matches[1].'_'.$matches[2];
+				file_put_contents($config_dir.'/'.$dest_jk_init, preg_replace('/^(includesections = php_common), php7_3(\r?)$/m', '${1}'.$php_section.'${2}', $jk_init_content, 1));
 			}
 			if(is_file($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$jk_chrootsh.'.master')) {
 				copy($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$jk_chrootsh.'.master', $config_dir.'/'.$dest_jk_chrootsh);
@@ -1377,7 +1541,7 @@ class installer_base extends stdClass {
 
 		// Cleanup deprecated option, replaced by smtpd_tls_security_level.
 		$command = 'postconf -X smtpd_use_tls';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* mysql-verify_recipients.cf
 		$this->process_postfix_config('mysql-verify_recipients.cf');
@@ -1406,10 +1570,10 @@ class installer_base extends stdClass {
 
 		//* Creating virtual mail user and group
 		$command = 'groupadd -g '.$cf['vmail_groupid'].' '.$cf['vmail_groupname'];
-		if(!is_group($cf['vmail_groupname'])) caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		if(!is_group($cf['vmail_groupname'])) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		$command = 'useradd -g '.$cf['vmail_groupname'].' -u '.$cf['vmail_userid'].' '.$cf['vmail_username'].' -d '.$cf['vmail_mailbox_base'].' -m';
-		if(!is_user($cf['vmail_username'])) caselog("$command &> /dev/null", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		if(!is_user($cf['vmail_username'])) caselog("$command > /dev/null 2>&1", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* These postconf commands will be executed on installation and update
 		$server_ini_rec = $this->db->queryOneRecord("SELECT config FROM ?? WHERE server_id = ?", $conf["mysql"]["database"] . '.server', $conf['server_id']);
@@ -1565,7 +1729,7 @@ class installer_base extends stdClass {
 		//* Executing the postconf commands
 		foreach($postconf_commands as $cmd) {
 			$command = "postconf -e '$cmd'";
-			caselog($command." &> /dev/null", __FILE__, __LINE__, 'EXECUTED: '.$command, 'Failed to execute the command '.$command);
+			caselog($command." > /dev/null 2>&1", __FILE__, __LINE__, 'EXECUTED: '.$command, 'Failed to execute the command '.$command);
 		}
 
 		if(!stristr($options, 'dont-create-certs')) {
@@ -1580,12 +1744,12 @@ class installer_base extends stdClass {
 			exec($command);
 
 			$command = 'chmod o= '.$config_dir.'/smtpd.key';
-			caselog($command.' &> /dev/null', __FILE__, __LINE__, 'EXECUTED: '.$command, 'Failed to execute the command '.$command);
+			caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, 'EXECUTED: '.$command, 'Failed to execute the command '.$command);
 		}
 
 		//** We have to change the permissions of the courier authdaemon directory to make it accessible for maildrop.
 		$command = 'chmod 755  /var/run/courier/authdaemon/';
-		if(is_file('/var/run/courier/authdaemon/')) caselog($command.' &> /dev/null', __FILE__, __LINE__, 'EXECUTED: '.$command, 'Failed to execute the command '.$command);
+		if(is_file('/var/run/courier/authdaemon/')) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, 'EXECUTED: '.$command, 'Failed to execute the command '.$command);
 
 		//* Check maildrop service in posfix master.cf
 		$quoted_regex = '^maildrop   unix.*pipe flags=DRhu user=vmail '.preg_quote('argv=/usr/bin/maildrop -d '.$cf['vmail_username'].' ${extension} ${recipient} ${user} ${nexthop} ${sender}', '/');
@@ -1624,18 +1788,21 @@ class installer_base extends stdClass {
 		//* Create the directory for the custom mailfilters
 		if(!is_dir($cf['vmail_mailbox_base'].'/mailfilters')) {
 			$command = 'mkdir '.$cf['vmail_mailbox_base'].'/mailfilters';
-			caselog($command." &> /dev/null", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			caselog($command." > /dev/null 2>&1", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		}
 
 		//* Chmod and chown the .mailfilter file
 		$command = 'chown '.$cf['vmail_username'].':'.$cf['vmail_groupname'].' '.$cf['vmail_mailbox_base'].'/.mailfilter';
-		caselog($command." &> /dev/null", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command." > /dev/null 2>&1", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		$command = 'chmod 600 '.$cf['vmail_mailbox_base'].'/.mailfilter';
-		caselog($command." &> /dev/null", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command." > /dev/null 2>&1", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* Migrate postfix map files to the correct database format (e.g. hash -> lmdb)
 		$this->migrate_postfix_db_files();
+
+		//* The relay host password map and its indexed copies are readable by root only
+		foreach(glob($config_dir.'/sasl_passwd*') as $f) if(!is_link($f)) chmod($f, 0600);
 
 	}
 
@@ -1836,7 +2003,7 @@ class installer_base extends stdClass {
 		// Executing the postconf commands
 		foreach($postconf_commands as $cmd) {
 			$command = "postconf -e '$cmd'";
-			caselog($command." &> /dev/null", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			caselog($command." > /dev/null 2>&1", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		}
 
 		//* backup dovecot.conf
@@ -1917,13 +2084,13 @@ class installer_base extends stdClass {
 					if(file_exists('/var/lib/dovecot/ssl-parameters.dat')) {
 						// convert existing ssl parameters file
 						$command = 'dd if=/var/lib/dovecot/ssl-parameters.dat bs=1 skip=88 | openssl dhparam -inform der > /etc/dovecot/dh.pem';
-						caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+						caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 					} else {
 						//Create a new dhparams file. We use 2048 bit only as it simply takes too long
 						//   on smaller systems to generate a 4096 bit dh file (> 30 minutes). If you need
 						//   a 4096 bit file, create it manually before you install ISPConfig
 						$command = 'openssl dhparam -out /etc/dovecot/dh.pem 2048';
-						caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+						caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 					}
 					*/
 				}
@@ -2061,7 +2228,7 @@ class installer_base extends stdClass {
 			// Executing the postconf commands
 			foreach($postconf_commands as $cmd) {
 				$command = "postconf -e '$cmd'";
-				caselog($command." &> /dev/null", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+				caselog($command." > /dev/null 2>&1", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 			}
 
 			// Adding amavis-services to the master.cf file
@@ -2115,6 +2282,11 @@ class installer_base extends stdClass {
 		if(!empty($amavis_user)) exec('chown -R '.$amavis_user.' /var/lib/amavis/dkim');
 		if(!empty($amavis_group)) exec('chgrp -R '.$amavis_group.' /var/lib/amavis/dkim');
 
+	}
+
+	//* Value for a double quoted string of the Rspamd configuration
+	private function rspamd_ucl_string($value) {
+		return addcslashes(preg_replace('/[\x00-\x1F\x7F]/', '', (string)$value), '\\"');
 	}
 
 	public function configure_rspamd() {
@@ -2246,7 +2418,7 @@ class installer_base extends stdClass {
 		# local.d templates with template tags
 		# note: ensure these template files are in server/conf/ and symlinked in install/tpl/
 		$local_d = array(
-			'dkim_signing.conf',	# dkim_signing.conf no longer uses template tags, could move below
+			'dkim_signing.conf',
 			'options.inc',
 			'redis.conf',
 			'classifier-bayes.conf',
@@ -2260,15 +2432,21 @@ class installer_base extends stdClass {
 			}
 
 			$tpl->setVar('dkim_path', $mail_config['dkim_path']);
-			$tpl->setVar('rspamd_redis_servers', (isset($mail_config['rspamd_redis_servers']) ? $mail_config['rspamd_redis_servers'] : ''));
-			$tpl->setVar('rspamd_redis_password', (isset($mail_config['rspamd_redis_password']) ? $mail_config['rspamd_redis_password'] : ''));
-			$tpl->setVar('rspamd_redis_bayes_servers', (isset($mail_config['rspamd_redis_bayes_servers']) ? $mail_config['rspamd_redis_bayes_servers'] : ''));
-			$tpl->setVar('rspamd_redis_bayes_password', (isset($mail_config['rspamd_redis_bayes_password']) ? $mail_config['rspamd_redis_bayes_password'] : ''));
+			$tpl->setVar('rspamd_dkim_sign_local', isset($mail_config['rspamd_dkim_sign_local']) ? $mail_config['rspamd_dkim_sign_local'] : 'n');
+			$tpl->setVar('reject_sender_login_mismatch', isset($mail_config['reject_sender_login_mismatch']) ? $mail_config['reject_sender_login_mismatch'] : 'n');
+			$tpl->setVar('rspamd_redis_servers', $this->rspamd_ucl_string(isset($mail_config['rspamd_redis_servers']) ? $mail_config['rspamd_redis_servers'] : ''));
+			$tpl->setVar('rspamd_redis_password', $this->rspamd_ucl_string(isset($mail_config['rspamd_redis_password']) ? $mail_config['rspamd_redis_password'] : ''));
+			$tpl->setVar('rspamd_redis_bayes_servers', $this->rspamd_ucl_string(isset($mail_config['rspamd_redis_bayes_servers']) ? $mail_config['rspamd_redis_bayes_servers'] : ''));
+			$tpl->setVar('rspamd_redis_bayes_password', $this->rspamd_ucl_string(isset($mail_config['rspamd_redis_bayes_password']) ? $mail_config['rspamd_redis_bayes_password'] : ''));
 			if(count($local_addrs) > 0) {
 				$tpl->setLoop('local_addrs', $local_addrs);
 			}
 
+			//* the files with passwords are created readable by root only, group and mode are set below
+			$old_umask = umask();
+			if(in_array($f, array('redis.conf', 'classifier-bayes.conf'))) umask(0077);
 			wf("/etc/rspamd/local.d/{$f}", $tpl->grab());
+			umask($old_umask);
 		}
 
 
@@ -2371,7 +2549,8 @@ class installer_base extends stdClass {
 			}
 		}
 
-		exec('chmod a+r,-x+X /etc/rspamd/local.d/* /etc/rspamd/local.d/maps.d/* /etc/rspamd/override.d/*');
+		//* the files with passwords keep their mode, it is set below
+		exec('find /etc/rspamd/local.d /etc/rspamd/local.d/maps.d /etc/rspamd/override.d -mindepth 1 -maxdepth 1 ! -path /etc/rspamd/local.d/redis.conf ! -path /etc/rspamd/local.d/classifier-bayes.conf ! -path /etc/rspamd/local.d/worker-controller.inc -exec chmod a+r,-x+X {} + 2>/dev/null');
 		# protect passwords in these files
 		exec('chgrp _rspamd /etc/rspamd/local.d/redis.conf /etc/rspamd/local.d/classifier-bayes.conf');
 		exec('chmod 640 /etc/rspamd/local.d/redis.conf /etc/rspamd/local.d/classifier-bayes.conf');
@@ -2384,7 +2563,7 @@ class installer_base extends stdClass {
 		# unneccesary, since this was done above?
 		if(is_user('_rspamd') && is_group('amavis')) {
 			$command = 'usermod -a -G amavis _rspamd';
-			caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		}
 
 		# Note: settings.conf is included by default by /etc/rspamd/settings.conf
@@ -2416,9 +2595,16 @@ class installer_base extends stdClass {
 		if($crypted_password) {
 			$rspamd_password = $crypted_password;
 		}
-		$tpl->setVar('rspamd_password', $rspamd_password);
+		$tpl->setVar('rspamd_password', $this->rspamd_ucl_string($rspamd_password));
+		$old_umask = umask(0077);
 		wf('/etc/rspamd/local.d/worker-controller.inc', $tpl->grab());
-		chmod('/etc/rspamd/local.d/worker-controller.inc', 0644);
+		umask($old_umask);
+		exec('chgrp _rspamd /etc/rspamd/local.d/worker-controller.inc');
+		chmod('/etc/rspamd/local.d/worker-controller.inc', 0640);
+		//* The controller requires the password from every address (replaces the secure_ip list of the package configuration), other settings in the file stay
+		$controller_override = '/etc/rspamd/override.d/worker-controller.inc';
+		$controller_override_content = is_file($controller_override) ? rf($controller_override) : '';
+		if(!preg_match('/^\s*secure_ip\b/m', $controller_override_content)) wf($controller_override, ltrim(rtrim($controller_override_content)."\nsecure_ip = [];\n"));
 
 		// rspamd.local.lua
 		if(file_exists($conf['ispconfig_install_dir']."/server/conf-custom/install/rspamd.local.lua.master")) {
@@ -2454,13 +2640,13 @@ class installer_base extends stdClass {
 		if(!@is_dir($config_dir)) mkdir(escapeshellcmd($config_dir), 0700, true);
 
 		$command = 'useradd -d '.$config_dir.' getmail';
-		if(!is_user('getmail')) caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		if(!is_user('getmail')) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		$command = "chown -R getmail $config_dir";
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		$command = "chmod -R 700 $config_dir";
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 	}
 
 
@@ -2495,7 +2681,8 @@ class installer_base extends stdClass {
 
 		if(is_file('/etc/default/pure-ftpd-common')) {
 			replaceLine('/etc/default/pure-ftpd-common', 'STANDALONE_OR_INETD=inetd', 'STANDALONE_OR_INETD=standalone', 1, 0);
-			replaceLine('/etc/default/pure-ftpd-common', 'VIRTUALCHROOT=false', 'VIRTUALCHROOT=true', 1, 0);
+			//* real chroot, the log folder of a website is a bind mount
+			replaceLine('/etc/default/pure-ftpd-common', 'VIRTUALCHROOT=true', 'VIRTUALCHROOT=false', 1, 0);
 		}
 
 		if(is_file('/etc/inetd.conf')) {
@@ -2531,25 +2718,21 @@ class installer_base extends stdClass {
 	public function configure_powerdns() {
 		global $conf;
 
-		//* Create the database
-		if(!$this->db->query('CREATE DATABASE IF NOT EXISTS ?? DEFAULT CHARACTER SET ?', $conf['powerdns']['database'], $conf['mysql']['charset'])) {
+		//* Create the database and the grant with the MySQL admin account (on update $this->db uses the ISPConfig account)
+		$admin_db = new db();
+		if(!$admin_db->query('CREATE DATABASE IF NOT EXISTS ?? DEFAULT CHARACTER SET ?', $conf['powerdns']['database'], $conf['mysql']['charset'])) {
 			$this->error('Unable to create MySQL database: '.$conf['powerdns']['database'].'.');
 		}
 
 		//* Create the ISPConfig database user in the local database
 		$query = "GRANT ALL ON ??.* TO ?@?";
-		if(!$this->db->query($query, $conf['powerdns']['database'], $conf['mysql']['ispconfig_user'], 'localhost')) {
-			$this->error('Unable to create user for powerdns database Error: '.$this->db->errorMessage);
+		if(!$admin_db->query($query, $conf['powerdns']['database'], $conf['mysql']['ispconfig_user'], 'localhost')) {
+			$this->error('Unable to create user for powerdns database Error: '.$admin_db->errorMessage);
 		}
 
 		//* load the powerdns databse dump
-		if($conf['mysql']['admin_password'] == '') {
-			caselog("mysql --default-character-set=".$conf['mysql']['charset']." -h '".$conf['mysql']['host']."' -u '".$conf['mysql']['admin_user']."' --force '".$conf['powerdns']['database']."' < '".ISPC_INSTALL_ROOT."/install/sql/powerdns.sql' &> /dev/null",
-				__FILE__, __LINE__, 'read in ispconfig3.sql', 'could not read in powerdns.sql');
-		} else {
-			caselog("mysql --default-character-set=".$conf['mysql']['charset']." -h '".$conf['mysql']['host']."' -u '".$conf['mysql']['admin_user']."' -p'".$conf['mysql']['admin_password']."' --force '".$conf['powerdns']['database']."' < '".ISPC_INSTALL_ROOT."/install/sql/powerdns.sql' &> /dev/null",
-				__FILE__, __LINE__, 'read in ispconfig3.sql', 'could not read in powerdns.sql');
-		}
+		caselog("mysql ".mysql_admin_option()." --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force ".escapeshellarg($conf['powerdns']['database'])." < '".ISPC_INSTALL_ROOT."/install/sql/powerdns.sql' > /dev/null 2>&1",
+			__FILE__, __LINE__, 'read in ispconfig3.sql', 'could not read in powerdns.sql');
 
 		//* Create the powerdns config file
 		$configfile = 'pdns.local';
@@ -2604,9 +2787,11 @@ class installer_base extends stdClass {
 		if(!@is_dir($content)) mkdir($content, 02770, true);
 
 		//* Chown the slave subdirectory to $conf['bind']['bind_user']
-		chown($content, $conf['bind']['bind_user']);
-		chgrp($content, $conf['bind']['bind_group']);
-		chmod($content, 02770);
+		if(!is_link($content)) {
+			chown($content, $conf['bind']['bind_user']);
+			chgrp($content, $conf['bind']['bind_group']);
+			chmod($content, 02770);
+		}
 
 		//* Install scripts for dnssec implementation
 		$this->process_bind_file('named.conf.options', '/etc/bind/', true); //TODO replace hardcoded path
@@ -2773,7 +2958,7 @@ class installer_base extends stdClass {
 			$tpl->setVar('logging','yes');
 		}
 
-		$records = $this->db->queryAllRecords("SELECT * FROM ?? WHERE server_id = ? AND virtualhost = 'y'", $conf['mysql']['master_database'] . '.server_ip', $conf['server_id']);
+		$records = $this->db->queryAllRecords("SELECT * FROM server_ip WHERE server_id = ? AND virtualhost = 'y'", $conf['server_id']);
 		$ip_addresses = array();
 
 		if(is_array($records) && count($records) > 0) {
@@ -2824,7 +3009,7 @@ class installer_base extends stdClass {
 
 		//* add a sshusers group
 		$command = 'groupadd sshusers';
-		if(!is_group('sshusers')) caselog($command.' &> /dev/null 2> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		if(!is_group('sshusers')) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 	}
 
@@ -2855,7 +3040,7 @@ class installer_base extends stdClass {
 
 		//* add a sshusers group
 		$command = 'groupadd sshusers';
-		if(!is_group('sshusers')) caselog($command.' &> /dev/null 2> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		if(!is_group('sshusers')) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		// add anonymized log option to nginxx.conf file
 		$nginx_conf_file = $conf['nginx']['config_dir'].'/nginx.conf';
@@ -2896,7 +3081,14 @@ class installer_base extends stdClass {
 		$configfile = 'apparmor_usr.sbin.named';
 		if(!is_dir('/etc/apparmor.d/local')) return;
 		if(is_file('/etc/apparmor.d/local/usr.sbin.named')) copy('/etc/apparmor.d/local/usr.sbin.named', '/etc/apparmor.d/local/usr.sbin.named~');
-		$content = rf("tpl/".$configfile.".master");
+		//* Append only the template lines that are missing, keep the existing lines
+		$content = rf('/etc/apparmor.d/local/usr.sbin.named');
+		$existing = array_map('trim', explode("\n", $content));
+		if($content != '' && substr($content, -1) != "\n") $content .= "\n";
+		foreach(explode("\n", rf("tpl/".$configfile.".master")) as $line) {
+			$line = trim($line);
+			if($line != '' && !in_array($line, $existing)) $content .= $line."\n";
+		}
 		wf('/etc/apparmor.d/local/usr.sbin.named', $content);
 
 		//* Reload the BIND profile. Without this the rules only become active after a reboot,
@@ -2976,10 +3168,7 @@ class installer_base extends stdClass {
 
 		if(!@is_dir('/var/lock/subsys')) caselog('mkdir /var/lock/subsys', __FILE__, __LINE__);
 
-		exec('which ipchains &> /dev/null', $ipchains_location, $ret_val);
-		if(!is_file('/sbin/ipchains') && !is_link('/sbin/ipchains') && $ret_val == 0) phpcaselog(@symlink(shell_exec('which ipchains'), '/sbin/ipchains'), 'create symlink', __FILE__, __LINE__);
-		unset($ipchains_location);
-		exec('which iptables &> /dev/null', $iptables_location, $ret_val);
+		exec('which iptables > /dev/null 2>&1', $iptables_location, $ret_val);
 		if(!is_file('/sbin/iptables') && !is_link('/sbin/iptables') && $ret_val == 0) phpcaselog(@symlink(trim(shell_exec('which iptables')), '/sbin/iptables'), 'create symlink', __FILE__, __LINE__);
 		unset($iptables_location);
 
@@ -3021,15 +3210,15 @@ class installer_base extends stdClass {
 			$install_dir = escapeshellcmd($conf['web']['website_basedir'].'/apps');
 
 			$command = 'groupadd '.$apps_vhost_user;
-			if(!is_group($apps_vhost_group)) caselog($command.' &> /dev/null 2> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			if(!is_group($apps_vhost_group)) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 			$command = 'useradd -g '.$apps_vhost_group.' -d '.$install_dir.' '.$apps_vhost_group;
-			if(!is_user($apps_vhost_user)) caselog($command.' &> /dev/null 2> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			if(!is_user($apps_vhost_user)) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 
 			//$command = 'adduser '.$conf['apache']['user'].' '.$apps_vhost_group;
 			$command = 'usermod -a -G '.$apps_vhost_group.' '.$conf['apache']['user'];
-			caselog($command.' &> /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 			if(!@is_dir($install_dir)){
 				mkdir($install_dir, 0755, true);
@@ -3118,15 +3307,15 @@ class installer_base extends stdClass {
 			}
 
 			$command = 'groupadd '.$apps_vhost_user;
-			if(!is_group($apps_vhost_group)) caselog($command.' &> /dev/null 2> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			if(!is_group($apps_vhost_group)) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 			$command = 'useradd -g '.$apps_vhost_group.' -d '.$install_dir.' '.$apps_vhost_group;
-			if(!is_user($apps_vhost_user)) caselog($command.' &> /dev/null 2> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			if(!is_user($apps_vhost_user)) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 
 			//$command = 'adduser '.$conf['nginx']['user'].' '.$apps_vhost_group;
 			$command = 'usermod -a -G '.$apps_vhost_group.' '.$conf['nginx']['user'];
-			caselog($command.' &> /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 			if(!@is_dir($install_dir)){
 				mkdir($install_dir, 0755, true);
@@ -3156,7 +3345,10 @@ class installer_base extends stdClass {
 			if($conf['web']['apps_vhost_ip'] == '_default_'){
 				$apps_vhost_ip = '';
 			} else {
-				$apps_vhost_ip = $conf['web']['apps_vhost_ip'].':';
+				//* an IPv6 address in brackets
+				$apps_vhost_ip = (strpos($conf['web']['apps_vhost_ip'], ':') !== false ? '['.trim($conf['web']['apps_vhost_ip'], '[]').']' : $conf['web']['apps_vhost_ip']).':';
+				//* a single address gets no listener on all IPv6 addresses
+				if($conf['web']['apps_vhost_ip'] != '*') $content = preg_replace('/^\s*listen \[::\]:\{apps_vhost_port\}.*\n/m', '', $content);
 			}
 
 			if($conf['rspamd']['installed'] == true) {
@@ -3285,7 +3477,7 @@ class installer_base extends stdClass {
 		//* Create the ISPConfig installation directory
 		if(!@is_dir($acme_dir)) {
 			$command = "mkdir -p $acme_dir";
-			caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		}
 
 		wf($vhost_conf_dir.'/' . $use_name, $tpl->grab());
@@ -3449,7 +3641,13 @@ class installer_base extends stdClass {
 
 		$acme_cert_dir = 'not found';
 		$check_acme_file = '';
-		if($certbot) {
+		//* the same order as the issue below: acme.sh first, then certbot
+		if($acme) {
+			$acme_cert_dir = $acme_cert_home . '/' . $hostname . '_ecc'; // always use ECC since we updated acme.sh
+			$check_acme_file = $acme_cert_dir . '/' . $hostname . '.cer';
+			swriteln('Using certificate path ' . $acme_cert_dir . ' / ' . $check_acme_file);
+			ilog('Using acme.sh certificate path ' . $acme_cert_dir);
+		} elseif($certbot) {
 			if(version_compare($certbot_version, '2.0', '>=')) {
 				$acme_cert_dir = '/etc/letsencrypt/live/' . $hostname . '_ecc';
 			} else {
@@ -3458,11 +3656,6 @@ class installer_base extends stdClass {
 			$check_acme_file = $acme_cert_dir . '/cert.pem';
 			swriteln('Using certificate path ' . $acme_cert_dir . ' / ' . $check_acme_file);
 			ilog('Using certbot certificate path ' . $acme_cert_dir);
-		} elseif($acme) {
-			$acme_cert_dir = $acme_cert_home . '/' . $hostname . '_ecc'; // always use ECC since we updated acme.sh
-			$check_acme_file = $acme_cert_dir . '/' . $hostname . '.cer';
-			swriteln('Using certificate path ' . $acme_cert_dir . ' / ' . $check_acme_file);
-			ilog('Using acme.sh certificate path ' . $acme_cert_dir);
 		} else {
 			swriteln('Failed discovering certbot or acme.sh and installing acme.sh. Will not be able to issue certificate during install.');
 			ilog('Failed discovering certbot or acme.sh. Cannot issue certificate during install.');
@@ -3475,16 +3668,15 @@ class installer_base extends stdClass {
 
 		$ip_address_match = false;
 		if(empty($dns_ips)) {
-			swriteln('No public DNS records found for ' . $hostname . ' (only loopback/local IPs from resolver). Skipping DNS check.');
-			ilog('No public DNS records found for ' . $hostname . ' - only loopback/link-local IPs returned by resolver, skipping DNS check');
-			$ip_address_match = true;
+			swriteln('No public DNS records found for ' . $hostname . ' (only loopback/local IPs from resolver).');
+			ilog('No public DNS records found for ' . $hostname . ' - only loopback/link-local IPs returned by resolver');
 		} elseif(!(($svr_ip4 && in_array($svr_ip4, $dns_ips)) || ($svr_ip6 && in_array($svr_ip6, $dns_ips)))) {
 			swriteln('Server\'s public ip(s) (' . implode(', ', array_filter([$svr_ip4, $svr_ip6])) . ') not found in A/AAAA records for ' . $hostname . ': ' . implode(', ', $dns_ips));
 			ilog('DNS mismatch: server IPs (' . implode(', ', array_filter([$svr_ip4, $svr_ip6])) . ') not in A/AAAA records for ' . $hostname . ': ' . implode(', ', $dns_ips));
-			if(strtolower($this->simple_query('Ignore DNS check and continue to request certificate?', array('y', 'n'), 'n', 'ignore_hostname_dns')) == 'y') {
-				$ip_address_match = true;
-			}
 		} else {
+			$ip_address_match = true;
+		}
+		if(!$ip_address_match && strtolower($this->simple_query('Ignore DNS check and continue to request certificate?', array('y', 'n'), 'n', 'ignore_hostname_dns')) == 'y') {
 			$ip_address_match = true;
 		}
 
@@ -3576,9 +3768,9 @@ class installer_base extends stdClass {
 
 			if($conf[$server]['installed'] == true && $conf[$server]['init_script'] != '') {
 				if($this->is_update) {
-					system($this->getinitcommand($conf[$server]['init_script'], 'force-reload') . ' &> /dev/null || ' . $this->getinitcommand($conf[$server]['init_script'], 'restart') . ' &> /dev/null');
+					system($this->getinitcommand($conf[$server]['init_script'], 'force-reload') . ' > /dev/null 2>&1 || ' . $this->getinitcommand($conf[$server]['init_script'], 'restart') . ' > /dev/null 2>&1');
 				} else {
-					system($this->getinitcommand($conf[$server]['init_script'], 'restart') . ' &> /dev/null');
+					system($this->getinitcommand($conf[$server]['init_script'], 'restart') . ' > /dev/null 2>&1');
 				}
 			}
 
@@ -3786,6 +3978,36 @@ class installer_base extends stdClass {
 		exec("chown -R root:root $ssl_dir");
 	}
 
+	//* Puts the values of the previous security_settings.ini into the new one, unless conf-custom holds the settings
+	protected function keep_security_settings($install_dir) {
+		$file = $install_dir.'/security/security_settings.ini';
+		if(!is_file($file.'~') || is_file($install_dir.'/server/conf-custom/install/security_settings.ini.master')) return;
+		$old = ini_to_array(file_get_contents($file.'~'));
+		$new = ini_to_array(file_get_contents($file));
+		foreach($new as $section => $values) {
+			foreach($values as $key => $value) {
+				if(isset($old[$section][$key])) $new[$section][$key] = $old[$section][$key];
+			}
+		}
+		wf($file, array_to_ini($new));
+	}
+
+	//* Switches the remote API off when there is no remote user (nobody can log in to it), unless conf-custom holds the settings
+	public function disable_unused_remote_api() {
+		global $conf;
+
+		$file = $conf['ispconfig_install_dir'].'/security/security_settings.ini';
+		if(!is_file($file) || is_file($conf['ispconfig_install_dir'].'/server/conf-custom/install/security_settings.ini.master')) return;
+		$content = file_get_contents($file);
+		$pattern = '/^remote_api_allowed=yes(?=[ \t\r]*$)/m';
+		if(!preg_match($pattern, $content)) return;
+		// remote users are stored in the master database
+		$rec = $this->dbmaster->queryOneRecord('SELECT COUNT(*) AS cnt FROM remote_user');
+		if(!is_array($rec) || $rec['cnt'] > 0) return;
+		wf($file, preg_replace($pattern, 'remote_api_allowed=no', $content));
+		swriteln('The remote API has been disabled because there is no remote user. To use it, set remote_api_allowed=yes in '.$file);
+	}
+
 	public function install_ispconfig() {
 		global $conf;
 
@@ -3794,30 +4016,30 @@ class installer_base extends stdClass {
 		//* Create the ISPConfig installation directory
 		if(!@is_dir($install_dir)) {
 			$command = "mkdir $install_dir";
-			caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		}
 
 		//* Create a ISPConfig user and group
 		$command = 'groupadd ispconfig';
-		if(!is_group('ispconfig')) caselog($command.' &> /dev/null 2> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		if(!is_group('ispconfig')) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		$command = 'useradd -g ispconfig -d '.$install_dir.' ispconfig';
-		if(!is_user('ispconfig')) caselog($command.' &> /dev/null 2> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		if(!is_user('ispconfig')) caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* copy the ISPConfig interface part
 		$command = 'cp -rf ../interface '.$install_dir;
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* copy the ISPConfig server part
 		$command = 'cp -rf ../server '.$install_dir;
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* Make a backup of the security settings
 		if(is_file('/usr/local/ispconfig/security/security_settings.ini')) copy('/usr/local/ispconfig/security/security_settings.ini','/usr/local/ispconfig/security/security_settings.ini~');
 
 		//* copy the ISPConfig security part
 		$command = 'cp -rf ../security '.$install_dir;
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		$configfile = 'security_settings.ini';
 		if(is_file($install_dir.'/security/'.$configfile)) {
@@ -3825,11 +4047,12 @@ class installer_base extends stdClass {
 		}
 		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$configfile.'.master', 'tpl/'.$configfile.'.master');
 		wf($install_dir.'/security/'.$configfile, $content);
+		$this->keep_security_settings($install_dir);
 
 		//* Create a symlink, so ISPConfig is accessible via web
 		// Replaced by a separate vhost definition for port 8080
 		// $command = "ln -s $install_dir/interface/web/ /var/www/ispconfig";
-		// caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		// caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* Create the config file for ISPConfig interface
 		$configfile = 'config.inc.php';
@@ -3838,13 +4061,13 @@ class installer_base extends stdClass {
 		}
 		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$configfile.'.master', 'tpl/'.$configfile.'.master');
 		$content = str_replace('{mysql_server_ispconfig_user}', $conf['mysql']['ispconfig_user'], $content);
-		$content = str_replace('{mysql_server_ispconfig_password}', $conf['mysql']['ispconfig_password'], $content);
+		$content = str_replace('{mysql_server_ispconfig_password}', addcslashes($conf['mysql']['ispconfig_password'], "\\'"), $content);
 		$content = str_replace('{mysql_server_database}', $conf['mysql']['database'], $content);
 		$content = str_replace('{mysql_server_host}', $conf['mysql']['host'], $content);
 		$content = str_replace('{mysql_server_port}', $conf['mysql']['port'], $content);
 
 		$content = str_replace('{mysql_master_server_ispconfig_user}', $conf['mysql']['master_ispconfig_user'], $content);
-		$content = str_replace('{mysql_master_server_ispconfig_password}', $conf['mysql']['master_ispconfig_password'], $content);
+		$content = str_replace('{mysql_master_server_ispconfig_password}', addcslashes($conf['mysql']['master_ispconfig_password'], "\\'"), $content);
 		$content = str_replace('{mysql_master_server_database}', $conf['mysql']['master_database'], $content);
 		$content = str_replace('{mysql_master_server_host}', $conf['mysql']['master_host'], $content);
 		$content = str_replace('{mysql_master_server_port}', $conf['mysql']['master_port'], $content);
@@ -3867,13 +4090,13 @@ class installer_base extends stdClass {
 		}
 		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/'.$configfile.'.master', 'tpl/'.$configfile.'.master');
 		$content = str_replace('{mysql_server_ispconfig_user}', $conf['mysql']['ispconfig_user'], $content);
-		$content = str_replace('{mysql_server_ispconfig_password}', $conf['mysql']['ispconfig_password'], $content);
+		$content = str_replace('{mysql_server_ispconfig_password}', addcslashes($conf['mysql']['ispconfig_password'], "\\'"), $content);
 		$content = str_replace('{mysql_server_database}', $conf['mysql']['database'], $content);
 		$content = str_replace('{mysql_server_host}', $conf['mysql']['host'], $content);
 		$content = str_replace('{mysql_server_port}', $conf['mysql']['port'], $content);
 
 		$content = str_replace('{mysql_master_server_ispconfig_user}', $conf['mysql']['master_ispconfig_user'], $content);
-		$content = str_replace('{mysql_master_server_ispconfig_password}', $conf['mysql']['master_ispconfig_password'], $content);
+		$content = str_replace('{mysql_master_server_ispconfig_password}', addcslashes($conf['mysql']['master_ispconfig_password'], "\\'"), $content);
 		$content = str_replace('{mysql_master_server_database}', $conf['mysql']['master_database'], $content);
 		$content = str_replace('{mysql_master_server_host}', $conf['mysql']['master_host'], $content);
 		$content = str_replace('{mysql_master_server_port}', $conf['mysql']['master_port'], $content);
@@ -3975,47 +4198,52 @@ class installer_base extends stdClass {
 
 		// chown install dir to root and chmod 755
 		$command = 'chown root:root '.$install_dir;
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		$command = 'chmod 755 '.$install_dir;
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* Chmod the files and directories in the install dir
 		$command = 'chmod -R 750 '.$install_dir.'/*';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* chown the interface files to the ispconfig user and group
 		$command = 'chown -R ispconfig:ispconfig '.$install_dir.'/interface';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
-		//* chown the extensions directory to the ispconfig user and group
-		$command = 'chown ispconfig:ispconfig '.$install_dir.'/extensions';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		//* root owns the extensions, the panel may read them
+		$command = 'chown -R root:ispconfig '.$install_dir.'/extensions';
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* Chmod the files and directories in the acme dir
 		$command = 'chmod -R 755 '.$install_dir.'/interface/acme';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* chown the server files to the root user and group
 		$command = 'chown -R root:root '.$install_dir.'/server';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* chown the security files to the root user and group
 		$command = 'chown -R root:root '.$install_dir.'/security';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 		//* chown the security directory and security_settings.ini to root:ispconfig
 		$command = 'chown root:ispconfig '.$install_dir.'/security/security_settings.ini';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		$command = 'chown root:ispconfig '.$install_dir.'/security';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		$command = 'chown root:ispconfig '.$install_dir.'/security/ids.whitelist';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		$command = 'chown root:ispconfig '.$install_dir.'/security/ids.htmlfield';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		$command = 'chown root:ispconfig '.$install_dir.'/security/apache_directives.blacklist';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		$command = 'chown root:ispconfig '.$install_dir.'/security/nginx_directives.blacklist';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		//* the panel reads the admin IP whitelist
+		if(is_file($install_dir.'/security/admin_ip.whitelist')) {
+			$command = 'chown root:ispconfig '.$install_dir.'/security/admin_ip.whitelist';
+			caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		}
 
 		//* Make the global language file directory group writable
 		exec("chmod -R 770 $install_dir/interface/lib/lang");
@@ -4063,6 +4291,12 @@ class installer_base extends stdClass {
 			chgrp($install_dir.'/server/lib/mysql_clientdb.conf', 'root');
 		}
 
+		if(@is_file($install_dir.'/server/lib/postgresql_clientdb.conf')) {
+			chmod($install_dir.'/server/lib/postgresql_clientdb.conf', 0600);
+			chown($install_dir.'/server/lib/postgresql_clientdb.conf', 'root');
+			chgrp($install_dir.'/server/lib/postgresql_clientdb.conf', 'root');
+		}
+
 		if(is_dir($install_dir.'/interface/invoices')) {
 			exec('chmod -R 770 '.escapeshellarg($install_dir.'/interface/invoices'));
 			exec('chown -R ispconfig:ispconfig '.escapeshellarg($install_dir.'/interface/invoices'));
@@ -4077,13 +4311,13 @@ class installer_base extends stdClass {
 			$ispc_groupinfo = posix_getgrnam('ispconfig');
 			if(!in_array($conf['apache']['user'],$ispc_groupinfo['members'])) {
 				$command = 'adduser '.$conf['apache']['user'].' ispconfig';
-				caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+				caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 			}
 			if(is_group('ispapps')){
 				$ispapps_groupinfo = posix_getgrnam('ispapps');
 				if(!in_array($conf['apache']['user'],$ispapps_groupinfo['members'])) {
 					$command = 'adduser '.$conf['apache']['user'].' ispapps';
-					caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+					caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 				}
 			}
 		}
@@ -4091,22 +4325,22 @@ class installer_base extends stdClass {
 			$ispc_groupinfo = posix_getgrnam('ispconfig');
 			if(!in_array($conf['nginx']['user'],$ispc_groupinfo['members'])) {
 				$command = 'adduser '.$conf['nginx']['user'].' ispconfig';
-				caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+				caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 			}
 			if(is_group('ispapps')){
 				$ispapps_groupinfo = posix_getgrnam('ispapps');
 				if(!in_array($conf['nginx']['user'],$ispapps_groupinfo['members'])) {
 					$command = 'adduser '.$conf['nginx']['user'].' ispapps';
-					caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+					caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 				}
 			}
 		}
 
 		//* Make the shell scripts executable
 		$command = "chmod +x $install_dir/server/scripts/*.sh";
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
-		if ($this->install_ispconfig_interface == true && isset($conf['interface_password']) && $conf['interface_password']!='admin') {
+		if ($this->install_ispconfig_interface == true && isset($conf['interface_password'])) {
 			$sql = "UPDATE sys_user SET passwort = ? WHERE username = 'admin';";
 			$this->db->query($sql, $this->crypt_password($conf['interface_password']));
 		}
@@ -4245,14 +4479,6 @@ class installer_base extends stdClass {
 		symlink($install_dir.'/server/scripts/letsencrypt_post_hook.sh', '/usr/local/bin/letsencrypt_post_hook.sh');
 		symlink($install_dir.'/server/scripts/letsencrypt_renew_hook.sh', '/usr/local/bin/letsencrypt_renew_hook.sh');
 
-		//* Make the logs readable for the ispconfig user
-		if(@is_file('/var/log/mail.log')) exec('chmod +r /var/log/mail.log');
-		if(@is_file('/var/log/mail.warn')) exec('chmod +r /var/log/mail.warn');
-		if(@is_file('/var/log/mail.err')) exec('chmod +r /var/log/mail.err');
-		if(@is_file('/var/log/messages')) exec('chmod +r /var/log/messages');
-		if(@is_file('/var/log/clamav/clamav.log')) exec('chmod +r /var/log/clamav/clamav.log');
-		if(@is_file('/var/log/clamav/freshclam.log')) exec('chmod +r /var/log/clamav/freshclam.log');
-
 		//* Create the ispconfig log file and directory
 		if(!is_file($conf['ispconfig_log_dir'].'/ispconfig.log')) {
 			if(!is_dir($conf['ispconfig_log_dir'])) mkdir($conf['ispconfig_log_dir'], 0755);
@@ -4277,7 +4503,7 @@ class installer_base extends stdClass {
 		//* Add Log-Rotation
 		if (is_dir('/etc/logrotate.d')) {
 			@unlink('/etc/logrotate.d/logispc3'); // ignore, if the file is not there
-			/* We rotate these logs in cron_daily.php
+			/* These logs are rotated by the cron job server/lib/classes/cron.d/200-logfiles.inc.php
 			$fh = fopen('/etc/logrotate.d/logispc3', 'w');
 			fwrite($fh,
 					"$conf['ispconfig_log_dir']/ispconfig.log { \n" .
@@ -4333,7 +4559,7 @@ class installer_base extends stdClass {
 
 		if(!is_dir($install_dir.'/server/lib')) {
 			$command = "mkdir $install_dir/server/lib";
-			caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		}
 
 		$content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/mysql_clientdb.conf.master', 'tpl/mysql_clientdb.conf.master');
@@ -4367,7 +4593,7 @@ class installer_base extends stdClass {
 		);
 
 		if ($conf['nginx']['installed'] == true) {
-			$root_cron_jobs[] = "0 0 * * * ".$install_dir."/server/scripts/create_daily_nginx_access_logs.sh &> /dev/null";
+			$root_cron_jobs[] = "0 0 * * * ".$install_dir."/server/scripts/create_daily_nginx_access_logs.sh > /dev/null 2>&1";
 		}
 
 		foreach($root_cron_jobs as $cron_job) {
@@ -4376,7 +4602,7 @@ class installer_base extends stdClass {
 			}
 		}
 		file_put_contents('crontab.txt', $existing_root_cron_jobs);
-		exec('crontab -u root crontab.txt &> /dev/null');
+		exec('crontab -u root crontab.txt > /dev/null 2>&1');
 		unlink('crontab.txt');
 
 		//* Getmail crontab
@@ -4400,7 +4626,7 @@ class installer_base extends stdClass {
 				}
 			}
 			file_put_contents('crontab.txt', $existing_cron_jobs);
-			exec('crontab -u getmail crontab.txt &> /dev/null');
+			exec('crontab -u getmail crontab.txt > /dev/null 2>&1');
 			unlink('crontab.txt');
 		}
 
@@ -4447,6 +4673,8 @@ class installer_base extends stdClass {
 		if(is_file('/usr/local/ispconfig/interface/lib/classes/db_firebird.inc.php')) unlink('/usr/local/ispconfig/interface/lib/classes/db_firebird.inc.php');
 		if(is_file('/usr/local/ispconfig/interface/lib/classes/form.inc.php')) unlink('/usr/local/ispconfig/interface/lib/classes/form.inc.php');
 		if(is_file('/usr/local/ispconfig/interface/web/remote/monitor.php')) unlink('/usr/local/ispconfig/interface/web/remote/monitor.php');
+		if(is_file('/usr/local/ispconfig/interface/web/remote/rest.php')) unlink('/usr/local/ispconfig/interface/web/remote/rest.php');
+		if(is_file('/usr/local/ispconfig/interface/lib/classes/rest_handler.inc.php')) unlink('/usr/local/ispconfig/interface/lib/classes/rest_handler.inc.php');
 
 		// Remove language editor in admin module
 		if(is_file('/usr/local/ispconfig/interface/web/admin/language_add.php')) unlink('/usr/local/ispconfig/interface/web/admin/language_add.php');
@@ -4624,7 +4852,8 @@ class installer_base extends stdClass {
 
 		//* Load the template (allows customization via conf-custom)
 		$override_content = rfsel($conf['ispconfig_install_dir'].'/server/conf-custom/install/php_fpm_systemd_override.conf.master', 'tpl/php_fpm_systemd_override.conf.master');
-		$override_content = str_replace('{ispconfig_temp_dir}', $ispconfig_temp_dir, $override_content);
+		//* the invoices folder of the billing module (optional, "-" in the template)
+		$override_content = str_replace(array('{ispconfig_temp_dir}', '{ispconfig_invoices_dir}'), array($ispconfig_temp_dir, $conf['ispconfig_install_dir'].'/interface/invoices'), $override_content);
 
 		$services_configured = array();
 

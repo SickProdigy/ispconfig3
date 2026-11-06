@@ -85,9 +85,21 @@ class page_action extends tform_actions {
 
 		// Non-admin checks
 		if($_SESSION["s"]["user"]["typ"] != 'admin') {
+			//* the access action of a whitelist entry is always OK for non-admins
+			$this->dataRecord['access'] = 'OK';
+
 			// Non-admin can only use type 'sender' or 'recipient'
 			if(! in_array($this->dataRecord["type"], $this->client_allowed_types)) {
 				$app->tform->errorMessage .= $app->lng('Whitelist type requires admin permissions');
+			}
+
+			//* non-admins can not add sender entries, a stored sender entry keeps its type
+			if($this->dataRecord["type"] == 'sender') {
+				$rec = ($this->id > 0) ? $app->db->queryOneRecord("SELECT type FROM mail_access WHERE access_id = ?", $this->id) : null;
+				if(!is_array($rec) || $rec['type'] != 'sender') {
+					$app->tform->errorMessage .= $app->tform->wordbook["sender_whitelist_error"]."<br>";
+				}
+				unset($rec);
 			}
 
 			// Address must be valid email
@@ -99,7 +111,7 @@ class page_action extends tform_actions {
 			$tmp = explode('@', $this->dataRecord["source"]);
 			$domain = trim( array_pop($tmp) );
 			$AUTHSQL = $app->tform->getAuthSQL('r');
-			$rec = $app->db->queryOneRecord("SELECT domain_id from mail_domain WHERE $AUTHSQL AND domain = ?", $domain);
+			$rec = $app->db->queryOneRecord("SELECT domain_id from mail_domain WHERE $AUTHSQL AND domain = ? AND server_id = ?", $domain, $this->dataRecord["server_id"]);
 			if(! (is_array($rec) && isset($rec['domain_id']) && is_numeric($rec['domain_id']))) {
 				$app->tform->errorMessage .= $app->lng('Invalid address: you have no permission for this domain.');
 			}
@@ -120,11 +132,14 @@ class page_action extends tform_actions {
 
 		if(substr($this->dataRecord['source'], 0, 1) === '@') $this->dataRecord['source'] = substr($this->dataRecord['source'], 1);
 
-		$rec = $app->db->queryOneRecord("SELECT access_id from mail_access WHERE server_id = ? AND source = ? and type = ?", $this->dataRecord["server_id"], $this->dataRecord["source"], $this->dataRecord["type"]);
+		$rec = $app->db->queryOneRecord("SELECT access_id from mail_access WHERE server_id = ? AND source = ? and type = ? AND access_id != ?", $this->dataRecord["server_id"], $this->dataRecord["source"], $this->dataRecord["type"], $app->functions->intval($this->id));
 		if(is_array($rec) && isset($rec['access_id'])) {
 			$app->tform->errorMessage .= $app->tform->wordbook["mail_access_unique"]."<br>";
 		}
 		unset($rec);
+
+		//* stored values that fail a check are kept when they are sent back unchanged
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}

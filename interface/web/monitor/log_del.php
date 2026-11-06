@@ -33,6 +33,8 @@ require_once '../../lib/app.inc.php';
 
 //* Check permissions for module
 $app->auth->check_module_permissions('monitor');
+if(!$app->auth->is_admin()) die($app->lng('non_admin_error'));
+$app->auth->csrf_token_check('GET');
 
 if ($_GET['type'] == "batch") {
   $loglevel = $app->functions->intval($_GET['loglevel']);

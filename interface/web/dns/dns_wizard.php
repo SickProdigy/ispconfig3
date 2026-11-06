@@ -76,7 +76,7 @@ $template_id_option = '';
 $n = 0;
 foreach($records as $rec){
 	$checked = ($rec['template_id'] == $template_id)?' SELECTED':'';
-	$template_id_option .= '<option value="'.$rec['template_id'].'"'.$checked.'>'.$rec['name'].'</option>';
+	$template_id_option .= '<option value="'.$rec['template_id'].'"'.$checked.'>'.htmlspecialchars($rec['name']).'</option>';
 	if($n == 0 && $template_id == 0) $template_id = $rec['template_id'];
 	$n++;
 }

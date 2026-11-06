@@ -124,6 +124,7 @@ class web_module {
 		// Register service
 		$app->services->registerService('httpd', 'web_module', 'restartHttpd');
 		$app->services->registerService('php-fpm', 'web_module', 'restartPHP_FPM');
+		$app->services->registerService('pure-ftpd', 'web_module', 'restartPureFTPd');
 
 	}
 
@@ -238,7 +239,7 @@ class web_module {
 			if($retval['retval'] == 0){
 				$app->log("nginx configuration ok!", LOGLEVEL_DEBUG);
 			} else {
-				$app->log("nginx config test failed!", LOGLEVEL_DEBUG);
+				$app->log("nginx config test failed, nginx not reloaded: ".implode("\n", $retval['output']), LOGLEVEL_WARN);
 				return $retval;
 			}
 		}
@@ -257,10 +258,29 @@ class web_module {
 			exec($cmd.' 2>&1', $retval['output'], $retval['retval']);
 		}
 
+		if($cmd != '' && $retval['retval'] > 0) {
+			$app->log("Command $cmd failed: ".implode("\n", $retval['output']), LOGLEVEL_WARN);
+		}
+
 		// nginx: do a syntax check because on some distributions, the init script always returns 0 - even if the syntax is not ok (how stupid is that?)
 		//if($web_config['server_type'] == 'nginx' && $retval['retval'] == 0){
 			//exec('nginx -t 2>&1', $retval['output'], $retval['retval']);
 		//}
+		return $retval;
+	}
+
+	function restartPureFTPd($action = 'restart') {
+		global $app;
+
+		$app->uses('system');
+		$retval = array('output' => '', 'retval' => 0);
+		$cmd = $app->system->getinitcommand(array('pure-ftpd-mysql', 'pure-ftpd'), $action == 'reload' ? 'reload' : 'restart');
+		if($cmd != '') {
+			$app->log("Restarting pure-ftpd: $cmd", LOGLEVEL_DEBUG);
+			exec($cmd.' 2>&1', $retval['output'], $retval['retval']);
+		} else {
+			$app->log('We got no init command for pure-ftpd, restart aborted.', LOGLEVEL_WARN);
+		}
 		return $retval;
 	}
 

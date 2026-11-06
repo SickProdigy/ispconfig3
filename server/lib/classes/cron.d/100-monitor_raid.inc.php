@@ -147,22 +147,22 @@ class cronjob_monitor_raid extends cronjob {
 							* We found a raid, process the state of it
 							*/
 							if (strpos($item, ' ONLINE ') !== false) {
-								$this->_tools->_setState($state, 'ok');
+								$state = $this->_tools->_setState($state, 'ok');
 							} elseif (strpos($item, ' OPTIMAL ') !== false) {
-								$this->_tools->_setState($state, 'ok');
+								$state = $this->_tools->_setState($state, 'ok');
 							} elseif (strpos($item, ' INITIAL ') !== false) {
-								$this->_tools->_setState($state, 'info');
+								$state = $this->_tools->_setState($state, 'info');
 							} elseif (strpos($item, ' INACTIVE ') !== false) {
-								$this->_tools->_setState($state, 'critical');
+								$state = $this->_tools->_setState($state, 'critical');
 							} elseif (strpos($item, ' RESYNC ') !== false) {
-								$this->_tools->_setState($state, 'info');
+								$state = $this->_tools->_setState($state, 'info');
 							} elseif (strpos($item, ' DEGRADED ') !== false) {
-								$this->_tools->_setState($state, 'critical');
+								$state = $this->_tools->_setState($state, 'critical');
 							} else {
 								/* we don't know the state. so we set the state to critical, that the
 								* admin is warned, that something is wrong
 								*/
-								$this->_tools->_setState($state, 'critical');
+								$state = $this->_tools->_setState($state, 'critical');
 							}
 						}
 					}
@@ -176,51 +176,54 @@ class cronjob_monitor_raid extends cronjob {
 		if($app->system->is_installed('tw_cli')) {
 
 			// TYPOWORX FIX | Determine Controler-ID
-			$availableControlers = shell_exec('tw_cli info | grep -Eo "c[0-9]+"');
-			$data['output'] = shell_exec('tw_cli info ' . $availableControlers);
+			preg_match_all('/c[0-9]+/', (string)shell_exec('tw_cli info'), $availableControlers);
+			$data['output'] = '';
+			foreach(array_unique($availableControlers[0]) as $controler) {
+				$data['output'] .= $app->system->system_safe('tw_cli info ?', $controler)."\n";
+			}
 
 			$state = 'ok';
 			if(is_array($data['output'])) {
 				foreach ($data['output'] as $item) {
 					if (strpos($item, 'RAID') !== false) {
 						if (strpos($item, ' VERIFYING ') !== false) {
-							$this->_tools->_setState($state, 'info');
+							$state = $this->_tools->_setState($state, 'info');
 						}
 						else if (strpos($item, ' MIGRATE-PAUSED ') !== false) {
-								$this->_tools->_setState($state, 'info');
+								$state = $this->_tools->_setState($state, 'info');
 							}
 						else if (strpos($item, ' MIGRATING ') !== false) {
-								$this->_tools->_setState($state, 'ok');
+								$state = $this->_tools->_setState($state, 'ok');
 							}
 						else if (strpos($item, ' INITIALIZING ') !== false) {
-								$this->_tools->_setState($state, 'info');
+								$state = $this->_tools->_setState($state, 'info');
 							}
 						else if (strpos($item, ' INIT-PAUSED ') !== false) {
-								$this->_tools->_setState($state, 'info');
+								$state = $this->_tools->_setState($state, 'info');
 							}
 						else if (strpos($item, ' REBUILDING ') !== false) {
-								$this->_tools->_setState($state, 'info');
+								$state = $this->_tools->_setState($state, 'info');
 							}
 						else if (strpos($item, ' REBUILD-PAUSED ') !== false) {
-								$this->_tools->_setState($state, 'warning');
+								$state = $this->_tools->_setState($state, 'warning');
 							}
 						else if (strpos($item, ' RECOVERY ') !== false) {
-								$this->_tools->_setState($state, 'warning');
+								$state = $this->_tools->_setState($state, 'warning');
 							}
 						else if (strpos($item, ' DEGRADED ') !== false) {
-								$this->_tools->_setState($state, 'critical');
+								$state = $this->_tools->_setState($state, 'critical');
 							}
 						else if (strpos($item, ' UNKNOWN ') !== false) {
-								$this->_tools->_setState($state, 'critical');
+								$state = $this->_tools->_setState($state, 'critical');
 							}
 						else if (strpos($item, ' OK ') !== false) {
-								$this->_tools->_setState($state, 'ok');
+								$state = $this->_tools->_setState($state, 'ok');
 							}
 						else if (strpos($item, ' OPTIMAL ') !== false) {
-								$this->_tools->_setState($state, 'ok');
+								$state = $this->_tools->_setState($state, 'ok');
 							}
 						else {
-							$this->_tools->_setState($state, 'critical');
+							$state = $this->_tools->_setState($state, 'critical');
 						}
 					}
 				}
@@ -238,32 +241,32 @@ class cronjob_monitor_raid extends cronjob {
 				foreach ($tmp as $item) {
 					if (strpos($item, 'logicaldrive') !== false) {
 						if (strpos($item, 'OK') !== false) {
-							$this->_tools->_setState($state = 'ok');
+							$state = $this->_tools->_setState($state, 'ok');
 						} elseif (strpos($item, 'Recovery Mode') !== false) {
-							$this->_tools->_setState($state = 'critical');
+							$state = $this->_tools->_setState($state, 'critical');
 							break;
 						} elseif (strpos($item, 'Failed') !== false) {
-							$this->_tools->_setState($state = 'error');
+							$state = $this->_tools->_setState($state, 'error');
 							break;
 						} elseif (strpos($item, 'Recovering') !== false) {
-							$this->_tools->_setState($state = 'info');
+							$state = $this->_tools->_setState($state, 'info');
 							break;
 						} else {
-							$this->_tools->_setState($state = 'critical');
+							$state = $this->_tools->_setState($state, 'critical');
 						}
 					}
 					if (strpos($item, 'physicaldrive') !== false) {
 						if (strpos($item, 'physicaldrive') !== false) {
 							if (strpos($item, 'OK') !== false) {
-								$this->_tools->_setState($state = 'ok');
+								$state = $this->_tools->_setState($state, 'ok');
 							} elseif (strpos($item, 'Failed') !== false) {
-								$this->_tools->_setState($state = 'critical');
+								$state = $this->_tools->_setState($state, 'critical');
 								break;
 							} elseif (strpos($item, 'Rebuilding') !== false) {
-								$this->_tools->_setState($state = 'info');
+								$state = $this->_tools->_setState($state, 'info');
 								break;
 							} else {
-								$this->_tools->_setState($state = 'critical');
+								$state = $this->_tools->_setState($state, 'critical');
 								break;
 							}
 						}
@@ -285,14 +288,13 @@ class cronjob_monitor_raid extends cronjob {
 		if($binary) {
 			$state = 'ok';
 			$data['output'] = shell_exec($binary.' -LDInfo -Lall -aAll -NoLog');
-			if (strpos($data['output'], 'Optimal') !== false) {
-				$this->_tools->_setState($state, 'ok');
-			} else if (strpos($data['output'], 'Degraded') !== false) {
-				$this->_tools->_setState($state, 'critical');
-			} else if (strpos($data['output'], 'Offline') !== false) {
-				$this->_tools->_setState($state, 'critical');
+			//* One state line per virtual drive, a degraded or offline drive counts before an optimal one
+			if (strpos($data['output'], 'Degraded') !== false || strpos($data['output'], 'Offline') !== false) {
+				$state = $this->_tools->_setState($state, 'critical');
+			} else if (strpos($data['output'], 'Optimal') !== false) {
+				$state = $this->_tools->_setState($state, 'ok');
 			} else {
-				$this->_tools->_setState($state, 'critical');
+				$state = $this->_tools->_setState($state, 'critical');
 			}
 		}
 
@@ -302,14 +304,10 @@ class cronjob_monitor_raid extends cronjob {
 		if($app->system->is_installed('arcconf')) {
 			$state = 'ok';
 			$data['output'] = shell_exec('arcconf GETCONFIG 1 LD');
-			if(is_array($data['output'])) {
-				foreach ($data['output'] as $item) {
-					if (strpos($item, 'Logical device name                      : RAID') !== false) {
-						if (strpos($item, 'Optimal') !== false) {
-							$this->_tools->_setState($state, 'ok');
-						} else {
-							$this->_tools->_setState($state, 'critical');
-						}
+			if(is_string($data['output'])) {
+				foreach (explode("\n", $data['output']) as $item) {
+					if (preg_match('/Status of logical device\s*:\s*(\S+)/', $item, $matches)) {
+						$state = $this->_tools->_setState($state, $matches[1] == 'Optimal' ? 'ok' : 'critical');
 					}
 				}
 			}

@@ -55,30 +55,35 @@ class page_action extends tform_actions {
 		global $app; $conf;
 
 		$domain = $this->dataRecord['domain'];
+		$server_id = $app->functions->intval($this->dataRecord['server_id']);
 
 		// Before we delete the email domain,
 		// we will delete all depending records.
 
-		// Delete all forwardings where the source or destination belongs to this domain
-		$records = $app->db->queryAllRecords("SELECT forwarding_id as id FROM mail_forwarding WHERE source like ? OR (destination like ? AND type != 'forward')", '%@' . $domain, '%@' . $domain);
+		// Delete all forwardings of this domain and the aliases of the domain's owner to it
+		$records = $app->db->queryAllRecords("SELECT forwarding_id as id FROM mail_forwarding WHERE (source like ? AND server_id = ?) OR (destination like ? AND type != 'forward' AND sys_groupid = ?)", '%@' . $domain, $server_id, '%@' . $domain, $this->dataRecord['sys_groupid']);
 		foreach($records as $rec) {
 			$app->db->datalogDelete('mail_forwarding', 'forwarding_id', $rec['id']);
 		}
 
 		// Delete all fetchmail accounts where destination belongs to this domain
-		$records = $app->db->queryAllRecords("SELECT mailget_id as id FROM mail_get WHERE destination like ?", '%@' . $domain);
+		$records = $app->db->queryAllRecords("SELECT mailget_id as id FROM mail_get WHERE destination like ? AND server_id = ?", '%@' . $domain, $server_id);
 		foreach($records as $rec) {
 			$app->db->datalogDelete('mail_get', 'mailget_id', $rec['id']);
 		}
 
 		// Delete all mailboxes where destination belongs to this domain
-		$records = $app->db->queryAllRecords("SELECT mailuser_id as id FROM mail_user WHERE email like ?", '%@' . $domain);
+		$records = $app->db->queryAllRecords("SELECT mailuser_id as id FROM mail_user WHERE email like ? AND server_id = ?", '%@' . $domain, $server_id);
 		foreach($records as $rec) {
+			$filters = $app->db->queryAllRecords("SELECT filter_id FROM mail_user_filter WHERE mailuser_id = ?", $rec['id']);
+			foreach($filters as $filter) {
+				$app->db->datalogDelete('mail_user_filter', 'filter_id', $filter['filter_id']);
+			}
 			$app->db->datalogDelete('mail_user', 'mailuser_id', $rec['id']);
 		}
 
 		// Delete all spamfilters that belong to this domain
-		$records = $app->db->queryAllRecords("SELECT id FROM spamfilter_users WHERE email like ?", '%@' . $domain);
+		$records = $app->db->queryAllRecords("SELECT id FROM spamfilter_users WHERE email like ? AND server_id = ?", '%@' . $domain, $server_id);
 		foreach($records as $rec) {
 			$wblists = $app->db->queryAllRecords("SELECT wblist_id FROM spamfilter_wblist WHERE rid = ?", $rec['id']);
 			foreach($wblists as $wblist) {
@@ -88,9 +93,9 @@ class page_action extends tform_actions {
 		}
 
 		// Delete all mailinglists that belong to this domain
-		$records = $app->db->queryAllRecords("SELECT mailinglist_id FROM mail_mailinglist WHERE domain = ?", $domain);
+		$records = $app->db->queryAllRecords("SELECT mailinglist_id FROM mail_mailinglist WHERE domain = ? AND server_id = ?", $domain, $server_id);
 		foreach($records as $rec) {
-			$app->db->datalogDelete('mail_mailinglist', 'mailinglist_id', $rec['id']);
+			$app->db->datalogDelete('mail_mailinglist', 'mailinglist_id', $rec['mailinglist_id']);
 		}
 
 	}

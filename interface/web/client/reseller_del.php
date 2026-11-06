@@ -68,7 +68,7 @@ class page_action extends tform_actions {
 			$client_group = $app->db->queryOneRecord("SELECT groupid FROM sys_group WHERE client_id = ?", $client_id);
 			
 			// Delete all records (mail, web, etc....) of this reseller.
-			$tables = 'cron,dns_rr,dns_soa,dns_slave,ftp_user,mail_access,mail_content_filter,mail_domain,mail_forwarding,mail_get,mail_user,mail_user_filter,shell_user,spamfilter_users,support_message,web_database,web_database_user,web_domain,web_folder,web_folder_user,domain,mail_mailinglist,spamfilter_wblist';
+			$tables = 'cron,dns_rr,dns_soa,dns_slave,ftp_user,mail_access,mail_content_filter,mail_domain,mail_transport,mail_forwarding,mail_get,mail_user,mail_user_filter,shell_user,spamfilter_users,support_message,web_database,web_database_user,webdav_user,web_domain,web_folder,web_folder_user,domain,mail_mailinglist,spamfilter_wblist,spamfilter_policy';
 			$tables_array = explode(',', $tables);
 			$client_group_id = $app->functions->intval($client_group['groupid']);
 			if($client_group_id > 1) {
@@ -120,7 +120,9 @@ class page_action extends tform_actions {
 			$app->auth->remove_group_from_user($parent_user['userid'], $client_group['groupid']);
 
 			// delete the group of the client
-			$app->db->query("DELETE FROM sys_group WHERE client_id = ?", $client_id);
+			foreach($app->db->queryAllRecords("SELECT groupid FROM sys_group WHERE client_id = ?", $client_id) as $group) {
+				$app->db->datalogDelete('sys_group', 'groupid', $group['groupid']);
+			}
 
 			// delete the sys user(s) of the client
 			$app->db->query("DELETE FROM sys_user WHERE client_id = ?", $client_id);

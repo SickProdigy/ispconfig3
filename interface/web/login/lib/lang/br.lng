@@ -55,4 +55,5 @@ $wb['generate_password_txt'] = 'Gerar Senha';
 $wb['password_strength_txt'] = 'Força da Senha';
 $wb['password_mismatch_txt'] = 'Senhas não coincidem';
 $wb['password_match_txt'] = 'Senhas coincidem';
+$wb['pw_reset_request_txt'] = 'If the username and email address belong to an account, a password reset link has been sent to the email address. Please visit the link to confirm your password reset request.';
 ?>

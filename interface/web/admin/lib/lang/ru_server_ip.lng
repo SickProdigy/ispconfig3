@@ -10,4 +10,5 @@ $wb['client_id_txt'] = 'ID Клиента';
 $wb['ip_type_txt'] = 'Тип';
 $wb['virtualhost_port_txt'] = 'HTTP порты';
 $wb['error_port_syntax'] = 'Недопустимые символы в поле порта. Пожалуйста, вводите только числа, разделенные запятой. Пример: 80,443';
+$wb['ip_in_use_error'] = 'The IP address can not be deleted as long as a website uses it.';
 ?>

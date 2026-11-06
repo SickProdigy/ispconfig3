@@ -126,3 +126,7 @@ $wb['web_servers_txt'] = 'Webservers';
 $wb['db_servers_txt'] = 'Database servers';
 $wb['mail_servers_txt'] = 'Mailservers';
 $wb['Limits'] = 'Limits';
+$wb['limit_web_quota_error_notint'] = 'The web quota limit must be a number.';
+$wb['limit_database_user_error_notint'] = 'The database user limit must be a number.';
+$wb['limit_traffic_quota_error_notint'] = 'Трафик квота трябва да е число';
+$wb['limit_domainmodule_error_notint'] = 'Domainmodule limit must be a number.';

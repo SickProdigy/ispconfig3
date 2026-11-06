@@ -37,6 +37,7 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 	protected $mail_rewrites = array();
 
 	private $_tools = null;
+	protected $state_file = '/usr/local/ispconfig/server/temp/mailbox_stats_hourly.state';
 
 	/* this function is optional if it contains no custom code */
 	public function onPrepare() {
@@ -79,26 +80,46 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 
 	// Parse the dovecot/postfix logs to update the last login time for mail_user's.
 	private function update_last_mail_login() {
-		global $app;
+		global $app, $conf;
 
 		// used for all monitor cronjobs
 		$app->load('monitor_tools');
 		$this->_tools = new monitor_tools();
 
-		// Get the data of the log
-		$log_lines = $this->_tools->_getLogData('log_mail', 10000000);
+		list($logfile, $journalmatch) = $this->_tools->getLogSource('log_mail');
+		$fp = false;
+		if ($logfile != '') {
+			$fp = @fopen($logfile, 'r');
+			if ($fp) {
+				//* only the lines that were added since the last run are read
+				$state = @json_decode((string)@file_get_contents($this->state_file), true);
+				$stat = fstat($fp);
+				if(is_array($state) && isset($state['inode'], $state['offset']) && $state['inode'] == $stat['ino'] && $state['offset'] <= $stat['size']) fseek($fp, $state['offset']);
+				$offset = ftell($fp);
+			}
+		} elseif ($journalmatch != '') {
+			//* the job runs every hour
+			$fp = popen('journalctl --no-pager --since=-1h ' . escapeshellcmd($journalmatch), 'r');
+		}
+		if (!$fp) return;
 
 		$updatedUsers = [];
 
+		//* syslog time (RFC 3339 or classic) and host at the start of the line, followed by the program tag
+		$prefix = '^(?:\S+|\w{3}\s+\d+\s+[\d:]+)\s+\S+\s+';
+
 		// Loop over all lines.
-		$line = strtok($log_lines, PHP_EOL);
-		while ($line !== FALSE) {
+		while ($line = fgets($fp)) {
+			if ($logfile != '') {
+				//* a line that is still being written is read in the next run
+				if(substr($line, -1) != "\n") break;
+				$offset += strlen($line);
+			}
 			$matches = [];
-			// Match pop3/imap logins, or alternately smtp logins.
-			if (preg_match('/(.*) (imap|pop3)-login: (?:Login|Logged in): user=\<([\w\.@-]+)\>/', $line, $matches)
-					|| preg_match('/(.*) sasl_method=PLAIN, sasl_username=([\w\.@-]+)/', $line, $matches)) {
-				$user = isset($matches[3]) ? $matches[3] : $matches[2];
-				$updatedUsers[] = $user;
+			// Match pop3/imap logins of dovecot, or alternately smtp logins of the postfix smtpd.
+			if (preg_match('/'.$prefix.'dovecot(?:\[\d+\])?: (?:imap|pop3)-login: (?:Login|Logged in): user=<([\w.@-]+)>/', $line, $matches)
+					|| preg_match('/'.$prefix.'postfix(?:\/[\w.-]+)*\/smtpd\[\d+\]: \w+: client=\S+, sasl_method=\w+, sasl_username=([\w.@-]+)/', $line, $matches)) {
+				$updatedUsers[] = $matches[1];
 
 				/**
 					Example log messages for pattern testing:
@@ -109,9 +130,13 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 					[date/time]	server1 dovecot: imap-login: Logged in: user=<user@example.com>, method=PLAIN, rip=2001:db8::1:10, lip=2001:db8::1:42, mpid=42, TLS, session=<SWiT3r1LEe3mAxAfDAoUDQAAAAUAAAAF>
 				 */
 			}
+		}
 
-			// get the next line
-			$line = strtok(PHP_EOL);
+		if ($logfile != '') {
+			fclose($fp);
+			$app->system->file_put_contents($this->state_file, json_encode(array('inode' => $stat['ino'], 'offset' => $offset)));
+		} else {
+			pclose($fp);
 		}
 
 		$uniqueUsers = array_unique($updatedUsers);
@@ -119,13 +144,12 @@ class cronjob_mailbox_stats_hourly extends cronjob {
 		$app->log('Updating last_access stats for ' . count($uniqueUsers) . ' mail users', LOGLEVEL_DEBUG);
 
 		// Date/time rounded to hours.
-		$now = time() - (time() % (60 * 60 * 24));
-		$nowFormatted = date('Y-m-d H:i:s', $now);
-		$sqlStatement = "UPDATE mail_user SET last_access=? WHERE email=?";
+		$now = time() - (time() % (60 * 60));
+		$sqlStatement = "UPDATE mail_user SET last_access=? WHERE email=? AND server_id=?";
 
 		// Save to master db.
 		foreach ($uniqueUsers as $user) {
-			$ret = $app->dbmaster->query($sqlStatement, $now, $user);
+			$ret = $app->dbmaster->query($sqlStatement, $now, $user, $conf['server_id']);
 		}
 	}
 }

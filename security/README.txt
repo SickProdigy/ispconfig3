@@ -1,6 +1,10 @@
 
 Description for security_settings.ini values.
 
+An update keeps the values of security_settings.ini. When the file
+/usr/local/ispconfig/server/conf-custom/install/security_settings.ini.master exists,
+the update writes that file instead and does not keep the old values.
+
 The option "superadmin" means that a setting is only available to the admin user with userid 1 in the interface.
 If there are other amdins, then they cant access this setting.
 
@@ -11,7 +15,7 @@ Description: Disables the shell user plugins in ispconfig
 
 Setting:     admin_allow_server_config
 Options:     yes/no/superadmin
-Description: Disables System > Server config
+Description: Disables System > Server config and System > Directive Snippets
 
 Setting:     admin_allow_server_services
 Options:     yes/no/superadmin
@@ -58,8 +62,14 @@ Options:     yes/no/superadmin
 Description: Disables System > OS update
 
 Setting:     remote_api_allowed
+Options:     yes/no (default = no on new installations, the update sets no while there is no remote user)
+Description: Enables the remote API (SOAP, JSON and REST)
+
+Setting:     remote_api_password_hashes
 Options:     yes/no
-Description: Disables the remote API
+Description: Return password hashes, the TOTP and password reset data of panel users and the
+             private SSH key of clients in the results of the remote API (for example for migrations).
+             With no, these fields are left out and can not be used as filter.
 
 Setting:     password_reset_allowed
 Options:     yes/no

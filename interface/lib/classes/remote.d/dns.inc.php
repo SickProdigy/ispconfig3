@@ -63,7 +63,7 @@ class remoting_dns extends remoting {
 		$app->uses('remoting_lib,dns_wizard');
 		$app->remoting_lib->loadUserProfile($client_id);
 
-		$create = $app->dns_wizard->create([
+		$data = [
 			'client_group_id' => $client_group_id,
 			'template_id' => $template_id,
 			'domain' => $domain,
@@ -72,7 +72,14 @@ class remoting_dns extends remoting {
 			'ns2' => $ns2,
 			'email' => $email,
 			'ipv6' => $ipv6,
-		]);
+		];
+		//* The zone goes to the default DNS server of the client when it is one of the client's DNS servers
+		$client = $app->db->queryOneRecord('SELECT default_dnsserver, dns_servers FROM client WHERE client_id = ?', $client_id);
+		if(!$this->api_v1() && is_array($client) && in_array($client['default_dnsserver'], explode(',', (string)$client['dns_servers']))) {
+			$data['server_id'] = $client['default_dnsserver'];
+		}
+
+		$create = $app->dns_wizard->create($data);
 
 		if ($create == 'ok') {
 			return true;
@@ -167,24 +174,44 @@ class remoting_dns extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$params = $this->dns_zone_origin_dot($params);
 		return $this->insertQuery('../dns/form/dns_soa.tform.php', $client_id, $params);
+	}
+
+	//* The zone name is stored with a trailing dot, as in the zone form
+	private function dns_zone_origin_dot($params) {
+		if(isset($params['origin']) && is_string($params['origin']) && $params['origin'] !== '' && substr($params['origin'], -1) != '.') $params['origin'] .= '.';
+		return $params;
 	}
 
 	//* Update a record
 	public function dns_zone_update($session_id, $client_id, $primary_id, $params) {
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'dns_zone_update')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$params = $this->dns_zone_origin_dot($params);
+		$old = $app->db->queryOneRecord('SELECT sys_userid, sys_groupid FROM dns_soa WHERE id = ?', $app->functions->intval($primary_id));
 		$affected_rows = $this->updateQuery('../dns/form/dns_soa.tform.php', $client_id, $primary_id, $params);
+		$new = $app->db->queryOneRecord('SELECT sys_userid, sys_groupid FROM dns_soa WHERE id = ?', $app->functions->intval($primary_id));
+		if(is_array($old) && is_array($new) && ($old['sys_userid'] != $new['sys_userid'] || $old['sys_groupid'] != $new['sys_groupid'])) $this->dns_rr_zone_owner('zone', $primary_id);
 		return $affected_rows;
 	}
 
 	//* Delete a record
 	public function dns_zone_delete($session_id, $primary_id) {
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'dns_zone_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
+		}
+		//* the records of the zone go with it, as in the panel
+		$records = $app->db->queryAllRecords('SELECT id FROM dns_rr WHERE zone = ?', $primary_id);
+		foreach($records as $rec) {
+			$app->db->datalogDelete('dns_rr', 'id', $rec['id']);
 		}
 		$affected_rows = $this->deleteQuery('../dns/form/dns_soa.tform.php', $primary_id);
 		return $affected_rows;
@@ -203,9 +230,50 @@ class remoting_dns extends remoting {
 		if(!$this->checkPerm($session_id, 'dns_' . $rr_type . '_get')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 		}
+		//* Only records of the type of the function
+		$type = strtoupper($rr_type);
+		if(is_object($primary_id)) $primary_id = get_object_vars($primary_id);
+		if(is_array($primary_id)) $primary_id['type'] = $type;
+		elseif($primary_id == -1) $primary_id = array('type' => $type);
 		$app->uses('remoting_lib');
 		$app->remoting_lib->loadFormDef('../dns/form/dns_' . $rr_type . '.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		$record = $app->remoting_lib->getDataRecord($primary_id);
+		if(!is_array($primary_id) && is_array($record) && strtoupper((string)$record['type']) !== $type) return null;
+		return $record;
+	}
+
+	//* A stored record of another type than the one of the function is refused, returns the stored record
+	private function dns_rr_check_type($primary_id, $rr_type) {
+		global $app;
+		$rec = $app->db->queryOneRecord('SELECT type, zone FROM dns_rr WHERE id = ?', $app->functions->intval($primary_id));
+		if(is_array($rec) && strtoupper((string)$rec['type']) !== strtoupper($rr_type)) {
+			throw new SoapFault('invalid_id', 'The record is not a '.strtoupper($rr_type).' record.');
+		}
+		return $rec;
+	}
+
+	//* A record is on the server of its zone
+	private function dns_rr_zone_server($zone) {
+		global $app;
+		$soa = $app->db->queryOneRecord('SELECT server_id FROM dns_soa WHERE id = ?', $app->functions->intval($zone));
+		if(!is_array($soa)) {
+			throw new SoapFault('invalid_zone', 'The zone does not exist.');
+		}
+		return $soa['server_id'];
+	}
+
+	//* Remote API v1: records keep the owner given by client_id
+	private function api_v1() {
+		global $conf;
+		return isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2;
+	}
+
+	//* Records belong to the owner of their zone, as in the panel; $column 'id' for one record, 'zone' for all records of a zone
+	private function dns_rr_zone_owner($column, $id) {
+		global $app;
+
+		if($this->api_v1()) return;
+		$app->db->query('UPDATE dns_rr r, dns_soa s SET r.sys_userid = s.sys_userid, r.sys_groupid = s.sys_groupid WHERE r.?? = ? AND s.id = r.zone', $column, $app->functions->intval($id));
 	}
 
 	//* Add a record
@@ -218,11 +286,22 @@ class remoting_dns extends remoting {
 		if(!$this->checkPerm($session_id, 'dns_' . $rr_type . '_add')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 		}
+		$params['type'] = strtoupper($rr_type);
+		$params['server_id'] = $this->dns_rr_zone_server(isset($params['zone']) ? $params['zone'] : 0);
+		$params = $this->dns_rr_stamp($params);
 		$primary_id = $this->insertQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $params);
+		$this->dns_rr_zone_owner('id', $primary_id);
 		if($update_serial) {
 			$this->increase_serial($session_id, $client_id, $params);
 		}
 		return $primary_id;
+	}
+
+	//* The change time of a record: the current time unless a valid date time is sent
+	private function dns_rr_stamp($params) {
+		$stamp = (isset($params['stamp']) && is_string($params['stamp'])) ? date_create_from_format('Y-m-d H:i:s', $params['stamp']) : false;
+		if($stamp === false || $stamp->format('Y-m-d H:i:s') !== $params['stamp']) $params['stamp'] = date('Y-m-d H:i:s');
+		return $params;
 	}
 
 	//* Update a record
@@ -236,9 +315,14 @@ class remoting_dns extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$affected_rows = $this->updateQuery('../dns/form/dns_' . $rr_type . '.tform.php', $client_id, $primary_id, $params);
+		$rec = $this->dns_rr_check_type($primary_id, $rr_type);
+		$params['type'] = strtoupper($rr_type);
+		if(is_array($rec)) $params['server_id'] = $this->dns_rr_zone_server(isset($params['zone']) ? $params['zone'] : $rec['zone']);
+		$params = $this->dns_rr_stamp($params);
+		$affected_rows = $this->updateQuery('../dns/form/dns_' . $rr_type . '.tform.php', $this->api_v1() ? $client_id : 0, $primary_id, $params);
+		$this->dns_rr_zone_owner('id', $primary_id);
 		if($update_serial) {
-			$this->increase_serial($session_id, $client_id, $params);
+			$this->increase_serial($session_id, $client_id, array('dns_rr_id' => $primary_id));
 		}
 		return $affected_rows;
 	}
@@ -252,6 +336,7 @@ class remoting_dns extends remoting {
 		if(!$this->checkPerm($session_id, 'dns_' . $rr_type . '_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 		}
+		$this->dns_rr_check_type($primary_id, $rr_type);
 		if($update_serial) {
 			$this->increase_serial($session_id, 0, array('dns_rr_id' => $primary_id));
 		}
@@ -684,7 +769,7 @@ class remoting_dns extends remoting {
 	public function dns_templatezone_get_all($session_id) {
 		global $app, $conf;
 	  if(!$this->checkPerm($session_id, 'dns_templatezone_add')) {
-			$this->server->fault('permission_denied', 'You do not have the permissions to access this function.');
+			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 	  }
 		$sql ="SELECT * FROM dns_template";
@@ -734,10 +819,11 @@ class remoting_dns extends remoting {
 			} else {
 				$status = 'N';
 			}
-			$sql = "UPDATE dns_soa SET active = ? WHERE id = ?";
-			$app->db->query($sql, $status, $primary_id);
-			$result = $app->db->affectedRows();
-			return $result;
+			//* write the change through the datalog, answer 1 when the status changed
+			$zone = $app->db->queryOneRecord("SELECT active FROM dns_soa WHERE id = ?", $primary_id);
+			if(!is_array($zone) || $zone['active'] == $status) return 0;
+			$app->db->datalogUpdate('dns_soa', array('active' => $status), 'id', $primary_id);
+			return 1;
 		} else {
 			throw new SoapFault('status_undefined', 'The status is not available');
 			return false;
@@ -777,6 +863,7 @@ class remoting_dns extends remoting {
 	}
 
 
+	//* Raises the serial of the zone of a record, part of the record function (no permission for the zone functions needed)
 	private function increase_serial($session_id, $client_id, $params) {
 		global $app;
 		if(!isset($params['zone']) && isset($params['dns_rr_id'])) {
@@ -784,23 +871,9 @@ class remoting_dns extends remoting {
 			$params['zone'] = $tmp['zone'];
 			unset($tmp);
 		}
-		$soa = $this->dns_zone_get($session_id, $params['zone']);
-		$serial=$soa['serial'];
-		$serial_date = intval(substr($serial, 0, 8));
-		$count = intval(substr($serial, 8, 2));
-		$current_date = date("Ymd");
-		if($serial_date >= $current_date){
-			$count += 1;
-			if ($count > 99) {
-				$serial_date += 1;
-				$count = 0;
-			}
-			$count = str_pad($count, 2, "0", STR_PAD_LEFT);
-			$new_serial = $serial_date.$count;
-		} else {
-			$new_serial = $current_date.'01';
-		}
-		$soa['serial'] = $new_serial;
-		$this->dns_zone_update($session_id, $client_id, $soa['id'], $soa);
+		$soa = $app->db->queryOneRecord('SELECT id, serial FROM dns_soa WHERE id = ?', $app->functions->intval($params['zone']));
+		if(!is_array($soa)) return;
+		$app->uses('validate_dns');
+		$app->db->datalogUpdate('dns_soa', array('serial' => $app->validate_dns->increase_serial($soa['serial'])), 'id', $soa['id']);
 	}
 }

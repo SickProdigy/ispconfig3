@@ -8,4 +8,5 @@ $wb['source_error_empty'] = 'El dominio de origen está vacío.';
 $wb['source_error_regex'] = 'Dominio de origen no válido.';
 $wb['source_error_unique'] = 'Dominio de origen duplicado.';
 $wb['source_txt'] = 'Origen';
+$wb['destination_error_regex'] = 'Invalid destination domain name.';
 ?>

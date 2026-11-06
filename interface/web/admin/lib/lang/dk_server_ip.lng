@@ -10,4 +10,5 @@ $wb['virtualhost_port_txt'] = 'HTTP Porte';
 $wb['ip_error_wrong'] = 'IP adressen er ugyldigt';
 $wb['ip_error_unique'] = 'IP adressen skal være unikke';
 $wb['error_port_syntax'] = 'Ugyldigt tegn i Port felt, du må kun indtaste kommasepareret tal. F.eks.: 80,443';
+$wb['ip_in_use_error'] = 'The IP address can not be deleted as long as a website uses it.';
 ?>

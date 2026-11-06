@@ -65,8 +65,9 @@ class page_action extends tform_actions {
 		parent::onShowNew();
 	}
 
-	function onShowEnd() {
-		global $app, $conf, $wb;
+	//* Stops with the message of the domain module when the user has reached the domain limit
+	private function checkDomainLimit() {
+		global $app;
 
 		if($_SESSION["s"]["user"]["typ"] != 'admin' && $this->id == 0) {
 			if(!$app->tform->checkClientLimit('limit_domainmodule')) {
@@ -77,6 +78,12 @@ class page_action extends tform_actions {
 				}
 			}
 		}
+	}
+
+	function onShowEnd() {
+		global $app, $conf, $wb;
+
+		$this->checkDomainLimit();
 
 		if($_SESSION["s"]["user"]["typ"] == 'admin') {
 			// Getting Clients of the user
@@ -147,8 +154,26 @@ class page_action extends tform_actions {
 		parent::onShowEnd();
 	}
 
+	//* True when the name is equal to, below or above a domain, zone, website or mail domain of an owner outside the user's groups
+	private function nameOfOtherOwner($name) {
+		global $app;
+
+		$name = strtolower($app->functions->idn_encode($name));
+		$groups = array_map('intval', explode(',', $_SESSION['s']['user']['groups']));
+		$columns = array('domain' => 'domain', 'mail_domain' => 'domain', 'web_domain' => "TRIM(LEADING '*.' FROM domain)",
+			'dns_soa' => "TRIM(TRAILING '.' FROM origin)", 'dns_slave' => "TRIM(TRAILING '.' FROM origin)");
+		foreach($columns as $table => $column) {
+			$rec = $app->db->queryOneRecord("SELECT 1 AS found FROM ?? WHERE sys_groupid NOT IN ? AND ($column = ? OR RIGHT(?, CHAR_LENGTH($column) + 1) = CONCAT('.', $column) OR RIGHT($column, ?) = ?)",
+				$table, $groups, $name, $name, strlen($name) + 1, '.'.$name);
+			if(is_array($rec)) return true;
+		}
+		return false;
+	}
+
 	function onSubmit() {
 		global $app, $conf, $wb;
+
+		$this->checkDomainLimit();
 
 		//* A reseller may only assign a record to himself or to one of his sub clients,
 		//* so a client group that was sent with the form but may not be used is discarded here.
@@ -187,6 +212,10 @@ class page_action extends tform_actions {
 				}
 				//* make sure that the domain is lowercase
 				if(isset($this->dataRecord["domain"])) $this->dataRecord["domain"] = strtolower($this->dataRecord["domain"]);
+				//* resellers can not add a name that belongs to another owner, or a name below or above it
+				if(isset($this->dataRecord["domain"]) && $this->nameOfOtherOwner($this->dataRecord["domain"])) {
+					$app->tform->errorMessage .= $app->tform->lng('domain_error_unique').'<br />';
+				}
 			}
 			else {
 				/*
@@ -219,9 +248,10 @@ class page_action extends tform_actions {
 
 		// make sure that the record belongs to the client group and not the admin group when admin inserts it
 		// also make sure that the user can not delete domain created by a admin
-		if(($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) || ($_SESSION["s"]["user"]["typ"] != 'admin' && $app->auth->has_clients($_SESSION['s']['user']['userid']))) {
+		//* without a client group (none sent or one that may not be used) the domain keeps the group of the user
+		if(isset($this->dataRecord["client_group_id"]) && ($_SESSION["s"]["user"]["typ"] == 'admin' || $app->auth->has_clients($_SESSION['s']['user']['userid']))) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE domain SET sys_groupid = ?, sys_perm_group = 'ru' WHERE domain_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE domain SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'ru' WHERE domain_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 	}
 
@@ -232,14 +262,18 @@ class page_action extends tform_actions {
 		// also make sure that the user can not delete domain created by a admin
 		if(isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE domain SET sys_groupid = ?, sys_perm_group = 'ru' WHERE domain_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE domain SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'ru' WHERE domain_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
+
+			//* the records of the name follow the entry; for resellers only the records of the entry's previous owner
+			$any_owner = ($_SESSION["s"]["user"]["typ"] == 'admin') ? 1 : 0;
+			$old_group = $app->functions->intval($this->oldDataRecord['sys_groupid']);
 
 			$data = new tform_actions();
 			$tform = $app->tform;
 			$app->tform = new tform();
 
 			$app->tform->loadFormDef("../dns/form/dns_soa.tform.php");
-			$data->oldDataRecord = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE origin = ?", $this->dataRecord['domain'].".");
+			$data->oldDataRecord = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE origin = ? AND (? = 1 OR sys_groupid = ?)", $this->dataRecord['domain'].".", $any_owner, $old_group);
 			if ($data->oldDataRecord) {
 				$data->dataRecord = array_merge($data->oldDataRecord, array('client_group_id' => $this->dataRecord["client_group_id"]));
 				$data->id = $data->dataRecord['id'];
@@ -247,7 +281,7 @@ class page_action extends tform_actions {
 			}
 
 			$app->tform->loadFormDef("../dns/form/dns_slave.tform.php");
-			$data->oldDataRecord = $app->db->queryOneRecord("SELECT * FROM dns_slave WHERE origin = ?", $this->dataRecord['domain'].".");
+			$data->oldDataRecord = $app->db->queryOneRecord("SELECT * FROM dns_slave WHERE origin = ? AND (? = 1 OR sys_groupid = ?)", $this->dataRecord['domain'].".", $any_owner, $old_group);
 			if ($data->oldDataRecord) {
 				$data->dataRecord = array_merge($data->oldDataRecord, array('client_group_id' => $this->dataRecord["client_group_id"]));
 				$data->id = $data->dataRecord['id'];
@@ -255,7 +289,7 @@ class page_action extends tform_actions {
 			}
 
 			$app->tform->loadFormDef("../mail/form/mail_domain.tform.php");
-			$data->oldDataRecord = $app->db->queryOneRecord("SELECT * FROM mail_domain WHERE domain = ?", $this->dataRecord['domain']);
+			$data->oldDataRecord = $app->db->queryOneRecord("SELECT * FROM mail_domain WHERE domain = ? AND (? = 1 OR sys_groupid = ?)", $this->dataRecord['domain'], $any_owner, $old_group);
 			if ($data->oldDataRecord) {
 				$data->dataRecord = array_merge($data->oldDataRecord, array('client_group_id' => $this->dataRecord["client_group_id"]));
 				$data->id = $data->dataRecord['domain_id'];
@@ -263,11 +297,14 @@ class page_action extends tform_actions {
 			}
 
 			$app->tform->loadFormDef("../sites/form/web_vhost_domain.tform.php");
-			$data->oldDataRecord = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain = ?", $this->dataRecord['domain']);
+			$data->oldDataRecord = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain = ? AND (? = 1 OR sys_groupid = ?)", $this->dataRecord['domain'], $any_owner, $old_group);
 			if ($data->oldDataRecord) {
 				$data->dataRecord = array_merge($data->oldDataRecord, array('client_group_id' => $this->dataRecord["client_group_id"]));
 				$data->id = $data->dataRecord['domain_id'];
 				$app->plugin->raiseEvent("sites:web_vhost_domain:on_after_update", $data);
+				//* the website entry first, then the entries of the records that belong to the website, as in the website form
+				$app->tform->datalogSave('UPDATE', $data->id, $data->oldDataRecord, $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $data->id));
+				$app->plugin->raiseEvent("sites:web_vhost_domain:on_after_datalog_save", $data);
 			}
 
 			$app->tform = $tform;

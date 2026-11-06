@@ -46,7 +46,7 @@ class ISPConfigSoapHandler extends ISPConfigRemotingHandlerBase {
 		}
 
 		try {
-			return call_user_func_array(array($this->classes[$class_name], $method), $params);
+			return $this->hide_secrets(call_user_func_array(array($this->classes[$class_name], $method), $params));
 		} catch(SoapFault $e) {
 			throw $e;
 		}

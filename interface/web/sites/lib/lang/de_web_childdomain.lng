@@ -121,4 +121,5 @@ $wb['available_nginx_directive_snippets_txt'] = 'Verfügbare nginx-Direktiven-Sc
 $wb['Domain'] = 'Aliasdomain';
 $wb['ssl_letsencrypt_exclude_txt'] = 'Nicht in Let\'s Encrypt Zertifikat aufnehmen';
 $wb['domain_error_acme_invalid'] = 'Domain name acme.invalid not permitted.';
+$wb['nginx_directive_blocked_error'] = 'Nginx-Direktive wurde durch die Sicherheitsrichtlinie blockiert:';
 ?>

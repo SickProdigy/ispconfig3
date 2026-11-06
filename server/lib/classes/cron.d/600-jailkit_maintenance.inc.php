@@ -38,15 +38,7 @@ class cronjob_jailkit_maintenance extends cronjob {
 		global $app, $conf;
 
 		$jailkit_config = $app->getconf->get_server_config($conf['server_id'], 'jailkit');
-		if(isset($this->jailkit_config) && isset($this->jailkit_config['jailkit_hardlinks'])) {
-			if($this->jailkit_config['jailkit_hardlinks'] == 'yes') {
-				$global_options = array('hardlink');
-			} elseif($this->jailkit_config['jailkit_hardlinks'] == 'no') {
-				$global_options = array();
-			}
-		} else {
-			$global_options = array('allow_hardlink');
-		}
+		$global_options = $app->system->jailkit_link_options($jailkit_config);
 
 		// force all jails to update every 2 weeks
 		if(!is_file('/usr/local/ispconfig/server/temp/jailkit_force_update.ts')) {
@@ -72,6 +64,12 @@ class cronjob_jailkit_maintenance extends cronjob {
 		$records = $app->db->queryAllRecords($sql, $conf['server_id'], $num_jails_to_update);
 
 		foreach($records as $rec) {
+			//* the jails stay due for the next run
+			if($this->_serverLockHeld()) {
+				$app->log('Jailkit maintenance skipped while server.php is running.', LOGLEVEL_DEBUG);
+				break;
+			}
+
 			if (!is_dir($rec['document_root']) || !is_dir($rec['document_root'].'/etc/jailkit')) {
 				$app->db->query("UPDATE `web_domain` SET `last_jailkit_update` = NOW() WHERE `document_root` = ?", $rec['document_root']);
 				continue;
@@ -150,9 +148,9 @@ class cronjob_jailkit_maintenance extends cronjob {
 
 				if (isset($rec['last_jailkit_hash']) && substr($rec['last_jailkit_hash'], 0, strlen('force_update')) === 'force_update') {
 					$options[] = 'force';
-				} elseif (is_file( $rec['document_root']."/bin/bash" )) {
-					# test that /bin/bash functions in the jail
-					$app->system->exec_safe("chroot --userspec ?:? ? /bin/bash -c true 2>/dev/null", $rec['system_user'], $rec['system_group'], $rec['document_root']);
+				} elseif (is_file( $rec['document_root']."/bin/bash" ) && ($pw = posix_getpwnam($rec['system_user'])) && ($gr = posix_getgrnam($rec['system_group']))) {
+					# test that /bin/bash functions in the jail, numeric ids as the jail's passwd may not list the user
+					$app->system->exec_safe("chroot --userspec=?:? ? /bin/bash -c true 2>/dev/null", $pw['uid'], $gr['gid'], $rec['document_root']);
 					if ($app->system->last_exec_retcode()) {  # return 0 means success
 						$options[] = 'force';
 						# bogus hash will not match, triggering an update
@@ -182,6 +180,17 @@ class cronjob_jailkit_maintenance extends cronjob {
 		}
 
 		parent::onRunJob();
+	}
+
+	//* true while server.php runs: its lock file holds the pid of a running process (same test as server.php)
+	private function _serverLockHeld() {
+		global $conf;
+
+		$lock_file = $conf['temppath'] . $conf['fs_div'] . '.ispconfig_lock';
+		if(!is_file($lock_file)) return false;
+		clearstatcache();
+		$pid = trim((string)@file_get_contents($lock_file));
+		return preg_match('/^[0-9]+$/', $pid) && file_exists('/proc/' . $pid);
 	}
 
 }

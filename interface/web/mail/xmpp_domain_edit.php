@@ -259,7 +259,7 @@ class page_action extends tform_actions {
 		if($_SESSION["s"]["user"]["typ"] != 'admin') {
 			// Get the limits of the client
 			$client_group_id = $app->functions->intval($_SESSION["s"]["user"]["default_group"]);
-			$client = $app->db->queryOneRecord("SELECT limit_xmpp_domain FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
+			$client = $app->db->queryOneRecord("SELECT limit_xmpp_domain, xmpp_servers FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
 			// When the record is updated
 			if($this->id > 0) {
 				// restore the server ID if the user is not admin and record is edited
@@ -290,43 +290,14 @@ class page_action extends tform_actions {
 		//* make sure that the xmpp domain is lowercase
 		if(isset($this->dataRecord["domain"])) $this->dataRecord["domain"] = strtolower($this->dataRecord["domain"]);
 
-        // Read management method
-        if(isset($this->dataRecord["management_method"]))
-            // Set management method to 0 as long as the mailaccount hook is not implemented
-            $this->dataRecord["management_method"] = 0;
-            switch($this->dataRecord["management_method"]){
-                case 0:
-                    $this->dataRecord["management_method"] = 'normal';
-                    break;
-                case 1:
-                    $this->dataRecord["management_method"] = 'maildomain';
-                    // Check for corresponding mail domain
-                    $tmp = $app->db->queryOneRecord("SELECT count(domain_id) AS number FROM mail_domain WHERE domain = ? AND ".$app->tform->getAuthSQL('r')." ORDER BY domain", $this->dataRecord["domain"]);
-                    if($tmp['number']==0){
-                        $app->error($app->tform->wordbook["no_corresponding_maildomain_txt"]);
-                        break;
-                    }
-                    break;
-            }
-        // vjud opt mode
-        if(isset($this->dataRecord["vjud_opt_mode"]))
-            $this->dataRecord["vjud_opt_mode"] = $this->dataRecord["vjud_opt_mode"] == 0 ? 'in' : 'out';
-        if(isset($this->dataRecord["muc_restrict_room_creation"])){
-            switch($this->dataRecord["muc_restrict_room_creation"]){
-                case 0:
-                    $this->dataRecord["muc_restrict_room_creation"] = 'false';
-                    break;
-                case 1:
-                    $this->dataRecord["muc_restrict_room_creation"] = 'member';
-                    break;
-                case 2:
-                    $this->dataRecord["muc_restrict_room_creation"] = 'true';
-                    break;
-            }
-        }
+        // Set management method to normal as long as the mailaccount hook is not implemented
+        $this->dataRecord["management_method"] = 'normal';
 
         // Reset public registration to 'n', is not yet supported
         $this->dataRecord["public_registration"] = 'n';
+
+		//* stored values that fail a check are kept when they are sent back unchanged
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}
@@ -338,11 +309,11 @@ class page_action extends tform_actions {
         // also make sure that the user can not delete domain created by a admin
         if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) {
             $client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-            $app->db->query("UPDATE xmpp_domain SET sys_groupid = ?, sys_perm_group = 'ru' WHERE domain_id = ?", $client_group_id, $this->id);
+            $app->db->query("UPDATE xmpp_domain SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'ru' WHERE domain_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
         }
         if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($this->dataRecord["client_group_id"])) {
             $client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-            $app->db->query("UPDATE xmpp_domain SET sys_groupid = ?, sys_perm_group = 'riud' WHERE domain_id = ?", $client_group_id, $this->id);
+            $app->db->query("UPDATE xmpp_domain SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'riud' WHERE domain_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
         }
 
         //* make sure that the xmpp domain is lowercase
@@ -403,6 +374,10 @@ class page_action extends tform_actions {
 
             if(isset($this->dataRecord['ssl_action']) && $this->dataRecord['ssl_action'] == 'save') {
                 if(trim($this->dataRecord['ssl_cert']) == '') $app->tform->errorMessage .= $app->tform->lng('error_ssl_cert_empty').'<br />';
+                //* The certificate, key and request must be readable PEM data, the key must match the certificate
+                elseif(($cert = @openssl_x509_read($this->dataRecord['ssl_cert'])) === false) $app->tform->errorMessage .= $app->tform->lng('error_ssl_cert_invalid').'<br />';
+                elseif(trim($this->dataRecord['ssl_key']) != '' && (($key = @openssl_pkey_get_private($this->dataRecord['ssl_key'])) === false || !openssl_x509_check_private_key($cert, $key))) $app->tform->errorMessage .= $app->tform->lng('error_ssl_key_invalid').'<br />';
+                if(trim($this->dataRecord['ssl_request']) != '' && @openssl_csr_get_subject($this->dataRecord['ssl_request']) === false) $app->tform->errorMessage .= $app->tform->lng('error_ssl_request_invalid').'<br />';
             }
         }
 

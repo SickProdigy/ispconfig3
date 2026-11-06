@@ -283,11 +283,21 @@ class backup
     }
 
     /**
+     * Checks that a backup file name is a plain name inside the backup directory
+     * @param string $filename
+     * @return bool
+     */
+    protected static function isBackupFilename($filename)
+    {
+        return $filename != '' && strpos($filename, '/') === false && $filename[0] != '.';
+    }
+
+    /**
      * Gets the current quota limits for a user.
      * Returns an array with soft and hard block limits, or null if quota is not enabled/available.
      * @param string $username The system username
      * @param string $web_root The web root path to determine filesystem
-     * @return array|null Array with 'soft' and 'hard' keys (in blocks), or null if no quota
+     * @return array|null Array with 'soft' and 'hard' keys (in 1K blocks), or null if no quota
      */
     protected static function getUserQuota($username, $web_root)
     {
@@ -312,8 +322,8 @@ class backup
                 foreach ($quota_output as $line) {
                     if (preg_match('/^\s*\S+\s+(\d+)\s+(\d+)\s+(\d+)/', $line, $matches)) {
                         return array(
-                            'soft' => intval($matches[2]) * 1024,  //* XFS reports in KB, convert to blocks
-                            'hard' => intval($matches[3]) * 1024,
+                            'soft' => intval($matches[2]),  //* KiB like the 1K blocks of the standard quota
+                            'hard' => intval($matches[3]),
                             'type' => 'xfs',
                             'device' => isset($parts[0]) ? $parts[0] : ''
                         );
@@ -325,16 +335,12 @@ class backup
             if (!$app->system->is_installed('repquota')) {
                 return null;
             }
-            exec('repquota -u -p 2>/dev/null | grep "^' . escapeshellarg($username) . ' "', $quota_output);
-            if (empty($quota_output[0])) {
-                //* Try quota command instead
-                exec('quota -u ' . escapeshellarg($username) . ' 2>/dev/null', $quota_output);
-            }
-            if (!empty($quota_output[0])) {
-                //* Parse quota output: username -- blocks soft hard ...
-                if (preg_match('/\S+\s+[-+]+\s+(\d+)\s+(\d+)\s+(\d+)/', $quota_output[0], $matches)) {
-                    $soft = intval($matches[2]);
-                    $hard = intval($matches[3]);
+            exec('repquota -a -u -p 2>/dev/null', $quota_output);
+            foreach ($quota_output as $line) {
+                //* Parse repquota output: username -- blocks soft hard ...
+                if (preg_match('/^(\S+)\s+[-+]+\s+(\d+)\s+(\d+)\s+(\d+)/', $line, $matches) && $matches[1] === $username) {
+                    $soft = intval($matches[3]);
+                    $hard = intval($matches[4]);
                     if ($soft > 0 || $hard > 0) {
                         return array(
                             'soft' => $soft,
@@ -371,10 +377,7 @@ class backup
         $app->log('Temporarily doubling quota for user ' . $username . ' (soft: ' . $quota['soft'] . ' -> ' . $new_soft . ', hard: ' . $quota['hard'] . ' -> ' . $new_hard . ')', LOGLEVEL_DEBUG);
 
         if ($quota['type'] == 'xfs') {
-            //* XFS uses MB for limits
-            $mb_soft = intval($new_soft / 1024);
-            $mb_hard = intval($new_hard / 1024);
-            $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=" . $mb_soft . "m bhard=" . $mb_hard . "m " . $username, $quota['device']);
+            $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=" . $new_soft . "k bhard=" . $new_hard . "k " . $username, $quota['device']);
         } else {
             //* Standard quota uses blocks
             if ($app->system->is_installed('setquota')) {
@@ -401,10 +404,7 @@ class backup
         $app->log('Restoring original quota for user ' . $username . ' (soft: ' . $original_quota['soft'] . ', hard: ' . $original_quota['hard'] . ')', LOGLEVEL_DEBUG);
 
         if ($original_quota['type'] == 'xfs') {
-            //* XFS uses MB for limits
-            $mb_soft = intval($original_quota['soft'] / 1024);
-            $mb_hard = intval($original_quota['hard'] / 1024);
-            $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=" . $mb_soft . "m bhard=" . $mb_hard . "m " . $username, $original_quota['device']);
+            $app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=" . $original_quota['soft'] . "k bhard=" . $original_quota['hard'] . "k " . $username, $original_quota['device']);
         } else {
             //* Standard quota uses blocks
             if ($app->system->is_installed('setquota')) {
@@ -433,6 +433,26 @@ class backup
     }
 
     /**
+     * Returns the sed expression that sets the DEFINER of all objects in a dump to the database user of the database,
+     * or an empty expression (stream unchanged) when the database has no user.
+     * @param string $db_name
+     * @return string
+     */
+    protected static function getRestoreDefinerFilter($db_name)
+    {
+        global $app, $conf;
+
+        $db_user = $app->dbmaster->queryOneRecord("SELECT u.database_user FROM web_database AS d INNER JOIN web_database_user AS u ON (u.database_user_id = d.database_user_id) WHERE d.type = 'mysql' AND d.server_id = ? AND d.database_name = ?", $conf['server_id'], $db_name);
+        if (!is_array($db_user) || $db_user['database_user'] == '') {
+            return '';
+        }
+        $user = addcslashes(str_replace('`', '``', $db_user['database_user']), '\\/&');
+
+        //* the data lines of the dump (INSERT INTO) stay unchanged
+        return '/^INSERT INTO /!s/DEFINER=`[^`]*`@`[^`]*`/DEFINER=`' . $user . '`@`localhost`/g';
+    }
+
+    /**
      * Restores a database backup.
      * The backup directory must be mounted before calling this method.
      * @param string $backup_format
@@ -452,6 +472,14 @@ class backup
 
         //* Load sql dump into db
         include 'lib/mysql_clientdb.conf';
+        /** @var string $clientdb_host */
+        /** @var string $clientdb_user */
+        /** @var string $clientdb_password */
+        $mysql_option_file = $app->system->create_mysql_option_file($clientdb_host, $clientdb_user, $clientdb_password);
+        //* the dump is loaded as SQL only, without client commands and local files
+        $mysql_load = 'LC_ALL=C sed -E ? | mysql --defaults-extra-file=? --binary-mode --local-infile=0 ?';
+        $success = false;
+        $command = null;
         if (self::backupModeIsRepos($backup_mode)) {
 
             $backup_archive = $filename;
@@ -476,7 +504,7 @@ class backup
                     switch ($backup_mode) {
                         case "borg":
                             $command = self::getBorgCommand('borg extract --nobsdflags', $password);
-                            $command .= " --stdout ? stdin | mysql -h ? -u ? -p? ?";
+                            $command .= " --stdout ? stdin | " . $mysql_load;
                             break;
                     }
                 } else {
@@ -485,10 +513,7 @@ class backup
                 }
             }
             if (!empty($command)) {
-                /** @var string $clientdb_host */
-                /** @var string $clientdb_user */
-                /** @var string $clientdb_password */
-                $app->system->exec_safe($command, $full_archive_path, $clientdb_host, $clientdb_user, $clientdb_password, $db_name);
+                $app->system->exec_safe_pipefail($command, $full_archive_path, self::getRestoreDefinerFilter($db_name), $mysql_option_file, $db_name);
                 $retval = $app->system->last_exec_retcode();
                 if ($retval == 0) {
                     $app->log('Restored database backup ' . $full_archive_path, LOGLEVEL_DEBUG);
@@ -520,7 +545,7 @@ class backup
             }
 
             if ( ! empty($db_name)) {
-                $file_check = file_exists($full_filename) && !empty($extension);
+                $file_check = file_exists($full_filename) && !is_link($full_filename) && !empty($extension);
                 if ( ! $file_check) {
                     $app->log('Archive test failed for ' . $full_filename, LOGLEVEL_WARN);
                 }
@@ -530,17 +555,17 @@ class backup
             if ($file_check) {
                 switch ($backup_format) {
                     case "gzip":
-                        $command = "gunzip --stdout ? | mysql -h ? -u ? -p? ?";
+                        $command = "gunzip --stdout ? | " . $mysql_load;
                         break;
                     case "zip":
                     case "zip_bzip2":
-                        $command = "unzip -qq -p -P " . escapeshellarg($password) . " ? | mysql -h ? -u ? -p? ?";
+                        $command = "unzip -qq -p -P " . self::getShellPassword($password) . " ? | " . $mysql_load;
                         break;
                     case "bzip2":
-                        $command = "bunzip2 -q -c ? | mysql -h ? -u ? -p? ?";
+                        $command = "bunzip2 -q -c ? | " . $mysql_load;
                         break;
                     case "xz":
-                        $command = "unxz -q -q -c ? | mysql -h ? -u ? -p? ?";
+                        $command = "unxz -q -q -c ? | " . $mysql_load;
                         break;
                     case "rar":
                         //First, test that the archive is correct and we have a correct password
@@ -548,7 +573,7 @@ class backup
                         $app->system->exec_safe("rar t " . $options . " ?", $full_filename);
                         if ($app->system->last_exec_retcode() == 0) {
                             $app->log('Archive test passed for ' . $full_filename, LOGLEVEL_DEBUG);
-                            $command = "rar x " . $options. " ? | mysql -h ? -u ? -p? ?";
+                            $command = "rar p " . $options . " ? | " . $mysql_load;
                         }
                         break;
                 }
@@ -558,16 +583,13 @@ class backup
                     $app->system->exec_safe("7z t " . $options . " ?", $full_filename);
                     if ($app->system->last_exec_retcode() == 0) {
                         $app->log('Archive test passed for ' . $full_filename, LOGLEVEL_DEBUG);
-                        $command = "7z x " . $options . " -so ? | mysql -h ? -u ? -p? ?";
+                        $command = "7z x " . $options . " -so ? | " . $mysql_load;
                     } else
                         $command = null;
                 }
             }
             if (!empty($command)) {
-                /** @var string $clientdb_host */
-                /** @var string $clientdb_user */
-                /** @var string $clientdb_password */
-                $app->system->exec_safe($command, $full_filename, $clientdb_host, $clientdb_user, $clientdb_password, $db_name);
+                $app->system->exec_safe_pipefail($command, $full_filename, self::getRestoreDefinerFilter($db_name), $mysql_option_file, $db_name);
                 $retval = $app->system->last_exec_retcode();
                 if ($retval == 0) {
                     $app->log('Restored MySQL backup ' . $full_filename, LOGLEVEL_DEBUG);
@@ -577,6 +599,7 @@ class backup
                 }
             }
         }
+        if ($mysql_option_file) unlink($mysql_option_file);
         unset($clientdb_host);
         unset($clientdb_user);
         unset($clientdb_password);
@@ -597,16 +620,27 @@ class backup
      * @param string $web_user
      * @param string $web_group
      * @param string $domain The domain name (used for log directory remount)
+     * @param string $backup_excludes comma separated backup excludes of the website
      * @return bool true if succeed
      * @see backup_plugin::mount_backup_dir()
      * @author Ramil Valitov <ramilvalitov@gmail.com>
      * @author Jorge Muñoz <elgeorge2k@gmail.com>
      */
-    public static function restoreBackupWebFiles($backup_format, $password, $backup_dir, $filename, $backup_mode, $backup_type, $web_root, $web_user, $web_group, $domain = '')
+    public static function restoreBackupWebFiles($backup_format, $password, $backup_dir, $filename, $backup_mode, $backup_type, $web_root, $web_user, $web_group, $domain = '', $backup_excludes = '')
     {
         global $app;
 
         $result = false;
+
+        //* The restore leaves alone what the backups exclude: system and jail directories, /backup* and the excludes of the website
+        $rsync_excludes = "--exclude='/backup*' --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run";
+        foreach (explode(',', $backup_excludes) as $exclude) {
+            $exclude = trim($exclude);
+            if ($exclude == '') continue;
+            //* tar patterns start with ./, rsync anchors them with /
+            if (substr($exclude, 0, 2) == './') $exclude = substr($exclude, 1);
+            $rsync_excludes .= ' --exclude=' . escapeshellarg($exclude);
+        }
 
         $app->system->web_folder_protection($web_root, false);
 
@@ -661,12 +695,11 @@ class backup
                         //* Use --safe-links to ignore symlinks pointing outside the tree
                         //* Exclude system directories that are not part of the backup but managed by ISPConfig
                         //* Also exclude chroot jail directories (bin, dev, etc, lib, usr, var, etc.)
-                        $rsync_excludes = '--exclude=/backup --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run';
-                        $app->system->exec_safe('rsync -a --safe-links ' . $rsync_excludes . ' ?/ ?/', $tmp_mount_dir, $web_root);
+                        $app->system->exec_safe('rsync -a --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_mount_dir, $web_root);
                         $rsync_retval = $app->system->last_exec_retcode();
                         if ($rsync_retval == 0) {
                             //* First pass succeeded, now run with --delete to remove old files
-                            $app->system->exec_safe('rsync -a --delete --safe-links ' . $rsync_excludes . ' ?/ ?/', $tmp_mount_dir, $web_root);
+                            $app->system->exec_safe('rsync -a --delete --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_mount_dir, $web_root);
                             $rsync_retval = $app->system->last_exec_retcode();
                             if ($rsync_retval == 0) {
                                 $app->log('Restored web backup ' . $full_archive_path . ' via secure rsync', LOGLEVEL_DEBUG);
@@ -701,7 +734,7 @@ class backup
 
             $user_mode = $backup_mode == 'userzip';
 
-            if (file_exists($full_filename) && $web_root != '' && $web_root != '/' && !stristr($full_filename, '..') && !stristr($full_filename, 'etc')) {
+            if (file_exists($full_filename) && !is_link($full_filename) && $web_root != '' && $web_root != '/' && self::isBackupFilename($filename)) {
                 $success = false;
                 $retval = 0;
 
@@ -723,17 +756,28 @@ class backup
                             case "tar_gzip":
                             case "tar_bzip2":
                             case "tar_xz":
-                                $command = $user_prefix_cmd . ' tar xf ? --directory ?';
-                                $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
-                                $retval = $app->system->last_exec_retcode();
-                                $success = ($retval == 0 || $retval == 2);
+                                //* test the whole archive first, a damaged archive restores nothing
+                                $app->system->exec_safe($user_prefix_cmd . ' tar tf ? > /dev/null 2>&1', $archive_file);
+                                if ($app->system->last_exec_retcode() == 0) {
+                                    $command = $user_prefix_cmd . ' tar xf ? --directory ?';
+                                    $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
+                                    $retval = $app->system->last_exec_retcode();
+                                    $success = ($retval == 0);
+                                } else {
+                                    $app->log('Archive test failed for ' . $full_filename, LOGLEVEL_WARN);
+                                }
                                 break;
                             case "zip":
                             case "zip_bzip2":
-                                $command = $user_prefix_cmd . ' unzip -qq -P ' . escapeshellarg($password) . ' -o ? -d ? 2> /dev/null';
-                                $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
-                                $retval = $app->system->last_exec_retcode();
-                                $success = ($retval == 0 || $retval == 50);
+                                $app->system->exec_safe($user_prefix_cmd . ' unzip -tqq -P ' . self::getShellPassword($password) . ' ? > /dev/null 2>&1', $archive_file);
+                                if ($app->system->last_exec_retcode() == 0) {
+                                    $command = $user_prefix_cmd . ' unzip -qq -P ' . self::getShellPassword($password) . ' -o ? -d ? 2> /dev/null';
+                                    $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
+                                    $retval = $app->system->last_exec_retcode();
+                                    $success = ($retval == 0);
+                                } else {
+                                    $app->log('Archive test failed for ' . $full_filename, LOGLEVEL_WARN);
+                                }
                                 break;
                             case 'rar':
                                 $options = self::getUnRarOptions($password);
@@ -752,10 +796,10 @@ class backup
                             $command = $user_prefix_cmd . " 7z t " . $options . " ?";
                             $app->system->exec_safe($command, $archive_file);
                             if ($app->system->last_exec_retcode() == 0) {
-                                $command = $user_prefix_cmd . " 7z x " . $options . " -so ? | tar xf - --directory ?";
-                                $app->system->exec_safe($command, $archive_file, $tmp_restore_dir);
+                                $command = $user_prefix_cmd . " 7z x " . $options . " -so ? | " . $user_prefix_cmd . " tar xf - --directory ?";
+                                $app->system->exec_safe_pipefail($command, $archive_file, $tmp_restore_dir);
                                 $retval = $app->system->last_exec_retcode();
-                                $success = ($retval == 0 || $retval == 2);
+                                $success = ($retval == 0);
                             }
                         }
 
@@ -770,7 +814,6 @@ class backup
                             //* Run as web user to prevent deleting root-owned directories
                             //* Note: rsync exit code 23 means some files/attrs couldn't be transferred (expected for
                             //* permission errors on root-owned dirs when running as web user) - treat as success
-                            $rsync_excludes = '--exclude=/backup --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run';
                             $app->system->exec_safe($user_prefix_cmd . ' rsync -a --safe-links ' . $rsync_excludes . ' ?/ ?/', $tmp_restore_dir, $web_root);
                             $rsync_retval = $app->system->last_exec_retcode();
                             if ($rsync_retval == 0 || $rsync_retval == 23) {
@@ -819,15 +862,23 @@ class backup
                     //* Temporarily double quota to accommodate temp extraction (files preserve original ownership)
                     $original_quota = self::doubleUserQuota($web_user, $web_root);
 
-                    if (mkdir($tmp_restore_dir, 0700)) {
+                    //* Extract into a subdirectory, the archive sets owner and mode of its top directory
+                    $tmp_files_dir = $tmp_restore_dir . '/files';
+                    if (mkdir($tmp_files_dir, 0700, true)) {
                         switch ($backup_format) {
                             case "tar_gzip":
                             case "tar_bzip2":
                             case "tar_xz":
-                                $command = 'tar xf ? --directory ?';
-                                $app->system->exec_safe($command, $full_filename, $tmp_restore_dir);
-                                $retval = $app->system->last_exec_retcode();
-                                $success = ($retval == 0 || $retval == 2);
+                                //* test the whole archive first, a damaged archive restores nothing
+                                $app->system->exec_safe('tar tf ? > /dev/null 2>&1', $full_filename);
+                                if ($app->system->last_exec_retcode() == 0) {
+                                    $command = 'tar xf ? --directory ?';
+                                    $app->system->exec_safe($command, $full_filename, $tmp_files_dir);
+                                    $retval = $app->system->last_exec_retcode();
+                                    $success = ($retval == 0);
+                                } else {
+                                    $app->log('Archive test failed for ' . $full_filename, LOGLEVEL_WARN);
+                                }
                                 break;
                         }
                         if (strpos($backup_format, "tar_7z_") === 0) {
@@ -837,9 +888,9 @@ class backup
                             if ($app->system->last_exec_retcode() == 0) {
                                 $app->log('Archive test passed for ' . $full_filename, LOGLEVEL_DEBUG);
                                 $command = "7z x " . $options . " -so ? | tar xf - --directory ?";
-                                $app->system->exec_safe($command, $full_filename, $tmp_restore_dir);
+                                $app->system->exec_safe_pipefail($command, $full_filename, $tmp_files_dir);
                                 $retval = $app->system->last_exec_retcode();
-                                $success = ($retval == 0 || $retval == 2);
+                                $success = ($retval == 0);
                             } else {
                                 $app->log('Archive test failed for ' . $full_filename, LOGLEVEL_DEBUG);
                             }
@@ -853,12 +904,11 @@ class backup
                             //* Use --safe-links to ignore symlinks pointing outside the tree
                             //* Exclude system directories that are not part of the backup but managed by ISPConfig
                             //* Also exclude chroot jail directories (bin, dev, etc, lib, usr, var, etc.)
-                            $rsync_excludes = '--exclude=/backup --exclude=/log --exclude=/ssl --exclude=/tmp --exclude=/bin --exclude=/dev --exclude=/etc --exclude=/lib --exclude=/lib32 --exclude=/lib64 --exclude=/opt --exclude=/sys --exclude=/usr --exclude=/var --exclude=/proc --exclude=/run';
-                            $app->system->exec_safe('rsync -a --safe-links ' . $rsync_excludes . ' ?/ ?/', $tmp_restore_dir, $web_root);
+                            $app->system->exec_safe('rsync -a --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_files_dir, $web_root);
                             $rsync_retval = $app->system->last_exec_retcode();
                             if ($rsync_retval == 0) {
                                 //* First pass succeeded, now run with --delete to remove old files
-                                $app->system->exec_safe('rsync -a --delete --safe-links ' . $rsync_excludes . ' ?/ ?/', $tmp_restore_dir, $web_root);
+                                $app->system->exec_safe('rsync -a --delete --safe-links --no-D --chmod=Fug-s ' . $rsync_excludes . ' ?/ ?/', $tmp_files_dir, $web_root);
                                 $rsync_retval = $app->system->last_exec_retcode();
                                 if ($rsync_retval == 0) {
                                     $app->log('Restored web backup ' . $full_filename . ' via secure rsync', LOGLEVEL_DEBUG);
@@ -953,7 +1003,7 @@ class backup
                 $success = true;
             }
         } else {
-            if(file_exists($backup_dir.'/'.$filename) && !stristr($backup_dir.'/'.$filename, '..') && !stristr($backup_dir.'/'.$filename, 'etc')) {
+            if(self::isBackupFilename($filename) && file_exists($backup_dir.'/'.$filename)) {
                 $success = unlink($backup_dir.'/'.$filename);
             } else {
                 $success = true;
@@ -1003,7 +1053,7 @@ class backup
             if ($backup_type == 'web') {
                 $backup_format = $domain['backup_format_web'];
                 if (empty($backup_format) || $backup_format == 'default') {
-                    $backup_format = self::getDefaultBackupFormat($server_backup_mode, 'web');
+                    $backup_format = self::getDefaultBackupFormat($backup_mode, 'web');
                 }
                 $backup_repos_folder = self::getBackupReposFolder($backup_mode, 'web');
                 $extension = self::getBackupWebExtension($backup_format);
@@ -1012,7 +1062,7 @@ class backup
                     $db_name = $matches['db'];
                     $backup_format = $domain['backup_format_db'];
                     if (empty($backup_format)) {
-                        $backup_format = self::getDefaultBackupFormat($server_backup_mode, $backup_type);
+                        $backup_format = self::getDefaultBackupFormat($backup_mode, $backup_type);
                     }
                     $backup_repos_folder = self::getBackupReposFolder($backup_mode, $backup_type) . '_' . $db_name;
                     $extension = self::getBackupDbExtension($backup_format);
@@ -1032,19 +1082,24 @@ class backup
             if (is_array($archives)) {
                 if (in_array($backup_archive, $archives)) {
                     $app->log('Extracting ' . $backup_type . ' backup from repository archive '.$full_archive_path. ' to ' . $domain['document_root'].'/backup/' . $filename, LOGLEVEL_DEBUG);
-                    switch ($backup_mode) {
+                    //* The extracted files go into a new directory that only root can access
+                    $tmp_dir = ($backup_tmp != '' ? $backup_tmp : sys_get_temp_dir()) . '/ispconfig-download-' . bin2hex(random_bytes(8));
+                    if ( ! mkdir($tmp_dir, 0700)) {
+                        $app->log('Could not create the temporary directory ' . $tmp_dir . ' for the download.', LOGLEVEL_ERROR);
+                        $tmp_dir = null;
+                    }
+                    $tmp_extract = null;
+                    if ($tmp_dir) switch ($backup_mode) {
                         case 'borg':
                             if ($backup_type == 'mysql') {
                                 if (strpos($extension, '.sql.gz') === 0 || strpos($extension, '.sql.bz2') === 0) {
                                     //* .sql.gz and .sql.bz2 don't need a source file, so we can just pipe through the compression command
                                     $ccmd = strpos($extension, '.sql.gz') === 0 ? 'gzip' : 'bzip2';
                                     $command = self::getBorgCommand('borg extract', $repos_password) . ' --stdout ? stdin | ' . $ccmd . ' -c > ?';
-                                    $success = $app->system->exec_safe($command, $full_archive_path, $domain['document_root'].'/backup/'.$filename) == 0;
+                                    $app->system->exec_safe_pipefail($command, $full_archive_path, $domain['document_root'].'/backup/'.$filename);
+                                    $success = $app->system->last_exec_retcode() == 0;
                                 } else {
-                                    $tmp_extract = $backup_tmp . '/' . $backup_archive . '.sql';
-                                    if (file_exists($tmp_extract)) {
-                                        unlink($tmp_extract);
-                                    }
+                                    $tmp_extract = $tmp_dir . '/' . $backup_archive . '.sql';
                                     $command = self::getBorgCommand('borg extract', $repos_password) . ' --stdout ? stdin > ?';
                                     $app->system->exec_safe($command, $full_archive_path, $tmp_extract);
                                 }
@@ -1055,11 +1110,9 @@ class backup
                                     $app->system->exec_safe($command, $full_archive_path, $domain['document_root'].'/backup/'.$filename);
                                     $success = $app->system->last_exec_retcode() == 0;
                                 } else {
-                                    $tmp_extract = tempnam($backup_tmp, $backup_archive);
-                                    unlink($tmp_extract);
-                                    mkdir($tmp_extract);
-                                    $command = 'cd ' . $tmp_extract . ' && ' . self::getBorgCommand('borg extract --nobsdflags', $repos_password) . ' ?';
-                                    $app->system->exec_safe($command, $full_archive_path);
+                                    $tmp_extract = $tmp_dir;
+                                    $command = 'cd ? && ' . self::getBorgCommand('borg extract --nobsdflags', $repos_password) . ' ?';
+                                    $app->system->exec_safe($command, $tmp_extract, $full_archive_path);
                                     if ($app->system->last_exec_retcode() != 0) {
                                         $app->log('Extraction of ' . $full_archive_path . ' into ' . $tmp_extract . ' failed.', LOGLEVEL_ERROR);
                                         $tmp_extract = null;
@@ -1077,11 +1130,12 @@ class backup
                             self::runDatabaseCompression($backup_format, dirname($tmp_extract), basename($tmp_extract), $filename, $backup_tmp, $password)
                                 AND $success = rename(dirname($tmp_extract) . '/' . $filename, $domain['document_root'].'/backup/'. $filename);
                         }
-                        if ($success) {
-                            $app->system->exec_safe('rm -Rf ?', $tmp_extract);
-                        } else {
+                        if ( ! $success) {
                              $app->log('Failed to run compression of ' . $tmp_extract . ' into ' . $domain['document_root'].'/backup/' . $filename . ' failed.', LOGLEVEL_ERROR);
                         }
+                    }
+                    if ($tmp_dir) {
+                        $app->system->exec_safe('rm -Rf ?', $tmp_dir);
                     }
                 } else {
                     $app->log('Failed to find archive ' . $full_archive_path . ' for download', LOGLEVEL_ERROR);
@@ -1092,7 +1146,7 @@ class backup
             }
         }
         //* Copy the backup file to the backup folder of the website
-        elseif(file_exists($backup_dir.'/'.$filename) && file_exists($web_backup_dir) && !stristr($backup_dir.'/'.$filename, '..') && !stristr($backup_dir.'/'.$filename, 'etc')) {
+        elseif(file_exists($backup_dir.'/'.$filename) && !is_link($backup_dir.'/'.$filename) && file_exists($web_backup_dir) && self::isBackupFilename($filename)) {
             //* Security: Remove any existing file or symlink before copying to prevent symlink attacks
             $target_file = $web_backup_dir . '/' . $filename;
             self::safeRemoveBackupFile($target_file);
@@ -1212,6 +1266,12 @@ class backup
             '-ep1',
 
             /**
+             * Store symbolic links as links, not the files they point to
+             * https://documentation.help/WinRAR/HELPSwOL.htm
+             */
+            '-ol',
+
+            /**
              * Never add quick open information.
              * This information is useful only if you want to read the contents of archive (list of files).
              * Besides it can increase the archive size. As we need the archive only for future complete extraction,
@@ -1246,7 +1306,7 @@ class backup
              * Encrypt both file data and headers
              * https://documentation.help/WinRAR/HELPSwHP.htm
              */
-            $options .= ' -HP' . escapeshellarg($password);
+            $options .= ' -HP' . self::getShellPassword($password);
         }
         return $options;
     }
@@ -1315,7 +1375,7 @@ class backup
         $options = implode(" ", $options);
 
         if (!empty($password)) {
-            $options .= ' -P' . escapeshellarg($password);
+            $options .= ' -P' . self::getShellPassword($password);
         }
         return $options;
     }
@@ -1397,7 +1457,7 @@ class backup
                 break;
         }
         if (!empty($password)) {
-            $options .= ' -mhe=on -p' . escapeshellarg($password);
+            $options .= ' -mhe=on -p' . self::getShellPassword($password);
         }
         return $options;
     }
@@ -1434,7 +1494,7 @@ class backup
         );
         $options = implode(" ", $options);
         if (!empty($password)) {
-            $options .= ' -p' . escapeshellarg($password);
+            $options .= ' -p' . self::getShellPassword($password);
         }
         return $options;
     }
@@ -1448,12 +1508,20 @@ class backup
     protected static function getBorgCommand($command, $password, $is_new = false)
     {
         if ($password) {
-            if ($is_new) {
-                return "BORG_NEW_PASSPHRASE='" . escapeshellarg($password) . "' " . $command;
-            }
-            return "BORG_PASSPHRASE='" . escapeshellarg($password) . "' " . $command;
+            return ($is_new ? 'BORG_NEW_PASSPHRASE=' : 'BORG_PASSPHRASE=') . self::getShellPassword($password) . ' ' . $command;
         }
         return $command;
+    }
+
+    /**
+     * Returns a shell expression that expands to the password
+     * @param string $password
+     * @return string
+     */
+    protected static function getShellPassword($password)
+    {
+        // base64 has no characters that the shell or exec_safe() placeholders interpret
+        return '"$(echo ' . base64_encode($password) . ' | base64 -d)"';
     }
     /**
      * Obtains command line options for "borg create" command.
@@ -1543,6 +1611,9 @@ class backup
     protected static function getReposArchives($backup_mode, $repos_path, $password, $list_format = 'short')
     {
         global $app;
+        if (self::isLinkedRepos($repos_path)) {
+            return FALSE;
+        }
         if ( ! is_dir($repos_path)) {
             $dbt = debug_backtrace();
             $dbt_info = $dbt[1]['file'] . ':' . $dbt[1]['line'];
@@ -1597,8 +1668,19 @@ class backup
         if ($app->running_on_slaveserver())
             array_push($db_list, $app->dbmaster);
 
+        //* a backup belongs to a prefix only when the date follows the prefix directly
+        $has_prefix = function ($name) use ($prefix_list) {
+            if (is_null($prefix_list))
+                return true;
+            foreach ($prefix_list as $prefix) {
+                if (preg_match('@^' . preg_quote($prefix, '@') . '\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(\.|$)@', $name))
+                    return true;
+            }
+            return false;
+        };
+
         if ($backup_mode == "userzip" || $backup_mode == "rootgz") {
-            $files = self::get_files($backup_dir, $prefix_list);
+            $files = array_filter(self::get_files($backup_dir, $prefix_list), $has_prefix);
             usort($files, function ($a, $b) use ($backup_dir) {
                 $time_a = filemtime($backup_dir . '/' . $a);
                 $time_b = filemtime($backup_dir . '/' . $b);
@@ -1617,7 +1699,9 @@ class backup
                 @unlink($full_filename);
             }
         } elseif (self::backupModeIsRepos($backup_mode)) {
-            $repos_archives = self::getAllArchives($backup_dir, $backup_mode, $password, $prefix_list);
+            $repos_archives = array_filter(self::getAllArchives($backup_dir, $backup_mode, $password, $prefix_list), function ($archive) use ($has_prefix) {
+                return $has_prefix($archive['archive']);
+            });
             usort($repos_archives, function ($a, $b)  {
                 return ($a['created_at'] > $b['created_at']) ? -1 : 1;
             });
@@ -1695,7 +1779,12 @@ class backup
         switch ($backup_mode) {
             case 'borg':
                 $app->system->exec_safe('borg delete ?', $backup_repos_path . '::' . $backup_archive);
-                return $app->system->last_exec_retcode() == 0;
+                $success = $app->system->last_exec_retcode() == 0;
+                //* free the space of the deleted archive (borg 1.2 and newer; older versions have no compact and free it on delete)
+                if ($success) {
+                    $app->system->exec_safe('borg compact ? 2>/dev/null', $backup_repos_path);
+                }
+                return $success;
             default:
                 $app->log("Unknown repos type " . $backup_mode, LOGLEVEL_ERROR);
         }
@@ -1703,7 +1792,7 @@ class backup
     }
 
     /**
-     * Garbage collection: deletes records from database about files that do not exist and deletes untracked files and cleans up backup download directories.
+     * Garbage collection: deletes records from database about files that do not exist and cleans up backup download directories.
      * The backup directory must be mounted before calling this method.
      * @param int $server_id
      * @param string|null $backup_type if defined then process only backups of this type
@@ -1718,27 +1807,21 @@ class backup
         //First check that all records in database have related files and delete records without files on disk
         $args_sql = array();
         $args_sql_domains = array();
-        $args_sql_domains_with_backups = array();
         $server_config = $app->getconf->get_server_config($server_id, 'server');
         $backup_dir = trim($server_config['backup_dir']);
         $sql = "SELECT * FROM web_backup WHERE server_id = ? AND backup_mode != 'borg'";
         $sql_domains = "SELECT domain_id,document_root,system_user,system_group,backup_interval FROM web_domain WHERE server_id = ? AND (type = 'vhost' OR type = 'vhostsubdomain' OR type = 'vhostalias')";
-        $sql_domains_with_backups = "SELECT domain_id,document_root,system_user,system_group,backup_interval FROM web_domain WHERE domain_id in (SELECT parent_domain_id FROM web_backup WHERE server_id = ?" . ((!empty($backup_type)) ? " AND backup_type = ?" : "") . ") AND (type = 'vhost' OR type = 'vhostsubdomain' OR type = 'vhostalias')";
         array_push($args_sql, $server_id);
         array_push($args_sql_domains, $server_id);
-        array_push($args_sql_domains_with_backups, $server_id);
         if (!empty($backup_type)) {
             $sql .= " AND backup_type = ?";
             array_push($args_sql, $backup_type);
-            array_push($args_sql_domains_with_backups, $backup_type);
         }
         if (!empty($domain_id)) {
             $sql .= " AND parent_domain_id = ?";
             $sql_domains .= " AND domain_id = ?";
-            $sql_domains_with_backups .= " AND domain_id = ?";
             array_push($args_sql, $domain_id);
             array_push($args_sql_domains, $domain_id);
-            array_push($args_sql_domains_with_backups, $domain_id);
         }
 
         $db_list = array($app->db);
@@ -1747,41 +1830,12 @@ class backup
 
         // Cleanup web_backup entries for non-existent backup files
         foreach ($db_list as $db) {
-            $backups = $app->db->queryAllRecords($sql, true, $args_sql);
+            $backups = $db->queryAllRecords($sql, true, $args_sql);
             foreach ($backups as $backup) {
                 $backup_file = $backup_dir . '/web' . $backup['parent_domain_id'] . '/' . $backup['filename'];
                 if (!is_file($backup_file)) {
                     $app->log('Backup file ' . $backup_file . ' does not exist on disk, deleting this entry from database', LOGLEVEL_DEBUG);
-                    $sql = "DELETE FROM web_backup WHERE backup_id = ?";
-                    $db->query($sql, $backup['backup_id']);
-                }
-            }
-        }
-
-        // Cleanup backup files with missing web_backup entries (runs on all servers)
-        $domains = $app->dbmaster->queryAllRecords($sql_domains_with_backups, true, $args_sql_domains_with_backups);
-        foreach ($domains as $rec) {
-            $domain_id = $rec['domain_id'];
-            $domain_backup_dir = $backup_dir . '/web' . $domain_id;
-            $files = self::get_files($domain_backup_dir);
-
-            if (!empty($files)) {
-                // leave out server_id here, in case backup storage is shared between servers
-                $sql = "SELECT backup_id, filename FROM web_backup WHERE parent_domain_id = ?";
-                $untracked_backup_files = array();
-                foreach ($db_list as $db) {
-                    $backups = $db->queryAllRecords($sql, $domain_id);
-                    foreach ($backups as $backup) {
-                        if (!in_array($backup['filename'],$files)) {
-                            $untracked_backup_files[] = $backup['filename'];
-                        }
-                    }
-                }
-                $unique_untracked_backup_files = array_unique( $untracked_backup_files );
-                foreach ($unique_untracked_backup_files as $f) {
-                    $backup_file = $backup_dir . '/web' . $domain_id . '/' . $f;
-                    $app->log('Backup file ' . $backup_file . ' is not contained in database, deleting this file from disk', LOGLEVEL_DEBUG);
-                    @unlink($backup_file);
+                    $db->query("DELETE FROM web_backup WHERE backup_id = ?", $backup['backup_id']);
                 }
             }
         }
@@ -1990,32 +2044,21 @@ class backup
     {
         global $app;
 
-        $find_user_files = 'cd ? && sudo -u ? find . -group ? -or -user ? -print 2> /dev/null';
         $excludes = self::generateExcludeList($backup_excludes, '--exclude=');
         $tar_dir = 'tar pcf - ' . $excludes . ' --directory ? .';
-        $tar_input = 'tar pcf --null -T -';
 
         $app->log('Performing web files backup of ' . $web_path . ' in format ' . $format . ', mode ' . $backup_mode, LOGLEVEL_DEBUG);
         switch ($format) {
             case 'tar_gzip':
                 if ($app->system->is_installed('pigz')) {
                     //use pigz
-                    if ($backup_mode == 'user_zip') {
-                        $app->system->exec_safe($find_user_files . ' | ' . $tar_input . ' | pigz > ?', $web_path, $web_user, $web_group, $http_server_user, $web_path, $web_backup_dir . '/' . $web_backup_file);
-                    } else {
-                        //Standard casual behaviour of ISPConfig
-                        $app->system->exec_safe($tar_dir . ' | pigz > ?', $web_path, $web_backup_dir . '/' . $web_backup_file);
-                    }
+                    $app->system->exec_safe_pipefail($tar_dir . ' | pigz > ?', $web_path, $web_backup_dir . '/' . $web_backup_file);
                     $exit_code = $app->system->last_exec_retcode();
-                    return $exit_code == 0;
+                    // tar can return 1 and still create valid backups
+                    return ($exit_code == 0 || $exit_code == 1);
                 } else {
                     //use gzip
-                    if ($backup_mode == 'user_zip') {
-                        $app->system->exec_safe($find_user_files . ' | tar pczf ? --null -T -', $web_path, $web_user, $web_group, $http_server_user, $web_backup_dir . '/' . $web_backup_file);
-                    } else {
-                        //Standard casual behaviour of ISPConfig
-                        $app->system->exec_safe('tar pczf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
-                    }
+                    $app->system->exec_safe('tar pczf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
                     $exit_code = $app->system->last_exec_retcode();
                     // tar can return 1 and still create valid backups
                     return ($exit_code == 0 || $exit_code == 1);
@@ -2024,64 +2067,41 @@ class backup
             case 'zip_bzip2':
                 $zip_options = ($format === 'zip_bzip2') ? ' -Z bzip2 ' : '';
                 if (!empty($password)) {
-                    $zip_options .= ' --password ' . escapeshellarg($password);
+                    $zip_options .= ' --password ' . self::getShellPassword($password);
                 }
                 $excludes = self::generateExcludeList($backup_excludes, '-x ');
                 $excludes .= " " . self::generateExcludeList($backup_excludes, '-x ', '', '/*');
-                if ($backup_mode == 'user_zip') {
-                    //Standard casual behaviour of ISPConfig
-                    $app->system->exec_safe($find_user_files . ' | zip ' . $zip_options . ' -b ? --symlinks ? -@ ' . $excludes, $web_path, $web_user, $web_group, $http_server_user, $backup_tmp, $web_backup_dir . '/' . $web_backup_file);
-                } else {
-                    //Use cd to have a correct directory structure inside the archive, zip  current directory "." to include hidden (dot) files
-                    $app->system->exec_safe('cd ? && zip ' . $zip_options . ' -b ? --symlinks -r ? . ' . $excludes, $web_path, $backup_tmp, $web_backup_dir . '/' . $web_backup_file);
-                }
+                //Use cd to have a correct directory structure inside the archive, zip  current directory "." to include hidden (dot) files
+                $app->system->exec_safe('cd ? && zip ' . $zip_options . ' -b ? --symlinks -r ? . ' . $excludes, $web_path, $backup_tmp, $web_backup_dir . '/' . $web_backup_file);
                 $exit_code = $app->system->last_exec_retcode();
                 // zip can return 12(due to harmless warnings) and still create valid backups
                 return ($exit_code == 0 || $exit_code == 12);
             case 'tar_bzip2':
-                if ($backup_mode == 'user_zip') {
-                    $app->system->exec_safe($find_user_files . ' | tar pcjf ? --null -T -', $web_path, $web_user, $web_group, $http_server_user, $web_backup_dir . '/' . $web_backup_file);
-                } else {
-                    $app->system->exec_safe('tar pcjf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
-                }
+                $app->system->exec_safe('tar pcjf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
                 $exit_code = $app->system->last_exec_retcode();
                 // tar can return 1 and still create valid backups
                 return ($exit_code == 0 || $exit_code == 1);
             case 'tar_xz':
-                if ($backup_mode == 'user_zip') {
-                    $app->system->exec_safe($find_user_files . ' | tar pcJf ? --null -T -', $web_path, $web_user, $web_group, $http_server_user, $web_backup_dir . '/' . $web_backup_file);
-                } else {
-                    $app->system->exec_safe('tar pcJf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
-                }
+                $app->system->exec_safe('tar pcJf ? ' . $excludes . ' --directory ? .', $web_backup_dir . '/' . $web_backup_file, $web_path);
                 $exit_code = $app->system->last_exec_retcode();
                 // tar can return 1 and still create valid backups
                 return ($exit_code == 0 || $exit_code == 1);
             case 'rar':
-                $options = self::getRarOptions($backup_tmp,$password);
-                if ($backup_mode != 'user_zip') {
-                    //Recurse subfolders, otherwise we will pass a list of files to compress
-                    $options .= ' -r';
-                }
+                //Recurse subfolders
+                $options = self::getRarOptions($backup_tmp,$password) . ' -r';
                 $excludes = self::generateExcludeList($backup_excludes, '-x');
                 $zip_command = 'rar a ' . $options . ' '.$excludes.' ?';
-                if ($backup_mode == 'user_zip') {
-                    $app->system->exec_safe($find_user_files . ' | ' . $zip_command . ' ? @', $web_path, $web_user, $web_group, $http_server_user, $web_path, $web_backup_dir . '/' . $web_backup_file);
-                } else {
-                    $app->system->exec_safe('cd ? && ' . $zip_command . ' .', $web_path, $web_backup_dir . '/' . $web_backup_file);
-                }
+                $app->system->exec_safe('cd ? && ' . $zip_command . ' .', $web_path, $web_backup_dir . '/' . $web_backup_file);
                 $exit_code = $app->system->last_exec_retcode();
                 return ($exit_code == 0 || $exit_code == 1);
         }
         if (strpos($format, "tar_7z_") === 0) {
             $options = self::get7zCompressOptions($format, $password);
             $zip_command = '7z a ' . $options . ' -si ?';
-            if ($backup_mode == 'user_zip') {
-                $app->system->exec_safe($find_user_files . ' | ' . $tar_input . ' | '. $zip_command, $web_path, $web_user, $web_group, $http_server_user, $web_path, $web_backup_dir . '/' . $web_backup_file);
-            } else {
-                $app->system->exec_safe($tar_dir . ' | ' . $zip_command, $web_path, $web_backup_dir . '/' . $web_backup_file);
-            }
+            $app->system->exec_safe_pipefail($tar_dir . ' | ' . $zip_command, $web_path, $web_backup_dir . '/' . $web_backup_file);
             $exit_code = $app->system->last_exec_retcode();
-            return $exit_code == 0;
+            // tar can return 1 and still create valid backups
+            return ($exit_code == 0 || $exit_code == 1);
         }
         return false;
     }
@@ -2118,7 +2138,7 @@ class backup
             case 'zip_bzip2':
                 $zip_options = ($format === 'zip_bzip2') ? ' -Z bzip2 ' : '';
                 if (!empty($password)) {
-                    $zip_options .= ' --password ' . escapeshellarg($password);
+                    $zip_options .= ' --password ' . self::getShellPassword($password);
                 }
                 $app->system->exec_safe('zip ' . $zip_options . ' -j -b ? ? ?', $backup_tmp, $db_backup_dir . '/' . $compressed_backup_file, $db_backup_dir . '/' . $db_backup_file);
                 $exit_code = $app->system->last_exec_retcode();
@@ -2194,13 +2214,11 @@ class backup
      * @param string $mode value of the backup_mysqldump_single_transaction server setting.
      *                     'auto' uses --single-transaction if every table of the database uses a
      *                     transactional storage engine, 'y' always uses it, 'n' never uses it.
-     * @param string $db_host hostname of the database server
-     * @param string $db_user username of the database server
-     * @param string $db_password password of the database server
+     * @param string $mysql_option_file option file with the connection data, see system::create_mysql_option_file()
      * @param string $db_name name of the database that is dumped
      * @return string the mysqldump option to add to the command, or an empty string
      */
-    protected static function getMysqldumpTransactionOption($mode, $db_host, $db_user, $db_password, $db_name)
+    protected static function getMysqldumpTransactionOption($mode, $mysql_option_file, $db_name)
     {
         global $app;
 
@@ -2213,7 +2231,7 @@ class backup
         //* Automatic mode: a dump that is made without table locks is only consistent if every
         //* table of the database uses a transactional storage engine.
         $sql = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND engine IS NOT NULL AND engine NOT IN ('InnoDB', 'NDB', 'NDBCLUSTER', 'ROCKSDB')";
-        $count = $app->system->exec_safe('mysql -h ? -u ? -p? -N -B -e ? ?', $db_host, $db_user, $db_password, $sql, $db_name);
+        $count = $app->system->exec_safe('mysql --defaults-extra-file=? -N -B -e ? ?', $mysql_option_file, $sql, $db_name);
         if ($app->system->last_exec_retcode() != 0) {
             $app->log('Could not read the storage engines of database ' . $db_name . ', dumping it with table locks.', LOGLEVEL_WARN);
             return '';
@@ -2233,12 +2251,13 @@ class backup
      * This method is for private use only, don't call this method unless you know what you're doing.
      * @param array $web_domain
      * @param string $backup_job type of backup job: manual or auto
+     * @param array|null $intervals if defined then back up only the active databases with one of these backup intervals
      * @return bool true if success
      * @author Ramil Valitov <ramilvalitov@gmail.com>
      * @author Jorge Muñoz <elgeorge2k@gmail.com>
      * @see backup_plugin::run_backup() recommeneded to use if you need to make backups
      */
-    protected static function make_database_backup($web_domain, $backup_job)
+    protected static function make_database_backup($web_domain, $backup_job, $intervals = null)
     {
         global $app;
 
@@ -2254,7 +2273,13 @@ class backup
         if (empty($backup_job))
             $backup_job = "auto";
 
-        $records = $app->dbmaster->queryAllRecords("SELECT * FROM web_database WHERE type = 'mysql' AND server_id = ? AND parent_domain_id = ?", $server_id, $domain_id);
+        $sql = "SELECT * FROM web_database WHERE type = 'mysql' AND server_id = ? AND parent_domain_id = ?";
+        $args = array($server_id, $domain_id);
+        if (is_array($intervals)) {
+            $sql .= " AND active = 'y' AND backup_interval IN (" . implode(',', array_fill(0, count($intervals), '?')) . ")";
+            $args = array_merge($args, $intervals);
+        }
+        $records = $app->dbmaster->queryAllRecords($sql, true, $args);
         if (empty($records)){
             $app->log('Skipping database backup for domain ' . $web_domain['domain_id'] . ', because no related databases found.', LOGLEVEL_DEBUG);
             return true;
@@ -2263,6 +2288,10 @@ class backup
         self::prepare_backup_dir($server_id, $web_domain);
 
         include '/usr/local/ispconfig/server/lib/mysql_clientdb.conf';
+        /** @var string $clientdb_host */
+        /** @var string $clientdb_user */
+        /** @var string $clientdb_password */
+        $mysql_option_file = $app->system->create_mysql_option_file($clientdb_host, $clientdb_user, $clientdb_password);
 
         //* Check mysqldump capabilities
         exec('mysqldump --help', $tmp);
@@ -2272,10 +2301,7 @@ class backup
         $single_transaction_mode = isset($server_config['backup_mysqldump_single_transaction']) ? $server_config['backup_mysqldump_single_transaction'] : 'auto';
 
         foreach ($records as $rec) {
-            /** @var string $clientdb_host */
-            /** @var string $clientdb_user */
-            /** @var string $clientdb_password */
-            $mysqldump_transaction = self::getMysqldumpTransactionOption($single_transaction_mode, $clientdb_host, $clientdb_user, $clientdb_password, $rec['database_name']);
+            $mysqldump_transaction = self::getMysqldumpTransactionOption($single_transaction_mode, $mysql_option_file, $rec['database_name']);
 
             if (self::backupModeIsRepos($backup_mode)) {
                 //@todo get $password from server config
@@ -2289,17 +2315,14 @@ class backup
                 if (self::prepareRepos($backup_mode, $backup_repos_path, $repos_password)) {
                     $db_backup_archive = ($backup_job == 'manual' ? 'manual-' : '') . 'db_' . $db_name . '_' . date('Y-m-d_H-i');
                     $full_archive_path = $backup_repos_path . '::' . $db_backup_archive;
-                    $dump_command = "mysqldump -h ? -u ? -p? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_transaction . " " . $mysqldump_routines . " ?";
+                    $dump_command = "mysqldump --defaults-extra-file=? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_transaction . " " . $mysqldump_routines . " ?";
                     switch ($backup_mode) {
                         case 'borg':
                             $borg_cmd = self::getBorgCommand('borg create', $repos_password);
                             $borg_options = self::getBorgCreateOptions($compression);
                             $command = $dump_command . ' | ' . $borg_cmd . ' ' . $borg_options . ' ? -';
-                            /** @var string $clientdb_host */
-                            /** @var string $clientdb_user */
-                            /** @var string $clientdb_password */
-                            $app->system->exec_safe($command,
-                                $clientdb_host, $clientdb_user, $clientdb_password, $db_name, #mysqldump command part
+                            $app->system->exec_safe_pipefail($command,
+                                $mysql_option_file, $db_name, #mysqldump command part
                                 $full_archive_path #borg command part
                             );
                             $exit_code = $app->system->last_exec_retcode();
@@ -2318,11 +2341,13 @@ class backup
                             $success = true;
                         } else {
                             $app->log('Failed to obtain backup size of ' . $full_archive_path . ' for database ' . $rec['database_name'], LOGLEVEL_ERROR);
+                            if ($mysql_option_file) unlink($mysql_option_file);
                             return false;
                         }
                     } else {
-                        rename($backup_repos_path, $new_path = $backup_repos_path . '_failed_' . uniqid());
-                        $app->log('Failed to process mysql backup format ' . $backup_format_db . ' for database ' . $rec['database_name'] . ' repos renamed to ' . $new_path, LOGLEVEL_ERROR);
+                        //* remove only the new, incomplete archive, the older archives of the repository stay
+                        self::deleteArchive($backup_mode, $backup_repos_path, $db_backup_archive, $repos_password);
+                        $app->log('Failed to make backup of database ' . $rec['database_name'] . ' into ' . $full_archive_path . ', exit code ' . $exit_code, LOGLEVEL_ERROR);
                     }
                 } else {
                     $app->log('Failed to initialize repository for database ' . $rec['database_name'] . ', folder ' . $backup_repos_path . ', backup mode ' . $backup_mode . '.', LOGLEVEL_ERROR);
@@ -2341,11 +2366,8 @@ class backup
                     $db_file_prefix = 'db_' . $db_name . '_' . date('Y-m-d_H-i');
                     $db_backup_file = $db_file_prefix . '.sql';
                     $db_compressed_file = ($backup_job == 'manual' ? 'manual-' : '') . $db_file_prefix . $backup_extension_db;
-                    $command = "mysqldump -h ? -u ? -p? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_transaction . " " . $mysqldump_routines . " --result-file=? ?";
-                    /** @var string $clientdb_host */
-                    /** @var string $clientdb_user */
-                    /** @var string $clientdb_password */
-                    $app->system->exec_safe($command, $clientdb_host, $clientdb_user, $clientdb_password, $db_backup_dir . '/' . $db_backup_file, $db_name);
+                    $command = "mysqldump --defaults-extra-file=? -c --add-drop-table --create-options --quick --max_allowed_packet=512M " . $mysqldump_transaction . " " . $mysqldump_routines . " --result-file=? ?";
+                    $app->system->exec_safe($command, $mysql_option_file, $db_backup_dir . '/' . $db_backup_file, $db_name);
                     $exit_code = $app->system->last_exec_retcode();
 
                     //* Compress the backup
@@ -2391,6 +2413,7 @@ class backup
             self::clearBackups($server_id, $domain_id, intval($rec['backup_copies']), $db_backup_dir, $prefix_list);
         }
 
+        if ($mysql_option_file) unlink($mysql_option_file);
         unset($clientdb_host);
         unset($clientdb_user);
         unset($clientdb_password);
@@ -2568,8 +2591,8 @@ class backup
         }
 
         $prefix_list = array(
-            'web',
-            'manual-web',
+            "web{$web_id}_",
+            "manual-web{$web_id}_",
         );
         self::clearBackups($server_id, $web_id, intval($web_domain['backup_copies']), $web_backup_dir, $prefix_list);
         return true;
@@ -2584,11 +2607,29 @@ class backup
     }
 
     /**
+     * Repositories and the backup folder of a website that are symlinks are not used.
+     * @param string $repos_path Absolute path to repository.
+     * @return bool
+     */
+    protected static function isLinkedRepos($repos_path)
+    {
+        global $app;
+        if (is_link($repos_path) || is_link(dirname($repos_path))) {
+            $app->log('Refuse to use the repository ' . $repos_path . ', it or its folder is a symlink', LOGLEVEL_WARN);
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Prepares repository for backup. Initialization, etc.
      */
     protected static function prepareRepos($backup_mode, $repos_path, $password)
     {
         global $app;
+        if (self::isLinkedRepos($repos_path)) {
+            return false;
+        }
         if (is_dir($repos_path)) {
             self::getReposArchives($backup_mode, $repos_path, $password);
             if ($app->system->last_exec_retcode() == 0) {
@@ -2688,7 +2729,7 @@ class backup
                         $info['compression'] = $arg;
                         break;
                     }
-                    $prev = $arg;
+                    $prev_arg = $arg;
                 }
         }
         return $info;
@@ -2707,11 +2748,7 @@ class backup
         $server_config = $app->getconf->get_server_config($server_id, 'server');
         $global_config = $app->getconf->get_global_config('sites');
 
-        if (isset($server_config['backup_dir_ftpread']) && $server_config['backup_dir_ftpread'] == 'y') {
-            $backup_dir_permissions = 0755;
-        } else {
-            $backup_dir_permissions = 0750;
-        }
+        $backup_dir_permissions = 0750;
 
         $backup_dir = $server_config['backup_dir'];
 
@@ -2729,9 +2766,10 @@ class backup
         $backup_username = 'root';
         $backup_group = 'root';
 
+        //* root stays the owner when the website user or group does not exist on this server
         if ($global_config['backups_include_into_web_quota'] == 'y') {
-            $backup_username = $domain_data['system_user'];
-            $backup_group = $domain_data['system_group'];
+            if ($app->system->is_user($domain_data['system_user'])) $backup_username = $domain_data['system_user'];
+            if ($app->system->is_group($domain_data['system_group'])) $backup_group = $domain_data['system_group'];
         }
         chown($web_backup_dir, $backup_username);
         chgrp($web_backup_dir, $backup_group);
@@ -2743,10 +2781,11 @@ class backup
      * @param string $type backup type: web or mysql
      * @param string $backup_job how the backup is initiated: manual or auto
      * @param bool $mount if true, then the backup dir will be mounted and unmounted automatically
+     * @param array|null $db_intervals mysql only: if defined then back up only the active databases with one of these backup intervals
      * @return bool returns true if success
      * @author Ramil Valitov <ramilvalitov@gmail.com>
      */
-    public static function run_backup($domain_id, $type, $backup_job, $mount = true)
+    public static function run_backup($domain_id, $type, $backup_job, $mount = true, $db_intervals = null)
     {
         global $app, $conf;
 
@@ -2772,7 +2811,7 @@ class backup
                 break;
             case 'mysql':
                 $rec['server_id'] = $server_id;
-                $ok = self::make_database_backup($rec, $backup_job);
+                $ok = self::make_database_backup($rec, $backup_job, $db_intervals);
                 break;
             default:
                 $app->log('Failed to make backup, because backup type is unknown: ' . $type, LOGLEVEL_ERROR);
@@ -2804,21 +2843,23 @@ class backup
         }
         self::backups_garbage_collection($server_id);
 
-        $date_of_week = date('w');
-        $date_of_month = date('d');
+        $due_intervals = array('daily');
+        if (date('w') == 0)
+            $due_intervals[] = 'weekly';
+        if (date('d') == '01')
+            $due_intervals[] = 'monthly';
         foreach ($domains as $domain) {
-            if (($domain['backup_interval'] == 'daily' or ($domain['backup_interval'] == 'weekly' && $date_of_week == 0) or ($domain['backup_interval'] == 'monthly' && $date_of_month == '01'))) {
+            if (in_array($domain['backup_interval'], $due_intervals)) {
                 self::run_backup($domain['domain_id'], 'web', $backup_job, false);
             }
         }
 
-        $sql = "SELECT DISTINCT d.domain_id, db.backup_interval, db.server_id, db.parent_domain_id FROM web_database as db INNER JOIN web_domain as d ON (d.domain_id = db.parent_domain_id) WHERE db.server_id = ? AND db.active = 'y' AND db.backup_interval != 'none' AND db.backup_interval != ''";
-        $databases = $app->dbmaster->queryAllRecords($sql, $server_id);
+        // one run per website, it dumps only the databases that are due
+        $sql = "SELECT DISTINCT d.domain_id FROM web_database as db INNER JOIN web_domain as d ON (d.domain_id = db.parent_domain_id) WHERE db.server_id = ? AND db.active = 'y' AND db.backup_interval IN (" . implode(',', array_fill(0, count($due_intervals), '?')) . ")";
+        $databases = $app->dbmaster->queryAllRecords($sql, true, array_merge(array($server_id), $due_intervals));
 
         foreach ($databases as $database) {
-            if (($database['backup_interval'] == 'daily' or ($database['backup_interval'] == 'weekly' && $date_of_week == 0) or ($database['backup_interval'] == 'monthly' && $date_of_month == '01'))) {
-                self::run_backup($database['domain_id'], 'mysql', $backup_job, false);
-            }
+            self::run_backup($database['domain_id'], 'mysql', $backup_job, false, $due_intervals);
         }
         self::unmount_backup_dir($server_id);
     }

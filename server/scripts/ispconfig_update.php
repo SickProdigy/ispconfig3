@@ -124,7 +124,13 @@ if(isset($cmd_opt['autoinstall'])) {
 	if (empty($cmd_opt['autoinstall'])) {
 		$extra_args .= ' --autoinstall';
 	} else {
-		$extra_args .= ' --autoinstall=' . escapeshellarg($cmd_opt['autoinstall']);
+		//* the updater runs in another directory, so it gets the absolute path
+		$autoinstall_file = realpath($cmd_opt['autoinstall']);
+		if($autoinstall_file === false || !is_file($autoinstall_file)) {
+			echo 'Autoinstall config file '.$cmd_opt['autoinstall']." not found.".PHP_EOL;
+			exit(1);
+		}
+		$extra_args .= ' --autoinstall=' . escapeshellarg($autoinstall_file);
 	}
 }
 

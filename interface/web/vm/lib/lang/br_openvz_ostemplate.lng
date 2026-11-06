@@ -8,3 +8,4 @@ $wb['description_txt'] = 'Descrição';
 $wb['template_name_error_empty'] = 'Nome do gabarito está vazio.';
 $wb['template_file_error_empty'] = 'Nome do arquivo está vazio.';
 $wb['Template'] = 'Gabarito';
+$wb['template_file_error_invalid'] = 'The template file may only contain letters, numbers, dots, underscores and hyphens.';

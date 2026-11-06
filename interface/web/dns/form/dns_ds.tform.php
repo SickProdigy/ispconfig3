@@ -102,15 +102,20 @@ $form["tabs"]['dns'] = array (
 			'width'  => '5',
 			'maxlength' => '5'
 		),
-		'data' => array ( //TODO Regex validation does not take place obviously - why ever...
+		'data' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
-			'validators' => array (  
-				0 => array ( 
-					'type' => 'REGEX', 
-					'regex' => "/^\d{1,5}\s\d{1,2}\s\d{1,2}\s.+$/", 
-					'errmsg'=> 'invalid_type_ds'
-				)
+			'validators' => array (
+				0 => array (
+					'type' => 'NOTEMPTY',
+					'errmsg'=> 'data_error_empty'
+				),
+				//* key tag, algorithm, digest type and the hex digest
+				1 => array (
+					'type' => 'REGEX',
+					'regex' => '/^\d{1,5}\s+\d{1,3}\s+\d{1,3}\s+[0-9a-fA-F]+(\s+[0-9a-fA-F]+)*$/',
+					'errmsg'=> 'data_error_regex'
+				),
 			),
 			'default' => '',
 			'value'  => '',
@@ -158,9 +163,9 @@ $form["tabs"]['dns'] = array (
 );
 
 if($_SESSION["s"]["user"]["typ"] == 'admin') {
-	unset($form["tabs"]['dns']['fields']['data']['validators']);
-	$form["tabs"]['dns']['fields']['data']['validators'][0]['type'] = 'NOTEMPTY';
-	$form["tabs"]['dns']['fields']['data']['validators'][0]['errmsg'] = 'data_error_empty';
 	$form["tabs"]['dns']['fields']['data']['maxlength'] = 512;
 }
+
+//* name and data are written into one line of the zone file
+foreach(array('name', 'data') as $key) $form['tabs']['dns']['fields'][$key]['validators'][] = array('type' => 'CUSTOM', 'class' => 'validate_dns', 'function' => 'validate_no_line_break');
 ?>

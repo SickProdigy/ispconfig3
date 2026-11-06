@@ -94,4 +94,12 @@ $wb['features_txt'] = 'Features';
 $wb['iptables_txt'] = 'IP Tables';
 $wb['custom_txt'] = 'Custom settings';
 $wb['custom_error'] = 'Not allowed in Custom settings: ';
+$wb['hostname_error_invalid'] = 'Ungültiger Hostname.';
+$wb['nameserver_error_invalid'] = 'Nameserver: nur durch Leerzeichen getrennte IP-Adressen sind erlaubt.';
+$wb['capability_error_invalid'] = 'Capability: nur durch Leerzeichen getrennte Einträge name:on oder name:off sind erlaubt.';
+$wb['features_error_invalid'] = 'Features: nur durch Leerzeichen getrennte Einträge name:on oder name:off sind erlaubt.';
+$wb['iptables_error_invalid'] = 'IP Tables: nur durch Leerzeichen getrennte Modulnamen sind erlaubt.';
+$wb['io_priority_error_range'] = 'Die I/O-Priorität muss zwischen 0 und 7 liegen.';
+$wb['custom_error_line'] = 'Eigene Einstellungen: erlaubt sind leere Zeilen, Kommentare und Zeilen KEY="Wert" (ohne Anführungszeichen, Backticks, Backslashes oder $ im Wert). Ungültige Zeile:';
+$wb['ubc_error_invalid'] = 'Nur eine Zahl oder unlimited, optional als barrier:limit, ist erlaubt für:';
 ?>

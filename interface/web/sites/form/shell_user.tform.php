@@ -160,6 +160,13 @@ $form["tabs"]['shell'] = array (
 		'ssh_rsa' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			'validators' => array (  0 => array (
+					'type' => 'CUSTOM',
+					'class' => 'validate_systemuser',
+					'function' => 'check_ssh_keys',
+					'errmsg' => 'ssh_rsa_error'
+				),
+			),
 			'default' => '',
 			'value'  => '',
 			'maxlength' => '600'
@@ -202,7 +209,7 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 				'datatype' => 'VARCHAR',
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
-						'errmsg'=> 'uid_error_empty'),
+						'errmsg'=> 'gid_error_empty'),
 						1 => array(
 							'type' => 'CUSTOM',
 							'class' => 'validate_systemuser',
@@ -242,7 +249,7 @@ if($_SESSION["s"]["user"]["typ"] == 'admin') {
 				'validators' => array ( 0 => array ( 	'type' => 'NOTEMPTY',
 														'errmsg'=> 'directory_error_empty'),
 										1 => array ( 	'type' => 'REGEX',
-															'regex' => '/^\/[a-zA-Z0-9\ \.\-\_\/]{10,128}$/',
+															'regex' => '/^\/[a-zA-Z0-9\.\-\_\/]{10,128}$/D',
 															'errmsg'=> 'directory_error_regex'),
 										2 => array (    'type'  => 'CUSTOM',
 														'class' => 'validate_systemuser',

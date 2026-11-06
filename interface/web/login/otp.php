@@ -77,7 +77,7 @@ function finish_2fa_success($msg = '') {
 		redirect_to_password_change($app);
 	}
 	
-	$app->auth_log('Successful login for user \''. $username .'\'' . $msg . ' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session ID ' .session_id());
+	$app->auth_log('Successful login for user \''. $username .'\'' . $msg . ' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
 	$app->db->query('UPDATE `sys_user` SET otp_attempts=0 WHERE userid = ?', $_SESSION['s']['user']['userid']);
 	session_write_close();
 	header('Location: ../index.php');
@@ -95,7 +95,7 @@ if(isset($_POST['code']) && strlen($_POST['code']) == $otp_recovery_code_length)
 		die("Sorry, contact your administrator.");
 	}
 
-	if (password_verify($_POST['code'], $user['otp_recovery'])) {
+	if (!empty($user['otp_recovery']) && password_verify($_POST['code'], $user['otp_recovery'])) {
 		finish_2fa_success('via 2fa recovery code');
 	}
 	else {
@@ -191,7 +191,8 @@ if($_SESSION['otp']['type'] == 'email') {
 
 			$sender_mail = (!empty($mail_config['server_sender_mail']) ? $mail_config['server_sender_mail'] : $mail_config['admin_mail']);
 			$app->ispcmail->setSender($sender_mail, $mail_config['admin_name']);
-			if(!empty($mail_config['admin_mail'])) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
+			//* no Reply-To that equals the sender or the recipient
+			if(!empty($mail_config['admin_mail']) && strcasecmp($mail_config['admin_mail'], $sender_mail) != 0 && strcasecmp($mail_config['admin_mail'], $email_to) != 0) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
 			$app->ispcmail->setSubject($wb['otp_code_email_subject_txt']);
 			$app->ispcmail->setMailText(sprintf($wb['otp_code_email_template_txt'], $new_otp_code, $_SERVER['REMOTE_ADDR']));
 			$send_result = $app->ispcmail->send($email_to);

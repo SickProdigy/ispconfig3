@@ -236,7 +236,7 @@ function _getServerState($serverId, $serverName) {
 	/*
      * Get all monitoring-data from the server and process then
 	*/
-	$records = $app->db->queryAllRecords("SELECT DISTINCT type, data FROM monitor_data WHERE server_id = ?", $serverId);
+	$records = $app->db->queryAllRecords("SELECT DISTINCT type FROM monitor_data WHERE server_id = ?", $serverId);
 	$osData = null;
 	$veInfo = null;
 	$ispcData = null;
@@ -246,17 +246,13 @@ function _getServerState($serverId, $serverName) {
 		$serverState = $tmp['serverState'];
 		$messages = $tmp['messages'];
 
-		/* if we have the os-info, get it */
-		if ($record['type'] == 'os_info') {
-			$osData = unserialize($record['data'], ['allowed_classes' => false]);
-		}
-		/* if we have the ISPConfig-info, get it */
-		if ($record['type'] == 'ispc_info') {
-			$ispcData = unserialize($record['data'], ['allowed_classes' => false]);
-		}
-		/* if we have the ve-info, get it */
-		if ($record['type'] == 'openvz_veinfo') {
-			$veInfo = unserialize($record['data'], ['allowed_classes' => false]);
+		/* the os-info, ISPConfig-info and ve-info are taken from the newest record */
+		if (in_array($record['type'], array('os_info', 'ispc_info', 'openvz_veinfo'))) {
+			$tmp = $app->db->queryOneRecord("SELECT data FROM monitor_data WHERE type = ? AND server_id = ? ORDER BY created DESC", $record['type'], $serverId);
+			$data = unserialize($tmp['data'], ['allowed_classes' => false]);
+			if ($record['type'] == 'os_info') $osData = $data;
+			if ($record['type'] == 'ispc_info') $ispcData = $data;
+			if ($record['type'] == 'openvz_veinfo') $veInfo = $data;
 		}
 	}
 

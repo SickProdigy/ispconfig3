@@ -40,6 +40,12 @@ class extension_installer
 	private $error = [];
 
 	private $repo_cache = [];
+	// Trusted package signing keys (key id => base64 of the Ed25519 public key): the current and the next key.
+	// The same list is in server/lib/classes/extension_installer.inc.php.
+	private $package_keys = [
+		'ispconfig-2026' => 'P1Uz46UfGbP18Cr+3/rvTt3l20IDTxbr9h61XZYxSBM=',
+		'ispconfig-2027' => 'KbTLt6SqdRYJ33SuaWA+sxh4jK78YLQa30F7HaNm9rE=',
+	];
 
 	/**
 	 * Get the repository list URL
@@ -74,14 +80,24 @@ class extension_installer
 	 * @return array
 	 */
 	public function getRepoExtensions() {
+		global $app;
+
 		if(empty($this->repo_cache)) {
 			// timeout so an unreachable repository does not stall the interface
-			$context = stream_context_create(array('http' => array('timeout' => 10)));
+			$context = stream_context_create(array('http' => array('timeout' => 10, 'follow_location' => 0)));
 			$response = @file_get_contents($this->getRepoListUrl(), false, $context);
 			if (empty($response)) {
 				return [];
 			} else {
-				$this->repo_cache = json_decode($response, true);
+				$catalog = json_decode($response, true);
+				//* the catalog is a list of extensions, entries without a valid name are left out
+				if(!is_array($catalog) || array_values($catalog) !== $catalog) {
+					$app->log('The answer of the extension repository is not a list of extensions.', LOGLEVEL_WARN);
+					return [];
+				}
+				$this->repo_cache = array_values(array_filter($catalog, function($ext) {
+					return is_array($ext) && isset($ext['name']) && is_string($ext['name']) && preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $ext['name']);
+				}));
 			}
 		}
 		
@@ -165,7 +181,26 @@ class extension_installer
 		}
 	}
 
-	public function installExtension($name, $server_id) {
+	/**
+	 * Why the catalog entry has no signature of a trusted key; the server also checks the signature itself.
+	 * @return string empty when the entry is signed with a trusted key, otherwise the reason
+	 */
+	public function packageSignatureProblem($repo_extension) {
+		if(!is_array($repo_extension)) {
+			return '';
+		}
+		$label = $repo_extension['name'].' '.$repo_extension['version'];
+		if(empty($repo_extension['signature']) || empty($repo_extension['signature_key_id'])) {
+			return 'The package of extension '.$label.' is not signed.';
+		}
+		$key_id = (string)$repo_extension['signature_key_id'];
+		if(!isset($this->package_keys[$key_id])) {
+			return 'The package of extension '.$label.' is signed with an unknown key '.preg_replace('/[^a-z0-9-]/', '', $key_id).'.';
+		}
+		return '';
+	}
+
+	public function installExtension($name, $server_id, $allow_unsigned = false) {
 		global $app, $conf;
 
 		// check if extension exists in repository
@@ -196,12 +231,12 @@ class extension_installer
 		// Install the extension
 		$sql = "INSERT INTO sys_remoteaction (server_id, tstamp, action_type, action_param, action_state, response) " .
 				"VALUES (?, UNIX_TIMESTAMP(), 'extension_install', ?, 'pending', '')";
-		$app->db->query($sql, $server_id, $name);
+		$app->db->query($sql, $server_id, $name.($allow_unsigned ? ':allow_unsigned' : ''));
 		
 		return true;
 	}
 
-	public function updateExtension($name, $server_id) {
+	public function updateExtension($name, $server_id, $allow_unsigned = false) {
 		global $app, $conf;
 		
 		// check if extension exists in repository
@@ -232,7 +267,7 @@ class extension_installer
 		// Update the extension
 		$sql = "INSERT INTO sys_remoteaction (server_id, tstamp, action_type, action_param, action_state, response) " .
 				"VALUES (?, UNIX_TIMESTAMP(), 'extension_update', ?, 'pending', '')";
-		$app->db->query($sql, $server_id, $name);
+		$app->db->query($sql, $server_id, $name.($allow_unsigned ? ':allow_unsigned' : ''));
 		
 		return true;
 	}

@@ -11,3 +11,4 @@ $wb['destination_error_isemail'] = 'Il Destinatario non è un indirizzo mail val
 $wb['greylisting_txt'] = 'Abilita greylisting';
 $wb['send_as_txt'] = 'Invia comes';
 $wb['send_as_exp'] = 'Abilita ad inviare da indirizzi mail di questo dominio';
+$wb['domain_error_empty'] = 'Dominio vuoto.';

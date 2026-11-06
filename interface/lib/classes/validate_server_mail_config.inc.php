@@ -47,7 +47,9 @@ class validate_server_mail_config {
 
 		if (empty($field_value)) $field_value = 'n';
 		$app->uses('getconf,system,db');
-		$mail_config = $app->getconf->get_server_config($conf['server_id'], 'mail');
+		//* the server whose settings are edited
+		$server_id = (isset($app->tform->primary_id) && $app->tform->primary_id > 0) ? $app->tform->primary_id : $conf['server_id'];
+		$mail_config = $app->getconf->get_server_config($server_id, 'mail');
 		
 		// try to activat the function -> only if only one mailserver out there and if dovecot is installed
 		if ($field_value == 'y') {
@@ -60,7 +62,7 @@ class validate_server_mail_config {
 		
 		// Value can only be changed if there is no mailuser set
 		if ($mail_config["mailbox_virtual_uidgid_maps"] != $field_value) {
-			$num_rec = $app->db->queryOneRecord("SELECT count(*) as number FROM mail_user");
+			$num_rec = $app->db->queryOneRecord("SELECT count(*) as number FROM mail_user WHERE server_id = ?", $server_id);
 			if($num_rec['number'] > 0) {
 				return $this->get_error('mailbox_virtual_uidgid_maps_error_alreadyusers');
 			}

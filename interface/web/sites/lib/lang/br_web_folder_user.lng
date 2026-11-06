@@ -12,3 +12,5 @@ $wb['password_match_txt'] = 'As senhas coincidem.';
 $wb['no_folder_perm'] = 'Você não tem permissão para esta pasta.';
 $wb['error_user_exists_already_txt'] = 'Já existe um registro igual para este usuário.';
 $wb['Web folder user'] = 'Usuários de pasta Web';
+$wb['username_error_regex'] = 'The username is empty or contains characters that are not allowed.';
+$wb['server_change_error_txt'] = 'The folder user can not be moved to a folder on another server.';

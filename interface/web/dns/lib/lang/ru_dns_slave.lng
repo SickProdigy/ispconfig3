@@ -11,7 +11,9 @@ $wb['origin_error_empty'] = 'Зона пуста.';
 $wb['origin_error_unique'] = 'Для этой зоны уже есть запись.';
 $wb['origin_error_regex'] = 'Зона имеет неправильный формат.';
 $wb['ns_error_regex'] = 'NS имеет неправильный формат.';
+$wb['ns_error_public'] = 'NS: only public IP addresses can be used.';
 $wb['eg_domain_tld'] = 'Например, domain.tld.';
 $wb['ipv4_form_txt'] = 'Separate multiple IPs with commas';
 $wb['secondary_zone_txt'] = 'Вторичная DNS-зона';
+$wb['xfer_error_regex'] = 'Also-notify: Пожалуйста, используйте IP-адрес.';
 ?>

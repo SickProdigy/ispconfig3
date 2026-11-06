@@ -16,15 +16,33 @@ class sites_web_vhost_domain_plugin {
 	//  from the main code.
 	// Returna a "3/2/1" path hash from a numeric id '123'
 	function id_hash($id, $levels) {
+		$id = intval($id);
 		$hash = "" . $id % 10 ;
-		$id /= 10 ;
+		$id = intdiv($id, 10);
 		$levels -- ;
 		while ( $levels > 0 ) {
 			$hash .= "/" . $id % 10 ;
-			$id /= 10 ;
+			$id = intdiv($id, 10);
 			$levels-- ;
 		}
 		return $hash;
+	}
+
+	//* Path below the old document root moved below the new one, null when the path is not below the old document root
+	private function move_document_root($path, $old_root, $new_root) {
+		if($old_root == '' || strpos('/'.$path.'/', '/../') !== false) return null;
+		if($path == $old_root || strpos($path, $old_root.'/') === 0) return $new_root.substr($path, strlen($old_root));
+		return null;
+	}
+
+	//* Moves every path of a ':' separated list that is below the old document root
+	private function move_document_root_list($paths, $old_root, $new_root) {
+		$list = explode(':', $paths);
+		foreach($list as $i => $path) {
+			$moved = $this->move_document_root($path, $old_root, $new_root);
+			if($moved !== null) $list[$i] = $moved;
+		}
+		return implode(':', $list);
 	}
 
 	/*
@@ -35,6 +53,7 @@ class sites_web_vhost_domain_plugin {
 		//Register for the events
 		$app->plugin->registerEvent('sites:web_vhost_domain:on_after_insert', 'sites_web_vhost_domain_plugin', 'sites_web_vhost_domain_edit');
 		$app->plugin->registerEvent('sites:web_vhost_domain:on_after_update', 'sites_web_vhost_domain_plugin', 'sites_web_vhost_domain_edit');
+		$app->plugin->registerEvent('sites:web_vhost_domain:on_after_datalog_save', 'sites_web_vhost_domain_plugin', 'sites_web_vhost_domain_client_change');
 	}
 
 	/*
@@ -54,7 +73,7 @@ class sites_web_vhost_domain_plugin {
 			$app->uses('getconf');
 			$global_config = $app->getconf->get_global_config('sites');
 			if($global_config['client_protection'] == 'y') {
-				$app->db->query("UPDATE web_domain SET sys_groupid = ?, sys_perm_group = 'ru' WHERE domain_id = ?", $client_group_id, $page_form->id);
+				$app->db->query("UPDATE web_domain SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?, sys_perm_group = 'ru' WHERE domain_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $page_form->id);
 			} else {
 				$sysuser = $app->db->queryOneRecord('SELECT userid FROM sys_user WHERE default_group = ?',$client_group_id);
 				$sysuser_id = (is_array($sysuser) && isset($sysuser['userid']) && $sysuser['userid'] > 0)?$sysuser['userid']:1;
@@ -63,7 +82,9 @@ class sites_web_vhost_domain_plugin {
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($page_form->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($page_form->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE web_domain SET sys_groupid = ?, sys_perm_group = 'riud' WHERE domain_id = ?", $client_group_id, $page_form->id);
+			//* on update the permissions of the group stay as they are
+			$perm_group = ($event_name == 'sites:web_vhost_domain:on_after_insert') ? ", sys_perm_group = 'riud'" : '';
+			$app->db->query("UPDATE web_domain SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?" . $perm_group . " WHERE domain_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $page_form->id);
 		}
 		// Get configuration for the web system
 		$app->uses("getconf");
@@ -71,12 +92,16 @@ class sites_web_vhost_domain_plugin {
 		if(isset($app->tform) && is_object($app->tform)) $web_rec = $app->tform->getDataRecord($page_form->id);
 		else $web_rec = $app->remoting_lib->getDataRecord($page_form->id);
 
+		//* The traffic statistics follow a renamed website
+		$app->uses('tools_sites');
+		if($event_name == 'sites:web_vhost_domain:on_after_update' && is_array($web_rec)) $app->tools_sites->rename_web_traffic($page_form->oldDataRecord['domain'], $web_rec['domain']);
+
 		if($vhostdomain_type == 'domain') {
 			$document_root = str_replace("[website_id]", $page_form->id, $web_config["website_path"]);
 			$document_root = str_replace("[website_idhash_1]", $this->id_hash($page_form->id, 1), $document_root);
-			$document_root = str_replace("[website_idhash_2]", $this->id_hash($page_form->id, 1), $document_root);
-			$document_root = str_replace("[website_idhash_3]", $this->id_hash($page_form->id, 1), $document_root);
-			$document_root = str_replace("[website_idhash_4]", $this->id_hash($page_form->id, 1), $document_root);
+			$document_root = str_replace("[website_idhash_2]", $this->id_hash($page_form->id, 2), $document_root);
+			$document_root = str_replace("[website_idhash_3]", $this->id_hash($page_form->id, 3), $document_root);
+			$document_root = str_replace("[website_idhash_4]", $this->id_hash($page_form->id, 4), $document_root);
 
 			// get the ID of the client
 			if($_SESSION["s"]["user"]["typ"] != 'admin' && !$app->auth->has_clients($_SESSION['s']['user']['userid'])) {
@@ -111,97 +136,6 @@ class sites_web_vhost_domain_plugin {
 
 					$sql = "UPDATE web_domain SET system_user = ?, system_group = ?, document_root = ? WHERE domain_id = ?";
 					$app->db->query($sql, $system_user, $system_group, $document_root, $page_form->id);
-
-					// Update the FTP user(s) too
-					$records = $app->db->queryAllRecords("SELECT ftp_user_id FROM ftp_user WHERE parent_domain_id = ?", $page_form->id);
-					foreach($records as $rec) {
-						$app->db->datalogUpdate('ftp_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid'], "uid" => $system_user, "gid" => $system_group, "dir" => $document_root), 'ftp_user_id', $app->functions->intval($rec['ftp_user_id']));
-					}
-					unset($records);
-					unset($rec);
-
-					// Update the webdav user(s) too
-					$records = $app->db->queryAllRecords("SELECT webdav_user_id FROM webdav_user WHERE parent_domain_id = ?", $page_form->id);
-					foreach($records as $rec) {
-						$app->db->datalogUpdate('webdav_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'webdav_user_id', $app->functions->intval($rec['webdav_user_id']));
-					}
-					unset($records);
-					unset($rec);
-
-					// Update the web folder(s) too
-					$records = $app->db->queryAllRecords("SELECT web_folder_id FROM web_folder WHERE parent_domain_id = ?", $page_form->id);
-					foreach($records as $rec) {
-						$app->db->datalogUpdate('web_folder', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'web_folder_id', $app->functions->intval($rec['web_folder_id']));
-					}
-					unset($records);
-					unset($rec);
-
-					//* Update all web folder users
-					$records = $app->db->queryAllRecords("SELECT web_folder_user.web_folder_user_id FROM web_folder_user, web_folder WHERE web_folder_user.web_folder_id = web_folder.web_folder_id AND web_folder.parent_domain_id = ?", $page_form->id);
-					foreach($records as $rec) {
-						$app->db->datalogUpdate('web_folder_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'web_folder_user_id', $app->functions->intval($rec['web_folder_user_id']));
-					}
-					unset($records);
-					unset($rec);
-
-					// Update the Shell user(s) too
-					$records = $app->db->queryAllRecords("SELECT shell_user_id FROM shell_user WHERE parent_domain_id = ?", $page_form->id);
-					foreach($records as $rec) {
-						$app->db->datalogUpdate('shell_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid'], "puser" => $system_user, "pgroup" => $system_group, "dir" => $document_root), 'shell_user_id', $app->functions->intval($rec['shell_user_id']));
-					}
-					unset($records);
-					unset($rec);
-
-					// Update the cron(s) too
-					$records = $app->db->queryAllRecords("SELECT id FROM cron WHERE parent_domain_id = ?", $page_form->id);
-					foreach($records as $rec) {
-						$app->db->datalogUpdate('cron', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'id', $app->functions->intval($rec['id']));
-					}
-					unset($records);
-					unset($rec);
-
-					//* Update all subdomains and alias domains
-					$records = $app->db->queryAllRecords("SELECT domain_id, `domain`, `type`, `web_folder` FROM web_domain WHERE parent_domain_id = ?", $page_form->id);
-					foreach($records as $rec) {
-						$update_columns = array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']);
-						if($rec['type'] == 'vhostsubdomain' || $rec['type'] == 'vhostalias') {
-							$php_open_basedir = str_replace("[website_path]/web", $document_root.'/'.$rec['web_folder'], $web_config["php_open_basedir"]);
-							$php_open_basedir = str_replace("[website_domain]/web", $rec['domain'].'/'.$rec['web_folder'], $php_open_basedir);
-							$php_open_basedir = str_replace("[website_path]", $document_root, $php_open_basedir);
-							$php_open_basedir = str_replace("[website_domain]", $rec['domain'], $php_open_basedir);
-
-							$update_columns["document_root"] = $document_root;
-							$update_columns["php_open_basedir"] = $php_open_basedir;
-						}
-						$app->db->datalogUpdate('web_domain', $update_columns, 'domain_id', $rec['domain_id']);
-					}
-					unset($records);
-					unset($rec);
-
-					//* Update all databases
-					$records = $app->db->queryAllRecords("SELECT database_id FROM web_database WHERE parent_domain_id = ?", $page_form->id);
-					foreach($records as $rec) {
-						$app->db->datalogUpdate('web_database', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'database_id', $app->functions->intval($rec['database_id']));
-					}
-
-					//* Update all database users
-					$records = $app->db->queryAllRecords("SELECT web_database_user.database_user_id FROM web_database_user, web_database WHERE web_database_user.database_user_id IN (web_database.database_user_id, web_database.database_ro_user_id) AND web_database.parent_domain_id = ?", $page_form->id);
-					foreach($records as $rec) {
-						$app->db->datalogUpdate('web_database_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'database_user_id', $app->functions->intval($rec['database_user_id']));
-					}
-					unset($records);
-					unset($rec);
-
-					// Update APS instances
-					$records = $app->db->queryAllRecords("SELECT instance_id FROM aps_instances_settings WHERE name = 'main_domain' AND value = ?", $page_form->oldDataRecord["domain"]);
-					if(is_array($records) && !empty($records)){
-						foreach($records as $rec){
-							$app->db->datalogUpdate('aps_instances', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid'], "customer_id" => $client_id), 'id', $rec['instance_id']);
-						}
-					}
-					unset($records);
-					unset($rec);
-
 				}
 
 				//* If the domain name has been changed, we will have to change all subdomains + APS instances
@@ -213,10 +147,11 @@ class sites_web_vhost_domain_plugin {
 						$app->db->query("UPDATE web_domain SET ssl_domain = ? WHERE domain_id = ?", $plain, $page_form->id);
 					}
 
-					$records = $app->db->queryAllRecords("SELECT domain_id,domain FROM web_domain WHERE (type = 'subdomain' OR type = 'vhostsubdomain' OR type = 'vhostalias') AND domain LIKE ?", "%." . $page_form->oldDataRecord["domain"]);
+					$records = $app->db->queryAllRecords("SELECT domain_id,domain FROM web_domain WHERE (type = 'subdomain' OR type = 'vhostsubdomain' OR type = 'vhostalias') AND parent_domain_id = ? AND domain LIKE ?", $page_form->id, "%." . $page_form->oldDataRecord["domain"]);
 					foreach($records as $rec) {
-						$subdomain = str_replace($page_form->oldDataRecord["domain"], $app->functions->idn_encode($page_form->dataRecord["domain"]), $rec['domain']);
+						$subdomain = substr($rec['domain'], 0, -strlen($page_form->oldDataRecord["domain"])).$app->functions->idn_encode($page_form->dataRecord["domain"]);
 						$app->db->datalogUpdate('web_domain', array("domain" => $subdomain), 'domain_id', $rec['domain_id']);
+						$app->tools_sites->rename_web_traffic($rec['domain'], $subdomain);
 					}
 					unset($records);
 					unset($rec);
@@ -250,30 +185,30 @@ class sites_web_vhost_domain_plugin {
 				if(empty($web_rec['php_open_basedir']) ||
 					(isset($page_form->dataRecord["client_group_id"]) && $page_form->dataRecord["client_group_id"] != $page_form->oldDataRecord["sys_groupid"])) {
 					$document_root = str_replace("[client_id]", $client_id, $document_root);
-					$php_open_basedir = str_replace("[website_path]", $document_root, $web_config["php_open_basedir"]);
-					$php_open_basedir = str_replace("[website_domain]", $web_rec['domain'], $php_open_basedir);
+					$tmp = $app->db->queryOneRecord("SELECT php_open_basedir FROM web_domain WHERE domain_id = ?", $page_form->id);
+					if(!empty($tmp['php_open_basedir'])) {
+						$php_open_basedir = $this->move_document_root_list($tmp['php_open_basedir'], $page_form->oldDataRecord['document_root'], $document_root);
+					} else {
+						$php_open_basedir = str_replace("[website_path]", $document_root, $web_config["php_open_basedir"]);
+						$php_open_basedir = str_replace("[website_domain]", $web_rec['domain'], $php_open_basedir);
+					}
 					$sql = "UPDATE web_domain SET php_open_basedir = ? WHERE domain_id = ?";
 					$app->db->query($sql, $php_open_basedir, $page_form->id);
 				}
 
-				//* Change database backup options when web backup options have been changed
-				if(isset($page_form->dataRecord['backup_interval']) && ($page_form->dataRecord['backup_interval'] != $page_form->oldDataRecord['backup_interval'] || $page_form->dataRecord['backup_copies'] != $page_form->oldDataRecord['backup_copies'] || $page_form->dataRecord['backup_format_web'] != $page_form->oldDataRecord['backup_format_web'] || $page_form->dataRecord['backup_format_db'] != $page_form->oldDataRecord['backup_format_db'])) {
-					//* Update all databases
-					$backup_interval = $page_form->dataRecord['backup_interval'];
-					$backup_copies = $app->functions->intval($page_form->dataRecord['backup_copies']);
-					$backup_format_web = $page_form->dataRecord['backup_format_web'];
-					$backup_format_db = $page_form->dataRecord['backup_format_db'];
-					$records = $app->db->queryAllRecords("SELECT database_id FROM web_database WHERE parent_domain_id = ".$page_form->id);
+				//* Change database backup interval and copies when the ones of the website have been changed
+				$db_backup = array();
+				if(isset($page_form->dataRecord['backup_interval']) && $page_form->dataRecord['backup_interval'] != $page_form->oldDataRecord['backup_interval']) $db_backup['backup_interval'] = $page_form->dataRecord['backup_interval'];
+				if(isset($page_form->dataRecord['backup_copies']) && $page_form->dataRecord['backup_copies'] != $page_form->oldDataRecord['backup_copies']) $db_backup['backup_copies'] = $app->functions->intval($page_form->dataRecord['backup_copies']);
+				if(!empty($db_backup)) {
+					$records = $app->db->queryAllRecords("SELECT database_id FROM web_database WHERE parent_domain_id = ?", $page_form->id);
 					foreach($records as $rec) {
-						$app->db->datalogUpdate('web_database', array("backup_interval" => $backup_interval, "backup_copies" => $backup_copies), 'database_id', $rec['database_id']);
+						$app->db->datalogUpdate('web_database', $db_backup, 'database_id', $rec['database_id']);
 					}
 					unset($records);
 					unset($rec);
-					unset($backup_copies);
-					unset($backup_interval);
-                    unset($backup_format_web);
-                    unset($backup_format_db);
 				}
+				unset($db_backup);
 
 				//* Change vhost subdomain and alias ip/ipv6 if domain ip/ipv6 has changed
 				if(isset($page_form->dataRecord['ip_address']) && ($page_form->dataRecord['ip_address'] != $page_form->oldDataRecord['ip_address'] || $page_form->dataRecord['ipv6_address'] != $page_form->oldDataRecord['ipv6_address'])) {
@@ -305,10 +240,127 @@ class sites_web_vhost_domain_plugin {
 				$php_open_basedir = str_replace("[website_path]", $document_root, $php_open_basedir);
 				$php_open_basedir = str_replace("[website_domain]", $app->functions->idn_encode($page_form->dataRecord['domain']), $php_open_basedir);
 				$htaccess_allow_override = $parent_domain['allow_override'];
-				$sql = "UPDATE web_domain SET sys_groupid = ?,system_user = ?, system_group = ?, document_root = ?, allow_override = ?, php_open_basedir = ? WHERE domain_id = ?";
-				$app->db->query($sql, $parent_domain['sys_groupid'], $system_user, $system_group, $document_root, $htaccess_allow_override, $php_open_basedir, $page_form->id);
+				$sql = "UPDATE web_domain SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ?,system_user = ?, system_group = ?, document_root = ?, allow_override = ?, php_open_basedir = ? WHERE domain_id = ?";
+				$app->db->query($sql, $parent_domain['sys_groupid'], $_SESSION['s']['user']['userid'], $parent_domain['sys_groupid'], $system_user, $system_group, $document_root, $htaccess_allow_override, $php_open_basedir, $page_form->id);
 			}
 		}
+	}
+
+	//* Moves the records that belong to a website to its new client, raised after the datalog entry of the website is written
+	function sites_web_vhost_domain_client_change($event_name, $page_form) {
+		global $app;
+
+		if($page_form->dataRecord['type'] == 'vhostalias' || $page_form->dataRecord['type'] == 'vhostsubdomain') return;
+		if(!($_SESSION["s"]["user"]["typ"] == 'admin' || $app->auth->has_clients($_SESSION['s']['user']['userid'])) || !isset($page_form->dataRecord["client_group_id"]) || $page_form->dataRecord["client_group_id"] == $page_form->oldDataRecord["sys_groupid"]) return;
+
+		$web_rec = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $page_form->id);
+		if(!is_array($web_rec)) return;
+		$system_user = $web_rec['system_user'];
+		$system_group = $web_rec['system_group'];
+		$document_root = $web_rec['document_root'];
+		$client = $app->db->queryOneRecord("SELECT client_id FROM sys_group WHERE sys_group.groupid = ?", $app->functions->intval($page_form->dataRecord["client_group_id"]));
+		$client_id = $app->functions->intval($client["client_id"]);
+		$app->uses("getconf");
+		$web_config = $app->getconf->get_server_config($app->functions->intval($web_rec['server_id']), 'web');
+
+		// Update the FTP user(s) too
+		$records = $app->db->queryAllRecords("SELECT ftp_user_id, dir FROM ftp_user WHERE parent_domain_id = ?", $page_form->id);
+		foreach($records as $rec) {
+			$dir = $this->move_document_root($rec['dir'], $page_form->oldDataRecord['document_root'], $document_root) ?? $document_root;
+			$app->db->datalogUpdate('ftp_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid'], "uid" => $system_user, "gid" => $system_group, "dir" => $dir), 'ftp_user_id', $app->functions->intval($rec['ftp_user_id']));
+		}
+		unset($records);
+		unset($rec);
+
+		// Update the webdav user(s) too
+		$records = $app->db->queryAllRecords("SELECT webdav_user_id FROM webdav_user WHERE parent_domain_id = ?", $page_form->id);
+		foreach($records as $rec) {
+			$app->db->datalogUpdate('webdav_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'webdav_user_id', $app->functions->intval($rec['webdav_user_id']));
+		}
+		unset($records);
+		unset($rec);
+
+		// Update the web folder(s) too
+		$records = $app->db->queryAllRecords("SELECT web_folder_id FROM web_folder WHERE parent_domain_id = ?", $page_form->id);
+		foreach($records as $rec) {
+			$app->db->datalogUpdate('web_folder', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'web_folder_id', $app->functions->intval($rec['web_folder_id']));
+		}
+		unset($records);
+		unset($rec);
+
+		//* Update all web folder users
+		$records = $app->db->queryAllRecords("SELECT web_folder_user.web_folder_user_id FROM web_folder_user, web_folder WHERE web_folder_user.web_folder_id = web_folder.web_folder_id AND web_folder.parent_domain_id = ?", $page_form->id);
+		foreach($records as $rec) {
+			$app->db->datalogUpdate('web_folder_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'web_folder_user_id', $app->functions->intval($rec['web_folder_user_id']));
+		}
+		unset($records);
+		unset($rec);
+
+		// Update the Shell user(s) too
+		$records = $app->db->queryAllRecords("SELECT shell_user_id, dir FROM shell_user WHERE parent_domain_id = ?", $page_form->id);
+		foreach($records as $rec) {
+			$dir = $this->move_document_root($rec['dir'], $page_form->oldDataRecord['document_root'], $document_root) ?? $document_root;
+			$app->db->datalogUpdate('shell_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid'], "puser" => $system_user, "pgroup" => $system_group, "dir" => $dir), 'shell_user_id', $app->functions->intval($rec['shell_user_id']));
+		}
+		unset($records);
+		unset($rec);
+
+		// Update the cron(s) too
+		//* Cron type of the new owner, the same rule as cron_edit.php: full for an owner with limit_cron_type full or no client, else chrooted
+		$domain_owner = $app->db->queryOneRecord("SELECT limit_cron_type FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $web_rec['sys_groupid']);
+		$cron_type = (!isset($domain_owner['limit_cron_type']) || $domain_owner['limit_cron_type'] == 'full') ? 'full' : 'chrooted';
+		$records = $app->db->queryAllRecords("SELECT id, `type` FROM cron WHERE parent_domain_id = ?", $page_form->id);
+		foreach($records as $rec) {
+			$cron_update = array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']);
+			if($rec['type'] != 'url') $cron_update['type'] = $cron_type;
+			$app->db->datalogUpdate('cron', $cron_update, 'id', $app->functions->intval($rec['id']));
+		}
+		unset($records);
+		unset($rec);
+
+		//* Update all subdomains and alias domains
+		$records = $app->db->queryAllRecords("SELECT domain_id, `domain`, `type`, `web_folder` FROM web_domain WHERE parent_domain_id = ?", $page_form->id);
+		foreach($records as $rec) {
+			$update_columns = array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']);
+			if($rec['type'] == 'vhostsubdomain' || $rec['type'] == 'vhostalias') {
+				$php_open_basedir = str_replace("[website_path]/web", $document_root.'/'.$rec['web_folder'], $web_config["php_open_basedir"]);
+				$php_open_basedir = str_replace("[website_domain]/web", $rec['domain'].'/'.$rec['web_folder'], $php_open_basedir);
+				$php_open_basedir = str_replace("[website_path]", $document_root, $php_open_basedir);
+				$php_open_basedir = str_replace("[website_domain]", $rec['domain'], $php_open_basedir);
+
+				$update_columns["document_root"] = $document_root;
+				$update_columns["php_open_basedir"] = $php_open_basedir;
+				$update_columns["system_user"] = $system_user;
+				$update_columns["system_group"] = $system_group;
+			}
+			$app->db->datalogUpdate('web_domain', $update_columns, 'domain_id', $rec['domain_id']);
+		}
+		unset($records);
+		unset($rec);
+
+		//* Update all databases
+		$records = $app->db->queryAllRecords("SELECT database_id FROM web_database WHERE parent_domain_id = ?", $page_form->id);
+		foreach($records as $rec) {
+			$app->db->datalogUpdate('web_database', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'database_id', $app->functions->intval($rec['database_id']));
+		}
+
+		//* Update all database users
+		$records = $app->db->queryAllRecords("SELECT web_database_user.database_user_id FROM web_database_user, web_database WHERE web_database_user.database_user_id IN (web_database.database_user_id, web_database.database_ro_user_id) AND web_database.parent_domain_id = ?", $page_form->id);
+		foreach($records as $rec) {
+			$app->db->datalogUpdate('web_database_user', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid']), 'database_user_id', $app->functions->intval($rec['database_user_id']));
+		}
+		unset($records);
+		unset($rec);
+
+		// Update APS instances
+		$records = $app->db->queryAllRecords("SELECT instance_id FROM aps_instances_settings WHERE name = 'main_domain' AND value = ?", $page_form->oldDataRecord["domain"]);
+		if(is_array($records) && !empty($records)){
+			foreach($records as $rec){
+				$app->db->datalogUpdate('aps_instances', array("sys_userid" => $web_rec['sys_userid'], "sys_groupid" => $web_rec['sys_groupid'], "customer_id" => $client_id), 'id', $rec['instance_id']);
+			}
+		}
+		unset($records);
+		unset($rec);
 	}
 
 }

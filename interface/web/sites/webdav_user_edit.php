@@ -51,9 +51,15 @@ $app->load('tform_actions');
 class page_action extends tform_actions {
 
 	function onShowNew() {
-		global $app, $conf;
+		$this->checkLimits();
 
-		// we will check only users, not admins
+		parent::onShowNew();
+	}
+
+	//* Checks the client and reseller limits, only for users, not admins
+	function checkLimits() {
+		global $app;
+
 		if($_SESSION["s"]["user"]["typ"] == 'user') {
 			if(!$app->tform->checkClientLimit('limit_webdav_user')) {
 				$app->error($app->tform->wordbook["limit_webdav_user_txt"]);
@@ -62,8 +68,6 @@ class page_action extends tform_actions {
 				$app->error('Reseller: '.$app->tform->wordbook["limit_webdav_user_txt"]);
 			}
 		}
-
-		parent::onShowNew();
 	}
 
 	function onShowEnd() {
@@ -101,6 +105,8 @@ class page_action extends tform_actions {
 	function onSubmit() {
 		global $app, $conf;
 
+		if($this->id == 0) $this->checkLimits();
+
 		/* Get the record of the parent domain */
 		$parent_domain = $app->db->queryOneRecord("select * FROM web_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('r'), @$this->dataRecord["parent_domain_id"]);
 		if(!$parent_domain || $parent_domain['domain_id'] != @$this->dataRecord['parent_domain_id']) $app->tform->errorMessage .= $app->tform->lng("no_domain_perm");
@@ -117,6 +123,8 @@ class page_action extends tform_actions {
 		if(isset($this->dataRecord['username']) && empty($this->dataRecord['parent_domain_id'])) $app->tform->errorMessage .= $app->tform->lng('parent_domain_id_error_empty').'<br />';
 		if(isset($this->dataRecord['dir']) && stristr($this->dataRecord['dir'], '..')) $app->tform->errorMessage .= $app->tform->lng('dir_dot_error').'<br />';
 		if(isset($this->dataRecord['dir']) && stristr($this->dataRecord['dir'], './')) $app->tform->errorMessage .= $app->tform->lng('dir_slashdot_error').'<br />';
+
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}
@@ -159,15 +167,9 @@ class page_action extends tform_actions {
 
 		// The webdav user shall be owned by the same group then the website
 		$sys_groupid = $app->functions->intval($web['sys_groupid']);
-		
-		/*
-		 * We shall not save the pwd in plaintext, so we store it as the hash, the apache-moule needs
-		 */
-		$hash = md5($this->dataRecord["username"] . ':' . $this->dataRecord["dir"] . ':' . $this->dataRecord["password"]);
-		$this->dataRecord["password"] = $hash;
-		
-		$sql = "UPDATE webdav_user SET server_id = ?, sys_groupid = ?, password = ? WHERE webdav_user_id = ?";
-		$app->db->query($sql, $server_id, $sys_groupid, $this->dataRecord["password"], $this->id);
+
+		$sql = "UPDATE webdav_user SET server_id = ?, sys_groupid = ? WHERE webdav_user_id = ?";
+		$app->db->query($sql, $server_id, $sys_groupid, $this->id);
 	}
 
 	function onBeforeUpdate() {
@@ -181,7 +183,6 @@ class page_action extends tform_actions {
 		$this->dataRecord["username"] = $data['username'];
 		$this->dataRecord["dir"]      = $data['dir'];
 		$this->dataRecord['username_prefix'] = $data['username_prefix'];
-		$this->dataRecord['passwordOld'] = $data['password'];
 
 		parent::onBeforeUpdate();
 	}
@@ -200,17 +201,6 @@ class page_action extends tform_actions {
 			$sql = "UPDATE webdav_user SET server_id = ?, sys_groupid = ? WHERE webdav_user_id = ?";
 			$app->db->query($sql, $server_id, $sys_groupid, $this->id);
 		}
-		
-		/*
-		 * We shall not save the pwd in plaintext, so we store it as the hash, the apache-moule
-		 * needs (only if the pwd is changed)
-		 */
-		if ((isset($this->dataRecord["password"])) && ($this->dataRecord["password"] != '') && ($this->dataRecord["password"] != $this->dataRecord['passwordOld'])) {
-			$hash = md5($this->dataRecord["username"] . ':' . $this->dataRecord["dir"] . ':' . $this->dataRecord["password"]);
-			$this->dataRecord["password"] = $hash;
-			$app->db->query("UPDATE webdav_user SET password = ? WHERE webdav_user_id = ?", $this->dataRecord["password"], $this->id);
-		}
-		
 	}
 
 }

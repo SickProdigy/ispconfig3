@@ -44,24 +44,16 @@ class installer_patch_update {
 function prepareDBDump() {
 	global $conf;
 
+	//* the dumps are readable for root only from the start
+	$old_umask = umask(0077);
+
 	//** load the pre update sql script do perform modifications on the database before the database is dumped
 	if(is_file(ISPC_INSTALL_ROOT."/install/sql/pre_update.sql")) {
-		if($conf['mysql']['admin_password'] == '') {
-			caselog("mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." ".escapeshellarg($conf['mysql']['database'])." < '".ISPC_INSTALL_ROOT."/install/sql/pre_update.sql' &> /dev/null", __FILE__, __LINE__, 'read in pre_update.sql', 'could not read in pre_update.sql');
-		} else {
-			caselog("mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -p".escapeshellarg($conf['mysql']['admin_password'])." ".escapeshellarg($conf['mysql']['database'])." < '".ISPC_INSTALL_ROOT."/install/sql/pre_update.sql' &> /dev/null", __FILE__, __LINE__, 'read in pre_update.sql', 'could not read in pre_update.sql');
-		}
+		caselog("mysql ".mysql_admin_option()." --default-character-set=".escapeshellarg($conf['mysql']['charset'])." ".escapeshellarg($conf['mysql']['database'])." < '".ISPC_INSTALL_ROOT."/install/sql/pre_update.sql' > /dev/null 2>&1", __FILE__, __LINE__, 'read in pre_update.sql', 'could not read in pre_update.sql');
 	}
 
 	//** export the current database data
-	if( !empty($conf["mysql"]["admin_password"]) ) {
-
-		system("mysqldump -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -p".escapeshellarg($conf['mysql']['admin_password'])." -c -t --add-drop-table --create-options --quick --result-file=existing_db.sql ".$conf['mysql']['database']);
-	}
-	else {
-
-		system("mysqldump -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -c -t --add-drop-table --create-options --quick --result-file=existing_db.sql ".$conf['mysql']['database']);
-	}
+	system("mysqldump ".mysql_admin_option()." -c -t --add-drop-table --create-options --quick --result-file=existing_db.sql ".escapeshellarg($conf['mysql']['database']));
 	chmod('existing_db.sql', 0400);
 	chown('existing_db.sql', 'root');
 
@@ -84,11 +76,7 @@ function prepareDBDump() {
 
 	if ($conf['powerdns']['installed']) {
 		//** export the current PowerDNS database data
-		if( !empty($conf["mysql"]["admin_password"]) ) {
-			system("mysqldump -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -p".escapeshellarg($conf['mysql']['admin_password'])." -P ".escapeshellarg($conf['mysql']['port'])." -c -t --add-drop-table --create-options --quick --result-file=existing_powerdns_db.sql ".$conf['powerdns']['database']);
-		} else {
-			system("mysqldump -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -P ".escapeshellarg($conf['mysql']['port'])." -c -t --add-drop-table --create-options --quick --result-file=existing_powerdns_db.sql ".$conf['powerdns']['database']);
-		}
+		system("mysqldump ".mysql_admin_option()." -c -t --add-drop-table --create-options --quick --result-file=existing_powerdns_db.sql ".escapeshellarg($conf['powerdns']['database']));
 
 		// create a backup copy of the PowerDNS database in the root folder
 		$backup_db_name = '/root/ispconfig_powerdns_db_backup_'.@date('Y-m-d_h-i').'.sql';
@@ -97,6 +85,7 @@ function prepareDBDump() {
 		chown($backup_db_name, 'root');
 		chgrp($backup_db_name, 'root');
 	}
+	umask($old_umask);
 }
 
 function checkDbHealth() {
@@ -113,7 +102,7 @@ function checkDbHealth() {
 		$check_cmd = 'mariadb-check';
 	}
 	
-	exec($check_cmd." -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -p".escapeshellarg($conf['mysql']['admin_password'])." -P ".escapeshellarg($conf['mysql']['port'])." --auto-repair ".escapeshellarg($conf["mysql"]["database"]), $result);
+	exec($check_cmd." ".mysql_admin_option()." --auto-repair ".escapeshellarg($conf["mysql"]["database"]), $result);
 	for( $i=0; $i<sizeof($result);$i++) {
 		if ( substr($result[$i], -2) != "OK" ) {
 			$notok[] = $result[$i];
@@ -219,11 +208,7 @@ function updateDbAndIni() {
 				}
 
 				//* Load patch file into database
-				if( !empty($conf["mysql"]["admin_password"]) ) {
-					$cmd = "mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -p".escapeshellarg($conf['mysql']['admin_password'])." -P ".escapeshellarg($conf['mysql']['port'])." ".escapeshellarg($conf['mysql']['database'])." < ".$sql_patch_filename;
-				} else {
-					$cmd = "mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -P ".escapeshellarg($conf['mysql']['port'])." ".escapeshellarg($conf['mysql']['database'])." < ".$sql_patch_filename;
-				}
+				$cmd = "mysql ".mysql_admin_option()." --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force ".escapeshellarg($conf['mysql']['database'])." < ".$sql_patch_filename;
 
 				if(in_array($next_db_version,explode(',',$silent_update_versions))) {
 					$cmd .= ' > /dev/null 2> /dev/null';
@@ -255,6 +240,11 @@ function updateDbAndIni() {
 		$inst->db->query("UPDATE ?? SET dbversion = ? WHERE server_id = ?", $conf["mysql"]["database"] . ".server", $current_db_version, $conf['server_id']);
 		if($inst->db->dbHost != $inst->dbmaster->dbHost) $inst->dbmaster->query("UPDATE ?? SET dbversion = ? WHERE server_id = ?", $conf["mysql"]["master_database"] . ".server", $current_db_version, $conf['server_id']);
 
+		//* tables the utf8mb4 conversion could not convert
+		$tables = $inst->db->queryAllRecords("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' AND TABLE_COLLATION NOT LIKE 'utf8mb4%'", $conf['mysql']['database']);
+		if(is_array($tables) && !empty($tables)) {
+			swriteln('WARNING: these tables of the database '.$conf['mysql']['database'].' are not utf8mb4, the conversion failed (see /var/log/ispconfig_install.log): '.implode(', ', array_column($tables, 'TABLE_NAME')));
+		}
 
 		//* If ISPConfig Version < 3.0.3, we will do a full db update
 	} else {
@@ -277,11 +267,7 @@ function updateDbAndIni() {
 		}
 
 		//** load old data back into database
-		if( !empty($conf["mysql"]["admin_password"]) ) {
-			system("mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -p".escapeshellarg($conf['mysql']['admin_password'])." ".escapeshellarg($conf['mysql']['database'])." < existing_db.sql");
-		} else {
-			system("mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." ".escapeshellarg($conf['mysql']['database'])." < existing_db.sql");
-		}
+		system("mysql ".mysql_admin_option()." --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force ".escapeshellarg($conf['mysql']['database'])." < existing_db.sql");
 
 		//** Get the database version number based on the patchfile
 		$found = true;
@@ -312,11 +298,7 @@ function updateDbAndIni() {
 			$inst->configure_powerdns();
 
 			//** load old data back into the PowerDNS database
-			if( !empty($conf["mysql"]["admin_password"]) ) {
-				system("mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." -p".escapeshellarg($conf['mysql']['admin_password'])." ".escapeshellarg($conf['powerdns']['database'])." < existing_powerdns_db.sql");
-			} else {
-				system("mysql --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force -h ".escapeshellarg($conf['mysql']['host'])." -u ".escapeshellarg($conf['mysql']['admin_user'])." ".escapeshellarg($conf['powerdns']['database'])." < existing_powerdns_db.sql");
-			}
+			system("mysql ".mysql_admin_option()." --default-character-set=".escapeshellarg($conf['mysql']['charset'])." --force ".escapeshellarg($conf['powerdns']['database'])." < existing_powerdns_db.sql");
 		}
 	}
 
@@ -393,8 +375,14 @@ function updateDbAndIni() {
 	unset($new_ini);
 
 
-	//** Update system ini
-	$tmp_server_rec = $inst->db->queryOneRecord("SELECT config FROM ?? WHERE sysini_id = 1", $conf["mysql"]["database"] . ".sys_ini");
+	//** Update system ini, a slave takes the system settings of the master
+	$tmp_server_rec = false;
+	if($conf['mysql']['master_slave_setup'] == 'y') {
+		$tmp_server_rec = $inst->dbmaster->queryOneRecord("SELECT config FROM ?? WHERE sysini_id = 1", $conf["mysql"]["master_database"] . ".sys_ini");
+	}
+	if(!is_array($tmp_server_rec) || $tmp_server_rec['config'] == '') {
+		$tmp_server_rec = $inst->db->queryOneRecord("SELECT config FROM ?? WHERE sysini_id = 1", $conf["mysql"]["database"] . ".sys_ini");
+	}
 	$old_ini_array = ini_to_array(stripslashes($tmp_server_rec['config']));
 	unset($tmp_server_rec);
 	$tpl_ini_array = ini_to_array(rf('tpl/system.ini.master'));
@@ -405,6 +393,12 @@ function updateDbAndIni() {
 			foreach($tmp_section_content as $tmp_var_name => $tmp_var_content) {
 				$tpl_ini_array[$tmp_section_name][$tmp_var_name] = $tmp_var_content;
 			}
+		}
+		//* older versions did not check the certificate on STARTTLS, a server other than localhost keeps that
+		if(!isset($old_ini_array['mail']['smtp_accept_invalid_cert'])) {
+			$tmp_host = strtolower(trim(isset($old_ini_array['mail']['smtp_host']) ? $old_ini_array['mail']['smtp_host'] : '', '[]'));
+			$tmp_local = $tmp_host == '' || $tmp_host == 'localhost' || $tmp_host == '::1' || strpos($tmp_host, '127.') === 0;
+			$tpl_ini_array['mail']['smtp_accept_invalid_cert'] = (isset($old_ini_array['mail']['smtp_crypt']) && $old_ini_array['mail']['smtp_crypt'] == 'tls' && !$tmp_local) ? 'y' : 'n';
 		}
 	}
 
@@ -418,9 +412,6 @@ function updateDbAndIni() {
 	unset($old_ini_array);
 	unset($tpl_ini_array);
 	unset($new_ini);
-
-	// Truncate sys_session
-	$inst->db->query('TRUNCATE ??', $conf['mysql']['database'].'sys_session');
 }
 
 

@@ -43,6 +43,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "relay_recipient";
 $form["list_default"] = "mail_relay_recipient_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('source', 'access');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -75,6 +76,9 @@ $form["tabs"]['relay_recipient'] = array (
 			'default' => '',
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'source_error_notempty'),
+				1 => array ( 'type' => 'REGEX',
+					'regex' => '/^[^@\x00-\x20\x7F"\\\\]*@[A-Za-z0-9.-]{1,253}$/D',
+					'errmsg'=> 'source_error_regex'),
 			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
@@ -94,6 +98,10 @@ $form["tabs"]['relay_recipient'] = array (
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^OK$/Di',
+					'errmsg'=> 'access_error_regex'),
 			),
 			'default' => 'OK',
 			'value'  => 'OK',

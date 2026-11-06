@@ -10,6 +10,7 @@ listen.owner = <tmpl_var name='fpm_listen_user'>
 listen.group = <tmpl_var name='fpm_listen_group'>
 listen.mode = <tmpl_var name='fpm_listen_mode'>
 </tmpl_if>
+listen.backlog = 4096
 
 user = <tmpl_var name='fpm_user'>
 group = <tmpl_var name='fpm_group'>

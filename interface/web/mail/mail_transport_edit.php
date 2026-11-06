@@ -51,6 +51,9 @@ $app->load('tform_actions');
 
 class page_action extends tform_actions {
 
+	//* Transport types of the type select field
+	protected $transport_types = array('smtp' => 'smtp', 'uucp' => 'uucp', 'slow' => 'slow', 'error' => 'error', 'custom' => 'custom', '' => 'null');
+
 	function onShowNew() {
 		global $app, $conf;
 
@@ -71,26 +74,25 @@ class page_action extends tform_actions {
 		global $app, $conf;
 
 		$rec = array();
-		$types = array('smtp' => 'smtp', 'uucp' => 'uucp', 'slow' => 'slow', 'error' => 'error', 'custom' => 'custom', '' => 'null');
-		$tmp_parts = explode(":", $this->dataRecord["transport"]);
-		if(!empty($this->id) && !stristr($this->dataRecord["transport"], ':')) {
+		$types = $this->transport_types;
+		//* type and nexthop: the nexthop may contain colons itself
+		$tmp_parts = explode(":", $this->dataRecord["transport"], 2);
+		if(!empty($this->id) && !isset($tmp_parts[1])) {
 			$rec["type"] = 'custom';
 		} else {
 			if(empty($this->id) && empty($tmp_parts[0])) {
 				$rec["type"] = 'smtp';
 			} else {
-				$rec["type"] = $types[$tmp_parts[0]] ? $tmp_parts[0] : 'custom';
+				$rec["type"] = isset($types[$tmp_parts[0]]) ? $tmp_parts[0] : 'custom';
 			}
 		}
 		if($rec["type"] == 'custom') {
 			$dest = $this->dataRecord["transport"];
-		} elseif(!empty($tmp_parts[2])) {
-			$dest = @$tmp_parts[1].':'.@$tmp_parts[2];
-		} elseif(!empty($tmp_parts[1]) || $this->dataRecord["transport"] == ":") {
-			$dest = $tmp_parts[1];
 		} else {
-			$dest = $this->dataRecord["transport"];
+			$dest = isset($tmp_parts[1]) ? $tmp_parts[1] : '';
 		}
+		//* the type custom is offered to other users only for a stored custom transport
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && $rec["type"] != 'custom') unset($types['custom']);
 		if(@substr($dest, 0, 1) == '[') {
 			$rec["mx"] = 'checked="CHECKED"';
 			$rec["destination"] = @str_replace(']', '', @str_replace('[', '', $dest));
@@ -98,6 +100,7 @@ class page_action extends tform_actions {
 			$rec["mx"] = '';
 			$rec["destination"] = @$dest;
 		}
+		$rec["destination"] = $app->functions->htmlentities($rec["destination"]);
 
 		$type_select = '';
 		if(is_array($types)) {
@@ -149,6 +152,11 @@ class page_action extends tform_actions {
 			}
 		} // end if user is not admin
 
+		//* The type must be one of the types of the select field
+		if(isset($this->dataRecord["type"]) && (!is_string($this->dataRecord["type"]) || !array_key_exists($this->dataRecord["type"], $this->transport_types))) {
+			$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->lng('type_txt'))."<br />";
+		}
+
 		//* Compose transport field
 		if($this->dataRecord["mx"] == 'y') {
 			if(stristr($this->dataRecord["destination"], ':')) {
@@ -170,6 +178,9 @@ class page_action extends tform_actions {
 		unset($this->dataRecord["type"]);
 		unset($this->dataRecord["mx"]);
 		unset($this->dataRecord["destination"]);
+
+		//* stored values that fail a check are kept when they are sent back unchanged
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}

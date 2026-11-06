@@ -125,7 +125,7 @@ class cronjob_clean_mailboxes extends cronjob {
 
 
 		if ($mail_config['mailbox_soft_delete'] > 0) {
-			if(isset($mail_config['homedir_path']) || strlen($mail_config['homedir_path']) > 4) {
+			if(isset($mail_config['homedir_path']) && strlen($mail_config['homedir_path']) > 4) {
 				$matched_dirs = glob($mail_config['homedir_path'] . "/*/[a-z0-9.-]*-deleted-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]");
 
 				if (!empty($matched_dirs)) {
@@ -154,7 +154,7 @@ class cronjob_clean_mailboxes extends cronjob {
 
 		if(is_array($records)) {
 			foreach($records as $rec) {
-				$app->system->exec_safe("su -c ?", 'doveadm purge -u "' . $rec["email"] . '"');
+				$app->system->exec_safe('doveadm purge -u ?', $rec["email"]);
 			}
 		}
 	}

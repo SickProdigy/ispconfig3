@@ -123,6 +123,10 @@ $form["tabs"]['filter'] = array (
 			'validators' => array (  0 => array ( 'type' => 'REGEX',
 					'regex' => '/^[\p{Latin}0-9\.\'\-\_\ \&\/]{0,100}$/u',
 					'errmsg'=> 'target_error_regex'),
+				//* a relative folder path without empty, "." or ".." segments
+				1 => array ( 'type' => 'REGEX',
+					'regex' => '/^(?:$|(?!(?:.*\/)?\.{0,2}(?:\/|$)))/D',
+					'errmsg'=> 'target_error_path'),
 			),
 			'default' => '',
 			'value'  => '',

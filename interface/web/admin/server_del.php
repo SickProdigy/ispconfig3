@@ -55,14 +55,27 @@ $app->load('tform_actions');
 
 class page_action extends tform_actions {
 
+	function onBeforeDelete() {
+		global $app;
+
+		//* A server that still has websites, databases, mail, DNS or XMPP records or mirrors can not be deleted
+		foreach(array('web_domain', 'web_database', 'mail_domain', 'mail_user', 'dns_soa', 'dns_slave', 'xmpp_domain') as $table) {
+			if($app->db->queryOneRecord("SELECT server_id FROM ?? WHERE server_id = ? LIMIT 1", $table, $this->id)) {
+				$app->error($app->tform->lng('server_in_use_error'));
+			}
+		}
+		if($app->db->queryOneRecord("SELECT server_id FROM server WHERE mirror_server_id = ? LIMIT 1", $this->id)) {
+			$app->error($app->tform->lng('server_in_use_error'));
+		}
+	}
+
 	function onAfterDelete() {
 		global $app;
 
-		//* Delete related records from server_ip table
-		$app->db->query("DELETE FROM server_ip WHERE server_id = ?", $this->id);
-
-		//* Delete related records from monitor_data table
-		$app->db->query("DELETE FROM monitor_data WHERE server_id = ?", $this->id);
+		//* Delete related records of the server (the server can not process datalog entries any more)
+		foreach(array('server_ip', 'monitor_data', 'firewall', 'server_php', 'server_ip_map', 'iptables') as $table) {
+			$app->db->query("DELETE FROM ?? WHERE server_id = ?", $table, $this->id);
+		}
 
 		parent::onAfterDelete();
 	}

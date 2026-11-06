@@ -44,6 +44,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "dns";
 $form["list_default"] = "dns_a_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('data');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -112,8 +113,8 @@ $form["tabs"]['dns'] = array (
 					'errmsg'=> 'data_error_empty'),
 				1 => array (
 					'type' => 'REGEX',
-					// matching:  'pref "flags" "service" "regexp" replacement.'
-					'regex' => '/^\s*(\d+)\s+"([a-zA-Z0-9]*)"\s+"([^"]*)"\s+"(.*)"\s+([^\s]*\.)\s*$/',
+					// matching:  'pref "flags" "service" "regexp" replacement.', the replacement is "." or a host name
+					'regex' => '/^\s*(\d+)\s+"([a-zA-Z0-9]*)"\s+"([^"]*)"\s+"(.*)"\s+(\.|(?:[a-zA-Z0-9_-]{1,63}\.)+)\s*$/D',
 					'errmsg'=> 'naptr_error_regex'),
 			),
 			'default' => '100 "" "" "" .',
@@ -124,6 +125,10 @@ $form["tabs"]['dns'] = array (
 		'aux' => array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'TEXT',
+			'validators' => array (  0 => array ( 'type' => 'RANGE',
+					'range' => '0:65535',
+					'errmsg'=> 'aux_range_error'),
+			),
 			'default' => '100',
 			'value'  => '',
 			'width'  => '10',
@@ -169,6 +174,6 @@ $form["tabs"]['dns'] = array (
 	)
 );
 
-
-
+//* name and data are written into one line of the zone file
+foreach(array('name', 'data') as $key) $form['tabs']['dns']['fields'][$key]['validators'][] = array('type' => 'CUSTOM', 'class' => 'validate_dns', 'function' => 'validate_no_line_break');
 ?>

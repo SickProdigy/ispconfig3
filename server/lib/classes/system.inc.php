@@ -39,6 +39,8 @@ class system{
 
 	private $_last_exec_out = null;
 	private $_last_exec_retcode = null;
+	//* shared lock of this process on the backup directory, held from mount_backup_dir() until umount_backup_dir()
+	private static $_backup_dir_lock = null;
 
 	/**
 	 * Construct for this class
@@ -123,7 +125,7 @@ class system{
 					$app->file->af($shadow_datei, "\n");
 					// TB: leere Zeilen entfernen
 					$app->file->remove_blank_lines($shadow_datei);
-					$app->log->caselog("pwd_mkdb $shadow_datei &> /dev/null", $this->FILE, __LINE__);
+					$app->log->caselog("pwd_mkdb $shadow_datei > /dev/null 2>&1", $this->FILE, __LINE__);
 				}
 				return true;
 			}
@@ -234,7 +236,7 @@ class system{
 
 			if($shadow_datei != '/etc/shadow'){
 				$app->file->af($shadow_datei, "\n");
-				$app->log->caselog("pwd_mkdb $shadow_datei &> /dev/null", $this->FILE, __LINE__);
+				$app->log->caselog("pwd_mkdb $shadow_datei > /dev/null 2>&1", $this->FILE, __LINE__);
 			}
 			return true;
 		} else {
@@ -263,7 +265,7 @@ class system{
 			// TB: auskommentiert
 			//$this->order_users_groups();
 			if($shadow_datei != '/etc/shadow'){
-				$app->log->caselog("pwd_mkdb $shadow_datei &> /dev/null", $this->FILE, __LINE__);
+				$app->log->caselog("pwd_mkdb $shadow_datei > /dev/null 2>&1", $this->FILE, __LINE__);
 			}
 			return true;
 		}
@@ -314,7 +316,7 @@ class system{
 			// TB: auskommentiert
 			//$this->order_users_groups();
 			if($shadow_datei != '/etc/shadow'){
-				$app->log->caselog("pwd_mkdb $shadow_datei &> /dev/null", $this->FILE, __LINE__);
+				$app->log->caselog("pwd_mkdb $shadow_datei > /dev/null 2>&1", $this->FILE, __LINE__);
 			}
 			return true;
 		} else {
@@ -724,7 +726,7 @@ class system{
 			$this->exec_safe($cmd, '^'.$group.':', $group_datei);
 			$output = $this->last_exec_out();
 			$return_var = $this->last_exec_retcode();
-			if($return_var != 0 || !$output[0]) return false;
+			if($return_var != 0 || empty($output[0])) return false;
 			list($f1, $f2, $f3, $f4) = explode(':', $output[0]);
 			$f2 = trim($f2);
 			$f3 = trim($f3);
@@ -795,7 +797,7 @@ class system{
 			return false;
 		}
 		if(file_exists($file)) {
-			if(@chown($file, $owner)) {
+			if($allow_symlink == false ? @lchown($file, $owner) : @chown($file, $owner)) {
 				return true;
 			} else {
 				$app->log("chown failed: $file : $owner", LOGLEVEL_DEBUG);
@@ -811,7 +813,7 @@ class system{
 			return false;
 		}
 		if(file_exists($file)) {
-			if(@chgrp($file, $group)) {
+			if($allow_symlink == false ? @lchgrp($file, $group) : @chgrp($file, $group)) {
 				return true;
 			} else {
 				$app->log("chgrp failed: $file : $group", LOGLEVEL_DEBUG);
@@ -821,13 +823,23 @@ class system{
 	}
 
 	//* Change the mode of a file
-	function chmod($file, $mode, $allow_symlink = false) {
+	function chmod($file, $mode, $allow_symlink = false, $run_as_user = null) {
 		global $app;
 		if($allow_symlink == false && $this->checkpath($file) == false) {
 			$app->log("Action aborted, file is a symlink: $file", LOGLEVEL_WARN);
 			return false;
 		}
-		if(@chmod($file, $mode)) {
+		if($run_as_user !== null && $run_as_user !== 'root') {
+			if(!$this->check_run_as_user($run_as_user)) {
+				$app->log("Action aborted, invalid run-as-user: $run_as_user", LOGLEVEL_WARN);
+				return false;
+			}
+			$this->exec_safe($this->get_sudo_command('chmod ' . sprintf('%04o', $mode) . ' -- ' . escapeshellarg($file), $run_as_user) . ' >/dev/null 2>&1');
+			$success = ($this->last_exec_retcode() == 0);
+		} else {
+			$success = @chmod($file, $mode);
+		}
+		if($success) {
 			return true;
 		} else {
 			$app->log("chmod failed: $file : $mode", LOGLEVEL_DEBUG);
@@ -846,8 +858,8 @@ class system{
 				$app->log("Action aborted, invalid run-as-user: $run_as_user", LOGLEVEL_WARN);
 				return false;
 			}
-			if(file_exists($filename)) {
-				$cmd = $this->get_sudo_command('rm ' . escapeshellarg($filename), $run_as_user);
+			if(file_exists($filename) || is_link($filename)) {
+				$cmd = $this->get_sudo_command('rm -f -- ' . escapeshellarg($filename), $run_as_user);
 				$this->exec_safe($cmd);
 			}
 			$cmd = $this->get_sudo_command('cat - > ' . escapeshellarg($filename), $run_as_user);
@@ -879,8 +891,10 @@ class system{
 				$app->log("Action aborted, invalid run-as-user: $run_as_user", LOGLEVEL_WARN);
 				return false;
 			}
-			$cmd = $this->get_sudo_command('cat ' . escapeshellarg($filename), $run_as_user) . ' 2>/dev/null';
-			return $this->system_safe($cmd);
+			$cmd = $this->get_sudo_command('cat -- ' . escapeshellarg($filename), $run_as_user) . ' 2>/dev/null';
+			$retval = null;
+			$content = $this->pipe_exec($cmd, '', $retval);
+			return $retval == 0 ? $content : false;
 		} else {
 			return file_get_contents($filename);
 		}
@@ -892,6 +906,7 @@ class system{
 			$app->log("Action aborted, file is a symlink: $filename", LOGLEVEL_WARN);
 			return false;
 		}
+		if($allow_symlink == false && $this->check_target_path($new_filename) == false) return false;
 		return rename($filename, $new_filename);
 	}
 
@@ -931,8 +946,15 @@ class system{
 		}
 	}
 
-	function copy($file1, $file2) {
+	function copy($file1, $file2, $allow_symlink = false, $run_as_user = null) {
         if(!empty($file1) && !empty($file2)) {
+            //* the source is read as root, the target is written as the given user, a symlink at the target is removed as that user
+            if($run_as_user !== null && $run_as_user !== 'root') {
+                if(!$this->check_run_as_user($run_as_user)) return false;
+                if(is_link($file2) && $this->checkpath(dirname($file2))) $this->exec_safe('sudo -u ? rm -f -- ?', $run_as_user, $file2);
+                return $this->file_put_contents($file2, file_get_contents($file1), false, $run_as_user) !== false;
+            }
+            if($allow_symlink == false && $this->check_target_path($file2) == false) return false;
             return copy($file1, $file2);
         } else {
             return false;
@@ -974,12 +996,26 @@ class system{
 		return false;
 	}
 
-	function touch($file, $allow_symlink = false){
+	function touch($file, $allow_symlink = false, $run_as_user = null){
 		global $app;
-		if($allow_symlink == false && @file_exists($file) && $this->checkpath($file) == false) {
-			$this->unlink($file);
+		if($run_as_user !== null && $run_as_user !== 'root') {
+			if(!$this->check_run_as_user($run_as_user)) {
+				$app->log("Action aborted, invalid run-as-user: $run_as_user", LOGLEVEL_WARN);
+				return false;
+			}
+			//* a symlink at the path is removed as the user (as check_target_path() does it as root)
+			if(is_link($file) && $this->checkpath(dirname($file))) $this->exec_safe('sudo -u ? rm -f -- ?', $run_as_user, $file);
+			if($this->checkpath($file) == false) {
+				$app->log("Action aborted, symlink or invalid characters in the path: $file", LOGLEVEL_WARN);
+				return false;
+			}
+			$this->exec_safe($this->get_sudo_command('touch -- ' . escapeshellarg($file), $run_as_user) . ' >/dev/null 2>&1');
+			$success = ($this->last_exec_retcode() == 0);
+		} else {
+			if($allow_symlink == false && $this->check_target_path($file) == false) return false;
+			$success = @touch($file);
 		}
-		if(@touch($file)) {
+		if($success) {
 			return true;
 		} else {
 			$app->log("touch failed: $file", LOGLEVEL_DEBUG);
@@ -1102,6 +1138,17 @@ class system{
 		}
 	}
 
+	//* A path that root writes to: a symlink at the path is removed (also a dangling one), a symlinked directory or other characters are refused
+	private function check_target_path($path) {
+		global $app;
+		if(is_link($path) && $this->checkpath(dirname($path))) $this->unlink($path);
+		if($this->checkpath($path) == false) {
+			$app->log("Action aborted, symlink or invalid characters in the path: $path", LOGLEVEL_WARN);
+			return false;
+		}
+		return true;
+	}
+
 	function checkpath($path) {
 		$path = trim($path);
 		//* We allow only absolute paths
@@ -1164,6 +1211,10 @@ class system{
 	 */
 	function add_user_to_group($group, $user = 'admispconfig'){
 		global $app;
+		if(!preg_match('/^[a-zA-Z0-9._][a-zA-Z0-9._-]{0,31}$/D', $group) || !preg_match('/^[a-zA-Z0-9._][a-zA-Z0-9._-]{0,31}$/D', $user)) {
+			$app->log('Invalid group or user name, not added to the group: '.$group.' / '.$user, LOGLEVEL_WARN);
+			return false;
+		}
 		$group_file = $app->file->rf($this->server_conf['group_datei']);
 		$group_file_lines = explode("\n", $group_file);
 		foreach($group_file_lines as $group_file_line){
@@ -1184,7 +1235,7 @@ class system{
 		$app->file->wf($this->server_conf['group_datei'], $new_group_file);
 		$app->file->remove_blank_lines($this->server_conf['group_datei']);
 		if($this->server_conf['shadow_datei'] != '/etc/shadow'){
-			$app->log->caselog('pwd_mkdb '.$this->server_conf['shadow_datei'].' &> /dev/null', $this->FILE, __LINE__);
+			$app->log->caselog('pwd_mkdb '.$this->server_conf['shadow_datei'].' > /dev/null 2>&1', $this->FILE, __LINE__);
 		}
 	}
 
@@ -1221,7 +1272,7 @@ class system{
 	    	$app->file->wf($this->server_conf['group_datei'], $new_group_file);
 	    	$app->file->remove_blank_lines($this->server_conf['group_datei']);
 	    	if($this->server_conf['shadow_datei'] != '/etc/shadow'){
-	      		$app->log->caselog('pwd_mkdb '.$this->server_conf['shadow_datei'].' &> /dev/null', $this->FILE, __LINE__);
+	      		$app->log->caselog('pwd_mkdb '.$this->server_conf['shadow_datei'].' > /dev/null 2>&1', $this->FILE, __LINE__);
 	    	}
 	    	return true;
 	  	} else {
@@ -1254,10 +1305,10 @@ class system{
 		} else { // Linux
 			if(substr($dist, 0, 4) == 'suse'){
 				if($action == 'on'){
-					$this->exec_safe("chkconfig --add ? &> /dev/null", $service);
+					$this->exec_safe("chkconfig --add ? > /dev/null 2>&1", $service);
 				}
 				if($action == 'off'){
-					$this->exec_safe("chkconfig --del ? &> /dev/null", $service);
+					$this->exec_safe("chkconfig --del ? > /dev/null 2>&1", $service);
 				}
 			} else {
 				$runlevels = explode(',', $rl);
@@ -1397,33 +1448,33 @@ class system{
 		$dist = isset($dist_temp['type']) ? $dist_temp['type'] : 'unknown';
 		$dist_init_scripts = $this->server_conf['dist_init_scripts'];
 		if(!strstr($dist, 'freebsd')){
-			$app->log->caselog("$dist_init_scripts/$daemon $action &> /dev/null", $this->FILE, __LINE__);
+			$app->log->caselog("$dist_init_scripts/$daemon $action > /dev/null 2>&1", $this->FILE, __LINE__);
 		} else {
 			if(is_file($dist_init_scripts.'/'.$daemon.'.sh') || is_link($dist_init_scripts.'/'.$daemon.'.sh')){
 				if($action == 'start' || $action == 'stop'){
-					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh '.$action.' &> /dev/null', $this->FILE, __LINE__);
+					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh '.$action.' > /dev/null 2>&1', $this->FILE, __LINE__);
 				} else {
-					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh stop &> /dev/null', $this->FILE, __LINE__);
+					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh stop > /dev/null 2>&1', $this->FILE, __LINE__);
 					sleep(3);
-					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh start &> /dev/null', $this->FILE, __LINE__);
+					$app->log->caselog($dist_init_scripts.'/'.$daemon.'.sh start > /dev/null 2>&1', $this->FILE, __LINE__);
 				}
 			} else {
 				if(is_file($dist_init_scripts.'/'.$daemon) || is_link($dist_init_scripts.'/'.$daemon)){
 					if($action == 'start' || $action == 'stop'){
-						$app->log->caselog($dist_init_scripts.'/'.$daemon.' '.$action.' &> /dev/null', $this->FILE, __LINE__);
+						$app->log->caselog($dist_init_scripts.'/'.$daemon.' '.$action.' > /dev/null 2>&1', $this->FILE, __LINE__);
 					} else {
-						$app->log->caselog($dist_init_scripts.'/'.$daemon.' stop &> /dev/null', $this->FILE, __LINE__);
+						$app->log->caselog($dist_init_scripts.'/'.$daemon.' stop > /dev/null 2>&1', $this->FILE, __LINE__);
 						sleep(3);
-						$app->log->caselog($dist_init_scripts.'/'.$daemon.' start &> /dev/null', $this->FILE, __LINE__);
+						$app->log->caselog($dist_init_scripts.'/'.$daemon.' start > /dev/null 2>&1', $this->FILE, __LINE__);
 					}
 				} else {
 					if(is_file('/etc/rc.d/'.$daemon) || is_link('/etc/rc.d/'.$daemon)){
 						if($action == 'start' || $action == 'stop'){
-							$app->log->caselog('/etc/rc.d/'.$daemon.' '.$action.' &> /dev/null', $this->FILE, __LINE__);
+							$app->log->caselog('/etc/rc.d/'.$daemon.' '.$action.' > /dev/null 2>&1', $this->FILE, __LINE__);
 						} else {
-							$app->log->caselog('/etc/rc.d/'.$daemon.' stop &> /dev/null', $this->FILE, __LINE__);
+							$app->log->caselog('/etc/rc.d/'.$daemon.' stop > /dev/null 2>&1', $this->FILE, __LINE__);
 							sleep(3);
-							$app->log->caselog('/etc/rc.d/'.$daemon.' start &> /dev/null', $this->FILE, __LINE__);
+							$app->log->caselog('/etc/rc.d/'.$daemon.' start > /dev/null 2>&1', $this->FILE, __LINE__);
 						}
 					}
 				}
@@ -1559,7 +1610,7 @@ class system{
 					if(!empty($ifconfig['IP'])){
 						foreach($ifconfig['IP'] as $key => $val){
 							if(!strstr($val, 'lo') && !strstr($val, 'lp') && strstr($val, $main_interface)){
-								$this->exec_safe('ifconfig ? down &> /dev/null', $val);
+								$this->exec_safe('ifconfig ? down > /dev/null 2>&1', $val);
 								unset($ifconfig['INTERFACE'][$val]);
 							}
 						}
@@ -1575,7 +1626,7 @@ class system{
 									$i = -1;
 								}
 							}
-							$this->exec_safe('ifconfig ? ? netmask ? up &> /dev/null', $new_interface, $to, $this->server_conf['server_netzmaske']);
+							$this->exec_safe('ifconfig ? ? netmask ? up > /dev/null 2>&1', $new_interface, $to, $this->server_conf['server_netzmaske']);
 							$ifconfig['INTERFACE'][$new_interface] = $to;
 						}
 					}
@@ -1606,6 +1657,32 @@ class system{
 		} else {
 			return false;
 		}
+	}
+
+	//* Sets the XFS block limits (in MB) of a user and the grace time of the file system; false when xfs_quota failed
+	public function set_xfs_user_quota($username, $mb_soft, $mb_hard, $root) {
+		global $app;
+		$this->exec_safe('xfs_quota -x -c ? ? 2>&1', 'limit -u bsoft='.$mb_soft.'m bhard='.$mb_hard.'m '.$username, $root);
+		if($this->last_exec_retcode() != 0) {
+			$app->log('Setting the XFS quota of user '.$username.' on '.$root.' failed: '.implode(' ', (array)$this->last_exec_out()), LOGLEVEL_WARN);
+			return false;
+		}
+		//* xfs only supports timers globally, not per user
+		$this->exec_safe("xfs_quota -x -c 'timer -bir -i 604800' ?", $root);
+		return true;
+	}
+
+	//* Sets the block limits (in 1K blocks) and the grace time of a user on all quota file systems; false when setquota failed
+	public function set_user_quota($username, $blocks_soft, $blocks_hard) {
+		global $app;
+		$this->exec_safe('setquota -u ? ? ? 0 0 -a 2>&1', $username, $blocks_soft, $blocks_hard);
+		$ok = ($this->last_exec_retcode() == 0);
+		//* no warning for unlimited users, servers without quota fail here too
+		if(!$ok && $blocks_soft > 0) {
+			$app->log('Setting the quota of user '.$username.' failed: '.implode(' ', (array)$this->last_exec_out()), LOGLEVEL_WARN);
+		}
+		$this->exec_safe('setquota -T -u ? 604800 604800 -a > /dev/null 2>&1', $username);
+		return $ok;
 	}
 
 
@@ -1670,13 +1747,17 @@ class system{
 		}
 	}
 
-	function replaceLine($filename, $search_pattern, $new_line, $strict = 0, $append = 1) {
+	function replaceLine($filename, $search_pattern, $new_line, $strict = 0, $append = 1, $run_as_user = null) {
 		global $app;
 		if($this->checkpath($filename) == false) {
 			$app->log("Action aborted, file is a symlink: $filename", LOGLEVEL_WARN);
 			return false;
 		}
-		$lines = @file($filename);
+		$lines = $this->read_lines($filename, $run_as_user);
+		if($lines === false && $run_as_user !== null && file_exists($filename)) {
+			$app->log("replaceLine aborted, file not readable: $filename", LOGLEVEL_WARN);
+			return false;
+		}
 		$out = '';
 		$found = 0;
 		if(is_array($lines)) {
@@ -1708,22 +1789,22 @@ class system{
 
 		if($found == 0) {
 			//* add \n if the last line does not end with \n or \r
-			if(substr($out, -1) != "\n" && substr($out, -1) != "\r" && filesize($filename) > 0) $out .= "\n";
+			if(substr($out, -1) != "\n" && substr($out, -1) != "\r" && $out != '') $out .= "\n";
 			//* add the new line at the end of the file
 			if($append == 1) {
 				$out .= $new_line."\n";
 			}
 		}
-		file_put_contents($filename, $out);
+		$this->write_lines($filename, $out, $run_as_user);
 	}
 
-	function removeLine($filename, $search_pattern, $strict = 0) {
+	function removeLine($filename, $search_pattern, $strict = 0, $run_as_user = null) {
 		global $app;
 		if($this->checkpath($filename) == false) {
 			$app->log("Action aborted, file is a symlink: $filename", LOGLEVEL_WARN);
 			return false;
 		}
-		if($lines = @file($filename)) {
+		if($lines = $this->read_lines($filename, $run_as_user)) {
 			$out = '';
 			foreach($lines as $line) {
 				if($strict == 0 && preg_match('/^REGEX:(.*)$/', $search_pattern)) {
@@ -1735,12 +1816,30 @@ class system{
 						$out .= $line;
 					}
 				} else {
-					if(!trim($line) == $search_pattern) {
+					if(trim($line) != $search_pattern) {
 						$out .= $line;
 					}
 				}
 			}
+			$this->write_lines($filename, $out, $run_as_user);
+		}
+	}
+
+	//* The lines of a file like file(), read as the given user when one is set
+	private function read_lines($filename, $run_as_user) {
+		if($run_as_user === null || $run_as_user === 'root') return @file($filename);
+		$content = $this->file_get_contents($filename, false, $run_as_user);
+		return $content === false ? false : preg_split('/^/m', $content, -1, PREG_SPLIT_NO_EMPTY);
+	}
+
+	private function write_lines($filename, $out, $run_as_user) {
+		if($run_as_user === null || $run_as_user === 'root') {
 			file_put_contents($filename, $out);
+		} else {
+			//* the file is written anew, so it gets its previous mode again
+			$mode = @fileperms($filename);
+			$this->file_put_contents($filename, $out, false, $run_as_user);
+			if($mode !== false) $this->chmod($filename, $mode & 0777, false, $run_as_user);
 		}
 	}
 
@@ -1760,6 +1859,8 @@ class system{
 
 		if(!is_dir($dir)) mkdir($dir, 0700, true);
 
+		$chown_mdsub = false;
+		$chgrp_mdsub = false;
 		if($user != '' && $user != 'root' && $this->is_user($user)) {
 			if(is_dir($dir)) $this->chown($dir, $user);
 
@@ -1822,14 +1923,25 @@ class system{
 			foreach($path_parts as $part) {
 				$new_path .= '/'.$part;
 				if(!@is_dir($new_path)) {
-					$this->mkdir($new_path, false, 0777, false, $run_as_user);
-					$this->chmod($new_path, $mode);
-					if($user != '') $this->chown($new_path, $user);
-					if($group != '') $this->chgrp($new_path, $group);
+					//* created as the given user, except in a directory of root; a directory created as the user already has the owner and group of that user
+					$as_user = ($run_as_user !== null && $run_as_user !== 'root' && @fileowner(dirname($new_path)) !== 0) ? $run_as_user : null;
+					$this->mkdir($new_path, false, 0777, false, $as_user);
+					$this->chmod($new_path, $mode, false, $as_user);
+					if($as_user === null) {
+						if($user != '') $this->chown($new_path, $user);
+						if($group != '') $this->chgrp($new_path, $group);
+					}
 				}
 			}
 		}
 
+	}
+
+	/* Changes into $base/$rel only when no folder of $rel is a symlink ($base itself is trusted); the caller restores the working directory */
+	function chdir_below($base, $rel) {
+		$base = realpath($base);
+		$path = $base.($rel === '' ? '' : '/'.$rel);
+		return $base !== false && @chdir($path) && getcwd() === $path;
 	}
 
 	function _exec($command, $allow_return_codes = null) {
@@ -1889,6 +2001,27 @@ class system{
 		return false;
 	}
 
+	//* Host name as written into the web server config: letters, digits, _ . - and an optional leading *.
+	public function is_valid_host_name($name) {
+		return preg_match('/^(\*\.)?[\w\p{L}\p{M}.-]+$/uD', (string)$name) === 1;
+	}
+
+	//* Domain and redirect of a website or alias record as written into the vhost (nginx: no ; { } \ " in the redirect)
+	public function is_valid_web_domain_record($rec, $nginx = false) {
+		if(!$this->is_valid_host_name($rec['domain'])) return false;
+		//* the plugins write a redirect only when type and path are set
+		if($rec['redirect_type'] == '' || $rec['redirect_path'] == '') return true;
+		return in_array($rec['redirect_type'], array('no', 'R', 'L', 'R,L', 'R=301,L', 'last', 'break', 'redirect', 'permanent', 'proxy'), true)
+			&& preg_match($nginx ? '/^[^\x00-\x20\x7f;{}\\\\"]+$/D' : '/^[^\x00-\x20\x7f]+$/D', $rec['redirect_path']) === 1;
+	}
+
+	//* Document root (absolute path without a .. segment) and open_basedir of a website as written into the vhost and PHP config files
+	public function is_valid_web_paths($rec) {
+		if(!preg_match('@^/(?!(.*/)?\.\.(/|$))[\w\p{L}\p{M}.\-/]+$@uD', (string)$rec['document_root'])) return false;
+		//* open_basedir: one value without whitespace, control characters and quotes (the panel checks the path format)
+		return preg_match('/^[^\x00-\x20\x7f"]*$/D', (string)$rec['php_open_basedir']) === 1;
+	}
+
 	function web_folder_protection($document_root, $protect) {
 		global $app, $conf;
 
@@ -1925,6 +2058,9 @@ class system{
 		global $app;
 
 		if($login == '') $login = $username;
+
+		//* The backup copies (~ files) are created readable by root only, the existing files keep their mode
+		$old_umask = umask(0077);
 
 		//* Change values in /etc/passwd
 		$passwd_file_array = file('/etc/passwd');
@@ -2015,6 +2151,7 @@ class system{
 			}
 			unset($shadow_file_array);
 		}
+		umask($old_umask);
 	}
 
 	function intval($string, $force_numeric = false) {
@@ -2037,6 +2174,11 @@ class system{
 
 	function mount_backup_dir($backup_dir, $mount_cmd = '/usr/local/ispconfig/server/scripts/backup_dir_mount.sh'){
 		global $app, $conf;
+
+		if(self::$_backup_dir_lock === null) {
+			$lock = @fopen($conf['temppath'].'/backup_dir.lock', 'c');
+			if($lock && flock($lock, LOCK_SH)) self::$_backup_dir_lock = $lock;
+		}
 
 		if($this->is_mounted($backup_dir)) return true;
 
@@ -2070,6 +2212,16 @@ class system{
 		//* Initialize $unmounted status variable
 		$unmounted = true;
 
+		//* unmount only when no other process holds a shared lock on the backup directory
+		$lock = self::$_backup_dir_lock;
+		self::$_backup_dir_lock = null;
+		if(!$lock) $lock = @fopen($conf['temppath'].'/backup_dir.lock', 'c');
+		if($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
+			fclose($lock);
+			$app->log('Backup directory '.$backup_dir.' is in use by another process, not unmounted.', LOGLEVEL_DEBUG);
+			return $unmounted;
+		}
+
 		if ( 	is_file($mount_cmd) &&
 				is_executable($mount_cmd) &&
 				fileowner($mount_cmd) === 0
@@ -2090,6 +2242,7 @@ class system{
 				}
 			}
 		}
+		if($lock) fclose($lock);
 
 		return $unmounted;
 
@@ -2111,29 +2264,29 @@ class system{
 			return false;
 		}
 
+		//* Plain service or init script name
+		if(!preg_match('/^[a-zA-Z0-9@_][a-zA-Z0-9.@_-]{0,127}$/D', $servicename)) {
+			$app->log('Service name contains invalid chars: '.$servicename,LOGLEVEL_WARN);
+			return false;
+		}
+
 		//* systemd (now default in all supported OS)
 		if(is_executable('/bin/systemd') || is_executable('/usr/bin/systemctl')){
 			$app->log('Trying to use Systemd to restart service',LOGLEVEL_DEBUG);
 
-			//* Test service name via regex
-			if(preg_match('/[a-zA-Z0-9\.\-\_]/',$servicename)) {
-
-				//* Test if systemd service is enabled
-				if ($check_service) {
-					$this->exec_safe("systemctl is-enabled ? 2>&1", $servicename);
-					$ret_val = $this->last_exec_retcode();
-				} else {
-					$app->log('Systemd service '.$servicename.' not found or not enabled.',LOGLEVEL_DEBUG);
-				}
-
-				//* Return service command
-				if ($ret_val == 0 || !$check_service) {
-					return 'systemctl '.$action.' '.$servicename.'.service';
-				} else {
-					$app->log('Failed to use Systemd to restart service '.$servicename.', we try init script instead.',LOGLEVEL_DEBUG);
-				}
+			//* Test if systemd service is enabled
+			if ($check_service) {
+				$this->exec_safe("systemctl is-enabled ? 2>&1", $servicename);
+				$ret_val = $this->last_exec_retcode();
 			} else {
-				$app->log('Systemd service name contains invalid chars: '.$servicename,LOGLEVEL_DEBUG);
+				$app->log('Systemd service '.$servicename.' not found or not enabled.',LOGLEVEL_DEBUG);
+			}
+
+			//* Return service command
+			if ($ret_val == 0 || !$check_service) {
+				return 'systemctl '.$action.' '.escapeshellarg($servicename.'.service');
+			} else {
+				$app->log('Failed to use Systemd to restart service '.$servicename.', we try init script instead.',LOGLEVEL_DEBUG);
 			}
 		} else {
 			$app->log('Not using Systemd to restart services',LOGLEVEL_DEBUG);
@@ -2200,10 +2353,10 @@ class system{
 		}
 
 		if($check_service && is_executable($full_init_script_path)) {
-			return $full_init_script_path.' '.$action;
+			return escapeshellarg($full_init_script_path).' '.$action;
 		}
 		if (!$check_service) {
-			return $full_init_script_path.' '.$action;
+			return escapeshellarg($full_init_script_path).' '.$action;
 		}
 	}
 
@@ -2227,7 +2380,7 @@ class system{
 		}
 
 		exec($cmd, $output, $return_var);
-		if($return_var != 0 || !$output[0]) {
+		if($return_var != 0 || empty($output[0])) {
 			$app->log("Could not check OpenSSL version, openssl did not return any data.", LOGLEVEL_WARN);
 			return '1.0.1';
 		}
@@ -2250,7 +2403,7 @@ class system{
 
 		exec($cmd, $output, $return_var);
 
-		if($return_var != 0 || !$output[0]) {
+		if($return_var != 0 || empty($output[0])) {
 			$app->log("Could not check Nginx version, nginx did not return any data.", LOGLEVEL_WARN);
 			return false;
 		}
@@ -2275,7 +2428,7 @@ class system{
 		}
 
 		exec($cmd, $output, $return_var);
-		if($return_var != 0 || !$output[0]) {
+		if($return_var != 0 || empty($output[0])) {
 			$app->log("Could not check apache version, apachectl did not return any data.", LOGLEVEL_WARN);
 			return '2.2';
 		}
@@ -2300,7 +2453,7 @@ class system{
 		}
 
 		exec($cmd . ' 2>/dev/null', $output, $return_var);
-		if($return_var != 0 || !$output[0]) {
+		if($return_var != 0 || empty($output[0])) {
 			$app->log("Could not check apache modules, apachectl did not return any data.", LOGLEVEL_WARN);
 			return array();
 		}
@@ -2351,7 +2504,7 @@ class system{
 		$name_blacklist = array('root','ispconfig','vmail','getmail');
 		if(in_array($username,$name_blacklist)) return false;
 
-		if(preg_match('/^[a-zA-Z0-9\.\-_]{1,32}$/', $username) == false) return false;
+		if(preg_match('/^[a-zA-Z0-9\.\-_]{1,32}$/D', $username) == false) return false;
 
 		if($check_id && intval($this->getuid($username)) < $this->min_uid) return false;
 
@@ -2366,7 +2519,7 @@ class system{
 		$name_blacklist = array('root','ispconfig','vmail','getmail');
 		if(in_array($groupname,$name_blacklist)) return false;
 
-		if(preg_match('/^[a-zA-Z0-9\.\-_]{1,32}$/', $groupname) == false) return false;
+		if(preg_match('/^[a-zA-Z0-9\.\-_]{1,32}$/D', $groupname) == false) return false;
 
 		if($check_id && intval($this->getgid($groupname)) < $this->min_gid) return false;
 
@@ -2504,6 +2657,20 @@ class system{
 		return true;
 	}
 
+	// A maildir lies below the mail home or below the fixed part of the maildir path of the server config
+	public function is_allowed_maildir($maildir, $mail_config) {
+		$maildir = rtrim((string)$maildir, '/');
+		if(substr($maildir, 0, 1) != '/' || strpos($maildir, '*') !== false || preg_match('/[\x00-\x1F\x7F]/', $maildir)) return false;
+		foreach(explode('/', substr($maildir, 1)) as $part) {
+			if($part == '' || $part == '.' || $part == '..') return false;
+		}
+		$fixed = substr($mail_config['maildir_path'], 0, strcspn($mail_config['maildir_path'], '['));
+		foreach(array(rtrim($mail_config['homedir_path'], '/').'/', substr($fixed, 0, (int)strrpos($fixed, '/') + 1)) as $base) {
+			if(strlen($base) > 1 && strpos($maildir, $base) === 0 && strlen($maildir) > strlen($base)) return true;
+		}
+		return false;
+	}
+
 	public function last_exec_out() {
 		return $this->_last_exec_out;
 	}
@@ -2512,32 +2679,34 @@ class system{
 		return $this->_last_exec_retcode;
 	}
 
+	//* Replaces each ? in the command ($args[0]) with the next argument, shell-quoted
+	private function fill_placeholders($args) {
+		$cmd = array_shift($args);
+		if(count($args) != substr_count($cmd, '?')) {
+			trigger_error('Placeholder count not matching argument list.', E_USER_WARNING);
+			//* The command does not run: empty output and a failure return code
+			$this->_last_exec_out = array();
+			$this->_last_exec_retcode = 127;
+			return false;
+		}
+		$pos = 0;
+		foreach($args as $value) {
+			$pos = strpos($cmd, '?', $pos);
+			if($pos === false) {
+				break;
+			}
+			$value = escapeshellarg($value);
+			$cmd = substr_replace($cmd, $value, $pos, 1);
+			$pos += strlen($value);
+		}
+		return $cmd;
+	}
+
 	public function exec_safe($cmd) {
 		global $app;
 
-		$args = func_get_args();
-		$arg_count = func_num_args();
-		if($arg_count != substr_count($cmd, '?') + 1) {
-			trigger_error('Placeholder count not matching argument list.', E_USER_WARNING);
-			return false;
-		}
-		if($arg_count > 1) {
-			array_shift($args);
-
-			$pos = 0;
-			$a = 0;
-			foreach($args as $value) {
-				$a++;
-
-				$pos = strpos($cmd, '?', $pos);
-				if($pos === false) {
-					break;
-				}
-				$value = escapeshellarg($value);
-				$cmd = substr_replace($cmd, $value, $pos, 1);
-				$pos += strlen($value);
-			}
-		}
+		$cmd = $this->fill_placeholders(func_get_args());
+		if($cmd === false) return false;
 
 		$this->_last_exec_out = null;
 		$this->_last_exec_retcode = null;
@@ -2546,6 +2715,13 @@ class system{
 		$app->log("safe_exec cmd: " . $cmd . " - return code: " . $this->_last_exec_retcode, LOGLEVEL_DEBUG);
 
 		return $ret;
+	}
+
+	//* Like exec_safe(), but runs the command in bash with pipefail: a pipe fails when any of its commands fails
+	public function exec_safe_pipefail($cmd) {
+		$cmd = $this->fill_placeholders(func_get_args());
+		if($cmd === false) return false;
+		return $this->exec_safe('bash -c ?', 'set -o pipefail; ' . $cmd);
 	}
 
 	public function system_safe($cmd) {
@@ -2564,6 +2740,8 @@ class system{
 
 		// Check if USERHOMEDIR already exists
 		if(!is_dir($home_dir . '/.' . $user_home_dir)) {
+			//* the parent directories belong to root, only the home directory to the user
+			$this->mkdirpath(dirname($home_dir . '/.' . $user_home_dir), 0755);
 			$this->mkdirpath($home_dir . '/.' . $user_home_dir, 0755, $username);
 		}
 
@@ -2582,6 +2760,14 @@ class system{
 		}
 
 		return true;
+	}
+
+	//* Hard link options for the jailkit functions from the jailkit_hardlinks setting (yes, no, allow)
+	public function jailkit_link_options($jailkit_config) {
+		$mode = (is_array($jailkit_config) && isset($jailkit_config['jailkit_hardlinks'])) ? $jailkit_config['jailkit_hardlinks'] : 'allow';
+		if($mode == 'yes') return array('hardlink');
+		if($mode == 'no') return array();
+		return array('allow_hardlink');
 	}
 
 	public function create_jailkit_chroot($home_dir, $app_sections = array(), $options = array()) {
@@ -2628,6 +2814,10 @@ class system{
 		$program_args .= ' -c /etc/jailkit/jk_init.ini -j ?';
 		foreach($app_sections as $app_section) {
 			if ($app_section == '') {
+				continue;
+			}
+			if ($app_section[0] == '-') {
+				$app->log("Jailkit section not added to jail $home_dir, it starts with a dash: $app_section", LOGLEVEL_WARN);
 				continue;
 			}
 			# should check that section exists with jk_init --list ?
@@ -2720,11 +2910,16 @@ class system{
 		}
 		$program_args .= ' -j ?';
 
-		$bad_paths = array();
+		$added = 0;
 		foreach($programs as $prog) {
 			if ($prog == '') {
 				continue;
 			}
+			if ($prog[0] == '-') {
+				$app->log("Program not added to jail $home_dir, it starts with a dash: $prog", LOGLEVEL_WARN);
+				continue;
+			}
+			$bad_paths = array();
 			foreach ($blacklisted_paths_regex as $re) {
 				if (preg_match($re, $prog, $matches)) {
 					$bad_paths[] = $matches[0];
@@ -2734,10 +2929,11 @@ class system{
 				$app->log("Prohibited path not added to jail $home_dir: " . implode(", ", $bad_paths), LOGLEVEL_WARN);
 			} else {
 				$program_args .= ' ' . escapeshellarg($prog);
+				$added++;
 			}
 		}
 
-		if (count($programs) > count($bad_paths)) {
+		if ($added > 0) {
 			$cmd = 'jk_cp' . $program_args;
 			$this->exec_safe($cmd, $home_dir);
 		}
@@ -2750,8 +2946,6 @@ class system{
 
 		$app->log("update_jailkit_chroot called for $home_dir with options ".print_r($options, true), LOGLEVEL_DEBUG);
 		$app->log("update_jailkit_chroot called for $home_dir with sections ".print_r($sections, true), LOGLEVEL_DEBUG);
-
-		$app->uses('ini_parser');
 
 		// Disallow operating on root directory
 		if(realpath($home_dir) == '/') {
@@ -2940,6 +3134,7 @@ class system{
 			$used_os_type = isset($os_type['type']) ? $os_type['type'] : 'unknown';
 
 			if(is_array($options['homedir_usernames']) && !empty($options['homedir_usernames'])) {
+				$cwd = getcwd();
 				foreach($options['homedir_usernames'] as $homedir_username) {
 
 					if(!preg_match('/^([^:]+):([^:]+)$/', $homedir_username, $matches)) {
@@ -2956,22 +3151,25 @@ class system{
 						continue;
 					}
 
-					if($used_os_type == "debian" || $used_os_type == "ubuntu") {
-						$php_binary = $home_dir . '/etc/alternatives/php';
-					} elseif ($used_os_type == "redhat") {
-						$php_binary = $home_dir . '/home/' . $username . '/.local/bin/php';
-					} else {
-						$php_binary = $home_dir . '/home/' . $username . '/.local/bin/php';
-					}
-
 					$homedir = $home_dir . '/home/' . $username;
 
+					//* .local/bin belongs to the shell user and is created as that user
 					if(!is_dir($homedir.'/.local/bin')){
-						$app->file->mkdirs($homedir.'/.local/bin', '0750');
-						$app->system->chown($homedir.'/.local', $username, false);
-						$app->system->chgrp($homedir.'/.local', $group, false);
-						$app->system->chown($homedir.'/.local/bin', $username, false);
-						$app->system->chgrp($homedir.'/.local/bin', $group, false);
+						$this->mkdir($homedir.'/.local/bin', false, 0750, true, $username);
+						$this->chmod($homedir.'/.local', 0750, false, $username);
+						$this->chmod($homedir.'/.local/bin', 0750, false, $username);
+					}
+
+					//* the files in .local/bin are changed from inside its real folder (relative names below)
+					if(!$this->chdir_below($homedir, '.local/bin')) {
+						$app->log('update_jailkit_chroot: '.$homedir.'/.local/bin is not a folder of the shell user, the PHP link is not changed.', LOGLEVEL_WARN);
+						continue;
+					}
+
+					if($used_os_type == "debian" || $used_os_type == "ubuntu") {
+						$php_binary = $home_dir . '/etc/alternatives/php';
+					} else {
+						$php_binary = 'php';
 					}
 
 					if(!empty($options['php_cli_binary'])) {
@@ -3002,8 +3200,8 @@ class system{
 								}
 
 								if($used_os_type == "debian" || $used_os_type == "ubuntu") {
-									if(file_exists($home_dir . '/home/' . $username . '/.local/bin/php') && !file_exists($home_dir . '/home/' . $username . '/.local/bin/.lock_homephp')) {
-										unlink($home_dir . '/home/' . $username . '/.local/bin/php');
+									if(file_exists('php') && !file_exists('.lock_homephp')) {
+										unlink('php');
 									}/* else {
 										$app->log("Lock file .lock_homephp for PHP exists in " . $home_dir . '/home/' . $username . '/.local/bin/.lock_homephp', LOGLEVEL_DEBUG);
 									}*/
@@ -3013,6 +3211,7 @@ class system{
 						}
 					}
 				}
+				chdir($cwd);
 			}
 		}
 
@@ -3040,21 +3239,9 @@ class system{
 		$this->chmod($home_dir . '/bin', 0755, true);  // was chmod g-w $CHROOT_HOMEDIR/bin
 
 		// remove non-existent jails from /etc/jailkit/jk_socketd.ini
-		if (is_file('/etc/jailkit/jk_socketd.ini')) {
-			$rewrite = false;
-			$jk_socketd_ini = $app->ini_parser->parse_ini_file('/etc/jailkit/jk_socketd.ini');
-			foreach ($jk_socketd_ini as $log => $settings) {
-				$jail = preg_replace('@/dev/log$@', '', $log);
-				if ($jail != $log && !is_dir($jail)) {
-					unset($jk_socketd_ini[$log]);
-					$rewrite=true;
-				}
-			}
-			if ($rewrite) {
-				$app->log('update_jailkit_chroot: writing /etc/jailkit/jk_socketd.ini', LOGLEVEL_DEBUG);
-				$app->ini_parse->write_ini_file($jk_socketd_ini, '/etc/jailkit/jk_socketd.ini');
-			}
-		}
+		$this->remove_jk_socketd_jails(function($jail) {
+			return !is_dir($jail);
+		});
 
 		return true;
 	}
@@ -3063,7 +3250,6 @@ class system{
 		global $app;
 
 		$app->log("delete_jailkit_chroot called for $home_dir with options ".print_r($options, true), LOGLEVEL_DEBUG);
-		$app->uses('ini_parser');
 
 		// Disallow operating on root directory
 		if(realpath($home_dir) == '/') {
@@ -3133,17 +3319,29 @@ class system{
 		}
 
 		// remove $home_dir from /etc/jailkit/jk_socketd.ini
-		if (is_file('/etc/jailkit/jk_socketd.ini')) {
-			$jk_socketd_ini = $app->ini_parser->parse_ini_file('/etc/jailkit/jk_socketd.ini');
-			$log = $home . '/dev/log';
-			if (isset($jk_socketd_ini[$log])) {
-				unset($jk_socketd_ini[$log]);
-				$app->log('delete_jailkit_chroot: writing /etc/jailkit/jk_socketd.ini', LOGLEVEL_DEBUG);
-				$app->ini_parse->write_ini_file($jk_socketd_ini, '/etc/jailkit/jk_socketd.ini');
-			}
-		}
+		$jail_dir = rtrim($home_dir, '/');
+		$this->remove_jk_socketd_jails(function($jail) use ($jail_dir) {
+			return $jail == $jail_dir;
+		});
 
 		return true;
+	}
+
+	//* Removes the [<jail>/dev/log] sections of /etc/jailkit/jk_socketd.ini for which $remove($jail) returns true
+	private function remove_jk_socketd_jails($remove) {
+		global $app;
+
+		$ini_file = '/etc/jailkit/jk_socketd.ini';
+		if(!is_file($ini_file)) return;
+
+		$content = file_get_contents($ini_file);
+		$new_content = preg_replace_callback('@^\[([^\]\n]+)/dev/log\][^\n]*\n?.*?(?=^\[|\z)@ms', function($matches) use ($remove) {
+			return $remove($matches[1]) ? '' : $matches[0];
+		}, $content);
+		if($new_content !== null && $new_content !== $content) {
+			$app->log('writing '.$ini_file, LOGLEVEL_DEBUG);
+			file_put_contents($ini_file, $new_content);
+		}
 	}
 
 
@@ -3158,13 +3356,45 @@ class system{
 		$pipes = null;
 		$proc = proc_open($cmd, $descriptors, $pipes);
 		if(is_resource($proc)) {
-			fwrite($pipes[0], $stdin);
-			fclose($pipes[0]);
-
-			$result = stream_get_contents($pipes[1]);
-			$stderr = stream_get_contents($pipes[2]);
-			fclose($pipes[1]);
-			fclose($pipes[2]);
+			//* stdin is written while stdout and stderr are read, so a full pipe does not block the command
+			$stdin = (string)$stdin;
+			$stderr = '';
+			$output = array(1 => '', 2 => '');
+			$read_pipes = array(1 => $pipes[1], 2 => $pipes[2]);
+			$write_pipe = $pipes[0];
+			foreach($pipes as $pipe) stream_set_blocking($pipe, false);
+			if($stdin === '') {
+				fclose($write_pipe);
+				$write_pipe = null;
+			}
+			while(!empty($read_pipes) || $write_pipe) {
+				$read = array_values($read_pipes);
+				$write = $write_pipe ? array($write_pipe) : array();
+				$except = null;
+				if(stream_select($read, $write, $except, null) === false) break;
+				if(!empty($write)) {
+					$written = fwrite($write_pipe, $stdin);
+					if($written !== false) $stdin = (string)substr($stdin, $written);
+					if($written === false || $stdin === '') {
+						fclose($write_pipe);
+						$write_pipe = null;
+					}
+				}
+				foreach($read as $pipe) {
+					$index = array_search($pipe, $read_pipes, true);
+					$data = fread($pipe, 65536);
+					if($data === false || ($data === '' && feof($pipe))) {
+						fclose($pipe);
+						unset($read_pipes[$index]);
+					} else {
+						$output[$index] .= $data;
+					}
+				}
+			}
+			if($write_pipe) fclose($write_pipe);
+			foreach($read_pipes as $pipe) fclose($pipe);
+			$result = $output[1];
+			$stderr = $output[2];
 
 			$retval = proc_close($proc);
 
@@ -3172,6 +3402,30 @@ class system{
 		} else {
 			return false;
 		}
+	}
+
+	/**
+	 * Writes the connection data for the mysql tools to a new temporary option file (mode 0600)
+	 * that is passed with --defaults-extra-file instead of options on the command line.
+	 * The caller removes the file after the command.
+	 * @return string|false path of the file
+	 */
+	public function create_mysql_option_file($host, $user, $password, $port = null) {
+		$file = tempnam(sys_get_temp_dir(), 'ispconfig-mysql-');
+		if($file === false) return false;
+		chmod($file, 0600);
+		// quotes inside the value would end the quoted string and let a # start a comment, so they get a backslash too
+		$quote = function($value) {
+			return '"' . str_replace(array("\\", '"', "'", "\n", "\r"), array("\\\\", '\\"', "\\'", "\\n", "\\r"), $value) . '"';
+		};
+		$content = "[client]\nhost=" . $quote($host) . "\nuser=" . $quote($user) . "\n";
+		if($port) $content .= 'port=' . intval($port) . "\n";
+		if($password != '') $content .= 'password=' . $quote($password) . "\n";
+		if(file_put_contents($file, $content) === false) {
+			unlink($file);
+			return false;
+		}
+		return $file;
 	}
 
 	private function get_sudo_command($cmd, $run_as_user) {
@@ -3194,7 +3448,7 @@ class system{
 
 		$php_binaries = [];
 
-		if($handle = opendir($bin_directory)) {
+		if(is_dir($bin_directory) && $handle = opendir($bin_directory)) {
 			while(false !== ($entry = readdir($handle))) {
 			$full_path = $bin_directory . '/' . $entry;
 				// Check if the filename matches a pattern for commonly available PHP CLI binaries

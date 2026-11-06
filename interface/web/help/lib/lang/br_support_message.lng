@@ -13,3 +13,5 @@ $wb['answer_to_support_request_sent_txt'] = 'Sua resposta à requisição de sup
 $wb['support_request_sent_txt'] = 'Sua requisição de suporte foi enviada. Por favor, não responda este email.';
 $wb['recipient_or_sender_email_address_not_valid_txt'] = 'A mensagem não pôde ser enviada porque o remetente e/ou destinatário são emails inválidos.';
 $wb['subject_is_empty'] = 'O assunto está vazio.';
+$wb['recipient_id_is_not_integer'] = 'Invalid recipient or sender.';
+$wb['message_is_empty'] = 'The message can not be empty.';

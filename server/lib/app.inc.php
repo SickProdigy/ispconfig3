@@ -36,8 +36,10 @@ if(isset($conf['timezone']) && $conf['timezone'] != '') {	// note: !empty($conf[
 	date_default_timezone_set($conf['timezone']);
 }
 
-//* Set error reporting level when we are not on a developer system
-if(DEVSYSTEM !== true) {
+//* Set error reporting level when we are not on a developer system, config.inc.local.php may set $conf['error_reporting']
+if(isset($conf['error_reporting'])) {
+	@ini_set('error_reporting', $conf['error_reporting']);
+} elseif(DEVSYSTEM !== true) {
 	@ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED & ~E_WARNING);
 }
 
@@ -308,7 +310,7 @@ class app extends stdClass {
 			fclose($fp);
 
 			// Log to database.
-			if($dblog === true && isset($this->dbmaster)) {
+			if($dblog === true && is_object($this->dbmaster)) {
 				$server_id = $conf['server_id'];
 				$loglevel = $priority;
 
@@ -323,7 +325,7 @@ class app extends stdClass {
 
 				$datalog_id = (isset($this->modules->current_datalog_id) && $this->modules->current_datalog_id > 0) ? $this->modules->current_datalog_id : 0;
 				if($datalog_id > 0) {
-					$tmp_rec = $this->dbmaster->queryOneRecord("SELECT count(syslog_id) as number FROM sys_log WHERE datalog_id = ? AND loglevel = ?", $datalog_id, LOGLEVEL_ERROR);
+					$tmp_rec = $this->dbmaster->queryOneRecord("SELECT count(syslog_id) as number FROM sys_log WHERE datalog_id = ? AND server_id = ? AND loglevel = ?", $datalog_id, $server_id, LOGLEVEL_ERROR);
 					if($tmp_rec['number'] == 0) {
 						$sql = "INSERT INTO sys_log (server_id,datalog_id,loglevel,tstamp,message) VALUES (?, ?, ?, UNIX_TIMESTAMP(), ?)";
 						$this->dbmaster->query($sql, $server_id, $datalog_id, $loglevel, $db_message);

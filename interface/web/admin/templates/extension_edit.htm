@@ -65,9 +65,20 @@
             <div class="col-sm-3">
                 <tmpl_if name="show_update">
                     <button class="btn btn-default formbutton-success formbutton-narrow" type="button" data-load-content="admin/extension_edit.php?name={tmpl_var name='name'}&action=update&server_id={tmpl_var name='server_id'}&_csrf_id={tmpl_var name='_csrf_id'}&_csrf_key={tmpl_var name='_csrf_key'}">{tmpl_var name="update_extension_txt"}</button>
+                    <button class="btn btn-default formbutton-default formbutton-narrow" type="button" data-load-content="admin/extension_edit.php?name={tmpl_var name='name'}&action=update&allow_unsigned=1&server_id={tmpl_var name='server_id'}&_csrf_id={tmpl_var name='_csrf_id'}&_csrf_key={tmpl_var name='_csrf_key'}">{tmpl_var name="update_anyway_txt"}</button>
                 </tmpl_if>
             </div>
         </div>
+        <tmpl_if name="show_update">
+        <tmpl_if name="signature_problem">
+        <div class="form-group">
+            <label class="col-sm-3 control-label">{tmpl_var name='signature_txt'}</label>
+            <div class="col-sm-9">
+                <p style="margin-top: 8px;">{tmpl_var name='signature_problem'}</p>
+            </div>
+        </div>
+        </tmpl_if>
+        </tmpl_if>
         <!-- -------------------------- -->
         <tmpl_if name="repo_license" op='==' value="y">
         <div class="form-group">

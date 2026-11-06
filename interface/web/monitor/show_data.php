@@ -37,7 +37,7 @@ $app->auth->check_module_permissions('monitor');
 $app->uses('tools_monitor');
 
 /* Get the dataType to show */
-$dataType = $_GET["type"];
+$dataType = isset($_GET["type"]) ? $_GET["type"] : '';
 
 /* Get some translations */
 $monTransDate = $app->lng("monitor_settings_datafromdate_txt");
@@ -156,8 +156,7 @@ case 'iptables':
 	$add_padding = true;
 	break;
 default:
-	$template = '';
-	break;
+	$app->error('Unknown data type');
 }
 
 if($add_padding == true) {

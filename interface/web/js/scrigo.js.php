@@ -149,45 +149,52 @@ function pass_contains(pass, check) {
 
 
 function password(minLength, special, num_special){
-	minLength = minLength || 10;
-	if(minLength < 8) minLength = 8;
-	var maxLength = minLength + 5;
+	minLength = minLength || 16;
+	if(minLength < 16) minLength = 16;
+	var maxLength = minLength + 4;
 	var length = getRandomInt(minLength, maxLength);
-	
+
 	var alphachars = "abcdefghijkmnopqrstuvwxyz";
 	var upperchars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     var numchars = "23456789";
-    var specialchars = "!@#_";
-	
-	if(num_special == undefined) num_special = 0;
+    var specialchars = "!#+,-.=@_";
+
+	if(num_special == undefined) num_special = getRandomInt(2, 4);
 	if(special != undefined && special == true) {
-		num_special = Math.floor(Math.random() * (length / 4)) + 1;
+		num_special = getRandomInt(1, Math.floor(length / 4));
 	}
-	var numericlen = getRandomInt(1, 2);
+	var numericlen = getRandomInt(2, 3);
 	var alphalen = length - num_special - numericlen;
 	var upperlen = Math.floor(alphalen / 2);
 	alphalen = alphalen - upperlen;
 	var password = "";
 	
 	for(i = 0; i < alphalen; i++) {
-		password += alphachars.charAt(Math.floor(Math.random() * alphachars.length));
+		password += alphachars.charAt(getRandomInt(0, alphachars.length - 1));
 	}
-	
+
 	for(i = 0; i < upperlen; i++) {
-		password += upperchars.charAt(Math.floor(Math.random() * upperchars.length));
+		password += upperchars.charAt(getRandomInt(0, upperchars.length - 1));
 	}
-	
+
 	for(i = 0; i < num_special; i++) {
-		password += specialchars.charAt(Math.floor(Math.random() * specialchars.length));
+		password += specialchars.charAt(getRandomInt(0, specialchars.length - 1));
 	}
-	
+
 	for(i = 0; i < numericlen; i++) {
-		password += numchars.charAt(Math.floor(Math.random() * numchars.length));
+		password += numchars.charAt(getRandomInt(0, numchars.length - 1));
 	}
-	
-	password = password.split('').sort(function() { return 0.5 - Math.random(); }).join('');
-	
-	return password;
+
+	//* Fisher-Yates shuffle
+	var chars = password.split('');
+	for(i = chars.length - 1; i > 0; i--) {
+		var j = getRandomInt(0, i);
+		var tmp = chars[i];
+		chars[i] = chars[j];
+		chars[j] = tmp;
+	}
+
+	return chars.join('');
 }
 
 <?php
@@ -203,7 +210,7 @@ function generatePassword(passwordFieldID, repeatPasswordFieldID){
 	var newPWField = oldPWField.clone();
 	newPWField.attr('type', 'text').attr('id', 'tmp'+passwordFieldID).insertBefore(oldPWField);
 	oldPWField.remove();
-	var pword = password(<?php echo $min_password_length; ?>, false, 1);
+	var pword = password(<?php echo $min_password_length; ?>);
 	jQuery('#'+repeatPasswordFieldID).val(pword);
 	jQuery('#'+repeatPasswordFieldID).removeAttr('readonly');
 	newPWField.attr('id', passwordFieldID).val(pword).trigger('keyup').select();
@@ -243,6 +250,13 @@ function checkPassMatch(pwField1,pwField2){
     }
 }
 
+//* Uniform random integer between min and max from the crypto API
 function getRandomInt(min, max){
-    return Math.floor(Math.random() * (max - min + 1)) + min;
+    var range = max - min + 1;
+    var limit = Math.floor(4294967296 / range) * range;
+    var buf = new Uint32Array(1);
+    do {
+        window.crypto.getRandomValues(buf);
+    } while(buf[0] >= limit);
+    return min + (buf[0] % range);
 }

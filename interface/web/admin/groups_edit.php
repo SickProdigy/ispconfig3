@@ -49,8 +49,21 @@ if(!$app->auth->is_admin()) die('Allowed for administrators only.');
 
 // Loading classes
 $app->uses('tpl,tform,tform_actions');
+$app->load('tform_actions');
 
-// let tform_actions handle the page
-$app->tform_actions->onLoad();
+class page_action extends tform_actions {
+
+	function onSubmit() {
+		global $app;
+
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
+
+		parent::onSubmit();
+	}
+
+}
+
+$page = new page_action();
+$page->onLoad();
 
 ?>

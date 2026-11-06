@@ -26,3 +26,6 @@ $wb['relayhost_txt'] = 'リレーホスト';
 $wb['relayhost_user_txt'] = 'リレーホストユーザー';
 $wb['relayhost_password_txt'] = 'リレーホストパスワード';
 $wb['domain_is_transport'] = 'The Domain is already set as E-Mail Transport. / このドメインは既にメール転送(Transport)として設定されています。';
+$wb['relay_host_error_regex'] = 'Invalid relayhost. Enter a host name or IP address, optionally in square brackets and with :port.';
+$wb['relay_user_error_regex'] = 'Invalid relayhost user. One line without colon.';
+$wb['relay_pass_error_regex'] = 'Invalid relayhost password. One line without control characters.';

@@ -69,30 +69,8 @@ class page_action extends tform_actions {
 	function onShowEnd() {
 		global $app, $conf;
 
-		//* Client: If the logged in user is not admin and has no sub clients (no rseller)
-		if($_SESSION["s"]["user"]["typ"] != 'admin' && !$app->auth->has_clients($_SESSION['s']['user']['userid'])) {
-
-			//* Get the limits of the client
-			$client_group_id = $app->functions->intval($_SESSION["s"]["user"]["default_group"]);
-			$client = $app->db->queryOneRecord("SELECT client.client_id, client.contact_name, client.limit_openvz_vm_template_id FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
-
-			//* Fill the template_id field
-			if($client['limit_openvz_vm_template_id'] == 0) {
-				$sql = 'SELECT template_id,template_name FROM openvz_template WHERE 1 ORDER BY template_name';
-			} else {
-				$sql = 'SELECT template_id,template_name FROM openvz_template WHERE template_id = ? ORDER BY template_name';
-			}
-			$records = $app->db->queryAllRecords($sql, $client['limit_openvz_vm_template_id']);
-			if(is_array($records)) {
-				foreach( $records as $rec) {
-					$selected = @($rec["template_id"] == $this->dataRecord["template_id"])?'SELECTED':'';
-					$template_id_select .= "<option value='$rec[template_id]' $selected>" . $app->functions->htmlentities($rec['template_name']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("template_id_select", $template_id_select);
-
-			//* Reseller: If the logged in user is not admin and has sub clients (is a rseller)
-		} elseif ($_SESSION["s"]["user"]["typ"] != 'admin' && $app->auth->has_clients($_SESSION['s']['user']['userid'])) {
+		//* Reseller: If the logged in user is not admin and has sub clients (is a rseller)
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && $app->auth->has_clients($_SESSION['s']['user']['userid'])) {
 
 			//* Get the limits of the client
 			$client_group_id = $_SESSION["s"]["user"]["default_group"];
@@ -120,23 +98,8 @@ class page_action extends tform_actions {
 			}
 			$app->tpl->setVar("client_group_id", $client_select);
 
-			//* Fill the template_id field
-			if($client['limit_openvz_vm_template_id'] == 0) {
-				$sql = 'SELECT template_id,template_name FROM openvz_template WHERE 1 ORDER BY template_name';
-			} else {
-				$sql = 'SELECT template_id,template_name FROM openvz_template WHERE template_id = ? ORDER BY template_name';
-			}
-			$records = $app->db->queryAllRecords($sql, $client['limit_openvz_vm_template_id']);
-			if(is_array($records)) {
-				foreach( $records as $rec) {
-					$selected = @($rec["template_id"] == $this->dataRecord["template_id"])?'SELECTED':'';
-					$template_id_select .= "<option value='$rec[template_id]' $selected>" . $app->functions->htmlentities($rec['template_name']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("template_id_select", $template_id_select);
-
 			//* Admin: If the logged in user is admin
-		} else {
+		} elseif($_SESSION["s"]["user"]["typ"] == 'admin') {
 
 			//* Fill the client select field
 			$sql = "SELECT sys_group.groupid, sys_group.name, CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.client_id > 0 ORDER BY client.company_name, client.contact_name, sys_group.name";
@@ -156,53 +119,31 @@ class page_action extends tform_actions {
 			}
 			$app->tpl->setVar("client_group_id", $client_select);
 
-			//* Fill the template_id field
-			$sql = 'SELECT template_id,template_name FROM openvz_template WHERE 1 ORDER BY template_name';
-			$records = $app->db->queryAllRecords($sql);
-			if(is_array($records)) {
-				$template_id_select='';
-				foreach( $records as $rec) {
-					$selected = @($rec["template_id"] == $this->dataRecord["template_id"])?'SELECTED':'';
-					$template_id_select .= "<option value='$rec[template_id]' $selected>" . $app->functions->htmlentities($rec['template_name']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("template_id_select", $template_id_select);
-
 		}
 
-		//* Fill the IPv4 select field with the IP addresses that are allowed for this client
-		//$sql = "SELECT ip_address FROM server_ip WHERE server_id = ".$client['default_webserver']." AND ip_type = 'IPv4' AND (client_id = 0 OR client_id=".$_SESSION['s']['user']['client_id'].")";
-		if(isset($this->dataRecord["server_id"])) {
-//			$vm_server_id = $app->functions->intval($this->dataRecord["server_id"]);
-			$vm_server_id = $app->functions->intval($this->dataRecord["vm_id"]);
-		} else {
-			$tmp = $app->db->queryOneRecord('SELECT server_id FROM server WHERE vserver_server = 1 AND mirror_server_id = 0 ORDER BY server_name LIMIT 0,1');
-			$vm_server_id = $app->functions->intval($tmp['server_id']);
+		//* Additional IPs: the free IPs and the additional IPs of the virtual server, the ones it uses are checked
+		$app->uses('custom_datasource');
+		$record = $this->dataRecord;
+		$record['vm_id'] = $this->id;
+		$additional_ips = $app->custom_datasource->vm_openvz_vm_additional_ips(array(), $record);
+		$used_ips = array();
+		$tmp = $app->db->queryAllRecords("SELECT ip_address FROM openvz_ip WHERE vm_id = ? AND additional = 'y'", $this->id);
+		if(is_array($tmp)) {
+			foreach($tmp as $rec) $used_ips[] = $rec['ip_address'];
 		}
-		$sql = "SELECT ip_address FROM openvz_ip WHERE reserved = 'n' AND (vm_id = 0 or vm_id = ?) AND server_id = ? ORDER BY ip_address";
-		$ips = $app->db->queryAllRecords($sql, $this->id, $vm_server_id);
-		$ip_select = "";
-		if(is_array($ips)) {
-			foreach( $ips as $ip) {
-				$selected = ($ip["ip_address"] == $this->dataRecord["ip_address"])?'SELECTED':'';
-				$ip_select .= "<option value='$ip[ip_address]' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-			}
-		}
-		$app->tpl->setVar("ip_address", $ip_select);
-		unset($tmp);
-		unset($ips);
-		
-		//* Additional IPs
-		$sql="SELECT * FROM openvz_ip WHERE reserved = 'n' AND ((vm_id = ? AND additional='y') OR vm_id = 0) AND server_id = ?";
-		$additional_ips = $app->db->queryAllRecords($sql, $this->id, $vm_server_id);
-		foreach ($additional_ips as $idx => $rec) {
+		$temp = '';
+		$idx = 0;
+		foreach ($additional_ips as $ip) {
 			$temp .= "<input type='hidden' id='id".$idx."' name='additional_ip[".$idx."]' name='additional_ip[".$idx."]'  value='0'>";
-			$used = @($rec['additional']=='y')?'CHECKED':'';
-			$temp .= "<input type='checkbox' value='".$app->functions->htmlentities($rec['ip_address'])."' id='id".$idx."' name='additional_ip[".$idx."]' ".$used.">   ".$app->functions->htmlentities($rec['ip_address'])."<br>";
+			$used = in_array($ip, $used_ips)?'CHECKED':'';
+			$temp .= "<input type='checkbox' value='".$app->functions->htmlentities($ip)."' id='id".$idx."' name='additional_ip[".$idx."]' ".$used.">   ".$app->functions->htmlentities($ip)."<br>";
+			$idx++;
 		}
 		$app->tpl->setVar("additional_ip", $temp);
 		unset($used);
 		unset($temp);
+		unset($tmp);
+		unset($used_ips);
 		unset($additional_ips);
 
 		if($this->id > 0) {
@@ -268,6 +209,36 @@ class page_action extends tform_actions {
 
 		//* Clients may not set the client_group_id, so we unset them if user is not a admin and the client is not a reseller
 		if($_SESSION["s"]["user"]["typ"] != 'admin' && !$app->auth->has_clients($_SESSION['s']['user']['userid'])) unset($this->dataRecord["client_group_id"]);
+
+		//* Only the admin selects the server, an existing virtual server stays on its server, a new one is created on the server of the offered IPs
+		if($_SESSION["s"]["user"]["typ"] != 'admin') {
+			if($this->id > 0) {
+				$tmp = $app->db->queryOneRecord("SELECT server_id FROM openvz_vm WHERE vm_id = ?", $this->id);
+			} else {
+				$tmp = $app->db->queryOneRecord("SELECT server_id FROM server WHERE vserver_server = 1 AND mirror_server_id = 0 ORDER BY server_name LIMIT 0,1");
+			}
+			$this->dataRecord["server_id"] = is_array($tmp) ? $app->functions->intval($tmp['server_id']) : 0;
+			unset($tmp);
+		}
+
+		//* The additional IPs tab is only shown to the admin, each value must be 0 (not selected) or one of the IPs of the tab
+		if($_SESSION["s"]["user"]["typ"] != 'admin') unset($this->dataRecord["additional_ip"]);
+		if(isset($this->dataRecord["additional_ip"])) {
+			$app->uses('custom_datasource');
+			$record = $this->dataRecord;
+			$record['vm_id'] = $this->id;
+			$additional_ips = $app->custom_datasource->vm_openvz_vm_additional_ips(array(), $record);
+			$values = is_array($this->dataRecord["additional_ip"]) ? $this->dataRecord["additional_ip"] : array(null);
+			foreach($values as $ip) {
+				if(!is_string($ip) || ($ip !== '0' && !isset($additional_ips[$ip]))) {
+					$app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->lng('additional_ip_txt'))."<br />";
+					break;
+				}
+			}
+			unset($record, $additional_ips, $values);
+		}
+
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}

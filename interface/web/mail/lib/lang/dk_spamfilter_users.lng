@@ -11,3 +11,5 @@ $wb['10 - highest'] = '10 - højeste';
 $wb['5 - medium'] = '5 - medium';
 $wb['1 - lowest'] = '1 - laveste';
 $wb['inherit_policy'] = '- Inherit domain setting -';
+$wb['no_domain_perm'] = 'Du har ikke tilladelse til dette domæne.';
+$wb['email_error_regex'] = 'The email (pattern) must be an email address, @domain or @.';

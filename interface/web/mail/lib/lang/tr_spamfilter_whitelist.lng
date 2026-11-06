@@ -10,4 +10,6 @@ $wb['10 - highest'] = '10 - en yüksek';
 $wb['5 - medium'] = '5 - orta';
 $wb['1 - lowest'] = '1 - en düşük';
 $wb['no_spamfilter_user_perm'] = 'You have no permission for this spamfilter user.';
+$wb['email_error_invalid'] = 'Invalid email address.';
+$wb['email_error_notempty'] = 'E-posta adresi boş olamaz.';
 ?>

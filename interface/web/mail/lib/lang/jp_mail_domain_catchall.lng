@@ -11,3 +11,4 @@ $wb['destination_error_isemail'] = 'Destination is no valid email address. / 転
 $wb['greylisting_txt'] = 'グレーリスティングを有効にする';
 $wb['send_as_txt'] = '「次として送信」を許可';
 $wb['send_as_exp'] = '転送先ユーザーが、このドメインのアドレスを差出人として送信することを許可します。';
+$wb['domain_error_empty'] = 'Domain is empty. / ドメインを入力してください。';

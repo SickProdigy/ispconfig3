@@ -43,6 +43,8 @@ class validate_domain {
 
 	/* Validator function for domain (website) */
 	function web_domain($field_name, $field_value, $validator) {
+		global $app;
+
 		if(empty($field_value)) return $this->get_error('domain_error_empty');
 
 		// do not allow wildcards on website domains
@@ -51,6 +53,10 @@ class validate_domain {
 
 		$result = $this->_check_unique($field_value);
 		if(!$result) return $this->get_error('domain_error_unique');
+		if($this->_below_other_owner($field_value)) return $this->get_error('domain_error_unique');
+		if($this->_is_server_hostname($field_value)) return $this->get_error('domain_error_unique');
+		$child = $this->_refused_child_name($field_value);
+		if($child != '') return $this->get_error($app->tform->lng('domain_error_unique').' '.$app->functions->htmlentities($app->functions->idn_decode($child)));
 
 		$pattern = '/\.acme\.invalid$/';
 		if(preg_match($pattern, $field_value)) return $this->get_error('domain_error_acme_invalid');
@@ -68,6 +74,8 @@ class validate_domain {
 
 		$result = $this->_check_unique($field_value);
 		if(!$result) return $this->get_error('domain_error_unique');
+		if($this->_below_other_owner($field_value)) return $this->get_error('domain_error_unique');
+		if($this->_is_server_hostname($field_value)) return $this->get_error('domain_error_unique');
 
 		$pattern = '/\.acme\.invalid$/';
 		if(preg_match($pattern, $field_value)) return $this->get_error('domain_error_acme_invalid');
@@ -83,6 +91,8 @@ class validate_domain {
 
 		$result = $this->_check_unique($field_value);
 		if(!$result) return $this->get_error('domain_error_unique');
+		if($this->_below_other_owner($field_value)) return $this->get_error('domain_error_unique');
+		if($this->_is_server_hostname($field_value)) return $this->get_error('domain_error_unique');
 
 		$pattern = '/\.acme\.invalid$/';
 		if(preg_match($pattern, $field_value)) return $this->get_error('domain_error_acme_invalid');
@@ -114,87 +124,57 @@ class validate_domain {
 
 	/* Check apache directives */
 	function web_apache_directives($field_name, $field_value, $validator) {
-		global $app;
-
-		if(trim($field_value) != '') {
-			$security_config = $app->getconf->get_security_config('ids');
-
-			if($security_config['apache_directives_scan_enabled'] == 'yes') {
-
-				// Get blacklist
-				$blacklist_path = '/usr/local/ispconfig/security/apache_directives.blacklist';
-				if(is_file('/usr/local/ispconfig/security/apache_directives.blacklist.custom')) $blacklist_path = '/usr/local/ispconfig/security/apache_directives.blacklist.custom';
-				if(!is_file($blacklist_path)) $blacklist_path = realpath(ISPC_ROOT_PATH.'/../security/apache_directives.blacklist');
-
-				$directives = explode("\n",$field_value);
-				$regex = explode("\n",file_get_contents($blacklist_path));
-				$blocked = false;
-				$blocked_line = '';
-
-				if(is_array($directives) && is_array($regex)) {
-					foreach($directives as $directive) {
-						$directive = trim($directive);
-						foreach($regex as $r) {
-							if(trim($r) == '') {
-								continue;
-							}
-							if(preg_match(trim($r),$directive)) {
-								$blocked = true;
-								$blocked_line .= $directive.'<br />';
-							};
-						}
-					}
-				}
-			}
-		}
-
-		if($blocked === true) {
-			return $this->get_error('apache_directive_blocked_error').' '.$blocked_line;
-		}
+		// line breaks as the server writes them (\r\n and \r become \n), a line ending with a backslash continues on the next line
+		return $this->_scan_directives('apache', preg_replace('/\\\\\n/', '', str_replace(array("\r\n", "\r"), "\n", (string)$field_value)), true);
 	}
 
 	/* Check nginx directives */
 	function web_nginx_directives($field_name, $field_value, $validator) {
+		// nginx does not care about line breaks, the patterns are matched against the whole text
+		return $this->_scan_directives('nginx', $field_value, false);
+	}
+
+	/* Matches the directives against security/<server>_directives.blacklist(.custom), refuses them when the list can not be used */
+	function _scan_directives($server, $field_value, $per_line) {
 		global $app;
 
-		if(trim($field_value) != '') {
-			$security_config = $app->getconf->get_security_config('ids');
+		if(trim($field_value) == '') return;
+		$security_config = $app->getconf->get_security_config('ids');
+		if($security_config[$server.'_directives_scan_enabled'] != 'yes') return;
 
-			if($security_config['nginx_directives_scan_enabled'] == 'yes') {
+		$blacklist_path = '/usr/local/ispconfig/security/'.$server.'_directives.blacklist';
+		if(is_file($blacklist_path.'.custom')) $blacklist_path .= '.custom';
+		if(!is_file($blacklist_path)) $blacklist_path = realpath(ISPC_ROOT_PATH.'/../security/'.$server.'_directives.blacklist');
+		$regex = ($blacklist_path ? @file($blacklist_path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : false);
+		if(!is_array($regex) || count($regex) == 0) {
+			$app->log('Directive blacklist '.$blacklist_path.' for '.$server.' can not be read or is empty, directives refused.', LOGLEVEL_ERROR);
+			return $this->get_error($server.'_directive_blocked_error');
+		}
 
-				// Get blacklist
-				$blacklist_path = '/usr/local/ispconfig/security/nginx_directives.blacklist';
-				if(is_file('/usr/local/ispconfig/security/nginx_directives.blacklist.custom')) $blacklist_path = '/usr/local/ispconfig/security/nginx_directives.blacklist.custom';
-				if(!is_file($blacklist_path)) $blacklist_path = realpath(ISPC_ROOT_PATH.'/../security/nginx_directives.blacklist');
-
-				$directives = explode("\n",$field_value);
-				$regex = explode("\n",file_get_contents($blacklist_path));
-				$blocked = false;
-				$blocked_line = '';
-
-				if(is_array($directives) && is_array($regex)) {
-					foreach($directives as $directive) {
-						$directive = trim($directive);
-						foreach($regex as $r) {
-							if(preg_match(trim($r),$directive)) {
-								$blocked = true;
-								$blocked_line .= $directive.'<br />';
-							};
-						}
-					}
+		$directives = ($per_line ? explode("\n", $field_value) : array($field_value));
+		$blocked_line = '';
+		foreach($directives as $directive) {
+			$directive = trim($directive);
+			foreach($regex as $r) {
+				if(trim($r) == '') continue;
+				$result = @preg_match(trim($r), $directive, $match);
+				if($result === false) {
+					$app->log('Invalid pattern '.$r.' in directive blacklist '.$blacklist_path.', directives refused.', LOGLEVEL_ERROR);
+					return $this->get_error($server.'_directive_blocked_error');
 				}
+				if($result) $blocked_line .= $app->functions->htmlentities(trim($per_line ? $directive : $match[0], " \t\r\n;{}")).'<br />';
 			}
 		}
 
-		if($blocked === true) {
-			return $this->get_error('nginx_directive_blocked_error').' '.$blocked_line;
+		if($blocked_line != '') {
+			return $this->get_error($server.'_directive_blocked_error').' '.$blocked_line;
 		}
 	}
 
 
 	/* internal validator function to match regexp */
 	function _regex_validate($domain_name, $allow_wildcard = false) {
-		$pattern = '/^' . ($allow_wildcard == true ? '(\*\.)?' : '') . '[\w\.\-]{1,255}\.[a-zA-Z0-9\-]{2,63}$/';
+		$pattern = '/^(?=.{1,255}$)' . ($allow_wildcard == true ? '(\*\.)?' : '') . '([\w\-]+\.)+[a-zA-Z0-9\-]{2,63}$/D';
 		return preg_match($pattern, $domain_name);
 	}
 
@@ -261,6 +241,57 @@ class validate_domain {
 		}
 
 		return true;
+	}
+
+	/* without the domain module, clients and resellers can not use the name of a website or child domain of another owner or a name below it */
+	function _below_other_owner($domain_name) {
+		global $app;
+
+		if($_SESSION['s']['user']['typ'] == 'admin') return false;
+		$app->uses('ini_parser,getconf');
+		$settings = $app->getconf->get_global_config('domains');
+		if($settings['use_domain_module'] == 'y') return false;
+
+		if($app->tform->primary_id > 0) {
+			//* a domain that already has this name keeps it
+			$rec = $app->db->queryOneRecord("SELECT domain FROM web_domain WHERE domain_id = ?", $app->tform->primary_id);
+			if(is_array($rec) && strtolower($rec['domain']) == strtolower($domain_name)) return false;
+		}
+		$name = strtolower(preg_replace('/^\*\./', '', $domain_name));
+		$groups = array_map('intval', explode(',', $_SESSION['s']['user']['groups']));
+		$rec = $app->db->queryOneRecord("SELECT domain_id FROM web_domain WHERE sys_groupid NOT IN ? AND (TRIM(LEADING '*.' FROM domain) = ? OR RIGHT(?, CHAR_LENGTH(TRIM(LEADING '*.' FROM domain)) + 1) = CONCAT('.', TRIM(LEADING '*.' FROM domain)))", $groups, $name, $name);
+		return is_array($rec);
+	}
+
+	/* A website renamed in the panel renames its subdomains, vhost subdomains and vhost alias domains (sites_web_vhost_domain_plugin):
+	   returns the first new child name that the checks of a website name refuse, or '' */
+	function _refused_child_name($domain_name) {
+		global $app;
+
+		if(isset($app->remoting_lib->primary_id) || $app->tform->primary_id < 1) return '';
+		$old = $app->db->queryOneRecord("SELECT domain FROM web_domain WHERE domain_id = ?", $app->tform->primary_id);
+		$new = strtolower($app->functions->idn_encode($domain_name));
+		if(!is_array($old) || $old['domain'] == $new) return '';
+		$children = $app->db->queryAllRecords("SELECT domain FROM web_domain WHERE parent_domain_id = ? AND type IN ('subdomain', 'vhostsubdomain', 'vhostalias') AND domain LIKE ?", $app->tform->primary_id, '%.'.$old['domain']);
+		foreach($children as $child) {
+			$name = substr($child['domain'], 0, -strlen($old['domain'])).$new;
+			if(!$this->_check_unique($name) || $this->_below_other_owner($name) || $this->_is_server_hostname($name)) return $name;
+		}
+		return '';
+	}
+
+	/* only the admin may use the host name of a server, the certificate of that name is the one of the server */
+	function _is_server_hostname($domain_name) {
+		global $app;
+
+		if($_SESSION['s']['user']['typ'] == 'admin') return false;
+		$app->uses('getconf');
+		$name = strtolower(preg_replace('/^\*\./', '', $domain_name));
+		foreach($app->db->queryAllRecords("SELECT server_id, server_name FROM server") as $rec) {
+			$server_config = $app->getconf->get_server_config($rec['server_id'], 'server');
+			if($name == strtolower($rec['server_name']) || (isset($server_config['hostname']) && $name == strtolower($server_config['hostname']))) return true;
+		}
+		return false;
 	}
 
 	/* check if the client may add wildcard domains */

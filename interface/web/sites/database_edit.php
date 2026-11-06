@@ -158,6 +158,15 @@ class page_action extends tform_actions {
 			$app->tpl->setVar("disable_remote_db", 0);
 		}
 
+		//* the backup interval is shown when backups are in the limits of the client
+		$backup_available = 1;
+		if($_SESSION["s"]["user"]["typ"] != 'admin') {
+			$tmp = $app->db->queryOneRecord("SELECT limit_backup FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.groupid = ?", $_SESSION["s"]["user"]["default_group"]);
+			if(!$tmp || $tmp['limit_backup'] != 'y') $backup_available = 0;
+			unset($tmp);
+		}
+		$app->tpl->setVar("backup_available", $backup_available);
+
 		if($this->id > 0) {
 			//* we are editing a existing record
 			$edit_disabled = @($_SESSION["s"]["user"]["typ"] == 'admin')? 0 : 1; //* admin can change the database-name
@@ -176,13 +185,29 @@ class page_action extends tform_actions {
 	function onSubmit() {
 		global $app, $conf;
 
+		// the hooks below write the database users before getSQL() checks the token and the permission
+		if(!$app->tform->csrf_token_valid()) $app->error($app->lng('err_csrf_attempt_blocked'));
+		if($this->id > 0 && $_SESSION['s']['user']['typ'] != 'admin' && !$app->tform->checkPerm($this->id, 'u')) $app->error('Update denied.');
+
 		$parent_domain = $app->db->queryOneRecord("select * FROM web_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('r'), @$this->dataRecord["parent_domain_id"]);
 		if(!$parent_domain || $parent_domain['domain_id'] != @$this->dataRecord['parent_domain_id']) $app->tform->errorMessage .= $app->tform->lng("no_domain_perm");
 
 		if($_SESSION["s"]["user"]["typ"] != 'admin') {
 			// Get the limits of the client
 			$client_group_id = $_SESSION["s"]["user"]["default_group"];
-			$client = $app->db->queryOneRecord("SELECT db_servers, limit_database, limit_database_postgresql, limit_database_quota, parent_client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.groupid = ?", $client_group_id);
+			$client = $app->db->queryOneRecord("SELECT db_servers, limit_database, limit_database_postgresql, limit_database_quota, limit_backup, parent_client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.groupid = ?", $client_group_id);
+
+			//* without backups in the client limits the backup interval is not changed
+			if($client['limit_backup'] != 'y') {
+				$tmp = ($this->id > 0) ? $app->db->queryOneRecord("SELECT backup_interval FROM web_database WHERE database_id = ?", $this->id) : null;
+				$this->dataRecord['backup_interval'] = $tmp ? $tmp['backup_interval'] : 'none';
+				unset($tmp);
+			}
+
+			//* ensure that quota value is not 0 when quota is set for client (a new record needs a quota)
+			if($client['limit_database_quota'] > 0 && (isset($this->dataRecord["database_quota"]) ? $app->functions->intval($this->dataRecord["database_quota"]) == 0 : $this->id == 0)) {
+				$app->tform->errorMessage .= $app->tform->lng("limit_database_quota_not_0_txt")."<br>";
+			}
 
 			// When the record is updated
 			if($this->id > 0) {
@@ -197,7 +222,7 @@ class page_action extends tform_actions {
 					$global_config = $app->getconf->get_global_config('sites');
 					$dbname_prefix = $app->tools_sites->replacePrefix($global_config['dbname_prefix'], $this->dataRecord);
 					//* get quota from other databases
-					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database WHERE sys_groupid = ? AND database_name <> ?", $client_group_id, $dbname_prefix.$this->dataRecord['database_name']);
+					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database WHERE sys_groupid = ? AND database_name <> ? AND database_quota > 0", $client_group_id, $dbname_prefix.$this->dataRecord['database_name']);
 					$used_quota = $app->functions->intval($tmp['db_quota']);
 					$new_db_quota = $app->functions->intval($this->dataRecord["database_quota"]);
 					if(($used_quota + $new_db_quota > $client['limit_database_quota']) || ($new_db_quota < 0 && $client['limit_database_quota'] >= 0)) {
@@ -213,37 +238,6 @@ class page_action extends tform_actions {
 					unset($dbname_prefix);
 				}
 
-				//* ensure that quota value is not 0 when quota is set for client
-				if($client['limit_database_quota'] > 0 && isset($_POST["database_quota"]) && $_POST["database_quota"] == 0) {
-					$app->tform->errorMessage .= $app->tform->lng("limit_database_quota_not_0_txt")."<br>";
-				}
-
-				if($client['parent_client_id'] > 0) {
-					// Get the limits of the reseller
-					$reseller = $app->db->queryOneRecord("SELECT limit_database, limit_database_quota FROM client WHERE client_id = ?", $client['parent_client_id']);
-
-					//* Check the database quota of the client
-					if ($reseller['limit_database_quota'] >= 0) {
-						//* get the database prefix
-						$app->uses('getconf,tools_sites');
-						$global_config = $app->getconf->get_global_config('sites');
-						$dbname_prefix = $app->tools_sites->replacePrefix($global_config['dbname_prefix'], $this->dataRecord);
-						//* get quota from other databases
-						$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database, sys_group, client WHERE web_database.sys_groupid=sys_group.groupid AND sys_group.client_id=client.client_id AND ? IN (client.parent_client_id, client.client_id) AND database_name <> ?", $client['parent_client_id'], $dbname_prefix.$this->dataRecord['database_name']);
-
-						$used_quota = $app->functions->intval($tmp['db_quota']);
-						$new_db_quota = $app->functions->intval($this->dataRecord["database_quota"]);
-						if(($used_quota + $new_db_quota > $reseller["limit_database_quota"]) || ($new_db_quota < 0 && $reseller["limit_database_quota"] >= 0)) {
-							$max_free_quota = floor($reseller["limit_database_quota"] - $used_quota);
-							if($max_free_quota < 0) $max_free_quota = 0;
-							$app->tform->errorMessage .= $app->tform->lng("limit_database_quota_free_txt").": ".$max_free_quota." MB<br>";
-							$this->dataRecord["database_quota"] = $max_free_quota;
-						}
-						unset($tmp);
-						unset($global_config);
-						unset($dbname_prefix);
-					}
-				}
 				// When the record is inserted
 			} else {
 				$client['db_servers_ids'] = explode(',', $client['db_servers']);
@@ -269,9 +263,14 @@ class page_action extends tform_actions {
 					}
 				}
 
+				// Check the database limit of the reseller
+				if(!$app->tform->checkResellerLimit('limit_database')) {
+					$app->error('Reseller: '.$app->tform->wordbook["limit_database_txt"]);
+				}
+
 				//* Check client quota
 				if ($client['limit_database_quota'] >= 0) {
-					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database WHERE sys_groupid = ?", $client_group_id);
+					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database WHERE sys_groupid = ? AND database_quota > 0", $client_group_id);
 					$db_quota = $tmp['db_quota'];
 					$new_db_quota = $app->functions->intval($this->dataRecord["database_quota"]);
 					if(($db_quota + $new_db_quota > $client['limit_database_quota']) || ($new_db_quota < 0 && $client['limit_database_quota'] >= 0)) {
@@ -283,8 +282,38 @@ class page_action extends tform_actions {
 					unset($tmp);
 				}
 			}
-		} else {
-			// check if client of database parent domain is client of db user!
+
+			//* the database quota of the reseller (new and updated records)
+			if($client['parent_client_id'] > 0) {
+				// Get the limits of the reseller
+				$reseller = $app->db->queryOneRecord("SELECT limit_database, limit_database_quota FROM client WHERE client_id = ?", $client['parent_client_id']);
+
+				//* Check the database quota of the client
+				if ($reseller['limit_database_quota'] >= 0) {
+					//* get the database prefix
+					$app->uses('getconf,tools_sites');
+					$global_config = $app->getconf->get_global_config('sites');
+					$dbname_prefix = $app->tools_sites->replacePrefix($global_config['dbname_prefix'], $this->dataRecord);
+					//* get quota from other databases
+					$tmp = $app->db->queryOneRecord("SELECT sum(database_quota) as db_quota FROM web_database, sys_group, client WHERE web_database.sys_groupid=sys_group.groupid AND sys_group.client_id=client.client_id AND ? IN (client.parent_client_id, client.client_id) AND database_name <> ? AND database_quota > 0", $client['parent_client_id'], $dbname_prefix.$this->dataRecord['database_name']);
+
+					$used_quota = $app->functions->intval($tmp['db_quota']);
+					$new_db_quota = $app->functions->intval($this->dataRecord["database_quota"]);
+					if(($used_quota + $new_db_quota > $reseller["limit_database_quota"]) || ($new_db_quota < 0 && $reseller["limit_database_quota"] >= 0)) {
+						$max_free_quota = floor($reseller["limit_database_quota"] - $used_quota);
+						if($max_free_quota < 0) $max_free_quota = 0;
+						$app->tform->errorMessage .= $app->tform->lng("limit_database_quota_free_txt").": ".$max_free_quota." MB<br>";
+						$this->dataRecord["database_quota"] = $max_free_quota;
+					}
+					unset($tmp);
+					unset($global_config);
+					unset($dbname_prefix);
+				}
+			}
+		}
+
+		// check if client of database parent domain is client of db user!
+		if($this->dataRecord['parent_domain_id']) {
 			$web_group = $app->db->queryOneRecord("SELECT sys_groupid FROM web_domain WHERE domain_id = ?", $this->dataRecord['parent_domain_id']);
 			if($this->dataRecord['database_user_id']) {
 				$group = $app->db->queryOneRecord("SELECT sys_groupid FROM web_database_user WHERE database_user_id = ?", $this->dataRecord['database_user_id']);
@@ -299,7 +328,6 @@ class page_action extends tform_actions {
 				}
 			}
 		}
-
 
 		parent::onSubmit();
 	}
@@ -336,6 +364,7 @@ class page_action extends tform_actions {
 
 		//* Database username and database name shall not be empty
 		if($this->dataRecord['database_name'] == '') $app->tform->errorMessage .= $app->tform->wordbook["database_name_error_empty"].'<br />';
+		if($old_record["database_name"] != $dbname_prefix . $this->dataRecord["database_name"] && $app->tools_sites->prefixJoinsDigits($dbname_prefix, $this->dataRecord['database_name'])) $app->tform->errorMessage .= $app->tform->wordbook["database_name_error_prefix_digit"].'<br />';
 
 		//* Check if the server has been changed
 		// We do this only for the admin or reseller users, as normal clients can not change the server ID anyway
@@ -348,11 +377,12 @@ class page_action extends tform_actions {
 		}
 		unset($old_record);
 
-		if(strlen($dbname_prefix . $this->dataRecord['database_name']) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
+		//* MySQL grants escape each _ of the name, the escaped name has the 64 character limit
+		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > ($this->dataRecord['type'] == 'postgresql' ? 63 : 64)) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
 
 		//* Check database name and user against blacklist
-		$dbname_blacklist = array($conf['db_database'], 'mysql');
-		if(in_array($dbname_prefix . $this->dataRecord['database_name'], $dbname_blacklist)) {
+		$dbname_blacklist = array(strtolower($conf['db_database']), 'mysql', 'information_schema', 'performance_schema', 'sys', 'postgres', 'template0', 'template1');
+		if(in_array(strtolower($dbname_prefix . $this->dataRecord['database_name']), $dbname_blacklist)) {
 			$app->tform->errorMessage .= $app->lng('Database name not allowed.').'<br />';
 		}
 
@@ -397,7 +427,7 @@ class page_action extends tform_actions {
 			foreach ($mirrors as $mirror) {
 				// we need remote access rights for this server, so get it's ip address
 				$mirror_server_config = $app->getconf->get_server_config($mirror['server_id'], 'server');
-				if (!in_array($server_config['ip_address'], $remote_ips)) { $remote_ips[] = $mirror_server_config['ip_address']; }
+				if ($mirror_server_config['ip_address'] != '' && !in_array($mirror_server_config['ip_address'], $remote_ips)) { $remote_ips[] = $mirror_server_config['ip_address']; }
 			}
 
 			if($server_config['ip_address']!='') {
@@ -466,12 +496,14 @@ class page_action extends tform_actions {
 		$global_config = $app->getconf->get_global_config('sites');
 		$dbname_prefix = $app->tools_sites->replacePrefix($global_config['dbname_prefix'], $this->dataRecord);
 		$this->dataRecord['database_name_prefix'] = $dbname_prefix;
+		if($app->tools_sites->prefixJoinsDigits($dbname_prefix, $this->dataRecord['database_name'])) $app->tform->errorMessage .= $app->tform->wordbook["database_name_error_prefix_digit"].'<br />';
 
-		if(strlen($dbname_prefix . $this->dataRecord['database_name']) > 64) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
+		//* MySQL grants escape each _ of the name, the escaped name has the 64 character limit
+		if(strlen($dbname_prefix . $this->dataRecord['database_name']) + ($this->dataRecord['type'] == 'mysql' ? substr_count($dbname_prefix . $this->dataRecord['database_name'], '_') : 0) > ($this->dataRecord['type'] == 'postgresql' ? 63 : 64)) $app->tform->errorMessage .= str_replace('{db}', $dbname_prefix . $this->dataRecord['database_name'], $app->tform->wordbook["database_name_error_len"]).'<br />';
 
 		//* Check database name and user against blacklist
-		$dbname_blacklist = array($conf['db_database'], 'mysql');
-		if(in_array($dbname_prefix . $this->dataRecord['database_name'], $dbname_blacklist)) {
+		$dbname_blacklist = array(strtolower($conf['db_database']), 'mysql', 'information_schema', 'performance_schema', 'sys', 'postgres', 'template0', 'template1');
+		if(in_array(strtolower($dbname_prefix . $this->dataRecord['database_name']), $dbname_blacklist)) {
 			$app->tform->errorMessage .= $app->lng('Database name not allowed.').'<br />';
 		}
 
@@ -511,6 +543,14 @@ class page_action extends tform_actions {
 			}
 			
 			if (!in_array($server_config['ip_address'], $remote_ips)) { $remote_ips[] = $server_config['ip_address']; }
+
+			// If server has a slave ... add it.
+			$mirrors = $app->db->queryAllRecords("SELECT server_id FROM server WHERE mirror_server_id = ?", $tmp['server_id']);
+			foreach ($mirrors as $mirror) {
+				// we need remote access rights for this server, so get it's ip address
+				$mirror_server_config = $app->getconf->get_server_config($mirror['server_id'], 'server');
+				if ($mirror_server_config['ip_address'] != '' && !in_array($mirror_server_config['ip_address'], $remote_ips)) { $remote_ips[] = $mirror_server_config['ip_address']; }
+			}
 
 			if($server_config['ip_address']!='') {
 				if($this->dataRecord['remote_access'] != 'y'){

@@ -75,8 +75,11 @@ $form["tabs"]['firewall'] = array (
 		'tcp_port' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'NOWHITESPACE')
+			),
 			'validators' => array (  0 => array ( 'type' => 'REGEX',
-					'regex' => '/^$|\d{1,5}(?::\d{1,5})?(?:,\d{1,5}(?::\d{1,5})?)*$/',
+					'regex' => '/^(\d{1,5}(?::\d{1,5})?(?:,\d{1,5}(?::\d{1,5})?)*)?$/',
 					'errmsg'=> 'tcp_ports_error_regex'),
 			),
 			'default' => '21,22,25,53,80,110,143,443,465,587,993,995,3306,4190,8080,8081,40110:40210',
@@ -87,8 +90,11 @@ $form["tabs"]['firewall'] = array (
 		'udp_port' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'NOWHITESPACE')
+			),
 			'validators' => array (  0 => array ( 'type' => 'REGEX',
-					'regex' => '/^$|\d{1,5}(?::\d{1,5})?(?:,\d{1,5}(?::\d{1,5})?)*$/',
+					'regex' => '/^(\d{1,5}(?::\d{1,5})?(?:,\d{1,5}(?::\d{1,5})?)*)?$/',
 					'errmsg'=> 'udp_ports_error_regex'),
 			),
 			'default' => '53',

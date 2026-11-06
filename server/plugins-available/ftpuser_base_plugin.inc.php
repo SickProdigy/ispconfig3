@@ -77,13 +77,13 @@ class ftpuser_base_plugin {
 			$web = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $data['new']['parent_domain_id']);
 
 			//* Check if the resulting path is inside the docroot
-			if(substr($data['new']['dir'], 0, strlen($web['document_root'])) != $web['document_root']) {
+			if(empty($web['document_root']) || ($data['new']['dir'] != $web['document_root'] && strpos($data['new']['dir'], rtrim($web['document_root'], '/').'/') !== 0)) {
 				$app->log("User dir '".$data['new']['dir']."' is outside of docroot.", LOGLEVEL_WARN);
 				return false;
 			}
 
 			$app->system->web_folder_protection($web['document_root'], false);
-			$app->system->mkdirpath($data['new']['dir'], 0755, $web["system_user"], $web["system_group"]);
+			$app->system->mkdirpath($data['new']['dir'], 0755, $web["system_user"], $web["system_group"], $web["system_user"]);
 			$app->system->web_folder_protection($web['document_root'], true);
 
 			$app->log("Added ftpuser_dir: ".$data['new']['dir'], LOGLEVEL_DEBUG);
@@ -102,13 +102,13 @@ class ftpuser_base_plugin {
 			$web = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $data['new']['parent_domain_id']);
 
 			//* Check if the resulting path is inside the docroot
-			if(substr($data['new']['dir'], 0, strlen($web['document_root'])) != $web['document_root']) {
+			if(empty($web['document_root']) || ($data['new']['dir'] != $web['document_root'] && strpos($data['new']['dir'], rtrim($web['document_root'], '/').'/') !== 0)) {
 				$app->log("User dir '".$data['new']['dir']."' is outside of docroot.", LOGLEVEL_WARN);
 				return false;
 			}
 
 			$app->system->web_folder_protection($web['document_root'], false);
-			$app->system->mkdirpath($data['new']['dir'], 0755, $web["system_user"], $web["system_group"]);
+			$app->system->mkdirpath($data['new']['dir'], 0755, $web["system_user"], $web["system_group"], $web["system_user"]);
 			$app->system->web_folder_protection($web['document_root'], true);
 			
 			
@@ -116,9 +116,10 @@ class ftpuser_base_plugin {
 			$app->log("Added ftpuser_dir: ".$data['new']['dir'], LOGLEVEL_DEBUG);
 		}
 		
-		// When the directory has changed, delete the old .ftpquota file
+		// When the directory has changed, delete the old .ftpquota file, not through a symlink
 		if($data['old']['dir'] != '' && $data['old']['dir'] != $data['new']['dir']) {
-			if(is_file($data['old']['dir'].'/.ftpquota')) unlink($data['old']['dir'].'/.ftpquota');
+			$ftpquota_file = rtrim($data['old']['dir'], '/').'/.ftpquota';
+			if(is_file($ftpquota_file) && realpath($ftpquota_file) === $ftpquota_file) unlink($ftpquota_file);
 		}
 		
 	}
@@ -126,8 +127,9 @@ class ftpuser_base_plugin {
 	function delete($event_name, $data) {
 		global $app, $conf;
 		
-		// Delete the .ftpquota file
-		if(is_file($data['old']['dir'].'/.ftpquota')) unlink($data['old']['dir'].'/.ftpquota');
+		// Delete the .ftpquota file, not through a symlink
+		$ftpquota_file = rtrim($data['old']['dir'], '/').'/.ftpquota';
+		if(is_file($ftpquota_file) && realpath($ftpquota_file) === $ftpquota_file) unlink($ftpquota_file);
 
 		$app->log("Ftpuser:".$data['new']['username']." deleted.", LOGLEVEL_DEBUG);
 

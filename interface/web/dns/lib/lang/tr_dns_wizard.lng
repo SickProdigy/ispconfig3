@@ -33,6 +33,8 @@ $wb['error_domain_regex'] = 'Etki alanı adında geçersiz karakterler var.';
 $wb['error_ns1_regex'] = '1. Ad Sunucusu adında geçersiz karakterler var.';
 $wb['error_ns2_regex'] = '2. Ad Sunucusu adında geçersiz karakterler var.';
 $wb['error_email_regex'] = 'E-posta adresi geçersiz.';
+$wb['error_ip_regex'] = 'Invalid IPv4 address.';
+$wb['error_ipv6_regex'] = 'Invalid IPv6 address.';
 $wb['globalsearch_resultslimit_of_txt'] = '/';
 $wb['globalsearch_resultslimit_results_txt'] = 'sonuç';
 $wb['globalsearch_noresults_text_txt'] = 'Sonuç yok.';
@@ -42,4 +44,6 @@ $wb['globalsearch_suggestions_text_txt'] = 'Öneriler';
 $wb['error_no_server_id'] = 'Bir sunucu belirtilmemiş.';
 $wb['error_not_allowed_server_id'] = 'Seçilmiş sunucuda bu hesap kullanılamaz.';
 $wb['limit_dns_zone_txt'] = 'Hesabınıza ekleyebileceğiniz en fazla DNS bölgesi sayısına ulaştınız.';
+$wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
+$wb['error_zone_exists'] = 'There is already a zone with this name.';
 ?>

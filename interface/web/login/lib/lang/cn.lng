@@ -55,4 +55,5 @@ $wb['generate_password_txt'] = '生成密码';
 $wb['password_strength_txt'] = '密码强度';
 $wb['password_mismatch_txt'] = '密码不匹配';
 $wb['password_match_txt'] = '密码匹配';
+$wb['pw_reset_request_txt'] = 'If the username and email address belong to an account, a password reset link has been sent to the email address. Please visit the link to confirm your password reset request.';
 ?>

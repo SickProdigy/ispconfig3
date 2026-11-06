@@ -47,4 +47,5 @@ $wb['record_exists_txt'] = 'DNS记录已经存在';
 $wb['limit_dns_record_txt'] = '您的帐户最多可以拥有的DNS记录数已达到上限。';
 $wb['no_zone_perm'] = '您没有权限向此DNS区域添加记录。';
 $wb['ttl_range_error'] = '最小TTL时间为60秒。';
+$wb['name_error_regex'] = '主机名格式错误。';
 ?>

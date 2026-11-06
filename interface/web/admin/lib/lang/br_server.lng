@@ -14,4 +14,5 @@ $wb['mirror_server_id_txt'] = 'É um espelho de servidor';
 $wb['- None -'] = '-Nenhum-';
 $wb['xmpp_server_txt'] = 'Servidor XMPP';
 $wb['server_name_error_regex'] = 'Nome de servidor inválido. Apenas letras, números, espaços, hífens, pontos, sublinhados e parênteses são permitidos.';
+$wb['server_in_use_error'] = 'The server can not be deleted as long as websites, databases, mail domains, mailboxes, DNS zones, secondary DNS zones, XMPP domains or mirrors use it.';
 ?>

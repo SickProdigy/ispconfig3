@@ -43,6 +43,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "users";
 $form["list_default"] = "spamfilter_users_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('email');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -62,10 +63,9 @@ $form["tabs"]['users'] = array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'SELECT',
 			'default' => '',
-			'datasource' => array (  'type' => 'SQL',
-				'querystring' => 'SELECT server_id,server_name FROM server WHERE mail_server = 1 AND mirror_server_id = 0 AND {AUTHSQL} ORDER BY server_name',
-				'keyfield'=> 'server_id',
-				'valuefield'=> 'server_name'
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class'=> 'custom_datasource',
+				'function'=> 'mail_spamfilter_user_servers'
 			),
 			'value'  => ''
 		),
@@ -84,7 +84,7 @@ $form["tabs"]['users'] = array (
 				'keyfield'=> 'id',
 				'valuefield'=> 'policy_name'
 			),
-			'value'  => ''
+			'value'  => array(0 => 'inherit_policy')
 		),
 		'email' => array (
 			'datatype' => 'VARCHAR',
@@ -103,6 +103,9 @@ $form["tabs"]['users'] = array (
 			),
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'email_error_notempty'),
+				1 => array ( 'type' => 'REGEX',
+					'regex' => '/^[^@\x00-\x20\x7F"\\\\\/]{0,64}@(\.|\.?[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})*)?$/D',
+					'errmsg'=> 'email_error_regex'),
 			),
 			'value'  => '',
 			'width'  => '30',
@@ -129,6 +132,9 @@ $form["tabs"]['users'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => 'Y',
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
 			'value'  => array('Y' => 'Yes', 'N' => 'No')
 		),
 

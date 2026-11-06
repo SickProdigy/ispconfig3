@@ -68,7 +68,17 @@ class page_action extends tform_actions {
 	function onShowNew() {
 		global $app, $conf;
 
-		// we will check only users, not admins
+		$this->checkLimits();
+
+		$app->tpl->setVar('childdomain_type', $this->_childdomain_type, true);
+
+		parent::onShowNew();
+	}
+
+	//* Checks the client and reseller limits of the child domain type, only for users, not admins
+	function checkLimits() {
+		global $app;
+
 		if($_SESSION["s"]["user"]["typ"] == 'user') {
 			if($this->_childdomain_type == 'subdomain') {
 				if(!$app->tform->checkClientLimit('limit_web_subdomain', "(type = 'subdomain' OR type = 'vhostsubdomain')")) {
@@ -86,10 +96,6 @@ class page_action extends tform_actions {
 				}
 			}
 		}
-
-		$app->tpl->setVar('childdomain_type', $this->_childdomain_type, true);
-
-		parent::onShowNew();
 	}
 
 	function onShowEnd() {
@@ -175,6 +181,8 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app, $conf;
+
+		if($this->id == 0) $this->checkLimits();
 		
 		// Get the record of the parent domain
 		if(!@$this->dataRecord["parent_domain_id"] && $this->id) {
@@ -259,7 +267,7 @@ class page_action extends tform_actions {
 
 			//* Update the old website, so that the vhost alias gets removed
 			//* We force the update by inserting a transaction record without changes manually.
-			$old_website = $app->db->queryOneRecord('SELECT * FROM web_domain WHERE domain_id = ?', $this->oldDataRecord['domain_id']);
+			$old_website = $app->db->queryOneRecord('SELECT * FROM web_domain WHERE domain_id = ?', $this->oldDataRecord['parent_domain_id']);
 			$app->db->datalogSave('web_domain', 'UPDATE', 'domain_id', $app->functions->intval($this->oldDataRecord['parent_domain_id']), $old_website, $old_website, true);
 		}
 

@@ -36,12 +36,12 @@
 
 <script type = "text/javascript">
 	$('#infomsg').on('closed.bs.alert', function () {
-		$.get("dashboard/message_ack.php?message_state=info");
+		<tmpl_if name='_csrf_id_info'>$.get("dashboard/message_ack.php?message_state=info&_csrf_id={tmpl_var name='_csrf_id_info'}&_csrf_key={tmpl_var name='_csrf_key_info'}");</tmpl_if>
 	});
 	$('#warningmsg').on('closed.bs.alert', function () {
-		$.get("dashboard/message_ack.php?message_state=warning");
+		<tmpl_if name='_csrf_id_warning'>$.get("dashboard/message_ack.php?message_state=warning&_csrf_id={tmpl_var name='_csrf_id_warning'}&_csrf_key={tmpl_var name='_csrf_key_warning'}");</tmpl_if>
 	});
 	$('#errormsg').on('closed.bs.alert', function () {
-		$.get("dashboard/message_ack.php?message_state=error");
+		<tmpl_if name='_csrf_id_error'>$.get("dashboard/message_ack.php?message_state=error&_csrf_id={tmpl_var name='_csrf_id_error'}&_csrf_key={tmpl_var name='_csrf_key_error'}");</tmpl_if>
 	});
 </script>

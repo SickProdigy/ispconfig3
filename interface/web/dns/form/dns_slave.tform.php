@@ -45,6 +45,8 @@ $form["action"]   = "dns_slave_edit.php";
 $form["db_table"]  = "dns_slave";
 $form["db_table_idx"] = "id";
 $form["db_history"]  = "yes";
+//* values the admin stored stay editable for clients (see dns_slave_edit.php)
+$form["keep_stored_values"] = array('ns');
 $form["tab_default"] = "dns_slave";
 $form["list_default"] = "dns_slave_list.php";
 $form["auth"]   = 'yes'; // yes / no
@@ -96,8 +98,12 @@ $form["tabs"]['dns_slave'] = array (
 														'errmsg'=> 'origin_error_unique'),
 										*/
 				1 => array ( 'type' => 'REGEX',
-					'regex' => '/^[a-zA-Z0-9\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/',
+					//* a slash only in the first label (RFC 2317)
+					'regex' => '/^(?=.{1,254}$)(?:_[a-zA-Z0-9-]{1,62}|[a-zA-Z0-9-]{1,63})(?:\/[a-zA-Z0-9-]{1,63})?(?:\.(?:_[a-zA-Z0-9-]{1,62}|[a-zA-Z0-9-]{1,63}))*\.[a-zA-Z0-9-]{2,63}\.?$/D',
 					'errmsg'=> 'origin_error_regex'),
+				2 => array ( 'type' => 'CUSTOM',
+					'class' => 'validate_dns',
+					'function' => 'validate_zone_owner'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -117,6 +123,10 @@ $form["tabs"]['dns_slave'] = array (
 			'validators' => array (  0 => array ( 'type' => 'ISIP',
 					'separator' => ',',
 					'errmsg'=> 'ns_error_regex'),
+				1 => array ( 'type' => 'CUSTOM',
+					'class' => 'validate_dns',
+					'function' => 'validate_public_ip',
+					'errmsg'=> 'ns_error_public'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -127,7 +137,9 @@ $form["tabs"]['dns_slave'] = array (
 		'xfer' => array (
 			'datatype'      => 'VARCHAR',
 			'formtype'      => 'TEXT',
-			'validators' => array (  0 => array ( 'type' => 'ISIP',
+			'validators' => array (  0 => array ( 'type' => 'CUSTOM',
+					'class' => 'validate_dns',
+					'function' => 'validate_ip',
 					'allowempty' => 'y',
 					'separator' => ',',
 					'errmsg'=> 'xfer_error_regex'),

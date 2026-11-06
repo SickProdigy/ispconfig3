@@ -55,7 +55,11 @@ class remoting_admin extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		
+
+		if(!is_array($permissions) || empty($permissions)) {
+			throw new SoapFault('invalid parameters', 'Only sys_userid, sys_groupid, sys_perm_user and sys_perm_group parameters can be changed with this function.');
+		}
+
 		foreach($permissions as $key => $value) {  // make sure only sys_ fields are updated
 			switch($key) {
 				case 'sys_userid':
@@ -100,7 +104,17 @@ class remoting_admin extends remoting {
 			}
 		}
 		
-		return $app->db->datalogUpdate( $tablename, $permissions, $index_field, $index_value ) ;
+		//* Each matching row gets its own datalog entry, by the primary key of the table
+		$keys = $app->db->queryAllRecords("SHOW KEYS FROM ?? WHERE Key_name = 'PRIMARY'", $tablename);
+		if(count($keys) != 1) {
+			throw new SoapFault('invalid parameters', 'The table has no primary key.');
+		}
+		$key = $keys[0];
+		$rows = $app->db->queryAllRecords('SELECT ?? AS id FROM ?? WHERE ?? = ?', $key['Column_name'], $tablename, $index_field, $index_value);
+		foreach($rows as $row) {
+			$app->db->datalogUpdate($tablename, $permissions, $key['Column_name'], $row['id']);
+		}
+		return true;
 	}
 	
 	/**
@@ -116,8 +130,10 @@ class remoting_admin extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->checkSecurityPermission('admin_allow_system_config');
 		if ($section != '' && $key != '') {
 			$app->uses('remoting_lib,getconf,ini_parser');
+			$value = $this->checkConfigValue('../admin/form/system_config.tform.php', $section, $key, $value, $app->getconf->get_global_config());
 			// Use the raw (escaped) config as base, the modified array is written back to the database below.
 			$system_config_array = $app->getconf->get_global_config_raw();
 			$system_config_array[$section][$key] = $app->db->quote($value);
@@ -278,16 +294,16 @@ class remoting_admin extends remoting {
 	{
 		global $app;
 
-		if(!$this->checkPerm($session_id, 'server_get')) {
+		if(!$this->checkPerm($session_id, 'sys_datalog_get')) {
 	        	throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
         		return false;
 		}
-		
+
 		$tstamp = $app->functions->intval($tstamp);
 
 		if($tstamp > 0)	{
 			$rec = $app->db->queryAllRecords("SELECT datalog_id, server_id, dbtable, dbidx, action, tstamp, user, data, status, error FROM sys_datalog WHERE tstamp >= ? ORDER BY datalog_id DESC", $tstamp);
-			return $rec;
+			return $this->datalog_hide_secrets($rec);
 		}
 	}
 	
@@ -296,23 +312,38 @@ class remoting_admin extends remoting {
 	{
 		global $app;
 
-		if(!$this->checkPerm($session_id, 'server_get')) {
+		if(!$this->checkPerm($session_id, 'sys_datalog_get')) {
 	        	throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
         		return false;
 		}
-		
-		$tstamp = $app->functions->intval($tstamp);
 
-		if($datalog_id > 0 && $newer === true)	{
+		$newer = in_array($newer, array(true, 1, '1', 'true'), true);
+
+		if($datalog_id > 0 && $newer)	{
 			$rec = $app->db->queryAllRecords("SELECT datalog_id, server_id, dbtable, dbidx, action, tstamp, user, data, status, error FROM sys_datalog WHERE datalog_id >= ? ORDER BY datalog_id DESC", $datalog_id);
-			return $rec;
+			return $this->datalog_hide_secrets($rec);
 		} elseif ($datalog_id > 0) {
 			$rec = $app->db->queryAllRecords("SELECT datalog_id, server_id, dbtable, dbidx, action, tstamp, user, data, status, error FROM sys_datalog WHERE datalog_id = ? ORDER BY datalog_id DESC", $datalog_id);
-			return $rec;
+			return $this->datalog_hide_secrets($rec);
 		} else {
 			throw new SoapFault('invalid_datalog_id', 'The ID passed to the function must be > 0');
         	return false;
 		}
+	}
+
+	//* Removes the secret keys from the old and new record in the data of datalog entries
+	private function datalog_hide_secrets($records) {
+		global $app;
+
+		$app->uses('remoting_lib');
+		if(!is_array($records) || $app->remoting_lib->password_hashes_allowed()) return $records;
+		foreach($records as $i => $rec) {
+			$data = unserialize(stripslashes($rec['data']), ['allowed_classes' => false]);
+			if(!is_array($data)) $data = unserialize($rec['data'], ['allowed_classes' => false]);
+			//* data that can not be read is not returned
+			$records[$i]['data'] = is_array($data) ? serialize($app->remoting_lib->hide_secrets($data)) : '';
+		}
+		return $records;
 	}
 
 

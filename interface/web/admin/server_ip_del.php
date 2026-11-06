@@ -48,7 +48,24 @@ $app->auth->check_security_permissions('admin_allow_server_ip');
 
 if(!$app->auth->is_admin()) die('Allowed for administrators only.');
 
-$app->uses("tform_actions");
-$app->tform_actions->onDelete();
+$app->uses('tpl,tform,tform_actions');
+$app->load('tform_actions');
+
+class page_action extends tform_actions {
+
+	function onBeforeDelete() {
+		global $app;
+
+		//* The address can not be deleted while a website of the server uses it
+		$sql = 'SELECT domain_id FROM web_domain WHERE server_id = ? AND (ip_address = ? OR ipv6_address = ?) LIMIT 1';
+		if($app->db->queryOneRecord($sql, $this->dataRecord['server_id'], $this->dataRecord['ip_address'], $this->dataRecord['ip_address'])) {
+			$app->error($app->tform->lng('ip_in_use_error'));
+		}
+	}
+
+}
+
+$page = new page_action;
+$page->onDelete();
 
 ?>

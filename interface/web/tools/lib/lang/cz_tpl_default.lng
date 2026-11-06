@@ -4,3 +4,5 @@ $wb['list_desc_txt'] = 'Upravit výchozí téma - specifické volby';
 $wb['no_settings_txt'] = 'Nejsou žádné nastavení pro výchozí motiv.';
 $wb['btn_start_txt'] = 'Uložit';
 $wb['btn_cancel_txt'] = 'Zrušit';
+$wb['language_is_empty'] = 'Language is empty.';
+$wb['language_regex_mismatch'] = 'Invalid language.';

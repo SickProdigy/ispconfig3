@@ -55,6 +55,25 @@ class ISPConfigRemotingHandlerBase
 		$this->classes['remoting'] = new remoting(array_keys($this->methods));
 	}
 
+	protected function hide_secrets($result)
+	{
+		global $app;
+
+		$app->uses('remoting_lib');
+		return $app->remoting_lib->hide_secrets($result);
+	}
+
+	const MAX_REQUEST_BODY = 2097152;
+
+	//* The body of the API request, false when it is larger than 2 MB (also without a Content-Length header)
+	public static function read_request_body() {
+		$limit = self::MAX_REQUEST_BODY;
+		if(isset($_SERVER['CONTENT_LENGTH']) && (int)$_SERVER['CONTENT_LENGTH'] > $limit) return false;
+		$body = file_get_contents('php://input', false, null, 0, $limit + 1);
+		if($body === false || strlen($body) > $limit) return false;
+		return $body;
+	}
+
 	private function load_remoting_classes($glob_pattern)
 	{
 		$files = glob($glob_pattern);
@@ -67,6 +86,8 @@ class ISPConfigRemotingHandlerBase
 			if(class_exists($class_name, false)) {
 				$this->classes[$class_name] = new $class_name();
 				foreach(get_class_methods($this->classes[$class_name]) as $method) {
+					//* magic methods like __construct are no API functions
+					if(substr($method, 0, 2) == '__') continue;
 					$this->methods[$method] = $class_name;
 				}
 			}

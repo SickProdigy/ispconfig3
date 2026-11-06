@@ -68,6 +68,8 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "domain";
 $form["list_default"] = "web_vhost_domain_list.php";
 $form["auth"]   = 'yes'; // yes / no
+//* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
+$form["keep_stored_values"] = array('document_root', 'allow_override', 'php_open_basedir', 'http_port', 'https_port');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -124,11 +126,10 @@ $form["tabs"]['domain'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => '',
-			/*'datasource'	=> array ( 	'type'	=> 'SQL',
-										'querystring' => "SELECT ip_address,ip_address FROM server_ip WHERE ip_type = 'IPv4' AND {AUTHSQL} ORDER BY ip_address",
-										'keyfield'=> 'ip_address',
-										'valuefield'=> 'ip_address'
-									 ),*/
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class' => 'custom_datasource',
+				'function' => 'web_domain_ipv4'
+			),
 			'value'  => '',
 			'searchable' => 2
 		),
@@ -136,11 +137,10 @@ $form["tabs"]['domain'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => '',
-			/*'datasource'	=> array ( 	'type'	=> 'SQL',
-										'querystring' => "SELECT ip_address,ip_address FROM server_ip WHERE ip_type = 'IPv6' AND {AUTHSQL} ORDER BY ip_address",
-										'keyfield'=> 'ip_address',
-										'valuefield'=> 'ip_address'
-									 ),*/
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class' => 'custom_datasource',
+				'function' => 'web_domain_ipv6'
+			),
 			'value'  => '',
 			'searchable' => 2
 		),
@@ -259,11 +259,10 @@ $form["tabs"]['domain'] = array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'SELECT',
 			'default' => '0',
-			/*'datasource'	=> array ( 	'type'	=> 'SQL',
-										'querystring' => "SELECT ip_address,ip_address FROM server_ip WHERE ip_type = 'IPv4' AND {AUTHSQL} ORDER BY ip_address",
-										'keyfield'=> 'ip_address',
-										'valuefield'=> 'ip_address'
-									 ),*/
+			'datasource' => array (  'type' => 'CUSTOM',
+				'class' => 'custom_datasource',
+				'function' => 'web_domain_php_versions'
+			),
 			'value'  => ''
 		),
 		'perl' => array (
@@ -319,6 +318,8 @@ if($vhostdomain_type == 'domain') {
 			'errmsg'=> 'no_server_error'
 		),
 	);
+	// websites have no parent domain (0)
+	$form['tabs']['domain']['fields']['parent_domain_id']['value'] = array(0 => '-');
 	$form['tabs']['domain']['fields']['parent_domain_id']['datasource'] = array (
 		'type' => 'SQL',
 		'querystring' => "SELECT web_domain.domain_id,web_domain.domain FROM web_domain WHERE type = 'vhost' AND {AUTHSQL} ORDER BY domain",
@@ -347,7 +348,7 @@ if($vhostdomain_type == 'domain') {
 	$form['tabs']['domain']['fields']['web_folder'] = array (
 		'datatype' => 'VARCHAR',
 		'validators' => array (  0 => array ( 'type' => 'REGEX',
-				'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//))[^/][\w/_\.\-]{1,100})?$@',
+				'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//)|(\.$))[\w\.\-][\w/_\.\-]{0,100})?$@D',
 				'errmsg'=> 'web_folder_error_regex'),
 		),
 		'filters'   => array( 0 => array( 	'event' => 'SAVE',
@@ -371,7 +372,7 @@ if($vhostdomain_type == 'domain') {
 		'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 						'errmsg'=> 'web_folder_error_empty'),
 					1 => array ( 'type' => 'REGEX',
-						'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//))[^/][\w/_\.\-]{1,100})?$@',
+						'regex' => '@^((?!(.*\.\.)|(.*\./)|(.*//)|(\.$))[\w\.\-][\w/_\.\-]{0,100})?$@D',
 						'errmsg'=> 'web_folder_error_regex'),
 		),
 		'filters'   => array( 0 => array( 'event' => 'SAVE',
@@ -405,7 +406,7 @@ $form["tabs"]['redirect'] = array (
 		'redirect_path' => array (
 			'datatype' => 'VARCHAR',
 			'validators' => array (  0 => array ( 'type' => 'REGEX',
-					'regex' => '@^(([\.]{0})|((ftp|https?|\[scheme\])://([-\w\.]+)+(:\d+)?(/([\w/_\.\,\-\+\?\~!:%]*(\?\S+)?)?)?)(?:#\S*)?|(/(?!.*\.\.)[\w/_\.\-]{1,255}/))$@',
+					'regex' => '@^(([\.]{0})|((ftp|https?|\[scheme\])://([-\w\.]+)+(:\d+)?(/([\w/_\.\,\-\+\?\~!:%]*(\?\S+)?)?)?)(?:#\S*)?|(/(?!.*\.\.)[\w/_\.\-]{1,255}/))$@D',
 					'errmsg'=> 'redirect_error_regex'),
 			),
 			'formtype' => 'TEXT',
@@ -534,6 +535,10 @@ if($ssl_available) {
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+				),
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '/^((\*\.)?[\w\p{L}-]+(\.[\w\p{L}-]+)*)?$/u',
+						'errmsg'=> 'domain_error_regex'),
 				),
 				'default' => '',
 				'value'  => '',
@@ -805,6 +810,10 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 						'errmsg'=> 'documentroot_error_empty'),
+						//* absolute path; - is the placeholder of the remote API until the path is set after the insert
+						1 => array ( 'type' => 'REGEX',
+						'regex' => '@^(-|/(?!(.*/)?\.\.(/|$))[\w\p{L}\p{M}.\-/]+)$@uD',
+						'errmsg'=> 'documentroot_error_regex'),
 				),
 				'default' => '',
 				'value'  => '',
@@ -852,6 +861,9 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 						'errmsg'=> 'allow_override_error_empty'),
+						1 => array ( 'type' => 'REGEX',
+						'regex' => '/^[A-Za-z][A-Za-z0-9=, ]*$/D',
+						'errmsg'=> 'allow_override_error_regex'),
 				),
 				'default' => 'All',
 				'value'  => '',
@@ -867,7 +879,7 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 			'php_fpm_use_socket' => array (
 				'datatype' => 'VARCHAR',
 				'formtype' => 'CHECKBOX',
-				'default' => 'n',
+				'default' => 'y',
 				'value'  => array(0 => 'n', 1 => 'y')
 			),
 			'php_fpm_chroot' => array (
@@ -963,9 +975,11 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 			'php_open_basedir' => array (
 				'datatype' => 'VARCHAR',
 				'formtype' => 'TEXT',
-				/*'validators'	=> array ( 	0 => array (	'type'	=> 'NOTEMPTY',
-														'errmsg'=> 'php_open_basedir_error_empty'),
-									),   */
+				//* absolute paths separated by :, * and letters of domain names (wildcard and older non-ASCII domains)
+				'validators' => array (  0 => array ( 'type' => 'REGEX',
+						'regex' => '@^((?!(.*[:/])?\.\.([:/]|$))/[\w\p{L}\p{M}.*\-/]*(:/[\w\p{L}\p{M}.*\-/]*)*)?$@uD',
+						'errmsg'=> 'php_open_basedir_error_regex'),
+				),
 				'default' => 'All',
 				'value'  => '',
 				'width'  => '30',
@@ -1012,6 +1026,13 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 			'proxy_directives' => array (
 				'datatype' => 'TEXT',
 				'formtype' => 'TEXT',
+				'validators' => array (  0 => array(
+							'type' => 'CUSTOM',
+							'class' => 'validate_domain',
+							'function' => 'web_nginx_directives',
+							'errmsg' => 'nginx_directive_blocked_error'
+						),
+				),
 				'default' => '',
 				'value'  => '',
 				'width'  => '30',
@@ -1043,7 +1064,10 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 				'datatype' => 'INTEGER',
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'REGEX',
-						'regex' => '/^([0-9]{1,5})$/',
+						'regex' => '/^([0-9]{1,5})$/D',
+						'errmsg'=> 'http_port_error_regex'),
+					1 => array ( 'type' => 'RANGE',
+						'range' => '1:65535',
 						'errmsg'=> 'http_port_error_regex'),
 				),
 				'default' => '0',
@@ -1055,7 +1079,10 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 				'datatype' => 'INTEGER',
 				'formtype' => 'TEXT',
 				'validators' => array (  0 => array ( 'type' => 'REGEX',
-						'regex' => '/^([0-9]{1,5})$/',
+						'regex' => '/^([0-9]{1,5})$/D',
+						'errmsg'=> 'https_port_error_regex'),
+					1 => array ( 'type' => 'RANGE',
+						'range' => '1:65535',
 						'errmsg'=> 'https_port_error_regex'),
 				),
 				'default' => '0',
@@ -1080,7 +1107,7 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 				'formtype' => 'TEXT',
 				'default' => '',
 				'validators' => array(  0 => array ('type' => 'REGEX',
-								'regex' => '/^[a-zA-Z0-9\-\_\ ]*$/',
+								'regex' => '/^(?!-)(?!.*\s-)[a-zA-Z0-9\-\_\ ]*$/D',
 								'errmsg'=> 'jailkit_chroot_app_sections_error_regex'),
 				),
 				'value' => '',
@@ -1092,7 +1119,7 @@ if($_SESSION["s"]["user"]["typ"] == 'admin'
 				'formtype' => 'TEXT',
 				'default' => '',
 				'validators' => array(  0 => array('type' => 'REGEX',
-								'regex' => '/^[a-zA-Z0-9\.\-\_\/\ ]*$/',
+								'regex' => '/^(?!-)(?!.*\s-)[a-zA-Z0-9\.\-\_\/\ ]*$/D',
 								'errmsg'=> 'jailkit_chroot_app_programs_error_regex'),
 				),
 				'value' => '',

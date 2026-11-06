@@ -14,6 +14,8 @@ $app->uses('listform_actions');
 //* Optional limit
 $userid=$app->functions->intval($_SESSION['s']['user']['userid']);
 $app->listform_actions->SQLExtWhere = "support_message.recipient_id = $userid OR support_message.sender_id = $userid";
+//* Admin users see the messages to the administrators as well
+if($_SESSION['s']['user']['typ'] == 'admin') $app->listform_actions->SQLExtWhere .= " OR support_message.recipient_id = 1";
 
 //* Start the form rendering and action ahndling
 $app->listform_actions->onLoad();

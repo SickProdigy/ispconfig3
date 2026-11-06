@@ -51,9 +51,15 @@ $app->load('tform_actions');
 class page_action extends tform_actions {
 
 	function onShowNew() {
-		global $app, $conf;
+		$this->checkLimits();
 
-		// we will check only users, not admins
+		parent::onShowNew();
+	}
+
+	//* Checks the client and reseller limits, only for users, not admins
+	function checkLimits() {
+		global $app;
+
 		if($_SESSION["s"]["user"]["typ"] == 'user') {
 			if(!$app->tform->checkClientLimit('limit_ftp_user')) {
 				$app->error($app->tform->wordbook["limit_ftp_user_txt"]);
@@ -62,8 +68,6 @@ class page_action extends tform_actions {
 				$app->error('Reseller: '.$app->tform->wordbook["limit_ftp_user_txt"]);
 			}
 		}
-
-		parent::onShowNew();
 	}
 
 	function onShowEnd() {
@@ -94,6 +98,8 @@ class page_action extends tform_actions {
 	function onSubmit() {
 		global $app, $conf;
 
+		if($this->id == 0) $this->checkLimits();
+
 		// Get the record of the parent domain
 		if(isset($this->dataRecord["parent_domain_id"])) {
 			$parent_domain = $app->db->queryOneRecord("select * FROM web_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('r'), @$this->dataRecord["parent_domain_id"]);
@@ -108,12 +114,20 @@ class page_action extends tform_actions {
 		// Set a few fixed values
 		$this->dataRecord["server_id"] = $parent_domain["server_id"];
 
+		//* A new parent on another server is not allowed
+		if($this->id > 0 && is_array($parent_domain)) {
+			$stored = $app->db->queryOneRecord("SELECT server_id, parent_domain_id FROM ftp_user WHERE ftp_user_id = ?", $this->id);
+			if(is_array($stored) && $stored['parent_domain_id'] != $parent_domain['domain_id'] && $stored['server_id'] != $parent_domain['server_id']) $app->tform->errorMessage .= $app->tform->lng('server_change_error_txt').'<br />';
+		}
+
 		//die(print_r($this->dataRecord));
 
 		if(isset($this->dataRecord['username']) && trim($this->dataRecord['username']) == '') $app->tform->errorMessage .= $app->tform->lng('username_error_empty').'<br />';
 		if(isset($this->dataRecord['username']) && empty($this->dataRecord['parent_domain_id'])) $app->tform->errorMessage .= $app->tform->lng('parent_domain_id_error_empty').'<br />';
 		if(isset($this->dataRecord['dir']) && stristr($this->dataRecord['dir'], '..')) $app->tform->errorMessage .= $app->tform->lng('dir_dot_error').'<br />';
 		if(isset($this->dataRecord['dir']) && stristr($this->dataRecord['dir'], './')) $app->tform->errorMessage .= $app->tform->lng('dir_slashdot_error').'<br />';
+
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}

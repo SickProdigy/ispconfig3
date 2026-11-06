@@ -62,17 +62,14 @@ if(isset($_POST['username']) && is_string($_POST['username']) && $_POST['usernam
 
 	if($continue) {
 		$client = $app->db->queryOneRecord("SELECT client.*, sys_user.lost_password_function, sys_user.lost_password_hash, IF(sys_user.lost_password_reqtime IS NOT NULL AND DATE_SUB(NOW(), INTERVAL 15 MINUTE) < sys_user.lost_password_reqtime, 1, 0) as `lost_password_wait` FROM client,sys_user WHERE client.username = ? AND client.email = ? AND client.client_id = sys_user.client_id", $username, $email);
-	}
 
-	if($client && $client['lost_password_function'] == 0) {
-		$app->tpl->setVar("error", $wb['lost_password_function_disabled_txt']);
-	} elseif($client && $client['lost_password_wait'] == 1) {
-		$app->tpl->setVar("error", $wb['lost_password_function_wait_txt']);
-	} elseif ($continue) {
-		if($client['client_id'] > 0) {
+		//* The same answer whether or not the user name and email address belong to an account
+		$send_result = true;
+		if($client && $client['client_id'] > 0 && $client['lost_password_function'] != 0 && $client['lost_password_wait'] == 0) {
 			$username = $client['username'];
-			$password_hash = sha1(random_bytes(20));
-			$app->db->query("UPDATE sys_user SET lost_password_reqtime = NOW(), lost_password_hash = ? WHERE username = ?", $password_hash, $username);
+			//* Only a hash of the token is stored, the token itself is sent in the link
+			$token = bin2hex(random_bytes(20));
+			$app->db->query("UPDATE sys_user SET lost_password_reqtime = NOW(), lost_password_hash = ? WHERE username = ?", sha1($token), $username);
 
 			$server_domain = $app->functions->get_ispconfig_url();
 
@@ -85,22 +82,21 @@ if(isset($_POST['username']) && is_string($_POST['username']) && $_POST['usernam
 			}
 			$sender_mail = (!empty($mail_config['server_sender_mail']) ? $mail_config['server_sender_mail'] : $mail_config['admin_mail']);
 			$app->ispcmail->setSender($sender_mail, $mail_config['admin_name']);
-			if(!empty($mail_config['admin_mail'])) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
+			//* no Reply-To that equals the sender or the recipient
+			if(!empty($mail_config['admin_mail']) && strcasecmp($mail_config['admin_mail'], $sender_mail) != 0 && strcasecmp($mail_config['admin_mail'], $client['email']) != 0) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
 			$app->ispcmail->setSubject($wb['pw_reset_act_mail_title']);
-			$app->ispcmail->setMailText($wb['pw_reset_act_mail_msg'].$server_domain . '/login/password_reset.php?username=' . urlencode($username) . '&hash=' . urlencode($password_hash));
+			$app->ispcmail->setMailText($wb['pw_reset_act_mail_msg'].$server_domain . '/login/password_reset.php?username=' . urlencode($username) . '&hash=' . urlencode($token));
 			$send_result = $app->ispcmail->send(array($client['contact_name'] => $client['email']));
 			$app->ispcmail->finish();
+		}
 
-			if($send_result !== false) {
-				$app->tpl->setVar("msg", $wb['pw_reset_act']);
-			} else {
-				$app->tpl->setVar("error", $wb['pw_reset_error_smtp_connection']);
-			}
+		if($send_result !== false) {
+			$app->tpl->setVar("msg", $wb['pw_reset_request_txt']);
 		} else {
-			$app->tpl->setVar("error", $wb['pw_error']);
+			$app->tpl->setVar("error", $wb['pw_reset_error_smtp_connection']);
 		}
 	}
-} elseif(isset($_GET['username']) && $_GET['username'] != '' && $_GET['hash'] != '') {
+} elseif(isset($_GET['username']) && is_string($_GET['username']) && $_GET['username'] != '' && isset($_GET['hash']) && $_GET['hash'] != '') {
 
 	if(!preg_match("/^[\w\.\-\_]{1,64}$/", $_GET['username'])) {
 		$app->tpl->setVar("error", $wb['user_regex_error']);
@@ -112,13 +108,14 @@ if(isset($_POST['username']) && is_string($_POST['username']) && $_POST['usernam
 
 	$client = $app->db->queryOneRecord("SELECT client.*, sys_user.lost_password_function, sys_user.lost_password_hash, IF(sys_user.lost_password_reqtime IS NULL OR DATE_SUB(NOW(), INTERVAL 1 DAY) > sys_user.lost_password_reqtime, 1, 0) as `lost_password_expired` FROM client,sys_user WHERE client.username = ? AND client.client_id = sys_user.client_id", $username);
 
-	if($client['lost_password_function'] == 0) {
-		$app->tpl->setVar("error", $wb['lost_password_function_disabled_txt']);
+	//* The same answer for every link that does not belong to a pending request
+	if(!$continue) {
+		// the error is set above
+	} elseif(!$client || $client['client_id'] == 0 || $client['lost_password_function'] == 0 || !is_string($hash) || $client['lost_password_hash'] == '' || !hash_equals($client['lost_password_hash'], sha1($hash))) {
+		$app->tpl->setVar("error", $wb['lost_password_function_denied_txt']);
 	} elseif($client['lost_password_expired'] == 1) {
 		$app->tpl->setVar("error", $wb['lost_password_function_expired_txt']);
-	} elseif(!is_string($hash) || $client['lost_password_hash'] == '' || !hash_equals($client['lost_password_hash'], $hash)) {
-		$app->tpl->setVar("error", $wb['lost_password_function_denied_txt']);
-	} elseif ($continue) {
+	} else {
 		if($client['client_id'] > 0) {
 			$server_config_array = $app->getconf->get_global_config();
 			$min_password_length = $app->auth->get_min_password_length();
@@ -138,7 +135,8 @@ if(isset($_POST['username']) && is_string($_POST['username']) && $_POST['usernam
 			}
 			$sender_mail = (!empty($mail_config['server_sender_mail']) ? $mail_config['server_sender_mail'] : $mail_config['admin_mail']);
 			$app->ispcmail->setSender($sender_mail, $mail_config['admin_name']);
-			if(!empty($mail_config['admin_mail'])) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
+			//* no Reply-To that equals the sender or the recipient
+			if(!empty($mail_config['admin_mail']) && strcasecmp($mail_config['admin_mail'], $sender_mail) != 0 && strcasecmp($mail_config['admin_mail'], $client['email']) != 0) $app->ispcmail->setHeader('Reply-To', $mail_config['admin_mail']);
 			$app->ispcmail->setSubject($wb['pw_reset_mail_title']);
 			$app->ispcmail->setMailText($wb['pw_reset_mail_msg'].$new_password);
 			$send_result = $app->ispcmail->send(array($client['contact_name'] => $client['email']));

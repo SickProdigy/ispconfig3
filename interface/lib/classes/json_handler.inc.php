@@ -51,7 +51,8 @@ class ISPConfigJSONHandler extends ISPConfigRemotingHandlerBase {
 		$method = reset($keys);
 		$params = array();
 		
-		$raw = file_get_contents("php://input");
+		$raw = $this->read_request_body();
+		if($raw === false) $this->_return_json('invalid_data', 'The request is too large');
 		$json = json_decode($raw, true);
 		if(!is_array($json)) $this->_return_json('invalid_data', 'The JSON data sent to the api is invalid');
 		
@@ -76,7 +77,7 @@ class ISPConfigJSONHandler extends ISPConfigRemotingHandlerBase {
 		}
 		
 		try {
-			$this->_return_json('ok', '', call_user_func_array(array($this->classes[$class_name], $method), $params));
+			$this->_return_json('ok', '', $this->hide_secrets(call_user_func_array(array($this->classes[$class_name], $method), $params)));
 		} catch(SoapFault $e) {
 			$this->_return_json('remote_fault', $e->getMessage());
 		}

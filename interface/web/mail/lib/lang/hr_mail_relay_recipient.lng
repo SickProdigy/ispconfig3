@@ -6,4 +6,6 @@ $wb['active_txt'] = 'Aktivno';
 $wb['source_error_notempty'] = 'Adresa je prazna';
 $wb['type_txt'] = 'Vrsta';
 $wb['limit_mailfilter_txt'] = 'The max. number of email filters for your account is reached.';
+$wb['source_error_regex'] = 'The relay recipient must be an email address or @domain.';
+$wb['access_error_regex'] = 'The access value must be OK.';
 ?>

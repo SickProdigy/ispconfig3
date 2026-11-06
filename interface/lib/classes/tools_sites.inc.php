@@ -66,6 +66,11 @@ class tools_sites {
 		return preg_replace('/^' . preg_quote($currentPrefix, '/') . '/', '', $name); // return name without prefix
 	}
 
+	//* A name that starts with a digit after a prefix that ends with one cannot be told apart from a name with a longer prefix
+	function prefixJoinsDigits($prefix, $name) {
+		return preg_match('/[0-9]$/', $prefix) && preg_match('/^[0-9]/', $name);
+	}
+
 	function getPrefix($currentPrefix, $userPrefix, $adminPrefix = false) {
 		global $app;
 
@@ -182,7 +187,110 @@ class tools_sites {
 		if(!$domain || !$domain['domain_id']) return false;
 		return $domain['domain'];
 	}
+
+	//* Returns the client module lang key of the first record that uses a domain of the domain list, or '' when no record uses it
+	function domain_usage($domain) {
+		global $app;
+
+		if(is_array($app->db->queryOneRecord("SELECT id FROM dns_soa WHERE origin = ?", $domain.'.'))) return 'error_domain_in dnsuse';
+		if(is_array($app->db->queryOneRecord("SELECT id FROM dns_slave WHERE origin = ?", $domain.'.'))) return 'error_domain_in dnsslaveuse';
+		if(is_array($app->db->queryOneRecord("SELECT domain_id FROM mail_domain WHERE domain = ?", $domain))) return 'error_domain_in mailuse';
+		$sql = "SELECT domain_id FROM web_domain WHERE (domain = ? AND type IN ('alias', 'vhost', 'vhostalias')) OR (domain LIKE ? AND type IN ('subdomain', 'vhostsubdomain'))";
+		if(is_array($app->db->queryOneRecord($sql, $domain, '%.'.$domain))) return 'error_domain_in webuse';
+		return '';
+	}
 	
+	//* Deletes the records that belong to a website (vhost) or to a vhost subdomain / alias domain, before the record itself is deleted
+	function delete_web_domain_children($domain_id) {
+		global $app;
+
+		$web = $app->db->queryOneRecord("SELECT domain_id, domain, type FROM web_domain WHERE domain_id = ?", $app->functions->intval($domain_id));
+		if(!is_array($web)) return;
+		$domain_id = $web['domain_id'];
+
+		if($web['type'] == 'vhost') {
+
+			//* Delete all records that belong to this web.
+			$records = $app->db->queryAllRecords("SELECT domain_id FROM web_domain WHERE parent_domain_id = ? AND type != 'vhost'", $domain_id);
+			foreach($records as $rec) {
+				$this->delete_web_domain_children($rec['domain_id']);
+				$app->db->datalogDelete('web_domain', 'domain_id', $rec['domain_id']);
+			}
+
+			//* Delete all records that belong to this web.
+			$records = $app->db->queryAllRecords("SELECT ftp_user_id FROM ftp_user WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogDelete('ftp_user', 'ftp_user_id', $rec['ftp_user_id']);
+			}
+
+			//* Delete all records that belong to this web.
+			$records = $app->db->queryAllRecords("SELECT shell_user_id FROM shell_user WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogDelete('shell_user', 'shell_user_id', $rec['shell_user_id']);
+			}
+
+			//* Delete all records that belong to this web.
+			$records = $app->db->queryAllRecords("SELECT id FROM cron WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogDelete('cron', 'id', $rec['id']);
+			}
+
+			//* Delete all records that belong to this web
+			$records = $app->db->queryAllRecords("SELECT webdav_user_id FROM webdav_user WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogDelete('webdav_user', 'webdav_user_id', $rec['webdav_user_id']);
+			}
+
+			//* Delete all records that belong to this web
+			$records = $app->db->queryAllRecords("SELECT backup_id FROM web_backup WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogDelete('web_backup', 'backup_id', $rec['backup_id']);
+			}
+
+			//* Delete all records that belog to this web.
+			if($web['domain'] != ''){
+				$aps_instances = $app->db->queryAllRecords("SELECT instance_id FROM aps_instances_settings WHERE name = 'main_domain' AND value = ?", $web['domain']);
+				if(is_array($aps_instances) && !empty($aps_instances)){
+					foreach($aps_instances as $aps_instance){
+						if($aps_instance['instance_id'] > 0){
+							$app->db->datalogDelete('aps_instances_settings', 'instance_id', $aps_instance['instance_id']);
+							$app->db->datalogDelete('aps_instances', 'id', $aps_instance['instance_id']);
+						}
+					}
+				}
+			}
+			
+			//* Remove parent_domain_id from databases
+			$records = $app->db->queryAllRecords("SELECT database_id FROM web_database WHERE parent_domain_id = ?", $domain_id);
+			foreach($records as $rec) {
+				$app->db->datalogUpdate('web_database', array('parent_domain_id' => 0), 'database_id', $rec['database_id']);
+			}
+		}
+		
+		//* Delete all web folders
+		$records = $app->db->queryAllRecords("SELECT web_folder_id FROM web_folder WHERE parent_domain_id = ?", $domain_id);
+		foreach($records as $rec) {
+			//* Delete all web folder users
+			$records2 = $app->db->queryAllRecords("SELECT web_folder_user_id FROM web_folder_user WHERE web_folder_id = ?", $rec['web_folder_id']);
+			foreach($records2 as $rec2) {
+				$app->db->datalogDelete('web_folder_user', 'web_folder_user_id', $rec2['web_folder_user_id']);
+			}
+			$app->db->datalogDelete('web_folder', 'web_folder_id', $rec['web_folder_id']);
+		}
+
+		//* Delete the traffic statistics, as the client delete does
+		if($web['domain'] != '') $app->db->query("DELETE FROM web_traffic WHERE hostname = ?", $web['domain']);
+	}
+
+	//* Moves the traffic statistics of a renamed website to its new name, rows of the new name belong to no website
+	function rename_web_traffic($old_domain, $new_domain) {
+		global $app;
+
+		if($old_domain == '' || $new_domain == '' || $old_domain == $new_domain) return;
+		$app->db->query("DELETE FROM web_traffic WHERE hostname = ?", $new_domain);
+		$app->db->query("UPDATE web_traffic SET hostname = ? WHERE hostname = ?", $new_domain, $old_domain);
+	}
+
 	/* TODO: rewrite SQL */
 	function getClientIdForDomain($domain_id) {
 		global $app;

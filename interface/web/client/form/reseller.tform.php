@@ -339,7 +339,10 @@ $form["tabs"]['address'] = array (
 				'keyfield'=> 'iso',
 				'valuefield'=> 'printable_name'
 			),
-			'value'  => ''
+			'filters'   => array( 0 => array( 'event' => 'SAVE',
+					'type' => 'TOUPPER')
+			),
+			'value'  => array('' => '')
 		),
 		'telephone' => array (
 			'datatype' => 'VARCHAR',
@@ -404,7 +407,7 @@ $form["tabs"]['address'] = array (
 				2 => array( 'event' => 'SAVE','type' => 'TOLOWER')
 			),
 			'validators' => array (
-				0 => array ( 'type' => 'ISEMAIL', 'errmsg'=> 'email_error_isemail'),
+				0 => array ( 'type' => 'ISEMAILADDRESS', 'errmsg'=> 'email_error_isemail'),
 				1 => array ( 'type' => 'NOTEMPTY', 'errmsg'=> 'email_error_empty'),
 			),
 			'default' => '',
@@ -633,7 +636,7 @@ $form["tabs"]['address'] = array (
 					'type' => 'TOLOWER')
 			),
 			'validators' => array (
-				0 => array ( 'type' => 'ISEMAIL', 'allowempty' => 'y', 'errmsg'=> 'paypal_email_error_isemail'),
+				0 => array ( 'type' => 'ISEMAILADDRESS', 'allowempty' => 'y', 'errmsg'=> 'paypal_email_error_isemail'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -858,7 +861,7 @@ $form["tabs"]['limits'] = array (
 			'validators' => array (  0 => array ( 'type' => 'ISINT',
 					'errmsg'=> 'limit_mail_wblist_error_notint'),
 			),
-			'default' => '-1',
+			'default' => '0',
 			'value'  => '',
 			'separator' => '',
 			'width'  => '10',
@@ -914,7 +917,7 @@ $form["tabs"]['limits'] = array (
 			'validators' => array (  0 => array ( 'type' => 'ISINT',
 					'errmsg'=> 'limit_spamfilter_wblist_error_notint'),
 			),
-			'default' => '-1',
+			'default' => '0',
 			'value'  => '',
 			'separator' => '',
 			'width'  => '10',
@@ -928,7 +931,7 @@ $form["tabs"]['limits'] = array (
 			'validators' => array (  0 => array ( 'type' => 'ISINT',
 					'errmsg'=> 'limit_spamfilter_user_error_notint'),
 			),
-			'default' => '-1',
+			'default' => '0',
 			'value'  => '',
 			'separator' => '',
 			'width'  => '10',
@@ -942,7 +945,7 @@ $form["tabs"]['limits'] = array (
 			'validators' => array (  0 => array ( 'type' => 'ISINT',
 					'errmsg'=> 'limit_spamfilter_policy_error_notint'),
 			),
-			'default' => '-1',
+			'default' => '0',
 			'value'  => '',
 			'separator' => '',
 			'width'  => '10',
@@ -1236,7 +1239,7 @@ $form["tabs"]['limits'] = array (
 			'validators' => array (  0 => array ( 'type' => 'ISINT',
 					'errmsg'=> 'limit_shell_user_error_notint'),
 			),
-			'default' => '-1',
+			'default' => '0',
 			'value'  => '',
 			'separator' => '',
 			'width'  => '10',
@@ -1260,7 +1263,7 @@ $form["tabs"]['limits'] = array (
 			'validators' => array (  0 => array ( 'type' => 'ISINT',
 					'errmsg'=> 'limit_webdav_user_error_notint'),
 			),
-			'default' => '-1',
+			'default' => '0',
 			'value'  => '',
 			'separator' => '',
 			'width'  => '10',
@@ -1370,7 +1373,7 @@ $form["tabs"]['limits'] = array (
 					'class' => 'validate_reseller',
 					'function' => 'limit_client'),
 			),
-			'default' => '1',
+			'default' => '0',
 			'value'  => '',
 			'separator' => '',
 			'width'  => '10',
@@ -1479,7 +1482,7 @@ $form["tabs"]['limits'] = array (
 		'limit_cron_type' => array (
 			'datatype'  => 'VARCHAR',
 			'formtype'  => 'SELECT',
-			'default'   => '',
+			'default'   => 'url',
 			'value'     => array('full' => 'Full Cron', 'chrooted' => 'Chrooted Cron', 'url' => 'URL Cron')
 		),
 		'limit_cron_frequency' => array (
@@ -1488,7 +1491,7 @@ $form["tabs"]['limits'] = array (
 			'validators'    => array (  0 => array (    'type'  => 'ISINT',
 					'errmsg'=> 'limit_cron_error_frequency'),
 			),
-			'default'   => '-1',
+			'default'   => '5',
 			'value'     => '',
 			'separator' => '',
 			'width'     => '10',
@@ -1527,7 +1530,7 @@ $form["tabs"]['limits'] = array (
 		'limit_openvz_vm_template_id' => array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'SELECT',
-			'default' => '',
+			'default' => '0',
 			'datasource' => array (  'type' => 'SQL',
 				'querystring' => 'SELECT template_id,template_name FROM openvz_template WHERE 1 ORDER BY template_name',
 				'keyfield'=> 'template_id',
@@ -1553,8 +1556,8 @@ $form["tabs"]['limits'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
 			'validators' => array ( 0 => array ( 'type' => 'REGEX',
-					'regex' => '/^[a-zA-Z0-0\-\_\[\]]{0,50}$/',
-					'errmsg'=> 'customer_no_template_error_regex'),
+					'regex' => '/^[a-zA-Z0-9\-\_\[\]]{0,50}$/',
+					'errmsg'=> 'customer_no_template_error_regex_txt'),
 			),
 			'default' => '',
 			'value'  => '',

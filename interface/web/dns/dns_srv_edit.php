@@ -89,6 +89,11 @@ class page_action extends dns_page_action {
 			$app->tform->errorMessage .= $app->tform->wordbook['srv_target_invalid_txt'] . '<br/>';
 		}
 
+		//* the data is built from the checked values
+		$this->dataRecord['weight'] = $weight;
+		$this->dataRecord['port'] = $port;
+		$this->dataRecord['target'] = $target;
+
 		parent::onSubmit();
 	}
 

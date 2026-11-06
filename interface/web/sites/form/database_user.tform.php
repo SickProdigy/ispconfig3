@@ -73,7 +73,8 @@ $form["tabs"]['database_user'] = array (
 				'keyfield'=> 'server_id',
 				'valuefield'=> 'server_name'
 			),
-			'value'  => ''
+			// 0 = all database servers, set by the database user form
+			'value'  => array(0 => '-')
 		),
 		'database_user' => array (
 			'datatype' => 'VARCHAR',

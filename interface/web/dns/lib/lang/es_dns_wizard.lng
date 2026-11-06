@@ -10,6 +10,8 @@ $wb['error_domain_empty'] = 'El dominio está vacío';
 $wb['error_domain_regex'] = 'El dominio contiene caracteres inválidos.';
 $wb['error_email_empty'] = 'El correo está vacío.';
 $wb['error_email_regex'] = 'El correo no es una dirección de correo válida.';
+$wb['error_ip_regex'] = 'Invalid IPv4 address.';
+$wb['error_ipv6_regex'] = 'Invalid IPv6 address.';
 $wb['error_expire_empty'] = 'El tiempo de expiración está vacío.';
 $wb['error_ip_empty'] = 'La dirección IP está vacía.';
 $wb['error_ipv6_empty'] = 'La dirección IPv6 está vacía.';
@@ -42,4 +44,6 @@ $wb['server_id_txt'] = 'Servidor';
 $wb['template_id_txt'] = 'Plantilla';
 $wb['dnssec_txt'] = 'Sign zone (DNSSEC)';
 $wb['limit_dns_zone_txt'] = 'The max. number of DNS zones for your account is reached.';
+$wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
+$wb['error_zone_exists'] = 'There is already a zone with this name.';
 ?>

@@ -59,6 +59,14 @@ class validate_server {
 				return $this->get_error($validator['errmsg']);
 			}
 		} else return $this->get_error($validator['errmsg']);
+
+		//* The same address in another notation (e.g. upper case or not compressed IPv6) is a duplicate
+		$id = isset($app->remoting_lib->primary_id) ? $app->remoting_lib->primary_id : $app->tform->primary_id;
+		$records = $app->db->queryAllRecords("SELECT ip_address FROM server_ip WHERE ip_type = ? AND ip_address != ? AND server_ip_id != ?", $type, $field_value, $app->functions->intval($id));
+		$address = inet_pton($field_value);
+		foreach($records as $rec) {
+			if(@inet_pton($rec['ip_address']) === $address) return $this->get_error('ip_error_unique');
+		}
 	}
 
 }

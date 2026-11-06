@@ -175,7 +175,10 @@ class apps_vhost_plugin {
 			if($web_config['apps_vhost_ip'] == '_default_'){
 				$apps_vhost_ip = '';
 			} else {
-				$apps_vhost_ip = $web_config['apps_vhost_ip'].':';
+				//* an IPv6 address in brackets
+				$apps_vhost_ip = (strpos($web_config['apps_vhost_ip'], ':') !== false ? '['.trim($web_config['apps_vhost_ip'], '[]').']' : $web_config['apps_vhost_ip']).':';
+				//* a single address gets no listener on all IPv6 addresses
+				if($web_config['apps_vhost_ip'] != '*') $content = preg_replace('/^\s*listen \[::\]:\{apps_vhost_port\}.*\n/m', '', $content);
 			}
 
 			$socket_dir = $web_config['php_fpm_socket_dir'];

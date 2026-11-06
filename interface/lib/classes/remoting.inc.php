@@ -87,11 +87,7 @@ class remoting {
 		$app->db->query($sql);
 		
 		//* Check for max. login attempts
-		$ip_md5 = md5($_SERVER['REMOTE_ADDR']);
-		$sql = "SELECT * FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 5 MINUTE) LIMIT 1";
-		$alreadyfailed = $app->db->queryOneRecord($sql, $ip_md5);
-
-		if($alreadyfailed['times'] >= 10) {
+		if(!$app->auth->login_attempt(10, 5)) {
 			throw new SoapFault('login_failure_limit', 'The login failure limit has been reached.');
 			return false;
 		}
@@ -104,19 +100,8 @@ class remoting {
 			$sql = "SELECT * FROM remote_user WHERE remote_username = ?";
 			$remote_user = $app->db->queryOneRecord($sql, (string)$username);
 			if($remote_user) {
-				if(substr($remote_user['remote_password'], 0, 1) === '$') {
-					if(!hash_equals($remote_user['remote_password'], crypt(stripslashes($password), $remote_user['remote_password']))) {
-						$remote_user = null;
-					}
-				} elseif(hash_equals($remote_user['remote_password'], md5($password))) {
-					// update hash algo
-					$sql = 'UPDATE `remote_user` SET `remote_password` = ? WHERE `remote_username` = ?';
-					$app->db->query($sql, $app->auth->crypt_password($password), (string)$username);
-				} else {
-					$remote_user = null;
-				}
-			}
-			if($remote_user && $remote_user['remote_userid'] > 0) {
+				//* The address check runs before the password check, a refused address gets the same answer as a wrong password
+				$allowed_ips = array();
 				if (trim($remote_user['remote_ips']) != '') {
 					$allowed_ips = explode(',',$remote_user['remote_ips']);
 					foreach($allowed_ips as $i => $allowed) {
@@ -134,11 +119,10 @@ class remoting {
 						}
 					}
 				}
-				$allowed_ips[] = '127.0.0.1';
-				$allowed_ips[] = '::1';
 				$allowed_ips=array_unique($allowed_ips);
 				$ip = $_SERVER['REMOTE_ADDR'];
-				$remote_allowed = @($ip == '::1' || $ip == '127.0.0.1')?true:false;
+				//* Without remote access only this server may log in; with remote access the address list decides (an empty list allows every address)
+				$remote_allowed = ($remote_user['remote_access'] != 'y' && ($ip == '::1' || $ip == '127.0.0.1'));
 				if(!$remote_allowed && $remote_user['remote_access'] == 'y') {
 					if(trim($remote_user['remote_ips']) == '') {
 						$remote_allowed=true;
@@ -152,10 +136,18 @@ class remoting {
 						}
 					}
 				}
-				if(!$remote_allowed) {
-					throw new SoapFault('login_failed', 'The login is not allowed from '.$_SERVER['REMOTE_ADDR']);
-					return false;
+				//* Only passwords encrypted with crypt are accepted
+				if(substr($remote_user['remote_password'], 0, 1) !== '$' || !hash_equals($remote_user['remote_password'], crypt(stripslashes($password), $remote_user['remote_password']))) {
+					$remote_user = null;
+				} elseif(!$remote_allowed) {
+					$app->auth_log('Failed remote API login for user \''. $remote_user['remote_username'] .'\' from '. $ip .' at '. date('Y-m-d H:i:s') .': the address is not allowed');
+					$remote_user = null;
 				}
+			} else {
+				// same time as the password check of a known user
+				$app->auth->crypt_password($password);
+			}
+			if($remote_user && $remote_user['remote_userid'] > 0) {
 				//* Create a remote user session
 				// session id must begin with a char, not digit, to avoid mysql type confusion abuse
 				$remote_session = substr(str_shuffle('abcdefghijklmnopqrstuvwxyz'),0,1).bin2hex(random_bytes(20));
@@ -166,24 +158,11 @@ class remoting {
 					.') VALUES (?, ?, ?, ?, ?)';
 				$app->db->query($sql, $remote_session,$remote_userid,$remote_functions,$tstamp, $ip);
 				
-				//* Delete login attempts after successful login
-				$sql = "DELETE FROM `attempts_login` WHERE `ip`=?";
-				$app->db->query($sql, $ip_md5);
+				//* A successful login does not count as attempt
+				$app->auth->login_attempt_success();
 				
 				return $remote_session;
 			} else {
-				
-				if(!$alreadyfailed['times'] )
-				{
-					//* user login the first time wrong
-					$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-					$app->db->query($sql, $ip_md5);
-				} elseif($alreadyfailed['times'] >= 1) {
-					//* update times wrong
-					$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? ORDER BY `login_time` DESC LIMIT 1";
-					$app->db->query($sql, $ip_md5);
-				}
-				
 				throw new SoapFault('login_failed', 'The login failed. Username or password wrong.');
 				return false;
 			}
@@ -275,7 +254,7 @@ class remoting {
 		//* Save changes to Datalog
 		if($app->remoting_lib->formDef["db_history"] == 'yes') {
 			$new_rec = $app->remoting_lib->getDataRecord($insert_id);
-			$app->remoting_lib->datalogSave('INSERT', $primary_id, array(), $new_rec);
+			$app->remoting_lib->datalogSave('INSERT', $insert_id, array(), $new_rec);
 			$app->remoting_lib->ispconfig_sysuser_add($params, $insert_id);
 
 			if($reseller_id) {
@@ -346,7 +325,7 @@ class remoting {
 		//* Save changes to Datalog
 		if($app->remoting_lib->formDef["db_history"] == 'yes') {
 			$new_rec = $app->remoting_lib->getDataRecord($insert_id);
-			$app->remoting_lib->datalogSave('INSERT', $primary_id, array(), $new_rec);
+			$app->remoting_lib->datalogSave('INSERT', $insert_id, array(), $new_rec);
 		}
 		return $insert_id;
 	}
@@ -383,12 +362,19 @@ class remoting {
 
 		foreach ($app->remoting_lib->formDef['fields'] as $fieldName => $fieldConf)
         {
+            //* the stored hash sent back unchanged keeps the password, it is not hashed again
+            if ($fieldConf['formtype'] === 'PASSWORD' && isset($params[$fieldName], $old_rec[$fieldName]) && $params[$fieldName] !== '' && $params[$fieldName] === $old_rec[$fieldName]) {
+                unset($params[$fieldName]);
+            }
             if ($fieldConf['formtype'] === 'PASSWORD' && empty($params[$fieldName])) {
                 unset($old_rec[$fieldName]);
             }
         }
 
 		$params = $app->functions->array_merge($old_rec,$params);
+
+		//* stored values of the fields the form names are kept when they are sent back unchanged, also when they fail a check
+		$app->remoting_lib->stored_values = isset($app->remoting_lib->formDef['keep_stored_values']) ? array_intersect_key((array)$old_rec, array_flip($app->remoting_lib->formDef['keep_stored_values'])) : null;
 
 		//* Get the SQL query
 		$sql = $app->remoting_lib->getSQL($params, 'UPDATE', $primary_id);
@@ -517,6 +503,53 @@ class remoting {
 		return $check;
 	}
 
+	//* Admin permission of security_settings.ini, a remote user counts as the superadmin
+	protected function checkSecurityPermission($permission)
+	{
+		global $app;
+		$app->uses('getconf');
+		$security_config = $app->getconf->get_security_config('permissions');
+		if(!isset($security_config[$permission]) || !in_array($security_config[$permission], array('yes', 'superadmin'), true)) {
+			$app->log("REMOTE-LIB DENY: security setting ".$permission, LOGLEVEL_WARN);
+			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
+		}
+	}
+
+	//* Checks a value for the server or system settings like the settings form does, returns the value to store
+	protected function checkConfigValue($formdef_file, $section, $key, $value, $stored_config, $server_id = 0)
+	{
+		global $app, $conf;
+
+		if(!preg_match('/^\w+$/D', $section) || !preg_match('/^\w+$/D', $key)) {
+			throw new SoapFault('invalid_function_parameter', 'Invalid function parameter.');
+		}
+		if(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return $value;
+
+		//* the fields of the section's own tab (some keys exist in several tabs)
+		include $formdef_file;
+		if(!isset($form['tabs'][$section]['fields'][$key])) return $value;
+		$field = $form['tabs'][$section]['fields'][$key];
+
+		$app->uses('remoting_lib,tform');
+		$app->remoting_lib->errorMessage = '';
+		//* only strings and numbers are stored, anything else is stored as empty string
+		$value = (is_string($value) || is_numeric($value)) ? (string)$value : '';
+		if(isset($field['filters']) && is_array($field['filters'])) $value = $app->remoting_lib->filterField($key, $value, $field['filters'], 'SAVE');
+		if(isset($stored_config[$section][$key]) && $value === (string)$stored_config[$section][$key]) return $value;
+
+		//* custom validators read the edited server from tform
+		$app->tform->primary_id = $server_id;
+		if(isset($field['validators']) && is_array($field['validators'])) $app->remoting_lib->validateField($key, $value, $field['validators']);
+		if(in_array($field['formtype'], array('SELECT', 'RADIO', 'CHECKBOX')) && isset($field['value']) && is_array($field['value'])) {
+			$options = ($field['formtype'] == 'CHECKBOX') ? array_values($field['value']) : array_keys($field['value']);
+			if(!in_array($value, array_map('strval', $options), true)) $app->remoting_lib->errorMessage .= sprintf($app->lng('err_invalid_option'), $key)."\r\n";
+		}
+		if($app->remoting_lib->errorMessage != '') {
+			throw new SoapFault('data_processing_error', $app->remoting_lib->errorMessage);
+		}
+		return $value;
+	}
+
 
 	protected function getSession($session_id)
 	{
@@ -532,8 +565,8 @@ class remoting {
 			return false;
 		}
 		
-		$ip_md5 = md5($_SERVER['REMOTE_ADDR']);
-		$sql = "SELECT * FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 5 MINUTE) LIMIT 1";
+		$ip_md5 = $app->auth->login_attempt_key();
+		$sql = "SELECT SUM(`times`) AS `times` FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 5 MINUTE)";
 		$alreadyfailed = $app->db->queryOneRecord($sql, $ip_md5);
 
 		if($alreadyfailed['times'] >= 10) {
@@ -545,17 +578,7 @@ class remoting {
 		$session = $app->db->queryOneRecord($sql, (string)$session_id);
 		
 		if(!is_array($session)) {
-			if(!$alreadyfailed['times'] )
-				{
-					//* user login the first time wrong
-					$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-					$app->db->query($sql, $ip_md5);
-				} elseif($alreadyfailed['times'] >= 1) {
-					//* update times wrong
-					$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? ORDER BY `login_time` DESC LIMIT 1";
-					$app->db->query($sql, $ip_md5);
-				}
-			
+			$app->auth->login_attempt(10, 5);
 			throw new SoapFault('session_does_not_exist', 'The Session is expired or does not exist.');
 			return false;
 		}
@@ -569,18 +592,7 @@ class remoting {
 		if($session['remote_userid'] > 0) {
 			return $session;
 		} else {
-			
-			if(!$alreadyfailed['times'] )
-				{
-					//* user login the first time wrong
-					$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-					$app->db->query($sql, $ip_md5);
-				} elseif($alreadyfailed['times'] >= 1) {
-					//* update times wrong
-					$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? AND `login_time` < NOW() ORDER BY `login_time` DESC LIMIT 1";
-					$app->db->query($sql, $ip_md5);
-				}
-			
+			$app->auth->login_attempt(10, 5);
 			throw new SoapFault('session_does_not_exist', 'The Session is expired or does not exist.');
 			return false;
 		}

@@ -525,7 +525,7 @@ class ApsInstaller extends ApsBase
 		{
 			fclose($fh[$i]);
 			curl_multi_remove_handle($mh, $conn[$i]);
-			curl_close($conn[$i]);
+			if(PHP_VERSION_ID < 80000) curl_close($conn[$i]);
 		}
 		curl_multi_close($mh);
 	}
@@ -648,7 +648,7 @@ class ApsInstaller extends ApsBase
 			curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
 			if(curl_exec($ch) === false) $app->log(curl_error($ch), 1);
 			fclose($fh);
-			curl_close($ch);
+			if(PHP_VERSION_ID < 80000) curl_close($ch);
 		}
 
 		/*

@@ -120,6 +120,9 @@ class system {
 
 		if($arg_count != substr_count($cmd, '?') + 1) {
 			trigger_error('Placeholder count not matching argument list.', E_USER_WARNING);
+			//* The command does not run: empty output and a failure return code
+			$this->_last_exec_out = array();
+			$this->_last_exec_retcode = 127;
 			return false;
 		}
 		if($arg_count > 1) {

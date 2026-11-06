@@ -103,7 +103,7 @@ class mail_user_filter_plugin {
 		$out = '';
 
 		foreach($lines as $line) {
-			$line = trim($line);
+			$line = rtrim($line);
 			if($line == '### BEGIN FILTER_ID:'.$page_form->id) {
 				$skip = true;
 			}
@@ -128,6 +128,10 @@ class mail_user_filter_plugin {
 		$mailuser_rec = $app->db->queryOneRecord("SELECT server_id FROM mail_user WHERE mailuser_id = ?", $page_form->dataRecord["mailuser_id"]);
 		$mail_config = $app->getconf->get_server_config($app->functions->intval($mailuser_rec["server_id"]), 'mail');
 
+		// header values have no line breaks, header names only these characters
+		$page_form->dataRecord["searchterm"] = str_replace(array("\r", "\n"), ' ', $page_form->dataRecord["searchterm"]);
+		$page_form->dataRecord["source"] = preg_replace('/[^A-Za-z0-9_-]/', '', $page_form->dataRecord["source"]);
+
 		if($mail_config['mail_filter_syntax'] == 'sieve') {
 
 			// #######################################################
@@ -139,7 +143,7 @@ class mail_user_filter_plugin {
 
 			if($page_form->dataRecord["source"] == 'Header') {
 				$parts = explode(':',trim($page_form->dataRecord["searchterm"]));
-				$page_form->dataRecord["source"] = trim(array_shift($parts));
+				$page_form->dataRecord["source"] = preg_replace('/[^A-Za-z0-9_-]/', '', array_shift($parts));
 				$page_form->dataRecord["searchterm"] = trim(implode(':',$parts));
 				unset($parts);
 			}
@@ -149,18 +153,16 @@ class mail_user_filter_plugin {
 			
 			if($page_form->dataRecord["op"] == 'domain') {
 				if(in_array($source_lower, $address_headers)) {
-					$content .= 'if address :domain :is "'.$source_lower.'" "'.$page_form->dataRecord["searchterm"].'" {'."\n";
+					$content .= 'if address :domain :is "'.$source_lower.'" "'.$this->sieve_string($page_form->dataRecord["searchterm"]).'" {'."\n";
 				} else {
-					$domain_escaped = preg_quote($page_form->dataRecord["searchterm"], '/');
-					$domain_escaped = str_replace('"', '\\"', $domain_escaped);
+					$domain_escaped = $this->sieve_string(preg_quote($page_form->dataRecord["searchterm"], '/'));
 					$content .= 'if header :regex "'.$source_lower.'" "@'.$domain_escaped.'(>|\\\\s|$)" {'."\n";
 				}
 			} elseif ($page_form->dataRecord["op"] == 'localpart') {
 				if(in_array($source_lower, $address_headers)) {
-					$content .= 'if address :localpart :is "'.$source_lower.'" "'.$page_form->dataRecord["searchterm"].'" {'."\n";
+					$content .= 'if address :localpart :is "'.$source_lower.'" "'.$this->sieve_string($page_form->dataRecord["searchterm"]).'" {'."\n";
 				} else {
-					$localpart_escaped = preg_quote($page_form->dataRecord["searchterm"], '/');
-					$localpart_escaped = str_replace('"', '\\"', $localpart_escaped);
+					$localpart_escaped = $this->sieve_string(preg_quote($page_form->dataRecord["searchterm"], '/'));
 					$content .= 'if header :regex "'.$source_lower.'" "(^|<|\\\\s)'.$localpart_escaped.'@" {'."\n";
 				}
 			} elseif ($page_form->dataRecord["source"] == 'Size') {
@@ -171,19 +173,20 @@ class mail_user_filter_plugin {
 				}
 				$content .= 'if size :over '.intval($page_form->dataRecord["searchterm"]).$unit.' {'."\n";
 			} else {
-				// Escape double quotes in searchterm for sieve string
-				$searchterm_escaped = str_replace('"', '\\"', $page_form->dataRecord["searchterm"]);
+				$searchterm_escaped = $this->sieve_string($page_form->dataRecord["searchterm"]);
 				
 				if($page_form->dataRecord["op"] == 'regex') {
 					// Use :regex match type for regex operations
 					// Note: Dovecot uses POSIX ERE which does not support inline flags like (?i)
 					// For case-insensitive regex, use character classes like [aA][bB][cC]
-					# if providing a regex, special chars must already be quoted as intended;
-					# we will simply try to check for an obviously unquoted double-quote and handle that.
-					$patterns = array( '/([^\\\\]{2})"/', '/([^\\\\])\\\\"/' );
-					$replace  = array( '${1}\\\\\\\\"', '${1}\\\\\\\\"' );
-					$searchterm = preg_replace( $patterns, $replace, $page_form->dataRecord["searchterm"] );
-					$content .= 'if header :regex "'.strtolower($page_form->dataRecord["source"]).'" ["'.$searchterm.'"] {'."\n";
+					# if providing a regex, special chars must already be quoted as intended
+					if($app->functions->is_valid_sieve_regex($page_form->dataRecord["searchterm"])) {
+						$searchterm = $this->sieve_string($page_form->dataRecord["searchterm"], true);
+						$content .= 'if header :regex "'.strtolower($page_form->dataRecord["source"]).'" ["'.$searchterm.'"] {'."\n";
+					} else {
+						// an invalid expression would stop the whole script, the rule never matches instead
+						$content .= "if false {\n";
+					}
 				} elseif($page_form->dataRecord["op"] == 'contains') {
 					// Use native :contains which is case-insensitive by default
 					$content .= 'if header :contains "'.strtolower($page_form->dataRecord["source"]).'" "'.$searchterm_escaped.'" {'."\n";
@@ -193,24 +196,24 @@ class mail_user_filter_plugin {
 				} elseif ($page_form->dataRecord["op"] == 'begins') {
 					// Use :matches with wildcard for begins-with (case-insensitive by default)
 					// Escape glob wildcards in searchterm
-					$searchterm_glob = str_replace(array('*', '?', '\\'), array('\\*', '\\?', '\\\\'), $searchterm_escaped);
+					$searchterm_glob = $this->sieve_string(str_replace(array('\\', '*', '?'), array('\\\\', '\\*', '\\?'), $page_form->dataRecord["searchterm"]));
 					$content .= 'if header :matches "'.strtolower($page_form->dataRecord["source"]).'" "'.$searchterm_glob.'*" {'."\n";
 				} elseif ($page_form->dataRecord["op"] == 'ends') {
 					// Use :matches with wildcard for ends-with (case-insensitive by default)
 					// Escape glob wildcards in searchterm
-					$searchterm_glob = str_replace(array('*', '?', '\\'), array('\\*', '\\?', '\\\\'), $searchterm_escaped);
+					$searchterm_glob = $this->sieve_string(str_replace(array('\\', '*', '?'), array('\\\\', '\\*', '\\?'), $page_form->dataRecord["searchterm"]));
 					$content .= 'if header :matches "'.strtolower($page_form->dataRecord["source"]).'" "*'.$searchterm_glob.'" {'."\n";
 				}
 			}
 
 			if($page_form->dataRecord["action"] == 'move') {
-				$content .= '    fileinto "'.$page_form->dataRecord["target"].'";' . "\n    stop;\n";
+				$content .= '    fileinto "'.$this->sieve_string($page_form->dataRecord["target"]).'";' . "\n    stop;\n";
 			} elseif ($page_form->dataRecord["action"] == 'keep') {
 				$content .= "    keep;\n";
 			} elseif ($page_form->dataRecord["action"] == 'stop') {
 				$content .= "    stop;\n";
 			} elseif ($page_form->dataRecord["action"] == 'reject') {
-				$content .= '    reject "'.$page_form->dataRecord["target"].'";' . "\n    stop;\n";
+				$content .= '    reject "'.$this->sieve_string($page_form->dataRecord["target"]).'";' . "\n    stop;\n";
 			} else {
 				$content .= "    discard;\n    stop;\n";
 			}
@@ -251,18 +254,28 @@ if ( ".'$RETURNCODE'." != 1 )
 ";
 			}
 
-			$content .= "if (/^".$page_form->dataRecord["source"].": ";
+			$header = "if (/^".$page_form->dataRecord["source"].": ";
+			$searchterm = preg_quote($page_form->dataRecord["searchterm"], '/');
 
-			$searchterm = preg_quote($page_form->dataRecord["searchterm"]);
-
-			if($page_form->dataRecord["op"] == 'contains') {
-				$content .= ".*".$searchterm."/:h)\n";
+			if($page_form->dataRecord["source"] == 'Size') {
+				//* KB with the unit k, otherwise MB, as in the Sieve rule
+				$unit = (strtolower(substr(trim($page_form->dataRecord["searchterm"]), -1)) == 'k') ? 1024 : 1048576;
+				$content .= 'if ($SIZE > '.(intval($page_form->dataRecord["searchterm"]) * $unit).")\n";
+			} elseif($page_form->dataRecord["op"] == 'domain') {
+				$content .= $header.".*@".$searchterm."(>|\\s|$)/:h)\n";
+			} elseif($page_form->dataRecord["op"] == 'localpart') {
+				$content .= $header."(.*[<\\s])?".$searchterm."@/:h)\n";
+			} elseif($page_form->dataRecord["op"] == 'regex') {
+				//* the panel refuses regular expressions for maildrop servers, such a rule never matches
+				$content .= "if (0)\n";
+			} elseif($page_form->dataRecord["op"] == 'contains') {
+				$content .= $header.".*".$searchterm."/:h)\n";
 			} elseif ($page_form->dataRecord["op"] == 'is') {
-				$content .= $searchterm."$/:h)\n";
+				$content .= $header.$searchterm."$/:h)\n";
 			} elseif ($page_form->dataRecord["op"] == 'begins') {
-				$content .= $searchterm."/:h)\n";
+				$content .= $header.$searchterm."/:h)\n";
 			} elseif ($page_form->dataRecord["op"] == 'ends') {
-				$content .= ".*".$searchterm."$/:h)\n";
+				$content .= $header.".*".$searchterm."$/:h)\n";
 			}
 
 			$content .= "{\n";
@@ -286,6 +299,22 @@ if ( ".'$RETURNCODE'." != 1 )
 		}
 
 		return $content;
+	}
+
+	/*
+		The value as the content of a Sieve string. With $raw the escapes of the value are kept
+		(regular expressions), only a double quote or a backslash at the end without an escape gets one.
+	*/
+	private function sieve_string($value, $raw = false) {
+		if(!$raw) return str_replace(array('\\', '"'), array('\\\\', '\\"'), $value);
+		$out = '';
+		$len = strlen($value);
+		for($i = 0; $i < $len; $i++) {
+			if($value[$i] == '\\') $out .= ($i + 1 < $len) ? '\\'.$value[++$i] : '\\\\';
+			elseif($value[$i] == '"') $out .= '\\"';
+			else $out .= $value[$i];
+		}
+		return $out;
 	}
 
 

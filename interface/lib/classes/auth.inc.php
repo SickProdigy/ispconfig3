@@ -221,7 +221,7 @@ class auth {
 			$user = $app->db->queryOneRecord("SELECT * FROM sys_user WHERE userid = ?", $userid);
 			$groups = explode(',', $user['groups']);
 			$key = array_search($groupid, $groups);
-			unset($groups[$key]);
+			if($key !== false) unset($groups[$key]);
 			$groups_string = implode(',', $groups);
 			$sql = "UPDATE sys_user SET `groups` = ? WHERE userid = ?";
 			$app->db->query($sql, $groups_string, $userid);
@@ -286,6 +286,75 @@ class auth {
 			$app->error($app->lng('security_check1_txt').' '.$permission.' '.$app->lng('security_check2_txt'));
 		}
 
+	}
+
+	/**
+	 * Key of a client address in attempts_login, an IPv6 address counts for its /64 network.
+	 */
+	public function login_attempt_key($address = null) {
+		if($address === null) $address = $_SERVER['REMOTE_ADDR'];
+		$bin = @inet_pton($address);
+		if($bin !== false && strlen($bin) == 16 && substr($bin, 0, 12) !== "\0\0\0\0\0\0\0\0\0\0\xff\xff") {
+			$address = bin2hex(substr($bin, 0, 8)).'::/64';
+		}
+		return md5($address);
+	}
+
+	/**
+	 * Counts a login attempt of the client address before the password is checked.
+	 * Returns false when there were more than $limit attempts within $minutes.
+	 */
+	public function login_attempt($limit, $minutes, $address = null) {
+		global $app;
+		$key = $this->login_attempt_key($address);
+		$minutes = intval($minutes);
+		$app->db->query("DELETE FROM `attempts_login` WHERE `login_time` < (NOW() - INTERVAL 1 HOUR)");
+		$app->db->query("UPDATE `attempts_login` SET `times` = `times` + 1, `login_time` = `login_time` WHERE `ip` = ? AND `login_time` > (NOW() - INTERVAL $minutes MINUTE) ORDER BY `login_time` DESC LIMIT 1", $key);
+		if($app->db->affectedRows() == 0) {
+			$app->db->query("INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())", $key);
+		}
+		$attempts = $app->db->queryOneRecord("SELECT SUM(`times`) AS `times` FROM `attempts_login` WHERE `ip` = ? AND `login_time` > (NOW() - INTERVAL $minutes MINUTE)", $key);
+		return $attempts['times'] <= $limit;
+	}
+
+	/**
+	 * A successful login does not count as an attempt.
+	 */
+	public function login_attempt_success($address = null) {
+		global $app;
+		$app->db->query("UPDATE `attempts_login` SET `times` = `times` - 1, `login_time` = `login_time` WHERE `ip` = ? AND `times` > 0 ORDER BY `login_time` DESC LIMIT 1", $this->login_attempt_key($address));
+	}
+
+	/**
+	 * Checks that the user of a panel session still exists, is active and has the password of the login.
+	 * Mail users (userid 0) are checked against the password stamp of their mailbox and the client of the mailbox.
+	 */
+	public function is_session_user_valid($user) {
+		global $app;
+
+		if(!is_array($user)) return false;
+		$userid = $app->functions->intval($user['userid']);
+		if($userid > 0) {
+			$rec = $app->db->queryOneRecord("SELECT passwort, active FROM sys_user WHERE userid = ?", $userid);
+			return is_array($rec) && $rec['active'] == 1 && isset($user['passwort']) && hash_equals((string)$rec['passwort'], (string)$user['passwort']);
+		}
+
+		if(empty($user['mailuser_id']) || empty($user['pw_stamp'])) return false;
+		$rec = $app->db->queryOneRecord("SELECT mail_user.password, client.canceled FROM mail_user LEFT JOIN sys_group ON sys_group.groupid = mail_user.sys_groupid LEFT JOIN client ON client.client_id = sys_group.client_id WHERE mail_user.mailuser_id = ?", $app->functions->intval($user['mailuser_id']));
+		return is_array($rec) && $rec['canceled'] != 'y' && hash_equals(hash('sha256', (string)$rec['password']), (string)$user['pw_stamp']);
+	}
+
+	/**
+	 * Checks the current password of the logged in user before his password or second factor changes.
+	 * The check counts as a login attempt of the client address and has the limit of the login.
+	 */
+	public function check_current_password($password, $saved_password) {
+		if(!$this->login_attempt(6, 1)) return false;
+		$password = (string)$password;
+		$saved_password = stripslashes((string)$saved_password);
+		if($password === '' || $saved_password === '' || !hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) return false;
+		$this->login_attempt_success();
+		return true;
 	}
 
 	/**
@@ -393,7 +462,11 @@ class auth {
 		if(!isset($_SESSION['_csrf'])) $_SESSION['_csrf'] = array();
 		if(!isset($_SESSION['_csrf_timeout'])) $_SESSION['_csrf_timeout'] = array();
 		$_SESSION['_csrf'][$_csrf_id] = $_csrf_key;
-		$_SESSION['_csrf_timeout'][$_csrf_id] = time() + 3600; // timeout hash in 1 hour
+		$_SESSION['_csrf_timeout'][$_csrf_id] = time() + 86400; // a form that stays open during a working day can still be saved
+		// every page with a form or list adds a token, keep the newest 200
+		foreach(array_slice(array_keys($_SESSION['_csrf']), 0, -200) as $old_id) {
+			unset($_SESSION['_csrf'][$old_id], $_SESSION['_csrf_timeout'][$old_id]);
+		}
 
 		return array('csrf_id' => $_csrf_id,'csrf_key' => $_csrf_key);
 	}

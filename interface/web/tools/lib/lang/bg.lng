@@ -9,5 +9,6 @@ $wb['Interface'] = 'Interface';
 $wb['Sync Tools'] = 'Sync Tools';
 $wb['Import'] = 'Import';
 $wb['ISPConfig 3 mail'] = 'ISPConfig 3 mail';
-$wb['PDNS Tupa'] = 'PowerDNS Tupa';
+$wb['Security'] = 'Security';
+$wb['Security check'] = 'Security check';
 ?>

@@ -6,3 +6,5 @@ $wb['active_txt'] = 'Ativo';
 $wb['source_error_notempty'] = 'Destinatário de retransmissão está vazio.';
 $wb['type_txt'] = 'Tipo';
 $wb['limit_mailfilter_txt'] = 'O limite de filtros de email para esta conta foi alcançado.';
+$wb['source_error_regex'] = 'The relay recipient must be an email address or @domain.';
+$wb['access_error_regex'] = 'The access value must be OK.';

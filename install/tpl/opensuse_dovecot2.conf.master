@@ -22,13 +22,13 @@ userdb {
   driver = sql
 }
 plugin {
-  quota = dict:user::file:/var/vmail/%d/%n/.quotausage
+  quota = dict:user::file:%h/.quotausage
 
   # no longer needed, as 'sieve' is in userdb extra fields:
-  sieve=/var/vmail/%d/%n/.sieve
+  sieve=%h/.sieve
 
-  sieve_before=/var/vmail/%d/%n/.ispconfig-before.sieve
-  sieve_after=/var/vmail/%d/%n/.ispconfig.sieve
+  sieve_before=%h/.ispconfig-before.sieve
+  sieve_after=%h/.ispconfig.sieve
   sieve_max_script_size = 2M
   sieve_max_actions = 100
   sieve_max_redirects = 25

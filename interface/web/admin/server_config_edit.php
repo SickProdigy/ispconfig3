@@ -90,6 +90,7 @@ class page_action extends tform_actions {
 		if(isset($this->dataRecord['mailbox_size_limit']) && $this->dataRecord['mailbox_size_limit'] != 0 && $this->dataRecord['mailbox_size_limit'] < $this->dataRecord['message_size_limit']) {
 			$app->tform->errorMessage .= $app->tform->lng("error_mailbox_message_size_txt").'<br>';
 		}
+		$app->tform->stored_values = array_map('stripslashes', $app->getconf->get_server_config_raw($this->id)[$app->tform->getCurrentTab()] ?? array());
 		parent::onSubmit();
 	}
 	
@@ -164,11 +165,13 @@ class page_action extends tform_actions {
 			}
 			
 			if($app->tform->errorMessage == '') {
-				$server_config_array[$section] = $app->tform->encode($this->dataRecord, $section);
-				if ((! is_array($server_config_array[$section])) || count($server_config_array[$section]) == 0 ) {
+				$section_values = $app->tform->encode($this->dataRecord, $section);
+				if ((! is_array($section_values)) || count($section_values) == 0 ) {
 					$errMsg = sprintf( $app->tform->lng("server_config_error_section_not_updated"), $section );
 					$app->tpl->setVar('error', $errMsg);
 				} else {
+					//* keep the keys of the section that are not fields of this form
+					$server_config_array[$section] = array_merge((array)($server_config_array[$section] ?? array()), $section_values);
 					$server_config_str = $app->ini_parser->get_ini_string($server_config_array);
 
 					if (count($server_config_array) == 0 || $server_config_str == '') {

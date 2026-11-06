@@ -155,6 +155,14 @@ $form["tabs"]['php_fastcgi'] = array(
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array(
+				0 => array('type' => 'CUSTOM',
+					'class' => 'validate_server_config',
+					'function' => 'path',
+					'allow_empty' => true,
+					'errmsg' => 'php_path_error_regex'
+				),
+			),
 			'default' => '',
 			'value' => '',
 			'width' => '40',
@@ -168,6 +176,14 @@ $form["tabs"]['php_fastcgi'] = array(
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array(
+				0 => array('type' => 'CUSTOM',
+					'class' => 'validate_server_config',
+					'function' => 'path',
+					'allow_empty' => true,
+					'errmsg' => 'php_path_error_regex'
+				),
 			),
 			'default' => '',
 			'value' => '',
@@ -197,6 +213,13 @@ $form["tabs"]['php_fpm'] = array(
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array(
+				0 => array('type' => 'REGEX',
+					//* service name, optionally with the directory of its init script; the server uses the name for systemd
+					'regex' => '/^$|^(?!.*\.\.)(\/([a-zA-Z0-9._-]+\/)*)?[a-zA-Z0-9@_][a-zA-Z0-9.@_-]{0,127}$/D',
+					'errmsg' => 'php_fpm_init_script_error_regex'
+				),
+			),
 			'default' => '',
 			'value' => '',
 			'width' => '40',
@@ -210,6 +233,14 @@ $form["tabs"]['php_fpm'] = array(
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array(
+				0 => array('type' => 'CUSTOM',
+					'class' => 'validate_server_config',
+					'function' => 'path',
+					'allow_empty' => true,
+					'errmsg' => 'php_path_error_regex'
+				),
 			),
 			'default' => '',
 			'value' => '',
@@ -225,6 +256,14 @@ $form["tabs"]['php_fpm'] = array(
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array(
+				0 => array('type' => 'CUSTOM',
+					'class' => 'validate_server_config',
+					'function' => 'path',
+					'allow_empty' => true,
+					'errmsg' => 'php_path_error_regex'
+				),
+			),
 			'default' => '',
 			'value' => '',
 			'width' => '40',
@@ -238,6 +277,14 @@ $form["tabs"]['php_fpm'] = array(
 					'type' => 'STRIPTAGS'),
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
+			),
+			'validators' => array(
+				0 => array('type' => 'CUSTOM',
+					'class' => 'validate_server_config',
+					'function' => 'path',
+					'allow_empty' => true,
+					'errmsg' => 'php_path_error_regex'
+				),
 			),
 			'default' => '',
 			'value' => '',
@@ -266,7 +313,7 @@ $form["tabs"]['php_cli'] = array (
 				),
 				1 => array (
 					'type' => 'REGEX',
-					'regex' => '/^\/[a-zA-Z0-9\/\-\_\.\s]*$/',
+					'regex' => '/^\/[a-zA-Z0-9\/\-\_\. ]*$/D',
 					'errmsg'=> 'php_cli_binary_error_regex'
 				),
 			),
@@ -285,7 +332,7 @@ $form["tabs"]['php_cli'] = array (
 				),
 				1 => array (
 					'type' => 'REGEX',
-					'regex' => '/^[a-zA-Z0-9\-\_]*$/',
+					'regex' => '/^(?!-)[a-zA-Z0-9\-\_]*$/D',
 					'errmsg'=> 'php_cli_jk_section_error_regex'
 				),
 			),

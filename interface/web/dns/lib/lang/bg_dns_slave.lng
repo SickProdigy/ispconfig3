@@ -11,7 +11,9 @@ $wb['origin_error_empty'] = 'Полето с зоната е празно.';
 $wb['origin_error_unique'] = 'Вече има запис за тази зона.';
 $wb['origin_error_regex'] = 'Името на зоната е в грешен формат.';
 $wb['ns_error_regex'] = 'NS е в грешен формат.';
+$wb['ns_error_public'] = 'NS: only public IP addresses can be used.';
 $wb['eg_domain_tld'] = 'примерно domain.tld.';
 $wb['ipv4_form_txt'] = 'Separate multiple IPs with commas';
 $wb['secondary_zone_txt'] = 'Secondary DNS Zone';
+$wb['xfer_error_regex'] = 'Zone transfers: Please use a valid IP range, one or more IP addresses separated by a comma or use the keyword: any';
 ?>

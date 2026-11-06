@@ -45,4 +45,9 @@ $wb['no_records_txt'] = 'Nenhuma extensão encontrada';
 $wb['postinstall_info_txt'] = 'Informação';
 $wb['free_limits_txt'] = 'Limites de uso gratuito';
 $wb['pending_installs_txt'] = 'There are pending extensions to install. Please wait a minute, they will show up in the list soon.';
+$wb['signature_txt'] = 'Signature';
+$wb['allow_unsigned_txt'] = 'Install anyway';
+$wb['allow_unsigned_desc_txt'] = 'also when the package has no valid signature of a trusted key';
+$wb['update_anyway_txt'] = 'Update anyway';
+$wb['signature_confirm_txt'] = 'The package has no valid signature of a trusted key. Confirm the install or update to use it anyway.';
 ?>

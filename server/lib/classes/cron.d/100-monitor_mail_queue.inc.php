@@ -87,7 +87,7 @@ class cronjob_monitor_mail_queue extends cronjob {
 		/*
 		 *  The last line has more informations
 		 */
-		$tmp = explode("\n", $data['output']);
+		$tmp = explode("\n", trim($data['output']));
 		$more = $tmp[sizeof($tmp) - 1];
 		$res = $this->_getIntArray($more);
 		$data['bytes'] = (isset($res[0]))?$res[0]:0;

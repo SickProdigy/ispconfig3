@@ -41,11 +41,11 @@ class vm_openvz_plugin {
 		// also make sure that the user can not delete domain created by a admin
 		if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE openvz_vm SET sys_groupid = ? WHERE vm_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE openvz_vm SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ? WHERE vm_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE openvz_vm SET sys_groupid = ? WHERE vm_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE openvz_vm SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ? WHERE vm_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 
 		// Set the VEID
@@ -90,14 +90,14 @@ class vm_openvz_plugin {
 		// also make sure that the user can not delete domain created by a admin
 		if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE openvz_vm SET sys_groupid = ? WHERE vm_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE openvz_vm SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ? WHERE vm_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 		if($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($this->dataRecord["client_group_id"])) {
 			$client_group_id = $app->functions->intval($this->dataRecord["client_group_id"]);
-			$app->db->query("UPDATE openvz_vm SET sys_groupid = ? WHERE vm_id = ?", $client_group_id, $this->id);
+			$app->db->query("UPDATE openvz_vm SET sys_userid = IF(sys_groupid = ?, sys_userid, ?), sys_groupid = ? WHERE vm_id = ?", $client_group_id, $_SESSION['s']['user']['userid'], $client_group_id, $this->id);
 		}
 
-		if(isset($this->dataRecord["ostemplate_id"]) && $this->oldDataRecord["ostemplate_id"] != $this->dataRecord["ostemplate_id"]) {
+		if(isset($this->dataRecord["template_id"]) && $this->oldDataRecord["template_id"] != $this->dataRecord["template_id"]) {
 			$this->applyTemplate();
 		}
 
@@ -140,6 +140,7 @@ class vm_openvz_plugin {
 		global $app, $conf;
 
 		$tpl = $app->db->queryOneRecord("SELECT * FROM openvz_template WHERE template_id = ?", $this->dataRecord["template_id"]);
+		if(!is_array($tpl)) return;
 
 		$sql = "UPDATE openvz_vm SET ";
 		$sql .= "diskspace = ?, ";
@@ -153,7 +154,7 @@ class vm_openvz_plugin {
 		$sql .= "create_dns = ?, ";
 		$sql .= "capability = ?, ";
 		$sql .= "features = ?, ";
-		$sql .= "iptables = ? ";
+		$sql .= "iptables = ?, ";
 		$sql .= "custom = ? ";
 		$sql .= "WHERE vm_id = ?";
 		$app->db->query($sql, $tpl['diskspace'], $tpl['ram'], $tpl['ram_burst'], $tpl['cpu_units'], $tpl['cpu_num'], $tpl['cpu_limit'], $tpl['io_priority'], $tpl['nameserver'], $tpl['create_dns'], $tpl['capability'], $tpl['features'], $tpl['iptables'], $tpl['custom'], $this->id);
@@ -210,7 +211,7 @@ class vm_openvz_plugin {
 		$tpl->setVar('cpu_units', $vm['cpu_units']);
 		$tpl->setVar('cpu_limit', $vm['cpu_limit']);
 
-		$hostname = str_replace('{VEID}', $vm['veid'], $vm['hostname']);
+		$hostname = str_ireplace('{VEID}', $vm['veid'], $vm['hostname']);
 
 		$tpl->setVar('hostname', $hostname);
 
@@ -250,15 +251,16 @@ class vm_openvz_plugin {
 
 		if($vm['create_dns'] != 'y') return;
 
-		$full_hostname = str_replace('{VEID}', $vm['veid'], $vm['hostname']);
+		$full_hostname = str_ireplace('{VEID}', $vm['veid'], $vm['hostname']);
 		$hostname_parts = explode('.', $full_hostname);
 		$hostname = $hostname_parts[0];
 		unset($hostname_parts[0]);
 		$zone = implode('.', $hostname_parts);
 		unset($hostname_parts);
 
-		// Find the dns zone
-		$zone_rec = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE origin = ?", $zone);
+		// Find the dns zone, only a zone that the user may change
+		if(!is_object($app->tform)) $app->uses('tform');
+		$zone_rec = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE origin = ? AND ".$app->tform->getAuthSQL('u'), $zone);
 		$rr_rec = $app->db->queryOneRecord("SELECT * FROM dns_rr WHERE zone = ? AND name = ?", $zone_rec['id'], $hostname);
 
 		if($zone_rec['id'] > 0) {

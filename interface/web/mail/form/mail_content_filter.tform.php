@@ -43,6 +43,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "filter";
 $form["list_default"] = "mail_content_filter_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('pattern', 'data');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -80,6 +81,9 @@ $form["tabs"]['filter'] = array (
 			'formtype' => 'TEXT',
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'pattern_error_empty'),
+				1 => array ( 'type' => 'REGEX',
+					'regex' => '/^[^\x00-\x1F\x7F]*$/D',
+					'errmsg'=> 'pattern_error_regex'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -89,6 +93,10 @@ $form["tabs"]['filter'] = array (
 		'data' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'TEXT',
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^[^\x00-\x1F\x7F]*$/D',
+					'errmsg'=> 'data_error_regex'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',

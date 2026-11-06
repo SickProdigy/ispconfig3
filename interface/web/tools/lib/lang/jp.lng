@@ -9,4 +9,5 @@ $wb['Sync Tools'] = '同期ツール';
 $wb['Resync'] = '再同期';
 $wb['Import'] = 'インポート';
 $wb['ISPConfig 3 mail'] = 'ISPConfig 3メール';
-$wb['PDNS Tupa'] = 'PowerDNS Tupa';
+$wb['Security'] = 'Security';
+$wb['Security check'] = 'Security check';

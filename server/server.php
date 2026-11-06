@@ -64,7 +64,7 @@ $conf['server_id'] = intval($conf['server_id']);
 /*
  * Try to Load the server configuration from the master-db
  */
-if ($app->dbmaster->testConnection()) {
+if (is_object($app->dbmaster) && $app->dbmaster->testConnection()) {
 	$server_db_record = $app->dbmaster->queryOneRecord("SELECT * FROM server WHERE server_id = ?", $conf['server_id']);
 
 	if(!is_array($server_db_record)) die('Unable to load the server configuration from database.');
@@ -160,7 +160,7 @@ $needStartCore = true;
 /*
  * Next we try to process the datalog
  */
-if ($app->db->testConnection() && $app->dbmaster->testConnection()) {
+if (is_object($app->db) && $app->db->testConnection() && is_object($app->dbmaster) && $app->dbmaster->testConnection()) {
 
 	// Check if there is anything to update
 	if ($conf['mirror_server_id'] > 0) {
@@ -169,7 +169,12 @@ if ($app->db->testConnection() && $app->dbmaster->testConnection()) {
 		$tmp_rec = $app->dbmaster->queryOneRecord("SELECT count(server_id) as number from sys_datalog WHERE datalog_id > ? AND (server_id = ? OR server_id = 0)", $conf['last_datalog_id'], $conf['server_id']);
 	}
 
-	$tmp_num_records = $tmp_rec['number'];
+	if(is_array($tmp_rec)) {
+		$tmp_num_records = $tmp_rec['number'];
+	} else {
+		$tmp_num_records = 0;
+		$app->log('Unable to read the datalog of the master server, no changes processed.', LOGLEVEL_ERROR);
+	}
 	unset($tmp_rec);
 
 	//** Load required base-classes
@@ -181,7 +186,10 @@ if ($app->db->testConnection() && $app->dbmaster->testConnection()) {
 
 	$app->plugins->raiseAction('server_plugins_loaded', '');
 
-	if ($tmp_num_records > 0) {
+	if ($tmp_num_records > 0 && ($app->modules->load_failed || $app->plugins->load_failed)) {
+		//* Without all modules and plugins the changes would be applied incompletely, they stay queued
+		$app->log('Not all modules and plugins could be loaded, the '.$tmp_num_records.' queued changes are not processed.', LOGLEVEL_WARN);
+	} elseif ($tmp_num_records > 0) {
 		$app->log("Found $tmp_num_records changes, starting update process.", LOGLEVEL_DEBUG);
 		//** Go through the sys_datalog table and call the processing functions
 		//** from the modules that are hooked on to the table actions
@@ -195,10 +203,10 @@ if ($app->db->testConnection() && $app->dbmaster->testConnection()) {
 	$needStartCore = false;
 
 } else {
-	if (!$app->db->connect->testConnection()) {
-		$app->log('Unable to connect to local server.' . $app->db->errorMessage, LOGLEVEL_WARN);
+	if (!is_object($app->db) || !$app->db->testConnection()) {
+		$app->log('Unable to connect to local server.' . (is_object($app->db) ? $app->db->errorMessage : ''), LOGLEVEL_WARN);
 	} else {
-		$app->log('Unable to connect to master server.' . $app->dbmaster->errorMessage, LOGLEVEL_WARN);
+		$app->log('Unable to connect to master server.' . (is_object($app->dbmaster) ? $app->dbmaster->errorMessage : ''), LOGLEVEL_WARN);
 	}
 }
 

@@ -18,3 +18,4 @@ $wb['data_error_empty'] = 'NAPTR záznam je prázdný.';
 $wb['naptr_error_regex'] = 'Invalid NAPTR record.  The NAPTR record must include Order, Pref and either Regex or Replacement.';
 $wb['ttl_range_error'] = 'Min. TTL doba je 60 sekund.';
 $wb['record_parse_error'] = 'Could not parse the record found in database.';
+$wb['aux_range_error'] = 'The order must be between 0 and 65535.';

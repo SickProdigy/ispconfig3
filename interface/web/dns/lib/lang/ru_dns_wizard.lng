@@ -28,6 +28,8 @@ $wb['error_domain_regex'] = 'Домен содержит некорректны�
 $wb['error_ns1_regex'] = 'NS1 содержит некорректные символы.';
 $wb['error_ns2_regex'] = 'NS2 содержит некорректные символы.';
 $wb['error_email_regex'] = 'Некорректный формат адреса электронной почты.';
+$wb['error_ip_regex'] = 'Invalid IPv4 address.';
+$wb['error_ipv6_regex'] = 'Invalid IPv6 address.';
 $wb['dns_zone_txt'] = 'DNS Zone';
 $wb['globalsearch_resultslimit_of_txt'] = 'из';
 $wb['globalsearch_resultslimit_results_txt'] = 'результаты';
@@ -42,4 +44,6 @@ $wb['error_no_server_id'] = 'Не указан сервер.';
 $wb['error_not_allowed_server_id'] = 'Выбранный сервер не доступен для этой учетной записи.';
 $wb['dnssec_txt'] = 'Sign zone (DNSSEC)';
 $wb['limit_dns_zone_txt'] = 'Максимальное число DNS-зон для вашей учетной записи, достигнуто';
+$wb['error_template_lines'] = 'The template contains unknown sections in the lines: %s';
+$wb['error_zone_exists'] = 'There is already a zone with this name.';
 ?>

@@ -111,6 +111,8 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app;
+		//* The record type is the one of the form, not a posted value
+		$this->dataRecord['type'] = $app->tform->formDef['tabs']['dns']['fields']['type']['default'];
 
 		// Check the client limits, if user is not the admin
 		if($_SESSION['s']['user']['typ'] != 'admin') { // if user is not admin
@@ -127,11 +129,18 @@ class page_action extends tform_actions {
 			}
 		} // end if user is not admin
 
-		// Check CA
-		if($this->dataRecord['ca_issue'] == '') $this->error('ca_error_txt');
+		// Check CA, it must be one of the CAs of the list; issuer and flag are taken from the CA
+		$ca = $app->db->queryOneRecord("SELECT ca_issue, ca_critical FROM dns_ssl_ca WHERE id = ? AND active = 'Y' AND ca_issue != ''", $app->functions->intval($this->dataRecord['ca_list']));
+		if(!is_array($ca)) {
+			$this->error('ca_error_txt');
+		} else {
+			$this->dataRecord['ca_issue'] = $ca['ca_issue'];
+			$this->dataRecord['ca_critical'] = $ca['ca_critical'];
+		}
+		unset($ca);
 
 		// Get the parent soa record of the domain
-		$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('r'), $_POST['zone']);
+		$soa = $app->db->queryOneRecord("SELECT * FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('u'), $_POST['zone']);
 		$this->dataRecord['name'] = $soa['origin'];
 
 		// Check if Domain belongs to user
@@ -153,7 +162,7 @@ class page_action extends tform_actions {
 			$options=explode(',', $this->dataRecord['options']);
 			foreach($options as $option) {
 				if(trim($option) != '') {
-					if(preg_match('/^(\w+|d\+)=(\w+|d\+)/', $option)) {
+					if(preg_match('/^(\w+|d\+)=(\w+|d\+)$/D', $option)) {
 						$this->dataRecord['data'] = $this->dataRecord['data'] . '; '.$option;
 					} else {
 						$this->error('ca_option_error');
@@ -173,7 +182,7 @@ class page_action extends tform_actions {
 		}
 
 		// Check for duplicate
-		$temp = $app->db->queryOneRecord("SELECT * FROM dns_rr WHERE type = 'CAA' AND name = ? AND data = ? AND active = ?", $this->dataRecord['name'], $this->dataRecord['data'], $POST['active']);
+		$temp = $app->db->queryOneRecord("SELECT * FROM dns_rr WHERE zone = ? AND type = 'CAA' AND name = ? AND data = ? AND id != ?", $soa['id'], $this->dataRecord['name'], $this->dataRecord['data'], $this->id);
 		if(is_array($temp)) $this->error('caa_exists_error');
 		unset($temp);
 		
@@ -181,6 +190,8 @@ class page_action extends tform_actions {
 		$dns_rr = $app->db->queryOneRecord("SELECT serial FROM dns_rr WHERE id = ?", $this->id);
 		$this->dataRecord['serial'] = $app->validate_dns->increase_serial($dns_rr['serial']);
 		$this->dataRecord['stamp'] = date('Y-m-d H:i:s');
+
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}

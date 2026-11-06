@@ -42,7 +42,6 @@ function process_login_request(app $app, &$error, $conf, $module)
 	if (!preg_match("/^.{1,256}$/i", $_POST['password'])) $error = $app->lng('pw_error_length');
 
 	//** importing variables
-	$ip = md5($_SERVER['REMOTE_ADDR']);
 	$username = $_POST['username'];
 	$password = $_POST['password'];
 	$loginAs = false;
@@ -57,12 +56,8 @@ function process_login_request(app $app, &$error, $conf, $module)
 
 	$loginAs = is_login_as($app, $username, $password);
 
-	//* Check if there are already wrong logins
-	$sql = "SELECT * FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 1 MINUTE) LIMIT 1";
-	$alreadyfailed = $app->db->queryOneRecord($sql, $ip);
-
-	//* too many failed logins
-	if ($alreadyfailed['times'] > 5) {
+	//* too many logins
+	if (!$app->auth->login_attempt(6, 1)) {
 		$error = $app->lng('error_user_too_many_logins');
 		return;
 	}
@@ -86,28 +81,33 @@ function process_login_request(app $app, &$error, $conf, $module)
 			return;
 		}
 
-		// User login right, so attempts can be deleted
-		$sql = "DELETE FROM `attempts_login` WHERE `ip`=?";
-		$app->db->query($sql, $ip);
+		// User login right, so it does not count as attempt
+		$app->auth->login_attempt_success();
 		$user = $app->db->toLower($user);
 
-		if ($loginAs) $oldSession = $_SESSION['s'];
+		if ($loginAs) {
+			//* the session of the admin or reseller is the way back; the way back itself keeps no session of the client
+			$back = isset($_SESSION['s_old']['user']['userid']) && $_SESSION['s_old']['user']['userid'] == $user['userid'];
+			$oldSession = $back ? null : $_SESSION['s'];
+			$plugin_cache = isset($_SESSION['s']['plugin_cache']) ? $_SESSION['s']['plugin_cache'] : null;
+		}
 
 		// Session regenerate causes login problems on some systems, see Issue #3827
 		// Set session_regenerate_id to no in security settings, it you encounter
 		// this problem.
 		$app->uses('getconf');
 		$security_config = $app->getconf->get_security_config('permissions');
-		if (!$loginAs && (!isset($security_config['session_regenerate_id']) || $security_config['session_regenerate_id'] != 'no')) {
+		if (!isset($security_config['session_regenerate_id']) || $security_config['session_regenerate_id'] != 'no') {
 			session_regenerate_id(true);
 		}
 		$_SESSION = array();
-		if ($loginAs) $_SESSION['s_old'] = $oldSession; // keep the way back!
+		if ($loginAs && $oldSession) $_SESSION['s_old'] = $oldSession; // keep the way back!
+		$_SESSION['s']['log_id'] = bin2hex(random_bytes(16));
 		$_SESSION['s']['user'] = $user;
 		$_SESSION['s']['user']['theme'] = isset($user['app_theme']) ? $user['app_theme'] : 'default';
 		$_SESSION['s']['language'] = $app->functions->check_language($user['language']);
 		$_SESSION["s"]['theme'] = $_SESSION['s']['user']['theme'];
-		if ($loginAs) $_SESSION['s']['plugin_cache'] = $_SESSION['s_old']['plugin_cache'];
+		if ($loginAs) $_SESSION['s']['plugin_cache'] = $plugin_cache;
 
 		if (is_file(ISPC_WEB_PATH.'/'.$_SESSION['s']['user']['startmodule'].'/lib/module.conf.php')) {
 			include_once $app->functions->check_include_path(ISPC_WEB_PATH.'/'.$_SESSION['s']['user']['startmodule'].'/lib/module.conf.php');
@@ -132,7 +132,7 @@ function process_login_request(app $app, &$error, $conf, $module)
 		if ($loginAs) {
 			echo 'LOGIN_REDIRECT:'.$_SESSION['s']['module']['startpage'];
 			$app->plugin->raiseEvent('login', $username);
-			$app->auth_log('Successful login for user \''. $username .'\' ' . $msg . ' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session ID ' .session_id());
+			$app->auth_log('Successful login for user \''. $username .'\' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
 			exit;
 		} else {
 
@@ -159,24 +159,14 @@ function process_login_request(app $app, &$error, $conf, $module)
 				}
 				
 				$app->plugin->raiseEvent('login', $username);
-				$app->auth_log('Successful login for user \''. $username .'\' ' . $msg . ' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session ID ' .session_id());
+				$app->auth_log('Successful login for user \''. $username .'\' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
 				header('Location: ../index.php');
 				die();
 			}
 		}
 	} else {
-		if (!$alreadyfailed['times']) {
-			//* user login the first time wrong
-			$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-			$app->db->query($sql, $ip);
-		} elseif ($alreadyfailed['times'] >= 1) {
-			//* update times wrong
-			$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? AND `login_time` < NOW() ORDER BY `login_time` DESC LIMIT 1";
-			$app->db->query($sql, $ip);
-		}
 		//* Incorrect login - Username and password incorrect
 		$error = $app->lng('error_user_password_incorrect');
-		if ($app->db->errorMessage != '') $error .= '<br />'.$app->db->errorMessage != '';
 
 		$app->plugin->raiseEvent('login_failed', $username);
 		$app->auth_log('Failed login for user \''. $username .'\' from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s'));
@@ -197,6 +187,8 @@ function is_admin_ip_whitelisted($ip, $conf)
 	if (!file_exists($conf['admin_ip_whitelist_file'])) return true;
 
 	$file_lines = file($conf['admin_ip_whitelist_file']);
+	// an unreadable whitelist allows no address
+	if ($file_lines === false) return false;
 
 	$matches = array_filter($file_lines, function($v) use ($ip) {
 		$line = trim($v);
@@ -276,42 +268,35 @@ function in_addr_to_bitstring($in_addr)
  */
 function validate_and_fetch_user(app $app, $username, $password, $loginAs, $conf)
 {
-	if ($loginAs) {
-		$sql = "SELECT * FROM sys_user WHERE USERNAME = ? and PASSWORT = ?";
-		return $app->db->queryOneRecord($sql, (string)$username, (string)$password);
-	}
+	if ($loginAs) return get_login_as_user($app, $username, $password);
 
 	if (stristr($username, '@')) {
 		//* mailuser login
 		$sql = "SELECT * FROM mail_user WHERE login = ? or email = ?";
 		$mailuser = $app->db->queryOneRecord($sql, (string)$username, $app->functions->idn_encode($username));
 
-		return $mailuser
-			? build_fake_user($app, $username, $password, $mailuser, $conf)
-			: false;
+		if (!$mailuser) {
+			// same time as the password check of a known user
+			$app->auth->crypt_password($password);
+			return false;
+		}
+		return build_fake_user($app, $username, $password, $mailuser, $conf);
 	}
 
 	//* normal cp user login
 	$sql = "SELECT * FROM sys_user WHERE USERNAME = ?";
 	$user = $app->db->queryOneRecord($sql, (string)$username);
-	if (!$user) return false;
-
-	$saved_password = stripslashes($user['passwort']);
-	if (substr($saved_password, 0, 1) == '$') {
-		//* The password is encrypted with crypt
-		return hash_equals($saved_password, crypt(stripslashes($password), $saved_password))
-			? $user
-			: false;
+	if (!$user) {
+		// same time as the password check of a known user
+		$app->auth->crypt_password($password);
+		return false;
 	}
 
-	//* The password is md5 encrypted
-	if (!hash_equals($saved_password, md5($password))) return false;
-
-	// update password with secure algo
-	$sql = 'UPDATE `sys_user` SET `passwort` = ? WHERE `username` = ?';
-	$app->db->query($sql, $app->auth->crypt_password($password), (string)$username);
-
-	return $user;
+	//* Only passwords encrypted with crypt are accepted
+	$saved_password = stripslashes($user['passwort']);
+	return (substr($saved_password, 0, 1) == '$' && hash_equals($saved_password, crypt(stripslashes($password), $saved_password)))
+		? $user
+		: false;
 }
 
 /**
@@ -349,8 +334,35 @@ function build_fake_user(app $app, $username, $password, array $mailuser, $conf)
 		$user['app_theme'] = $conf['theme'];
 		$user['mailuser_id'] = $mailuser['mailuser_id'];
 		$user['default_group'] = $mailuser['sys_groupid'];
+		//* The session of the mail user ends when the mailbox password changes
+		$user['pw_stamp'] = hash('sha256', (string)$mailuser['password']);
+		//* Mailboxes of a canceled client have no panel login
+		if (!$app->auth->is_session_user_valid($user)) return false;
 	}
 
+	return $user;
+}
+
+/**
+ * The user of a "login as" or switch back: the user that login_as.php or logout.php stored in the session with the
+ * token. The token is used once and expires after 5 minutes.
+ * @param app $app
+ * @param $username
+ * @param $token
+ * @return array | bool
+ */
+function get_login_as_user(app $app, $username, $token)
+{
+	static $user = null;
+	if ($user === null) {
+		$login_as = isset($_SESSION['s']['login_as']) ? $_SESSION['s']['login_as'] : array();
+		unset($_SESSION['s']['login_as']);
+		$user = false;
+		if (isset($login_as['token']) && $login_as['expires'] >= time() && hash_equals($login_as['token'], (string)$token)) {
+			$tmp = $app->db->queryOneRecord("SELECT * FROM sys_user WHERE userid = ?", $login_as['userid']);
+			if ($tmp && $tmp['username'] === (string)$username) $user = $tmp;
+		}
+	}
 	return $user;
 }
 
@@ -386,8 +398,7 @@ function is_login_as(app $app, $username, $password)
 					$old_client = $app->db->queryOneRecord("SELECT client.client_id, client.parent_client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $old_client_group_id);
 
 					/* this is the reseller, that shall be re-logged in */
-					$sql = "SELECT * FROM sys_user WHERE USERNAME = ? and PASSWORT = ?";
-					$tmp = $app->db->queryOneRecord($sql, (string)$username, (string)$password);
+					$tmp = get_login_as_user($app, $username, $password);
 					$client_group_id = $app->functions->intval($tmp['default_group']);
 					$tmp_client = $app->db->queryOneRecord("SELECT client.client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
 
@@ -407,8 +418,7 @@ function is_login_as(app $app, $username, $password)
 			$res_client = $app->db->queryOneRecord("SELECT client.client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $res_client_group_id);
 
 			/* this is the user the reseller wants to 'login as' */
-			$sql = "SELECT * FROM sys_user WHERE USERNAME = ? and PASSWORT = ?";
-			$tmp = $app->db->queryOneRecord($sql, (string)$username, (string)$password);
+			$tmp = get_login_as_user($app, $username, $password);
 			$tmp_client = $app->db->queryOneRecord("SELECT client.client_id, client.parent_client_id FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $tmp["default_group"]);
 
 			if (!$tmp || $tmp_client["parent_client_id"] != $res_client["client_id"]) {
@@ -510,8 +520,10 @@ if (!empty($sys_config['company_name'])) {
 }
 
 // Custom Login
+$custom_login = '';
 if ($sys_config['custom_login_text'] != '') {
-	$custom_login = @($sys_config['custom_login_link'] != '') ? '<a href="'.$sys_config['custom_login_link'].'" target="_blank">'.$sys_config['custom_login_text'].'</a>' : $sys_config['custom_login_text'];
+	$custom_login = $app->functions->htmlentities($sys_config['custom_login_text']);
+	if (!empty($sys_config['custom_login_link'])) $custom_login = '<a href="'.$app->functions->htmlentities($sys_config['custom_login_link']).'" target="_blank">'.$custom_login.'</a>';
 }
 $app->tpl->setVar('custom_login', $custom_login);
 

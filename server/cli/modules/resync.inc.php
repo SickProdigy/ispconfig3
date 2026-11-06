@@ -59,13 +59,14 @@ class resync_cli extends cli {
         $this->swriteln("- Available commandline option -");
         $this->swriteln("---------------------------------");
         $this->swriteln("ispc resync - Show the ISPConfig resync options.");
-        $this->swriteln("ispc resync all - Resync all services.");
-        $this->swriteln("ispc resync web - Resync web services.");
-        $this->swriteln("ispc resync db - Resync database services.");
-        $this->swriteln("ispc resync mail - Resync mail services.");
-        $this->swriteln("ispc resync mailfilter - Resync mailfilter services.");
+        $this->swriteln("ispc resync all [server_id] - Resync all services.");
+        $this->swriteln("ispc resync web [server_id] - Resync web services.");
+        $this->swriteln("ispc resync db [server_id] - Resync database services.");
+        $this->swriteln("ispc resync mail [server_id] - Resync mail services.");
+        $this->swriteln("ispc resync mailfilter [server_id] - Resync mailfilter services.");
         $this->swriteln("ispc resync client - Resync client services.");
-        $this->swriteln("ispc resync dns - Resync DNS zones.");
+        $this->swriteln("ispc resync dns [server_id] - Resync DNS zones.");
+        $this->swriteln("server_id: only on the master of a multiserver setup, default: all servers.");
         $this->swriteln("---------------------------------");
         $this->swriteln();
     }
@@ -97,7 +98,7 @@ class resync_cli extends cli {
 
         // if server_id is 1 and we have multiple servers, use provided server_id
         if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
+            $server_id = (isset($arg[0])) ? intval($arg[0]) : 0;
         } else {
             $server_id = $conf['server_id'];
         }
@@ -130,7 +131,7 @@ class resync_cli extends cli {
 
         // if server_id is 1 and we have multiple servers, use provided server_id
         if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
+            $server_id = (isset($arg[0])) ? intval($arg[0]) : 0;
         } else {
             $server_id = $conf['server_id'];
         }
@@ -154,7 +155,7 @@ class resync_cli extends cli {
 
         // if server_id is 1 and we have multiple servers, use provided server_id
         if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
+            $server_id = (isset($arg[0])) ? intval($arg[0]) : 0;
         } else {
             $server_id = $conf['server_id'];
         }
@@ -196,7 +197,7 @@ class resync_cli extends cli {
 
         // if server_id is 1 and we have multiple servers, use provided server_id
         if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
+            $server_id = (isset($arg[0])) ? intval($arg[0]) : 0;
         } else {
             $server_id = $conf['server_id'];
         }
@@ -227,17 +228,20 @@ class resync_cli extends cli {
     public function client($arg) {
         global $app, $conf;
 
-        // if server_id is 1 and we have multiple servers, use provided server_id
-        if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
-        } else {
-            $server_id = $conf['server_id'];
-        }
-        
         $this->swriteln("Resyncing client services...");
-        
-        $this->do_resync('client', 'client_id', 'client', $server_id, '', 'Clients');
-        
+
+        // clients belong to no server, resync all of them
+        $records = $app->db->queryAllRecords("SELECT * FROM `client`");
+        if(!empty($records)) {
+            foreach($records as $rec) {
+                $app->db->datalogUpdate('client', $rec, 'client_id', $rec['client_id'], true);
+                $this->swriteln("  " . $rec['contact_name']);
+            }
+            $this->swriteln("  " . count($records) . " Clients resynced.");
+        } else {
+            $this->swriteln("  No Clients found to resync.");
+        }
+
         $this->swriteln("Client services resynced successfully.");
     }
     
@@ -249,7 +253,7 @@ class resync_cli extends cli {
 
         // if server_id is 1 and we have multiple servers, use provided server_id
         if ($conf['server_id'] == 1 && $this->is_multiserver_primary()) {
-            $server_id = (isset($arg[0])) ? intval($arg[0]) : $conf['mirror_server_id'];
+            $server_id = (isset($arg[0])) ? intval($arg[0]) : 0;
         } else {
             $server_id = $conf['server_id'];
         }
@@ -315,7 +319,9 @@ class resync_cli extends cli {
         unset($temp);
 
         $sql = "SELECT * FROM ??";
-        if ($db_table != "mail_user_filter" && $db_table != "spamfilter_policy") $sql .= " WHERE server_id IN (".$server_id.") ";
+        // database users have no server, take the users of the databases on the servers
+        if ($db_table == "web_database_user") $sql .= " WHERE database_user_id IN (SELECT database_user_id FROM web_database WHERE server_id IN (".$server_id.") UNION SELECT database_ro_user_id FROM web_database WHERE server_id IN (".$server_id.")) ";
+        elseif ($db_table != "mail_user_filter" && $db_table != "spamfilter_policy") $sql .= " WHERE server_id IN (".$server_id.") ";
         $sql .= $opt;
         if ($active) $sql .= " AND `active` = 'y'"; 
         $records = $app->db->queryAllRecords($sql, $db_table);
@@ -348,7 +354,7 @@ class resync_cli extends cli {
             foreach($records as $rec) {
                 $app->db->datalogUpdate($db_table, $rec, $index_field, $rec[$index_field], true);
                 if(!empty($msg_field) && !empty($rec[$msg_field])) {
-                    $this->swriteln("  [" . $server_name[$rec['server_id']] . "] " . $rec[$msg_field]);
+                    $this->swriteln("  " . (isset($server_name[$rec['server_id']]) ? "[" . $server_name[$rec['server_id']] . "] " : "") . $rec[$msg_field]);
                 }
             }
             $this->swriteln("  " . count($records) . " " . $title . " resynced.");

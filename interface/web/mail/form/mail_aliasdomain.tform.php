@@ -48,6 +48,7 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "alias";
 $form["list_default"] = "mail_aliasdomain_list.php";
 $form["auth"]   = 'yes'; // yes / no
+$form["keep_stored_values"] = array('destination');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -109,6 +110,10 @@ $form["tabs"]['alias'] = array (
 				4 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^\@[\w\.\-]{1,255}\.[a-zA-Z0-9\-]{2,63}$/D',
+					'errmsg'=> 'destination_error_regex'),
+			),
 			'default' => '',
 			'value'  => '',
 			'width'  => '30',
@@ -119,7 +124,7 @@ $form["tabs"]['alias'] = array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
 			'default' => '',
-			'value'  => array('alias' => 'Alias', 'forward'=>'Forward')
+			'value'  => array('aliasdomain' => 'Aliasdomain')
 		),
 		'active' => array (
 			'datatype' => 'VARCHAR',

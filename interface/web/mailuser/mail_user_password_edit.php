@@ -55,8 +55,26 @@ class page_action extends tform_actions {
 		
 		$this->id = $app->functions->intval($_SESSION['s']['user']['mailuser_id']);
 
+		//* A new password needs the current password
+		if(isset($_POST['password']) && $_POST['password'] != '') {
+			$rec = $app->db->queryOneRecord("SELECT password FROM mail_user WHERE mailuser_id = ?", $this->id);
+			if(!is_array($rec) || !$app->auth->check_current_password(isset($_POST['current_password']) ? $_POST['current_password'] : '', $rec['password'])) {
+				$app->tform->errorMessage .= $app->tform->lng('current_password_error_txt').'<br />';
+			}
+		}
+
 		parent::onSubmit();
 
+	}
+
+	function onAfterUpdate() {
+		global $app;
+
+		//* Keep the own session after a password change
+		$rec = $app->db->queryOneRecord("SELECT password FROM mail_user WHERE mailuser_id = ?", $this->id);
+		$_SESSION['s']['user']['pw_stamp'] = hash('sha256', (string)$rec['password']);
+
+		parent::onAfterUpdate();
 	}
 
 	function onShowEnd() {

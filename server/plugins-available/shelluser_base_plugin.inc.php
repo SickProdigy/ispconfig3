@@ -89,6 +89,11 @@ class shelluser_base_plugin {
 
 		$this->web = $web;
 
+		if(!is_array($web)) {
+			$app->log('Shell user '.$data['new']['username'].' not processed, the website does not exist.', LOGLEVEL_WARN);
+			return false;
+		}
+
 		if(substr($data['new']['dir'],0,strlen($web['document_root'])) != $web['document_root']) {
 			$app->log('Directory of the shell user is outside of website docroot.',LOGLEVEL_WARN);
 			return false;
@@ -142,7 +147,7 @@ class shelluser_base_plugin {
 					$app->system->chgrp($homedir,$data['new']['pgroup'],false);
 				}
 
-				$command = 'useradd -d ? -g ? -o'; // non unique
+				$command = 'useradd -M -d ? -g ? -o'; // non unique
 				$command .= ' -s ? -u ? ?';
 				$app->system->exec_safe($command, $homedir, $data['new']['pgroup'], $data['new']['shell'], $uid, $data['new']['username']);
 
@@ -158,23 +163,26 @@ class shelluser_base_plugin {
 					}
 				}
 
+				$this->_set_account_expiry($data['new']);
+
 				$app->system->chown($data['new']['dir'], 'root', false);
 				$app->system->chgrp($data['new']['dir'], 'root', false);
 
-				// call the ssh-rsa update function
+				// call the ssh-rsa update function, the jailkit plugin writes the keys of a jailkit user into the jail
 				$app->uses("getconf");
 				$this->data = $data;
-				$this->_setup_ssh_rsa();
+				if($data['new']['chroot'] != 'jailkit') $this->_setup_ssh_rsa();
+
+				//* the files in the home directory are written as the website user
+				$home_user = $data['new']['puser'];
 
 				//* Create .bash_history file
-				$app->system->touch($homedir.'/.bash_history');
-				$app->system->chmod($homedir.'/.bash_history', 0750);
-				$app->system->chown($homedir.'/.bash_history', $data['new']['username']);
-				$app->system->chgrp($homedir.'/.bash_history', $data['new']['pgroup']);
+				$app->system->touch($homedir.'/.bash_history', false, $home_user);
+				$app->system->chmod($homedir.'/.bash_history', 0600, false, $home_user);
 
 				//* Create .profile file
-				$app->system->touch($homedir.'/.profile');
-				$app->system->chmod($homedir.'/.profile', 0644);
+				$app->system->touch($homedir.'/.profile', false, $home_user);
+				$app->system->chmod($homedir.'/.profile', 0644, false, $home_user);
 
 				$profile_content = "if [ -f ~/.bashrc ]
 then
@@ -182,25 +190,20 @@ then
 fi
 
 ";
-				$app->system->file_put_contents($homedir.'/.profile', $profile_content);
-				$app->system->chown($homedir.'/.profile', $data['new']['username']);
-				$app->system->chgrp($homedir.'/.profile', $data['new']['pgroup']);
+				$app->system->file_put_contents($homedir.'/.profile', $profile_content, false, $home_user);
 
 				//* Create the .bashrc.d directory for ease of use and a more customisable bashrc environment
 				if(!is_dir($homedir.'/.bashrc.d')){
-					$app->file->mkdirs($homedir.'/.bashrc.d', '0750');
-					$app->system->chown($homedir.'/.bashrc.d', $data['new']['username']);
-					$app->system->chgrp($homedir.'/.bashrc.d', $data['new']['pgroup']);
+					$app->system->mkdir($homedir.'/.bashrc.d', false, 0750, false, $home_user);
+					$app->system->chmod($homedir.'/.bashrc.d', 0750, false, $home_user);
 				}
 
 				//* Specified in FHS 3.0, https://refspecs.linuxfoundation.org/FHS_3.0/index.html
 				//* Supported by Systemd/XDG, provides binaries via user ~/.local/bin directory and PATH
 				if(!is_dir($homedir.'/.local/bin')){
-					$app->file->mkdirs($homedir.'/.local/bin', '0750');
-					$app->system->chown($homedir.'/.local', $data['new']['username'], false);
-					$app->system->chgrp($homedir.'/.local', $data['new']['pgroup'], false);
-					$app->system->chown($homedir.'/.local/bin', $data['new']['username'], false);
-					$app->system->chgrp($homedir.'/.local/bin', $data['new']['pgroup'], false);
+					$app->system->mkdir($homedir.'/.local/bin', false, 0750, true, $home_user);
+					$app->system->chmod($homedir.'/.local', 0750, false, $home_user);
+					$app->system->chmod($homedir.'/.local/bin', 0750, false, $home_user);
 				}
 
 				if($data['new']['chroot'] != 'jailkit') {
@@ -248,6 +251,11 @@ fi
 
 		$this->web = $web;
 
+		if(!is_array($web)) {
+			$app->log('Shell user '.$data['new']['username'].' not processed, the website does not exist.', LOGLEVEL_WARN);
+			return false;
+		}
+
 		if(substr($data['new']['dir'],0,strlen($web['document_root'])) != $web['document_root']) {
 			$app->log('Directory of the shell user is outside of website docroot.',LOGLEVEL_WARN);
 			return false;
@@ -273,7 +281,8 @@ fi
 			return false;
 		}
 
-		if($data['new']['active'] != 'y') $data['new']['shell'] = '/bin/false';
+		//* a jailkit user gets its shell and home in the jail from the jailkit plugin
+		if($data['new']['active'] != 'y' || $data['new']['chroot'] == "jailkit") $data['new']['shell'] = '/bin/false';
 
 		if($app->system->is_user($data['new']['puser'])) {
 			// Get the UID of the parent user
@@ -297,7 +306,8 @@ fi
 					//* Remove webfolder protection
 					$app->system->web_folder_protection($web['document_root'], false);
 
-					if($homedir != $homedir_old){
+					//* the home directory is already at the new path when the website was moved with it
+					if($homedir != $homedir_old && is_dir($homedir_old)){
 						// Rename dir, in case the new directory exists already.
 						if(is_dir($homedir)) {
 							$app->log("New Homedir exists, renaming it to ".$homedir.'_bak', LOGLEVEL_DEBUG);
@@ -322,51 +332,51 @@ fi
 						}
 					}
 
-					$app->system->usermod($data['old']['username'], 0, $app->system->getgid($data['new']['pgroup']), $homedir, $data['new']['shell'], $data['new']['password'], $data['new']['username']);
+					$app->system->usermod($data['old']['username'], 0, $app->system->getgid($data['new']['pgroup']), ($data['new']['chroot'] == 'jailkit' ? '' : $homedir), $data['new']['shell'], $data['new']['password'], $data['new']['username']);
 					$app->log("Updated shelluser: ".$data['old']['username'], LOGLEVEL_DEBUG);
+					$this->_set_account_expiry($data['new']);
 
-					// call the ssh-rsa update function
+					// call the ssh-rsa update function, the jailkit plugin writes the keys of a jailkit user into the jail
 					$app->uses("getconf");
 					$this->data = $data;
-					$this->_setup_ssh_rsa();
+					if($data['new']['chroot'] != 'jailkit') $this->_setup_ssh_rsa();
+
+					//* the files in the home directory (with jailkit the home directory in the jail) are written as the website user
+					$home_user = $data['new']['puser'];
+					$user_home = $data['new']['dir'].'/home/'.$data['new']['username'];
 
 					//* Create .bash_history file
-					if(!is_file($data['new']['dir']).'/.bash_history') {
-						$app->system->touch($homedir.'/.bash_history');
-						$app->system->chmod($homedir.'/.bash_history', 0750);
-						$app->system->chown($homedir.'/.bash_history', $data['new']['puser']);
-						$app->system->chgrp($homedir.'/.bash_history', $data['new']['pgroup']);
+					if(!is_file($user_home.'/.bash_history')) {
+						$app->system->touch($user_home.'/.bash_history', false, $home_user);
+						$app->system->chmod($user_home.'/.bash_history', 0600, false, $home_user);
 					}
 
-					//* Create .profile file
-					$app->system->touch($homedir.'/.profile');
-					$app->system->chmod($homedir.'/.profile', 0644);
-					$profile_content = "if [ -f ~/.bashrc ]
+					//* Create .profile file, an existing one keeps the changes of the user
+					if(!is_file($user_home.'/.profile')) {
+						$app->system->touch($user_home.'/.profile', false, $home_user);
+						$app->system->chmod($user_home.'/.profile', 0644, false, $home_user);
+						$profile_content = "if [ -f ~/.bashrc ]
 then
 	. ~/.bashrc
 fi
 
 ";
-					$app->system->file_put_contents($homedir.'/.profile', $profile_content);
-					$app->system->chown($homedir.'/.profile', $data['new']['puser']);
-					$app->system->chgrp($homedir.'/.profile', $data['new']['pgroup']);
+						$app->system->file_put_contents($user_home.'/.profile', $profile_content, false, $home_user);
+					}
 
 
 					//* Create the .bashrc.d directory for ease of use and a more customisable bashrc environment
-					if(!is_dir($homedir.'/.bashrc.d')){
-						$app->file->mkdirs($homedir.'/.bashrc.d', '0750');
-						$app->system->chown($homedir.'/.bashrc.d', $data['new']['username']);
-						$app->system->chgrp($homedir.'/.bashrc.d', $data['new']['pgroup']);
+					if(!is_dir($user_home.'/.bashrc.d')){
+						$app->system->mkdir($user_home.'/.bashrc.d', false, 0750, false, $home_user);
+						$app->system->chmod($user_home.'/.bashrc.d', 0750, false, $home_user);
 					}
 
 					//* Specified in FHS 3.0, https://refspecs.linuxfoundation.org/FHS_3.0/index.html
 					//* Supported by Systemd/XDG, provides binaries via user ~/.local/bin directory and PATH
-					if(!is_dir($homedir.'/.local/bin')){
-						$app->file->mkdirs($homedir.'/.local/bin', '0750');
-						$app->system->chown($homedir.'/.local', $data['new']['username'], false);
-						$app->system->chgrp($homedir.'/.local', $data['new']['pgroup'], false);
-						$app->system->chown($homedir.'/.local/bin', $data['new']['username'], false);
-						$app->system->chgrp($homedir.'/.local/bin', $data['new']['pgroup'], false);
+					if(!is_dir($user_home.'/.local/bin')){
+						$app->system->mkdir($user_home.'/.local/bin', false, 0750, true, $home_user);
+						$app->system->chmod($user_home.'/.local', 0750, false, $home_user);
+						$app->system->chmod($user_home.'/.local/bin', 0750, false, $home_user);
 					}
 
 					if($data['new']['chroot'] != 'jailkit') {
@@ -455,37 +465,9 @@ fi
 
 				// We delete only non jailkit users, jailkit users will be deleted by the jailkit plugin.
 				if ($data['old']['chroot'] != "jailkit") {
-					// if this web uses PHP-FPM, that PHP-FPM service must be stopped before we can delete this user
-					if($web['php'] == 'php-fpm'){
-						if($web['server_php_id'] != 0){
-							$default_php_fpm = false;
-							$tmp_php = $app->db->queryOneRecord('SELECT * FROM server_php WHERE server_php_id = ?', $web['server_php_id']);
-							if($tmp_php) {
-								$custom_php_fpm_ini_dir = $tmp_php['php_fpm_ini_dir'];
-								$custom_php_fpm_init_script = $tmp_php['php_fpm_init_script'];
-								if(substr($custom_php_fpm_ini_dir, -1) != '/') $custom_php_fpm_ini_dir .= '/';
-							}
-						} else {
-							$default_php_fpm = true;
-						}
-						$web_config = $app->getconf->get_server_config($conf["server_id"], 'web');
-						if(!$default_php_fpm){
-							$app->services->restartService('php-fpm', 'stop:'.$custom_php_fpm_init_script);
-						} else {
-							$app->services->restartService('php-fpm', 'stop:'.$conf['init_scripts'].'/'.$web_config['php_fpm_init_script']);
-						}
-					}
-					$command = 'killall -u ? ; userdel -f ? &> /dev/null';
+					$command = 'killall -u ? ; userdel -f ? > /dev/null 2>&1';
 					$app->system->exec_safe($command, $data['old']['username'], $data['old']['username']);
 					$app->log("Deleted shelluser: ".$data['old']['username'], LOGLEVEL_DEBUG);
-					// start PHP-FPM again
-					if($web['php'] == 'php-fpm'){
-						if(!$default_php_fpm){
-							$app->services->restartService('php-fpm', 'start:'.$custom_php_fpm_init_script);
-						} else {
-							$app->services->restartService('php-fpm', 'start:'.$conf['init_scripts'].'/'.$web_config['php_fpm_init_script']);
-						}
-					}
 				}
 
 			} else {
@@ -497,8 +479,14 @@ fi
 
 	}
 
-	private function _setup_ssh_rsa() {
+	//* An inactive user gets an expired account, so no login works (also not with a key); an active one has no expiry date
+	private function _set_account_expiry($user) {
 		global $app;
+		$app->system->exec_safe('usermod -e ? -- ? 2>/dev/null', $user['active'] == 'y' ? '' : '1', $user['username']);
+	}
+
+	private function _setup_ssh_rsa() {
+		global $app, $conf;
 		$app->log("ssh-rsa setup shelluser_base", LOGLEVEL_DEBUG);
 		// Get the client ID, username, and the key
 		$domain_data = $app->db->queryOneRecord('SELECT sys_groupid FROM web_domain WHERE web_domain.domain_id = ?', $this->data['new']['parent_domain_id']);
@@ -527,6 +515,10 @@ fi
 		}
 		$sshdir = $usrdir.'/.ssh';
 		$sshkeys= $usrdir.'/.ssh/authorized_keys';
+		if(!$app->system->checkpath($sshkeys)) {
+			$app->log('Action aborted, symlink or invalid characters in the path: '.$sshkeys, LOGLEVEL_WARN);
+			return;
+		}
 
 		$app->uses('file');
 		$sshrsa = $app->file->unix_nl($sshrsa);
@@ -540,14 +532,22 @@ fi
 			$app->log("ssh-rsa keypair generated for ".$username, LOGLEVEL_DEBUG);
 		};
 
-		if (!file_exists($sshkeys)){
-			// add root's key
-			$app->file->mkdirs($sshdir, '0700');
+		//* the key file is read and written as the website user
+		$ssh_user = $this->data['new']['puser'];
 
-			if(is_file('/root/.ssh/authorized_keys')) $app->system->file_put_contents($sshkeys, $app->system->file_get_contents('/root/.ssh/authorized_keys'));
+		if (!file_exists($sshkeys)){
+			// add the keys of the authorized_keys template (server setting, empty: none)
+			if(!is_dir($sshdir)) $app->system->mkdir($sshdir, false, 0700, true, $ssh_user);
+			$app->system->chmod($sshdir, 0700, false, $ssh_user);
+			$jailkit_config = $app->getconf->get_server_config($conf['server_id'], 'jailkit');
+			$authorized_keys_template = (string)($jailkit_config['jailkit_chroot_authorized_keys_template'] ?? '');
+			$existing_keys = false;
+			if(is_file($authorized_keys_template)) {
+				// only the public key lines of the template (with or without options)
+				$existing_keys = array_values(preg_grep('/^(?!\s*#).*(?:^|\s)(?:ssh-[a-z0-9-]+|ecdsa-sha2-nistp\d+|sk-[a-z0-9@.-]+|[a-z0-9.-]+-cert-v01@openssh\.com)\s+AAAA[0-9A-Za-z+\/]+={0,3}(?:\s|$)/', explode("\n", (string)$app->system->file_get_contents($authorized_keys_template))));
+			}
 
 			// Remove duplicate keys
-			$existing_keys = @file($sshkeys, FILE_IGNORE_NEW_LINES);
 			$new_keys = (!is_null($userkey))?explode("\n", $userkey):array();
 			if(is_array($existing_keys)) {
 				$final_keys_arr = @array_merge($existing_keys, $new_keys);
@@ -563,18 +563,20 @@ fi
 			$final_keys = implode("\n", array_flip(array_flip($new_final_keys_arr))) . "\n";
 
 			// add the user's key
-			$app->system->file_put_contents($sshkeys, $final_keys);
-			$app->file->remove_blank_lines($sshkeys);
+			$final_keys = $app->file->remove_blank_lines($final_keys, 0);
+			$app->system->file_put_contents($sshkeys, ($final_keys == '' ? '' : $final_keys."\n"), false, $ssh_user);
 			$app->log("ssh-rsa authorisation keyfile created in ".$sshkeys, LOGLEVEL_DEBUG);
 		}
 
 		//* Get the keys
-		$existing_keys = file($sshkeys, FILE_IGNORE_NEW_LINES);
-		if(!$existing_keys) {
-			$existing_keys = array();
+		$existing_keys = $app->system->file_get_contents($sshkeys, false, $ssh_user);
+		if($existing_keys === false && file_exists($sshkeys)) {
+			$app->log('Could not read file '.$sshkeys, LOGLEVEL_WARN);
+			return;
 		}
+		$existing_keys = explode("\n", (string)$existing_keys);
 		$new_keys = explode("\n", $sshrsa);
-		$old_keys = explode("\n", $this->data['old']['ssh_rsa']);
+		$old_keys = explode("\n", (string)($this->data['old']['ssh_rsa'] ?? ''));
 
 		//* Remove all old keys
 		if(is_array($old_keys)) {
@@ -602,13 +604,13 @@ fi
 		$final_keys = implode("\n", array_flip(array_flip($new_final_keys_arr)));
 
 		// add the custom key
-		$app->system->file_put_contents($sshkeys, $final_keys);
-		$app->file->remove_blank_lines($sshkeys);
+		$final_keys = $app->file->remove_blank_lines($final_keys, 0);
+		$app->system->file_put_contents($sshkeys, ($final_keys == '' ? '' : $final_keys."\n"), false, $ssh_user);
 		$app->log("ssh-rsa key updated in ".$sshkeys, LOGLEVEL_DEBUG);
 
 		// set proper file permissions
 		$app->system->exec_safe("chown -R ?:? ?", $this->data['new']['puser'], $this->data['new']['pgroup'], $sshdir);
-		$app->system->exec_safe("chmod 600 ?", $sshkeys);
+		$app->system->chmod($sshkeys, 0600, false, $ssh_user);
 
 	}
 
@@ -640,18 +642,14 @@ fi
 		$tpl->setVar('jailkit_chroot', 'n');
 		$tpl->setVar('domain', $this->web['domain']);
 
-		$php_bin_dir = dirname($this->web['php_cli_binary']);
-		$php_binary_path = $this->web['php_cli_binary'];
+		$php_binary_path = $this->web['php_cli_binary'] ? $this->web['php_cli_binary'] : '/usr/bin/php';
+		$php_bin_dir = dirname($php_binary_path);
 
 
 		$bashrc = $this->web['document_root'] . '/home/' . $this->data['new']['username'] . '/.bashrc';
 
-		if (@is_file($bashrc) || @is_link($bashrc)) {
-			unlink($bashrc);
-		}
-		file_put_contents($bashrc, $tpl->grab());
-		$app->system->chown($bashrc, $this->data['new']['username']);
-		$app->system->chgrp($bashrc, $this->data['new']['pgroup']);
+		//* written as the website user, an existing file is replaced
+		$app->system->file_put_contents($bashrc, $tpl->grab(), false, $this->data['new']['puser']);
 
 		$app->log("Added bashrc script: " . $bashrc, LOGLEVEL_DEBUG);
 
@@ -672,21 +670,15 @@ fi
 			$fallback_php_bin = !empty($fallback_php) ? str_replace($this->web['document_root'], '', $fallback_php) : '';
 
 			if(!empty($fallback_php_bin) && file_exists($fallback_php_bin)) {
-				if(is_link($home_php) || is_file($home_php) || !file_exists($home_php)) {
-					unlink($home_php);
-				}
-				symlink($fallback_php_bin, $home_php);
-				$app->log("The configured PHP cli binary " . $this->web['php_cli_binary'] . " is not available for the web " . $this->web['domain'] . ". Using " . $fallback_php_bin . " as a fallback PHP binary instead.", LOGLEVEL_DEBUG);
+				$app->system->exec_safe('sudo -u ? ln -sfn -- ? ?', $this->data['new']['puser'], $fallback_php_bin, $home_php);
+				$app->log("The configured PHP cli binary " . $php_binary_path . " is not available for the web " . $this->web['domain'] . ". Using " . $fallback_php_bin . " as a fallback PHP binary instead.", LOGLEVEL_DEBUG);
 			} else {
-				$app->log("The PHP cli binary " . $this->web['php_cli_binary'] . " is not available in the jail of the web " . $this->web['domain'] . " / SSH/SFTP user: " . $this->data['new']['username'] . ". Check your Jailkit setup!", LOGLEVEL_WARN);
+				$app->log("The PHP cli binary " . $php_binary_path . " is not available in the jail of the web " . $this->web['domain'] . " / SSH/SFTP user: " . $this->data['new']['username'] . ". Check your Jailkit setup!", LOGLEVEL_WARN);
 			}
 
 		} else {
 			// Create symlink to the PHP binary
-			if(is_link($home_php) || file_exists($home_php)) {
-				unlink($home_php);
-			}
-			symlink($php_binary_path, $home_php);
+			$app->system->exec_safe('sudo -u ? ln -sfn -- ? ?', $this->data['new']['puser'], $php_binary_path, $home_php);
 			$app->log("Created symlink from " . $home_php ." to PHP binary: " . $php_binary_path, LOGLEVEL_DEBUG);
 		}
 	}

@@ -68,6 +68,8 @@ class sysbackup {
      * @throws Exception if any step of the backup process fails.
      */
     public function backupDatabase($backupFolder, $host, $port, $dbName, $username, $password, $maxBackups) {
+        global $app;
+
         if ($dbName === '' || $dbName === '.' || $dbName === '..' || basename($dbName) !== $dbName) {
             throw new Exception("Invalid database name for backup: $dbName");
         }
@@ -91,19 +93,24 @@ class sysbackup {
         $backupFile = rtrim($backupFolder, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR .
                       $dbName . "_" . $date . ".sql.gz";
 
+        // The connection data is passed in an option file, not on the command line.
+        $optionFile = $app->system->create_mysql_option_file($host, $username, $password, $port);
+        if ($optionFile === false) {
+            throw new Exception("Could not create the option file for mysqldump.");
+        }
+
         // Escape shell arguments.
-        $escapedHost       = escapeshellarg($host);
-        $escapedPort       = escapeshellarg($port);
-        $escapedUsername   = escapeshellarg($username);
-        $escapedPassword   = escapeshellarg($password);
+        $escapedOptionFile = escapeshellarg($optionFile);
         $escapedDbName     = escapeshellarg($dbName);
         $escapedBackupFile = escapeshellarg($backupFile);
 
         // Build and execute the backup command.
-        // Note: There is no space between -p and the password.
-        $command = "mysqldump --single-transaction -h $escapedHost -P $escapedPort -u $escapedUsername -p$escapedPassword $escapedDbName | gzip > $escapedBackupFile";
+        // pipefail: a failing mysqldump fails the command, not only a failing gzip
+        $command = "bash -c " . escapeshellarg("set -o pipefail; mysqldump --defaults-extra-file=$escapedOptionFile --single-transaction $escapedDbName | gzip > $escapedBackupFile");
         exec($command, $output, $returnVar);
+        unlink($optionFile);
         if ($returnVar !== 0) {
+            if (is_file($backupFile)) unlink($backupFile);
             throw new Exception("Database backup failed with error code: $returnVar");
         }
 
@@ -144,6 +151,8 @@ class sysbackup {
      * @throws Exception if the restore process fails.
      */
     public function restoreDatabase($backupFile, $host, $port, $dbName, $username, $password) {
+        global $app;
+
         // Validate backup file.
         if (!file_exists($backupFile)) {
             throw new Exception("Backup file does not exist: $backupFile");
@@ -152,17 +161,22 @@ class sysbackup {
             throw new Exception("Backup file is not readable: $backupFile");
         }
 
+        // The connection data is passed in an option file, not on the command line.
+        $optionFile = $app->system->create_mysql_option_file($host, $username, $password, $port);
+        if ($optionFile === false) {
+            throw new Exception("Could not create the option file for mysql.");
+        }
+
         // Escape shell arguments.
         $escapedBackupFile = escapeshellarg($backupFile);
-        $escapedHost       = escapeshellarg($host);
-        $escapedPort       = escapeshellarg($port);
-        $escapedUsername   = escapeshellarg($username);
-        $escapedPassword   = escapeshellarg($password);
+        $escapedOptionFile = escapeshellarg($optionFile);
         $escapedDbName     = escapeshellarg($dbName);
 
         // Build and execute the restore command.
-        $command = "gunzip -c $escapedBackupFile | mysql -h $escapedHost -P $escapedPort -u $escapedUsername -p$escapedPassword $escapedDbName";
+        // pipefail: a failing gunzip fails the command, not only a failing mysql
+        $command = "bash -c " . escapeshellarg("set -o pipefail; gunzip -c $escapedBackupFile | mysql --defaults-extra-file=$escapedOptionFile $escapedDbName");
         exec($command, $output, $returnVar);
+        unlink($optionFile);
         if ($returnVar !== 0) {
             throw new Exception("Database restore failed with error code: $returnVar");
         }

@@ -188,4 +188,7 @@ $wb['datalog_status_i_sys_group'] = 'Create new client group';
 $wb['datalog_status_u_sys_ini'] = 'Update main config';
 $wb['last_accessed_txt'] = 'Last accessed';
 $wb['never_accessed_txt'] = 'Never or unknown';
+$wb['err_invalid_option'] = 'Valor no válido para el campo %s.';
+$wb['err_invalid_domain_name'] = 'Invalid domain name in the field %s.';
+$wb['stored_values_kept_txt'] = 'These stored values were saved unchanged although they do not pass the current checks, please correct them:';
 ?>

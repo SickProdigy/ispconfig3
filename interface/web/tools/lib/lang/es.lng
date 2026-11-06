@@ -9,5 +9,6 @@ $wb['Sync Tools'] = 'Opciones de sincronización';
 $wb['Resync'] = 'Resincronizar';
 $wb['Import'] = 'Importar';
 $wb['ISPConfig 3 mail'] = 'Correo de ISPConfig 3';
-$wb['PDNS Tupa'] = 'PowerDNS Tupa';
+$wb['Security'] = 'Security';
+$wb['Security check'] = 'Security check';
 ?>

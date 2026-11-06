@@ -97,6 +97,17 @@ class apache2_plugin {
 		$app->plugins->registerAction('php_ini_changed', $this->plugin_name, 'php_ini_changed');
 	}
 
+	//* path of a shipped file or directory for the server language, English when none is shipped for it
+	private function _language_path($prefix) {
+		global $conf;
+		$lang = substr($conf['language'], 0, 2);
+		$aliases = array('ja' => 'jp', 'el' => 'gr');
+		foreach(array($lang, isset($aliases[$lang]) ? $aliases[$lang] : $lang) as $code) {
+			if(file_exists($prefix.$code)) return $prefix.$code;
+		}
+		return $prefix.'en';
+	}
+
 	private function get_master_php_ini_content($web_data) {
 		global $app, $conf;
 
@@ -232,6 +243,8 @@ class apache2_plugin {
 
 			$php_ini_content .= str_replace("\r", '', trim($web_data['custom_php_ini']));
 			$app->system->file_put_contents($custom_php_ini_dir.'/php.ini', $php_ini_content);
+			$app->system->chgrp($custom_php_ini_dir.'/php.ini', $web_data['system_group']);
+			$app->system->chmod($custom_php_ini_dir.'/php.ini', 0640);
 			$app->log('Info: rewrote custom php.ini for web ' . $web_data['domain_id'] . ' (' . $web_data['domain'] . ').', LOGLEVEL_DEBUG);
 		}
 
@@ -277,6 +290,15 @@ class apache2_plugin {
 
 		$ssl_dir = $data['new']['document_root'].'/ssl';
 		$domain = ($data['new']['ssl_domain'] != '') ? $data['new']['ssl_domain'] : $data['new']['domain'];
+		//* The certificate files are named after the SSL domain, so it must be a domain name
+		$app->uses('letsencrypt');
+		if(!$app->letsencrypt->is_domain_name_or_wildcard($domain)) {
+			$app->log('SSL Certificate not saved: invalid SSL domain '.$domain.' of website '.$data['new']['domain'], LOGLEVEL_WARN);
+			$app->dbmaster->datalogError('SSL Certificate not saved. The SSL domain is not a valid domain name.');
+			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+			return;
+		}
 		$key_file = $ssl_dir.'/'.$domain.'.key';
 		$csr_file = $ssl_dir.'/'.$domain.'.csr';
 		$crt_file = $ssl_dir.'/'.$domain.'.crt';
@@ -327,7 +349,7 @@ class apache2_plugin {
         subjectAltName         = @alt_names
 
         [alt_names]
-        DNS.1                  = .$domain";
+        DNS.1                  = $domain";
 
 			$ssl_cnf_file = $ssl_dir.'/openssl.conf';
 			$app->system->file_put_contents($ssl_cnf_file, $ssl_cnf);
@@ -348,12 +370,14 @@ class apache2_plugin {
 				$app->system->exec_safe($openssl_cmd, $ssl_days, $openssl_cmd_key_file, $openssl_cmd_crt_file, $config_file);
 				$app->system->exec_safe("openssl req -new -sha256 -key ? -out ? -days ? -config ?", $openssl_cmd_key_file, $openssl_cmd_csr_file, $ssl_days, $config_file);
 
-				if(file_exists($web_config['CA_path'].'/openssl.cnf'))
+				if(!empty($web_config['CA_path']) && file_exists($web_config['CA_path'].'/openssl.cnf'))
 				{
-					$app->system->exec_safe("openssl ca -batch -out ? -config ? -passin pass:? -in ? -extfile ?", $openssl_cmd_crt_file, $web_config['CA_path']."/openssl.cnf", $web_config['CA_pass'], $openssl_cmd_csr_file, $ssl_ext_file);
-					$app->log("Creating CA-signed SSL Cert for: $domain", LOGLEVEL_DEBUG);
-					if(filesize($crt_file) == 0 || !file_exists($crt_file)) {
-						$app->log("CA-Certificate signing failed.  openssl ca -out $openssl_cmd_crt_file -config " . $web_config['CA_path'] . "/openssl.cnf -passin pass:" . $web_config['CA_pass'] . " -in $openssl_cmd_csr_file -extfile $ssl_ext_file", LOGLEVEL_ERROR);
+					//* The CA password is passed on stdin
+					$openssl_ca_cmd = 'openssl ca -batch -out '.escapeshellarg($openssl_cmd_crt_file).' -config '.escapeshellarg($web_config['CA_path'].'/openssl.cnf').' -passin stdin -in '.escapeshellarg($openssl_cmd_csr_file).' -extfile '.escapeshellarg($ssl_ext_file);
+					$app->system->pipe_exec($openssl_ca_cmd, ($web_config['CA_pass'] ?? '')."\n", $retval, $stderr);
+					$app->log("Creating CA-signed SSL Cert for: $domain ($openssl_ca_cmd)", LOGLEVEL_DEBUG);
+					if($retval != 0 || filesize($crt_file) == 0 || !file_exists($crt_file)) {
+						$app->log("CA-Certificate signing failed: $openssl_ca_cmd: $stderr", LOGLEVEL_ERROR);
 					}
 				}
 				if (@filesize($crt_file)==0 || !file_exists($crt_file)){
@@ -371,11 +395,11 @@ class apache2_plugin {
 			$ssl_cert = $app->system->file_get_contents($crt_file);
 			$ssl_key = $app->system->file_get_contents($key_file);
 			/* Update the DB of the (local) Server */
-			$app->db->query("UPDATE web_domain SET ssl_request = ?, ssl_cert = ?, ssl_key = ? WHERE domain = ?", $ssl_request, $ssl_cert, $ssl_key, $data['new']['domain']);
-			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+			$app->db->query("UPDATE web_domain SET ssl_request = ?, ssl_cert = ?, ssl_key = ? WHERE domain_id = ? AND server_id = ?", $ssl_request, $ssl_cert, $ssl_key, $data['new']['domain_id'], $data['new']['server_id']);
+			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			/* Update also the master-DB of the Server-Farm */
-			$app->dbmaster->query("UPDATE web_domain SET ssl_request = ?, ssl_cert = ?, ssl_key = ? WHERE domain = ?", $ssl_request, $ssl_cert, $ssl_key, $data['new']['domain']);
-			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_request = ?, ssl_cert = ?, ssl_key = ? WHERE domain_id = ? AND server_id = ?", $ssl_request, $ssl_cert, $ssl_key, $data['new']['domain_id'], $data['new']['server_id']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 		}
 
 		//* Check that the SSL key is not password protected
@@ -387,20 +411,19 @@ class apache2_plugin {
 				$app->dbmaster->datalogError('SSL Certificate not saved. The SSL key is encrypted.');
 
 				/* Update the DB of the (local) Server */
-				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 
 				/* Update also the master-DB of the Server-Farm */
-				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			}
 		}
 
 		//* and check that SSL cert does not contain subdomain of domain acme.invalid
 		if($data["new"]["ssl_action"] == 'save') {
-			$tmp = array();
+			//* the submitted certificate as text, the file on disk is still the old one
 			$crt_data = '';
-			$app->system->exec_safe('openssl x509 -noout -text -in ?', $crt_file);
-			$tmp = $app->system->last_exec_out();
-			$crt_data = implode("\n",$tmp);
+			$crt_data = '';
+			@openssl_x509_export((string)$data['new']['ssl_cert'], $crt_data, false);
 			if(stristr($crt_data,'.acme.invalid')) {
 				$data["new"]["ssl_action"] = '';
 
@@ -408,10 +431,10 @@ class apache2_plugin {
 				$app->dbmaster->datalogError('SSL Certificate not saved. The SSL cert contains domain acme.invalid.');
 
 				/* Update the DB of the (local) Server */
-				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 
 				/* Update also the master-DB of the Server-Farm */
-				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			}
 		}
 
@@ -449,35 +472,36 @@ class apache2_plugin {
 			} else {
 				$ssl_key = $app->system->file_get_contents($key_file);
 				/* Update the DB of the (local) Server */
-				$app->db->query("UPDATE web_domain SET ssl_key = ? WHERE domain = ?", $ssl_key, $data['new']['domain']);
+				$app->db->query("UPDATE web_domain SET ssl_key = ? WHERE domain_id = ? AND server_id = ?", $ssl_key, $data['new']['domain_id'], $data['new']['server_id']);
 				/* Update also the master-DB of the Server-Farm */
-				$app->dbmaster->query("UPDATE web_domain SET ssl_key = ? WHERE domain = ?", $ssl_key, $data['new']['domain']);
+				$app->dbmaster->query("UPDATE web_domain SET ssl_key = ? WHERE domain_id = ? AND server_id = ?", $ssl_key, $data['new']['domain_id'], $data['new']['server_id']);
 			}
 
 			/* Update the DB of the (local) Server */
-			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 
 			/* Update also the master-DB of the Server-Farm */
-			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			$app->log('Saving SSL Cert for: '.$domain, LOGLEVEL_DEBUG);
 		}
 
 		//* Delete a SSL certificate
 		if($data['new']['ssl_action'] == 'del') {
-			if(file_exists($web_config['CA_path'].'/openssl.cnf') && !is_link($web_config['CA_path'].'/openssl.cnf'))
+			if(!empty($web_config['CA_path']) && file_exists($web_config['CA_path'].'/openssl.cnf') && !is_link($web_config['CA_path'].'/openssl.cnf'))
 			{
-				$app->system->exec_safe("openssl ca -batch -config ? -passin pass:? -revoke ?", $web_config['CA_path']."/openssl.cnf", $web_config['CA_pass'], $crt_file);
-				$app->log("Revoking CA-signed SSL Cert for: $domain", LOGLEVEL_DEBUG);
+				$openssl_ca_cmd = 'openssl ca -batch -config '.escapeshellarg($web_config['CA_path'].'/openssl.cnf').' -passin stdin -revoke '.escapeshellarg($crt_file);
+				$app->system->pipe_exec($openssl_ca_cmd, ($web_config['CA_pass'] ?? '')."\n", $retval, $stderr);
+				$app->log("Revoking CA-signed SSL Cert for: $domain ($openssl_ca_cmd)", LOGLEVEL_DEBUG);
 			};
 			$app->system->unlink($csr_file);
 			$app->system->unlink($crt_file);
 			$app->system->unlink($bundle_file);
 			/* Update the DB of the (local) Server */
-			$app->db->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '' WHERE domain = ? AND server_id = ?", $data['new']['domain'], $data['new']['server_id']);
-			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ? AND server_id = ?", $data['new']['domain'], $data['new']['server_id']);
+			$app->db->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+			$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			/* Update also the master-DB of the Server-Farm */
-			$app->dbmaster->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '' WHERE domain = ? AND server_id = ?", $data['new']['domain'], $data['new']['server_id']);
-			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ? AND server_id = ?", $data['new']['domain'], $data['new']['server_id']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
+			$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			$app->log('Deleting SSL Cert for: '.$domain, LOGLEVEL_DEBUG);
 		}
 
@@ -508,14 +532,20 @@ class apache2_plugin {
 			// If the parent_domain_id has been changed, we will have to update the old site as well.
 			if($this->action == 'update' && $data['new']['parent_domain_id'] != $data['old']['parent_domain_id']) {
 				$tmp = $app->db->queryOneRecord('SELECT * FROM web_domain WHERE domain_id = ? AND active = ?', $old_parent_domain_id, 'y');
-				$data['new'] = $tmp;
-				$data['old'] = $tmp;
-				$this->action = 'update';
-				$this->update($event_name, $data);
+				if(is_array($tmp)) {
+					$data['new'] = $tmp;
+					$data['old'] = $tmp;
+					$this->action = 'update';
+					$this->update($event_name, $data);
+				}
 			}
 
 			// This is not a vhost, so we need to update the parent record instead.
 			$tmp = $app->db->queryOneRecord('SELECT * FROM web_domain WHERE domain_id = ? AND active = ?', $new_parent_domain_id, 'y');
+			if(!is_array($tmp)) {
+				$app->log('Parent website '.$new_parent_domain_id.' does not exist or is inactive, nothing to update.', LOGLEVEL_DEBUG);
+				return 0;
+			}
 			$data['new'] = $tmp;
 			$data['old'] = $tmp;
 			$this->action = 'update';
@@ -543,8 +573,36 @@ class apache2_plugin {
 			$app->log('Problem with website user or group.  Websites cannot be owned by root or an existing user/group. User: '.$data['new']['system_user'].' Group: '.$data['new']['system_group'], LOGLEVEL_WARN);
 			return 0;
 		}
+		//* Subdomains and alias domains need their parent website and its existing system user
+		if($data['new']['type'] == 'vhostsubdomain' || $data['new']['type'] == 'vhostalias') {
+			$tmp = $app->db->queryOneRecord('SELECT `domain_id` FROM web_domain WHERE domain_id = ?', $data['new']['parent_domain_id']);
+			if(!is_array($tmp) || !$app->system->is_user($data['new']['system_user'])) {
+				$app->log('Parent website '.$data['new']['parent_domain_id'].' or its user '.$data['new']['system_user'].' does not exist, '.$data['new']['domain'].' not updated.', LOGLEVEL_WARN);
+				return 0;
+			}
+			unset($tmp);
+		}
 		if(trim($data['new']['domain']) == '') {
 			$app->log('domain is empty', LOGLEVEL_WARN);
+			return 0;
+		}
+		//* the IP addresses are written into the vhost: only empty, * or a valid address
+		$ipv4 = (string)$data['new']['ip_address'];
+		$ipv6 = (string)$data['new']['ipv6_address'];
+		if(($ipv4 != '' && $ipv4 != '*' && !filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4))
+			|| ($ipv6 != '' && $ipv6 != '*' && !filter_var($ipv6, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6))) {
+			$app->log('Invalid IP address of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
+			return 0;
+		}
+		unset($ipv4, $ipv6);
+		//* the domain and the redirect are written into the vhost
+		if(!$app->system->is_valid_web_domain_record($data['new'])) {
+			$app->log('Invalid domain or redirect of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
+			return 0;
+		}
+		//* the document root, open_basedir and AllowOverride are written into the vhost and PHP config files
+		if(!$app->system->is_valid_web_paths($data['new']) || ($data['new']['allow_override'] != '' && !preg_match('/^[A-Za-z][A-Za-z0-9=, ]*$/D', $data['new']['allow_override']))) {
+			$app->log('Invalid document root, open_basedir or AllowOverride of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), the vhost is not updated.', LOGLEVEL_WARN);
 			return 0;
 		}
 
@@ -563,6 +621,11 @@ class apache2_plugin {
 
 			if($app->system->is_blacklisted_web_path($web_folder)) {
 				$app->log('Vhost ' . $subdomain_host . ' is using a blacklisted web folder: ' . $web_folder, LOGLEVEL_ERROR);
+				return 0;
+			}
+			//* the folder becomes part of the DocumentRoot
+			if(!preg_match('@^(?!.*\.\.)[\w.\-/]*$@D', (string)$web_folder)) {
+				$app->log('Vhost ' . $data['new']['domain'] . ' is using an invalid web folder: ' . $web_folder, LOGLEVEL_ERROR);
 				return 0;
 			}
 
@@ -592,7 +655,7 @@ class apache2_plugin {
 				$app->system->exec_safe('groupadd --gid ? ispconfigend', $connect_userid_to_webid_start + 10000);
 			}
 			if(!$app->system->is_user('ispconfigend')) {
-				$app->system->exec_safe('useradd -g ispconfigend -d /usr/local/ispconfig --uid ? ispconfigend', $connect_userid_to_webid_start + 10000);
+				$app->system->exec_safe('useradd -M -g ispconfigend -d /usr/local/ispconfig --uid ? ispconfigend', $connect_userid_to_webid_start + 10000);
 			}
 		} else {
 			$fixed_uid_param = '';
@@ -609,11 +672,11 @@ class apache2_plugin {
 		$username = $data['new']['system_user'];
 		if($data['new']['system_user'] != '' && !$app->system->is_user($data['new']['system_user'])) {
 			if($web_config['add_web_users_to_sshusers_group'] == 'y') {
-				$app->system->exec_safe('useradd -d ? -g ? ' . $fixed_uid_param . ' -G sshusers ? -s /bin/false', $data['new']['document_root'], $groupname, $username);
-				if($apache_chrooted) $app->system->exec_safe('chroot ? useradd -d ? -g ? ' . $fixed_uid_param . ' -G sshusers ? -s /bin/false', $web_config['website_basedir'], $data['new']['document_root'], $groupname, $username);
+				$app->system->exec_safe('useradd -M -d ? -g ? ' . $fixed_uid_param . ' -G sshusers ? -s /bin/false', $data['new']['document_root'], $groupname, $username);
+				if($apache_chrooted) $app->system->exec_safe('chroot ? useradd -M -d ? -g ? ' . $fixed_uid_param . ' -G sshusers ? -s /bin/false', $web_config['website_basedir'], $data['new']['document_root'], $groupname, $username);
 			} else {
-				$app->system->exec_safe('useradd -d ? -g ? ' . $fixed_uid_param . ' ? -s /bin/false', $data['new']['document_root'], $groupname, $username);
-				if($apache_chrooted) $app->system->exec_safe('chroot ? useradd -d ? -g ? ' . $fixed_uid_param . ' ? -s /bin/false', $web_config['website_basedir'], $data['new']['document_root'], $groupname, $username);
+				$app->system->exec_safe('useradd -M -d ? -g ? ' . $fixed_uid_param . ' ? -s /bin/false', $data['new']['document_root'], $groupname, $username);
+				if($apache_chrooted) $app->system->exec_safe('chroot ? useradd -M -d ? -g ? ' . $fixed_uid_param . ' ? -s /bin/false', $web_config['website_basedir'], $data['new']['document_root'], $groupname, $username);
 			}
 			$app->log('Adding the user: '.$username, LOGLEVEL_DEBUG);
 		}
@@ -685,9 +748,32 @@ class apache2_plugin {
 				$command .= ' --gid ?';
 				$command .= ' ? 2>/dev/null';
 				$app->system->exec_safe($command, $data['new']['system_user'], $data['new']['document_root'], $data['new']['system_group'], $data['new']['system_user']);
+				if($apache_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'killall -u '.escapeshellarg($data['new']['system_user']).' ; usermod --home '.escapeshellarg($data['new']['document_root']).' --gid '.escapeshellarg($data['new']['system_group']).' '.escapeshellarg($data['new']['system_user']).' 2>/dev/null');
+			} elseif($data['new']['parent_domain_id'] != $data['old']['parent_domain_id']) {
+				//* Unmount the old log folder, the fstab line is replaced below
+				$app->system->exec_safe('umount -l ? 2>/dev/null', $data['old']['document_root'].'/'.$old_log_folder);
+				//* Move the folder of the subdomain or alias domain to the new website, unless the old website or another of its domains uses it too
+				$old_web_path = $data['old']['document_root'].'/'.$old_web_folder;
+				$new_web_path = $data['new']['document_root'].'/'.$web_folder;
+				$folder_in_use = in_array(explode('/', $old_web_folder)[0], array('web', 'private', 'tmp', 'webdav', 'backup', '.ssh', '.composer'));
+				$records = $app->db->queryAllRecords("SELECT web_folder FROM web_domain WHERE document_root = ? AND domain_id != ? AND (type = 'vhostsubdomain' OR type = 'vhostalias')", $data['old']['document_root'], $data['new']['domain_id']);
+				foreach($records as $rec) {
+					if(strpos($rec['web_folder'].'/', $old_web_folder.'/') === 0 || strpos($old_web_folder.'/', $rec['web_folder'].'/') === 0) $folder_in_use = true;
+				}
+				unset($records, $rec);
+				if(is_dir($old_web_path)) {
+					if($folder_in_use || !$app->system->checkpath($old_web_path) || !$app->system->checkpath($new_web_path) || file_exists($new_web_path)) {
+						$app->log('Folder '.$old_web_path.' not moved to '.$new_web_path.': the folder is used by the old website or the target exists.', LOGLEVEL_WARN);
+					} else {
+						$app->system->web_folder_protection($data['new']['document_root'], false);
+						if(!is_dir(dirname($new_web_path))) $app->system->mkdirpath(dirname($new_web_path), 0755, $username, $groupname);
+						$app->system->exec_safe('mv ? ?', $old_web_path, $new_web_path);
+						$app->log('Moving the folder to the new website: mv '.$old_web_path.' '.$new_web_path, LOGLEVEL_DEBUG);
+					}
+				}
+				//* Protect the document root of the old website again
+				$app->system->web_folder_protection($data['old']['document_root'], true);
 			}
-
-			if($apache_chrooted) $app->system->exec_safe('chroot ? ?', $web_config['website_basedir'], $command);
 
 			//* Change the log mount
 			$fstab_line_old = '/var/log/ispconfig/httpd/'.$data['old']['domain'].' '.$data['old']['document_root'].'/'.$old_log_folder.'    none    bind';
@@ -700,8 +786,14 @@ class apache2_plugin {
 				$app->system->replaceLine('/etc/fstab', $fstab_line_old, $fstab_line, 0, 1);
 			}
 
-			$app->system->exec_safe('mount --bind ? ?', '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
+			$app->system->exec_safe('mountpoint -q ? || mount --bind ? ?', $data['new']['document_root'].'/'.$log_folder, '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
 
+		} elseif($this->action == 'update' && $data['new']['type'] == 'vhost' && $data['new']['system_group'] != $data['old']['system_group']) {
+			//* Same document root with a new client: change the group of the website files and of the website user
+			$app->system->web_folder_protection($data['new']['document_root'], false);
+			$app->system->exec_safe('chown --recursive --from=:? :? ?', $data['old']['system_group'], $data['new']['system_group'], $data['new']['document_root']);
+			$app->system->exec_safe('usermod --gid ? ? 2>/dev/null', $data['new']['system_group'], $data['new']['system_user']);
+			if($apache_chrooted) $app->system->exec_safe('chroot ? usermod --gid ? ? 2>/dev/null', $web_config['website_basedir'], $data['new']['system_group'], $data['new']['system_user']);
 		}
 
 		// Check if the directories are there and create them if necessary.
@@ -787,16 +879,7 @@ class apache2_plugin {
 		     ($data['old']['jailkit_chroot_app_programs'] != $data['new']['jailkit_chroot_app_programs']) ) )
 		{
 
-			if (isset($jailkit_config['jailkit_hardlinks'])) {
-				if ($jailkit_config['jailkit_hardlinks'] == 'yes') {
-					$options = array('hardlink');
-				} elseif ($jailkit_config['jailkit_hardlinks'] == 'no') {
-					$options = array();
-				}
-			} else {
-				$options = array('allow_hardlink');
-			}
-
+			$options = $app->system->jailkit_link_options($jailkit_config);
 			$options[] = 'force';
 
 			$sections = $jailkit_config['jailkit_chroot_app_sections'];
@@ -809,7 +892,7 @@ class apache2_plugin {
 			}
 
 			// don't update if last_jailkit_hash is the same
-			$tmp = $app->db->queryOneRecord('SELECT `last_jailkit_hash` FROM web_domain WHERE domain_id = ?', $data['new']['parent_domain_id']);
+			$tmp = $app->db->queryOneRecord("SELECT `last_jailkit_hash` FROM web_domain WHERE `document_root` = ? AND `type` = 'vhost' AND `server_id` = ?", $data['new']['document_root'], $conf['server_id']);
 			if ($update_hash != $tmp['last_jailkit_hash']) {
 				$app->system->update_jailkit_chroot($data['new']['document_root'], $sections, $programs, $options);
 
@@ -843,7 +926,7 @@ class apache2_plugin {
 			$app->system->chown($data['new']['document_root'].'/'.$log_folder, 'root');
 			$app->system->chgrp($data['new']['document_root'].'/'.$log_folder, $data['new']['system_group'] );
 			$app->system->chmod($data['new']['document_root'].'/'.$log_folder, 0750);
-			$app->system->exec_safe('mount --bind ? ?', '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
+			$app->system->exec_safe('mountpoint -q ? || mount --bind ? ?', $data['new']['document_root'].'/'.$log_folder, '/var/log/ispconfig/httpd/'.$data['new']['domain'], $data['new']['document_root'].'/'.$log_folder);
 			//* add mountpoint to fstab
 			$fstab_line = '/var/log/ispconfig/httpd/'.$data['new']['domain'].' '.$data['new']['document_root'].'/'.$log_folder.'    none    bind,nofail';
 			$fstab_line .= @($web_config['network_filesystem'] == 'y')?',_netdev    0 0':'    0 0';
@@ -857,12 +940,15 @@ class apache2_plugin {
 		$client_id = (!empty($client))?intval($client['client_id']):0;
 		unset($client);
 
-		// Remove old symlinks, if site is renamed
-		if($this->action == 'update' && $data['old']['domain'] != '' && $data['new']['domain'] != $data['old']['domain']) {
+		// Remove old symlinks, if site is renamed or moved to another client
+		if($this->action == 'update' && $data['old']['domain'] != '' && ($data['new']['domain'] != $data['old']['domain'] || $data['new']['sys_groupid'] != $data['old']['sys_groupid'])) {
+			$old_client = $app->dbmaster->queryOneRecord('SELECT client_id FROM sys_group WHERE sys_group.groupid = ?', $data['old']['sys_groupid']);
+			$old_client_id = (is_array($old_client)) ? intval($old_client['client_id']) : 0;
+			unset($old_client);
 			$tmp_symlinks_array = explode(':', $web_config['website_symlinks']);
 			if(is_array($tmp_symlinks_array)) {
 				foreach($tmp_symlinks_array as $tmp_symlink) {
-					$tmp_symlink = str_replace('[client_id]', $client_id, $tmp_symlink);
+					$tmp_symlink = str_replace('[client_id]', $old_client_id, $tmp_symlink);
 					$tmp_symlink = str_replace('[website_domain]', $data['old']['domain'], $tmp_symlink);
 					// Remove trailing slash
 					if(substr($tmp_symlink, -1, 1) == '/') $tmp_symlink = substr($tmp_symlink, 0, -1);
@@ -912,8 +998,11 @@ class apache2_plugin {
 
 			// Copy the error pages
 			if($data['new']['errordocs']) {
-				$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error/';
-				if (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
+				$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error';
+				$error_page_ok = $app->system->checkpath($error_page_path);
+				if(!$error_page_ok) {
+					$app->log('Error pages not copied, symlink or invalid characters in the path: '.$error_page_path, LOGLEVEL_WARN);
+				} elseif (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
 					$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
 				}
 				else {
@@ -921,14 +1010,14 @@ class apache2_plugin {
 						$app->system->exec_safe('cp ?*.html ?', $conf['rootpath'] . '/conf-custom/error/', $error_page_path);
 					}
 					else {
-						$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
+						$app->system->exec_safe('cp ?* ?', $this->_language_path($conf['rootpath'] . '/conf/error/').'/', $error_page_path);
 					}
 				}
-				$app->system->exec_safe('chmod -R a+r ?', $error_page_path);
+				if($error_page_ok) $app->system->exec_safe('chmod -R a+r ?', $error_page_path);
 			}
 
 			//* Copy the web skeleton files only when there is no index.php, standard_index.html or index.html file yet
-			if(!file_exists($data['new']['document_root'].'/'.$web_folder.'/index.html') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/index.php') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/standard_index.html')) {
+			if($app->system->checkpath($data['new']['document_root'].'/'.$web_folder) && !file_exists($data['new']['document_root'].'/'.$web_folder.'/index.html') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/index.php') && !file_exists($data['new']['document_root'].'/'.$web_folder.'/standard_index.html')) {
 				if (file_exists($conf['rootpath'] . '/conf-custom/index/standard_index.html_'.substr($conf['language'], 0, 2))) {
 					if(!file_exists($data['new']['document_root'] . '/' . $web_folder . '/standard_index.html')) {
 						$app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf-custom/index/standard_index.html_' . substr($conf['language'], 0, 2), $data['new']['document_root'] . '/' . $web_folder . '/standard_index.html');
@@ -944,7 +1033,7 @@ class apache2_plugin {
 					if (file_exists($conf['rootpath'] . '/conf-custom/index/standard_index.html')) {
 						if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/standard_index.html')) $app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf-custom/index/standard_index.html', $data['new']['document_root'].'/' . $web_folder . '/standard_index.html');
 					} else {
-						if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/standard_index.html')) $app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf/index/standard_index.html_'.substr($conf['language'], 0, 2), $data['new']['document_root'].'/' . $web_folder . '/standard_index.html');
+						if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/standard_index.html')) $app->system->exec_safe('cp ? ?', $this->_language_path($conf['rootpath'] . '/conf/index/standard_index.html_'), $data['new']['document_root'].'/' . $web_folder . '/standard_index.html');
 						if(is_file($conf['rootpath'] . '/conf/index/favicon.ico')) {
 							if(!file_exists($data['new']['document_root'].'/' . $web_folder . '/favicon.ico')) $app->system->exec_safe('cp ? ?', $conf['rootpath'] . '/conf/index/favicon.ico', $data['new']['document_root'].'/' . $web_folder . '/');
 						}
@@ -954,13 +1043,16 @@ class apache2_plugin {
 					}
 				}
 			}
-			$app->system->exec_safe('chmod -R a+r ?', $data['new']['document_root'].'/' . $web_folder . '/');
+			if($app->system->checkpath($data['new']['document_root'].'/' . $web_folder)) $app->system->exec_safe('chmod -R a+r ?', $data['new']['document_root'].'/' . $web_folder);
 
 			//** Copy the error documents on update when the error document checkbox has been activated and was deactivated before
 		} elseif ($this->action == 'update' && ($data['new']['type'] == 'vhost' || $data['new']['type'] == 'vhostsubdomain' || $data['new']['type'] == 'vhostalias') && $data['old']['errordocs'] == 0 && $data['new']['errordocs'] == 1) {
 
-			$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error/';
-			if (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
+			$error_page_path = $data['new']['document_root'].'/' . $web_folder . '/error';
+			$error_page_ok = $app->system->checkpath($error_page_path);
+			if(!$error_page_ok) {
+				$app->log('Error pages not copied, symlink or invalid characters in the path: '.$error_page_path, LOGLEVEL_WARN);
+			} elseif (file_exists($conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2))) {
 				$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf-custom/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
 			}
 			else {
@@ -968,11 +1060,11 @@ class apache2_plugin {
 					$app->system->exec_safe('cp ?*.html ?', $conf['rootpath'] . '/conf-custom/error/', $error_page_path);
 				}
 				else {
-					$app->system->exec_safe('cp ?* ?', $conf['rootpath'] . '/conf/error/'.substr($conf['language'], 0, 2).'/', $error_page_path);
+					$app->system->exec_safe('cp ?* ?', $this->_language_path($conf['rootpath'] . '/conf/error/').'/', $error_page_path);
 				}
 			}
-			$app->system->exec_safe('chmod -R a+r ?', $error_page_path);
-			$app->system->exec_safe('chown -R ?:? ?', $data['new']['system_user'], $data['new']['system_group'], $error_page_path);
+			if($error_page_ok) $app->system->exec_safe('chmod -R a+r ?', $error_page_path);
+			if($error_page_ok) $app->system->exec_safe('chown -R ?:? ?', $data['new']['system_user'], $data['new']['system_group'], $error_page_path);
 		}  // end copy error docs
 
 		// Set the quota for the user, but only for vhosts, not vhostsubdomains or vhostalias
@@ -992,17 +1084,13 @@ class apache2_plugin {
 			$primitive_root = $df_output[1];
 
 			if($file_system == 'xfs') {
-				$app->system->exec_safe("xfs_quota -x -c ? ?", "limit -u bsoft=$mb_soft" . 'm'. " bhard=$mb_hard" . 'm'. " " . $username, $primitive_root);
-
-				// xfs only supports timers globally, not per user.
-				$app->system->exec_safe("xfs_quota -x -c 'timer -bir -i 604800' ?", $primitive_root);
+				$app->system->set_xfs_user_quota($username, $mb_soft, $mb_hard, $primitive_root);
 
 				unset($project_uid, $username_position, $xfs_projects);
 				unset($primitive_root, $df_output, $mb_hard, $mb_soft);
 			} else {
 				if($app->system->is_installed('setquota')) {
-					$app->system->exec_safe('setquota -u ? ? ? 0 0 -a &> /dev/null', $username, $blocks_soft, $blocks_hard);
-					$app->system->exec_safe('setquota -T -u ? 604800 604800 -a &> /dev/null', $username);
+					$app->system->set_user_quota($username, $blocks_soft, $blocks_hard);
 				}
 			}
 		}
@@ -1012,9 +1100,9 @@ class apache2_plugin {
 			$app->system->exec_safe('chown -R ?:? ?', $username, $groupname, $data['new']['document_root'].'/' . $web_folder);
 			// The document root itself has to be owned by root in normal level and by the web owner in security level 20
 			if($web_config['security_level'] == 20) {
-				$app->system->exec_safe('chown ?:? ?', $username, $groupname, $data['new']['document_root'].'/' . $web_folder);
+				$app->system->exec_safe('chown -h ?:? ?', $username, $groupname, $data['new']['document_root'].'/' . $web_folder);
 			} else {
-				$app->system->exec_safe('chown root:root ?', $data['new']['document_root'].'/' . $web_folder);
+				$app->system->exec_safe('chown -h root:root ?', $data['new']['document_root'].'/' . $web_folder);
 			}
 		}
 
@@ -1050,12 +1138,11 @@ class apache2_plugin {
 					$command .= ' --groups sshusers';
 					$command .= ' ? 2>/dev/null';
 					$app->system->exec_safe($command, $data['new']['system_user']);
+					if($apache_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'usermod --groups sshusers '.escapeshellarg($data['new']['system_user']).' 2>/dev/null');
 				}
 
 				//* if we have a chrooted Apache environment
 				if($apache_chrooted) {
-					$app->system->exec_safe('chroot ? ?', $web_config['website_basedir'], $command);
-
 					//* add the apache user to the client group in the chroot environment
 					$tmp_groupfile = $app->system->server_conf['group_datei'];
 					$app->system->server_conf['group_datei'] = $web_config['website_basedir'].'/etc/group';
@@ -1135,9 +1222,9 @@ class apache2_plugin {
 				 (($this->action == 'insert') || ($web_config['set_folder_permissions_on_update'] == 'y'))) {
 
 			if($web_config['security_level'] == 20) {
-				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0710);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder, $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder, $groupname);
+				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0710, false, $username);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder . '/error', $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/error', $groupname);
 				if($data['new']['stats_type'] != '') {
@@ -1145,9 +1232,9 @@ class apache2_plugin {
 					$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/stats', $groupname);
 				}
 			} else {
-				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0755);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder, $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder, $groupname);
+				$app->system->chmod($data['new']['document_root'].'/' . $web_folder, 0755, false, $username);
 				$app->system->chown($data['new']['document_root'].'/' . $web_folder . '/error', $username);
 				$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/error', $groupname);
 				if($data['new']['stats_type'] != '') {
@@ -1238,6 +1325,8 @@ class apache2_plugin {
 			}
 
 			$app->system->file_put_contents($custom_php_ini_dir.'/php.ini', $php_ini_content);
+			$app->system->chgrp($custom_php_ini_dir.'/php.ini', $data['new']['system_group']);
+			$app->system->chmod($custom_php_ini_dir.'/php.ini', 0640);
 		} else {
 			$has_custom_php_ini = false;
 			if(is_file($custom_php_ini_dir.'/php.ini')) $app->system->unlink($custom_php_ini_dir.'/php.ini');
@@ -1313,18 +1402,18 @@ class apache2_plugin {
 			if($success) {
  				/* we don't need to store it.
  				/* Update the DB of the (local) Server */
-				$app->db->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain = ?", $data['new']['domain']);
-				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+				$app->db->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain_id = ? AND server_id = ? AND ssl_letsencrypt = 'y'", $data['new']['domain_id'], $data['new']['server_id']);
+				$app->db->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
  				/* Update also the master-DB of the Server-Farm */
- 				$app->dbmaster->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain = ?", $data['new']['domain']);
- 				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain = ?", $data['new']['domain']);
+ 				$app->dbmaster->query("UPDATE web_domain SET ssl_request = '', ssl_cert = '', ssl_key = '' WHERE domain_id = ? AND server_id = ? AND ssl_letsencrypt = 'y'", $data['new']['domain_id'], $data['new']['server_id']);
+ 				$app->dbmaster->query("UPDATE web_domain SET ssl_action = '' WHERE domain_id = ? AND server_id = ?", $data['new']['domain_id'], $data['new']['server_id']);
 			} else {
 				$data['new']['ssl_letsencrypt'] = 'n';
 				if($data['old']['ssl'] == 'n') $data['new']['ssl'] = 'n';
 				/* Update the DB of the (local) Server */
-				$app->db->query("UPDATE web_domain SET `ssl` = ?, `ssl_letsencrypt` = ? WHERE `domain` = ?", $data['new']['ssl'], 'n', $data['new']['domain']);
+				$app->db->query("UPDATE web_domain SET `ssl` = ?, `ssl_letsencrypt` = ? WHERE domain_id = ? AND server_id = ?", $data['new']['ssl'], 'n', $data['new']['domain_id'], $data['new']['server_id']);
 				/* Update also the master-DB of the Server-Farm */
-				$app->dbmaster->query("UPDATE web_domain SET `ssl` = ?, `ssl_letsencrypt` = ? WHERE `domain` = ? AND `server_id` = ?", $data['new']['ssl'], 'n', $data['new']['domain'], $conf['server_id']);
+				$app->dbmaster->query("UPDATE web_domain SET `ssl` = ?, `ssl_letsencrypt` = ? WHERE domain_id = ? AND server_id = ?", $data['new']['ssl'], 'n', $data['new']['domain_id'], $data['new']['server_id']);
  			}
 		}
 
@@ -1355,6 +1444,9 @@ class apache2_plugin {
 		// Rewrite rules
 		$rewrite_rules = array();
 		$rewrite_wildcard_rules = array();
+		//* nginx redirect types as Apache RewriteRule flags
+		$redirect_type_map = array('break' => 'L', 'permanent' => 'R=301,L', 'last' => 'L', 'redirect' => 'R');
+		if(isset($data['new']['redirect_type'], $redirect_type_map[$data['new']['redirect_type']])) $data['new']['redirect_type'] = $redirect_type_map[$data['new']['redirect_type']];
 		if($data['new']['redirect_type'] != '' && $data['new']['redirect_path'] != '') {
 			if(substr($data['new']['redirect_path'], -1) != '/' && !preg_match('/^(https?|\[scheme\]):\/\//', $data['new']['redirect_path'])) $data['new']['redirect_path'] .= '/';
 			if(substr($data['new']['redirect_path'], 0, 8) == '[scheme]'){
@@ -1418,7 +1510,14 @@ class apache2_plugin {
 			unset($client);
 			unset($aa_search);
 			unset($aa_replace);
-			$server_alias[] .= $auto_alias.' ';
+			//* each name of the auto alias must be a host name, other names are left out
+			foreach(preg_split('/\s+/', trim($auto_alias), -1, PREG_SPLIT_NO_EMPTY) as $alias_name) {
+				if($app->system->is_valid_host_name($alias_name)) {
+					$server_alias[] = $alias_name.' ';
+				} else {
+					$app->log('Invalid auto alias '.$alias_name.' of website '.$data['new']['domain'].' (ID '.$data['new']['domain_id'].'), left out of the vhost.', LOGLEVEL_WARN);
+				}
+			}
 		}
 
 		// get alias domains (co-domains and subdomains)
@@ -1434,6 +1533,11 @@ class apache2_plugin {
 		}
 		if(is_array($aliases)) {
 			foreach($aliases as $alias) {
+				//* alias records are written into the vhost: an invalid one is left out
+				if(!$app->system->is_valid_web_domain_record($alias)) {
+					$app->log('Invalid domain or redirect of alias domain '.$alias['domain'].' (ID '.$alias['domain_id'].'), left out of the vhost of '.$data['new']['domain'].'.', LOGLEVEL_WARN);
+					continue;
+				}
 				switch($alias['subdomain']) {
 				case 'www':
 					$server_alias[] .= 'www.'.$alias['domain'].' '.$alias['domain'].' ';
@@ -1456,6 +1560,7 @@ class apache2_plugin {
 				}
 
 				// Rewriting
+				if(isset($alias['redirect_type'], $redirect_type_map[$alias['redirect_type']])) $alias['redirect_type'] = $redirect_type_map[$alias['redirect_type']];
 				if($alias['redirect_type'] != '' && $alias['redirect_path'] != '') {
 					if(substr($alias['redirect_path'], -1) != '/' && !preg_match('/^(https?|\[scheme\]):\/\//', $alias['redirect_path'])) $alias['redirect_path'] .= '/';
 					if(substr($alias['redirect_path'], 0, 8) == '[scheme]'){
@@ -1560,10 +1665,11 @@ class apache2_plugin {
 
 			$app->system->chown($fastcgi_starter_path, $data['new']['system_user']);
 			$app->system->chgrp($fastcgi_starter_path, $data['new']['system_group']);
+			//* the starter script is written as the website user, at security level 20 the folder is set to 0550 afterwards
 			if($web_config['security_level'] == 10) {
 				$app->system->chmod($fastcgi_starter_path, 0755);
 			} else {
-				$app->system->chmod($fastcgi_starter_path, 0550);
+				$app->system->chmod($fastcgi_starter_path, 0750);
 			}
 
 			$fcgi_tpl = new tpl();
@@ -1603,18 +1709,17 @@ class apache2_plugin {
 
 			$fcgi_starter_script = $fastcgi_starter_path.$fastcgi_config['fastcgi_starter_script'].(($data['new']['type'] == 'vhostsubdomain' || $data['new']['type'] == 'vhostalias') ? '_web' . $data['new']['domain_id'] : '');
 			$app->system->set_immutable($fcgi_starter_script, false);
-			$app->system->file_put_contents($fcgi_starter_script, $fcgi_tpl->grab());
+			$app->system->file_put_contents($fcgi_starter_script, $fcgi_tpl->grab(), false, $data['new']['system_user']);
 			unset($fcgi_tpl);
 
 			$app->log('Creating fastcgi starter script: '.$fcgi_starter_script, LOGLEVEL_DEBUG);
 
 			if($web_config['security_level'] == 10) {
-				$app->system->chmod($fcgi_starter_script, 0755);
+				$app->system->chmod($fcgi_starter_script, 0755, false, $data['new']['system_user']);
 			} else {
-				$app->system->chmod($fcgi_starter_script, 0550);
+				$app->system->chmod($fcgi_starter_script, 0550, false, $data['new']['system_user']);
+				$app->system->chmod($fastcgi_starter_path, 0550);
 			}
-			$app->system->chown($fcgi_starter_script, $data['new']['system_user']);
-			$app->system->chgrp($fcgi_starter_script, $data['new']['system_group']);
 			$app->system->set_immutable($fcgi_starter_script, true);
 
 			$tpl->setVar('fastcgi_alias', $fastcgi_config['fastcgi_alias']);
@@ -1756,19 +1861,20 @@ class apache2_plugin {
 
 			$cgi_starter_script = $cgi_starter_path.$cgi_config['cgi_starter_script'].(($data['new']['type'] == 'vhostsubdomain' || $data['new']['type'] == 'vhostalias') ? '_web' . $data['new']['domain_id'] : '');
 			$app->system->set_immutable($cgi_starter_script, false);
-			$app->system->file_put_contents($cgi_starter_script, $cgi_tpl->grab());
+			//* the starter script is written as the website user, at security level 20 the folder is set to 0550 afterwards
+			if($web_config['security_level'] != 10) $app->system->chmod($cgi_starter_path, 0750);
+			$app->system->file_put_contents($cgi_starter_script, $cgi_tpl->grab(), false, $data['new']['system_user']);
 			unset($cgi_tpl);
 
 			$app->log('Creating cgi starter script: '.$cgi_starter_script, LOGLEVEL_DEBUG);
 
 
 			if($web_config['security_level'] == 10) {
-				$app->system->chmod($cgi_starter_script, 0755);
+				$app->system->chmod($cgi_starter_script, 0755, false, $data['new']['system_user']);
 			} else {
-				$app->system->chmod($cgi_starter_script, 0550);
+				$app->system->chmod($cgi_starter_script, 0550, false, $data['new']['system_user']);
+				$app->system->chmod($cgi_starter_path, 0550);
 			}
-			$app->system->chown($cgi_starter_script, $data['new']['system_user']);
-			$app->system->chgrp($cgi_starter_script, $data['new']['system_group']);
 			$app->system->set_immutable($cgi_starter_script, true);
 
 			$tpl->setVar('cgi_starter_path', $cgi_starter_path);
@@ -1851,13 +1957,7 @@ class apache2_plugin {
 			//* rewrite ipv6 on mirrors
 			if (isset($conf['serverconfig']['web']['vhost_rewrite_v6']) && $conf['serverconfig']['web']['vhost_rewrite_v6'] == 'y') {
 				if (isset($conf['serverconfig']['server']['v6_prefix']) && $conf['serverconfig']['server']['v6_prefix'] <> '') {
-					$explode_v6prefix=explode(':', $conf['serverconfig']['server']['v6_prefix']);
-					$explode_v6=explode(':', $data['new']['ipv6_address']);
-
-					for ( $i = 0; $i <= count($explode_v6prefix)-1; $i++ ) {
-						$explode_v6[$i] = $explode_v6prefix[$i];
-					}
-					$data['new']['ipv6_address'] = implode(':', $explode_v6);
+					$data['new']['ipv6_address'] = $app->functions->ipv6_replace_prefix($data['new']['ipv6_address'], $conf['serverconfig']['server']['v6_prefix']);
 				}
 			}
 			if($data['new']['ipv6_address'] == '*') $data['new']['ipv6_address'] = '::';
@@ -1967,24 +2067,26 @@ class apache2_plugin {
 		//* Create .htaccess and .htpasswd file for website statistics
 		//if(!is_file($data['new']['document_root'].'/' . $web_folder . '/stats/.htaccess') or $data['old']['document_root'] != $data['new']['document_root']) {
 
-		if($data['new']['stats_type'] != '') {
-			if(!is_dir($data['new']['document_root'].'/' . $web_folder . '/stats')) $app->system->mkdir($data['new']['document_root'].'/' . $web_folder . '/stats');
+		$stats_dir = $data['new']['document_root'].'/' . $web_folder . '/stats';
+		if($data['new']['stats_type'] != '' && !$app->system->checkpath($stats_dir)) {
+			$app->log('Statistics files not written, symlink or invalid characters in the path: '.$stats_dir, LOGLEVEL_WARN);
+		} elseif($data['new']['stats_type'] != '') {
+			//* the statistics folder belongs to the website user, its files are written as that user
+			if(!is_dir($stats_dir)) $app->system->mkdir($stats_dir, false, 0755, false, $data['new']['system_user']);
+			$app->system->chown($stats_dir, $data['new']['system_user']);
+			$app->system->chgrp($stats_dir, $data['new']['system_group']);
 			$ht_file = "AuthType Basic\nAuthName \"Members Only\"\nAuthUserFile ".$data['new']['document_root']."/".$web_folder."/stats/.htpasswd_stats\nrequire valid-user\nDirectoryIndex index.html index.php\nHeader set Content-Security-Policy \"default-src * 'self' 'unsafe-inline' 'unsafe-eval' data:;\"\n<Files \"goaindex.html\">\nAddDefaultCharset UTF-8\n</Files>\n";
-			$app->system->file_put_contents($data['new']['document_root'].'/' . $web_folder . '/stats/.htaccess', $ht_file);
-			$app->system->chmod($data['new']['document_root'].'/' . $web_folder . '/stats/.htaccess', 0640);
-			$app->system->chown($data['new']['document_root'].'/' . $web_folder . '/stats/.htaccess', $data['new']['system_user']);
-			$app->system->chgrp($data['new']['document_root'].'/' . $web_folder . '/stats/.htaccess', $data['new']['system_group']);
+			$app->system->file_put_contents($stats_dir.'/.htaccess', $ht_file, false, $data['new']['system_user']);
+			$app->system->chmod($stats_dir.'/.htaccess', 0640, false, $data['new']['system_user']);
 			unset($ht_file);
 
 			if(!is_file($data['new']['document_root'].'/'.$web_folder.'/stats/.htpasswd_stats') || $data['new']['stats_password'] != $data['old']['stats_password']) {
 				if(isset($data['new']['stats_password']) && trim($data['new']['stats_password']) != '') {
 					$htp_file = 'admin:'.trim($data['new']['stats_password']);
 					$app->system->web_folder_protection($data['new']['document_root'], false);
-					$app->system->file_put_contents($data['new']['document_root'].'/'.$web_folder.'/stats/.htpasswd_stats', $htp_file);
+					$app->system->file_put_contents($stats_dir.'/.htpasswd_stats', $htp_file, false, $data['new']['system_user']);
 					$app->system->web_folder_protection($data['new']['document_root'], true);
-					$app->system->chmod($data['new']['document_root'].'/'.$web_folder.'/stats/.htpasswd_stats', 0640);
-					$app->system->chown($data['new']['document_root'].'/'.$web_folder.'/stats/.htpasswd_stats', $data['new']['system_user']);
-					$app->system->chgrp($data['new']['document_root'].'/'.$web_folder.'/stats/.htpasswd_stats', $data['new']['system_group']);
+					$app->system->chmod($stats_dir.'/.htpasswd_stats', 0640, false, $data['new']['system_user']);
 					unset($htp_file);
 				}
 			}
@@ -2028,7 +2130,7 @@ class apache2_plugin {
 			$apache_online_status_before_restart = $this->_checkTcp('localhost', 80);
 			$app->log('Apache status is: '.($apache_online_status_before_restart === true? 'running' : 'down'), LOGLEVEL_DEBUG);
 
-			$retval = $app->services->restartService('httpd', 'restart'); // $retval['retval'] is 0 on success and > 0 on failure
+			$retval = $app->services->restartService('httpd', $apache_chrooted ? 'restart' : 'force-reload'); // $retval['retval'] is 0 on success and > 0 on failure
 			$app->log('Apache restart return value is: '.$retval['retval'], LOGLEVEL_DEBUG);
 
 			// wait a few seconds, before we test the apache status again
@@ -2077,14 +2179,16 @@ class apache2_plugin {
 							}
 						}
 					}
-					if($webserver_binary != ''){
-						exec($webserver_binary.' -t 2>&1', $tmp_output, $tmp_retval);
-						if($tmp_retval > 0 && is_array($tmp_output) && !empty($tmp_output)){
-							$app->log('Reason for Apache restart failure: '.implode("\n", $tmp_output), LOGLEVEL_WARN);
-							$app->dbmaster->datalogError(implode("\n", $tmp_output));
-						}
-						unset($tmp_output, $tmp_retval);
+					$tmp_output = array();
+					$tmp_retval = 0;
+					if($webserver_binary != '') exec($webserver_binary.' -t 2>&1', $tmp_output, $tmp_retval);
+					if($tmp_retval > 0 && !empty($tmp_output)){
+						$app->log('Reason for Apache restart failure: '.implode("\n", $tmp_output), LOGLEVEL_WARN);
+						$app->dbmaster->datalogError(implode("\n", $tmp_output));
+					} else {
+						$app->dbmaster->datalogError('Apache did not restart after the configuration change, the previous configuration was restored.');
 					}
+					unset($tmp_output, $tmp_retval);
 				}
 				$app->system->copy($vhost_file, $vhost_file.'.err');
 				if(is_file($vhost_file.'~')) {
@@ -2152,6 +2256,14 @@ class apache2_plugin {
 
 		if($data['old']['type'] == 'vhost' || $data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias') $app->system->web_folder_protection($data['old']['document_root'], false);
 
+		//* Remove the custom php.ini of the website
+		if(($data['old']['type'] == 'vhost' || $data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias') && $data['old']['system_user'] != '') {
+			$custom_php_ini_dir = $web_config['website_basedir'].'/conf/'.$data['old']['system_user'];
+			if($data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias') $custom_php_ini_dir .= '_' . $data['old']['web_folder'];
+			if(is_file($custom_php_ini_dir.'/php.ini')) $app->system->unlink($custom_php_ini_dir.'/php.ini');
+			@rmdir($custom_php_ini_dir);
+		}
+
 		//* Check if this is a chrooted setup
 		if($web_config['website_basedir'] != '' && @is_file($web_config['website_basedir'].'/etc/passwd')) {
 			$apache_chrooted = true;
@@ -2162,9 +2274,11 @@ class apache2_plugin {
 		//* Remove the mounts
 		$log_folder = 'log';
 		$web_folder = '';
+		$subdomain_hosts = array();
+		$log_folders = array();
 		if($data['old']['type'] == 'vhostsubdomain' || $data['old']['type'] == 'vhostalias') {
 			$tmp = $app->db->queryOneRecord('SELECT `domain`,`document_root` FROM web_domain WHERE domain_id = ?', $data['old']['parent_domain_id']);
-			if($tmp['domain'] != ''){
+			if(is_array($tmp) && $tmp['domain'] != ''){
 				$subdomain_host = preg_replace('/^(.*)\.' . preg_quote($tmp['domain'], '/') . '$/', '$1', $data['old']['domain']);
 			} else {
 				// get log folder from /etc/fstab
@@ -2185,7 +2299,7 @@ class apache2_plugin {
 				*/
 				// we are deleting the parent domain, so we can delete everything in the log directory
 				$subdomain_hosts = array();
-				$files = array_diff(scandir($data['old']['document_root'].'/'.$log_folder), array('.', '..'));
+				$files = is_dir($data['old']['document_root'].'/'.$log_folder) ? array_diff(scandir($data['old']['document_root'].'/'.$log_folder), array('.', '..')) : array();
 				if(is_array($files) && !empty($files)){
 					foreach($files as $file){
 						if(is_dir($data['old']['document_root'].'/'.$log_folder.'/'.$file)){
@@ -2252,6 +2366,10 @@ class apache2_plugin {
 			//* This is a alias domain or subdomain, so we have to update the website instead
 			$parent_domain_id = intval($data['old']['parent_domain_id']);
 			$tmp = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ? AND active = 'y'", $parent_domain_id);
+			if(!is_array($tmp)) {
+				$app->log('Parent website '.$parent_domain_id.' does not exist or is inactive, nothing to update.', LOGLEVEL_DEBUG);
+				return;
+			}
 			$data['new'] = $tmp;
 			$data['old'] = $tmp;
 			$this->action = 'update';
@@ -2338,7 +2456,16 @@ class apache2_plugin {
 							unset($used_paths);
 						}
 
-						if($do_delete === true && $delete_folder !== '') $app->system->exec_safe('rm -rf ?', $docroot.'/'.$delete_folder);
+						if($do_delete === true && $delete_folder !== '') {
+							//* delete from inside the real parent folder, a symlinked folder of the path is not followed
+							$cwd = getcwd();
+							if($app->system->chdir_below($docroot, (strpos($delete_folder, '/') === false) ? '' : dirname($delete_folder))) {
+								$app->system->exec_safe('rm -rf -- ?', basename($delete_folder));
+							} else {
+								$app->log('Folder '.$docroot.'/'.$delete_folder.' not deleted, it is missing or a folder of its path is a symlink.', LOGLEVEL_WARN);
+							}
+							chdir($cwd);
+						}
 
 						unset($delete_folder);
 						unset($path_elements);
@@ -2421,7 +2548,7 @@ class apache2_plugin {
 				//delete the web user
 				$command = 'killall -u ? ; userdel ?';
 				$app->system->exec_safe($command, $data['old']['system_user'], $data['old']['system_user']);
-				if($apache_chrooted) $app->system->exec_safe('chroot ? ?', $web_config['website_basedir'], $command);
+				if($apache_chrooted) $app->system->exec_safe('chroot ? /bin/sh -c ?', $web_config['website_basedir'], 'killall -u '.escapeshellarg($data['old']['system_user']).' ; userdel '.escapeshellarg($data['old']['system_user']));
 
 			}
 
@@ -2451,13 +2578,17 @@ class apache2_plugin {
 					if( $server_config['backup_dir_is_mount'] == 'y' && !$app->system->mount_backup_dir($backup_dir) ) $mount_backup = false;
 
 					if($mount_backup){
-						$web_backup_dir = $backup_dir.'/web'.$data_old['domain_id'];
+						$web_backup_dir = $backup_dir.'/web'.$data['old']['domain_id'];
 						//** do not use rm -rf $web_backup_dir because database(s) may exits
-						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/web'.$data_old['domain_id'].'_');
+						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/web'.$data['old']['domain_id'].'_');
+						$app->system->exec_safe('rm -f ?*', $web_backup_dir.'/manual-web'.$data['old']['domain_id'].'_');
+						if(is_dir($web_backup_dir.'/borg_web') && !is_link($web_backup_dir.'/borg_web')) $app->system->exec_safe('rm -rf ?', $web_backup_dir.'/borg_web');
+						//* remove the directory when no database backup is left in it
+						@rmdir($web_backup_dir);
 						//* cleanup database
-						$sql = "DELETE FROM web_backup WHERE server_id = ? AND parent_domain_id = ? AND filename LIKE ?";
-						$app->db->query($sql, $conf['server_id'], $data_old['domain_id'], "web".$data_old['domain_id']."_%");
-						if($app->running_on_slaveserver()) $app->dbmaster->query($sql, $conf['server_id'], $data_old['domain_id'], "web".$data_old['domain_id']."_%");
+						$sql = "DELETE FROM web_backup WHERE server_id = ? AND parent_domain_id = ? AND backup_type = 'web'";
+						$app->db->query($sql, $conf['server_id'], $data['old']['domain_id']);
+						if($app->running_on_slaveserver()) $app->dbmaster->query($sql, $conf['server_id'], $data['old']['domain_id']);
 
 						$app->log('Deleted the web backup files', LOGLEVEL_DEBUG);
 					}
@@ -2521,6 +2652,9 @@ class apache2_plugin {
 
 		$app->uses('system');
 
+		//* a user that moves to another folder is removed from the old folder first
+		if($event_name == 'web_folder_user_update' && $data['old']['web_folder_id'] != $data['new']['web_folder_id']) $this->web_folder_user('web_folder_user_delete', array('old' => $data['old'], 'new' => $data['old']));
+
 		if($event_name == 'web_folder_user_delete') {
 			$folder_id = $data['old']['web_folder_id'];
 		} else {
@@ -2528,7 +2662,7 @@ class apache2_plugin {
 		}
 
 		$folder = $app->db->queryOneRecord("SELECT * FROM web_folder WHERE web_folder_id = ?", $folder_id);
-		$website = $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $folder['parent_domain_id']);
+		$website = is_array($folder) ? $app->db->queryOneRecord("SELECT * FROM web_domain WHERE domain_id = ?", $folder['parent_domain_id']) : null;
 
 		if(!is_array($folder) or !is_array($website)) {
 			$app->log('Not able to retrieve folder or website record.', LOGLEVEL_DEBUG);
@@ -2552,30 +2686,28 @@ class apache2_plugin {
 
 		//* Create the folder path, if it does not exist
 		if(!is_dir($folder_path)) {
-			$app->system->mkdirpath($folder_path, 0755, $website['system_user'], $website['system_group']);
+			$app->system->mkdirpath($folder_path, 0755, $website['system_user'], $website['system_group'], $website['system_user']);
 		}
 
-		//* Create empty .htpasswd file, if it does not exist
+		//* Create empty .htpasswd file, if it does not exist (the files of the folder are written as the website user)
 		if(!is_file($folder_path.'.htpasswd')) {
-			$app->system->touch($folder_path.'.htpasswd');
-			$app->system->chmod($folder_path.'.htpasswd', 0751);
-			$app->system->chown($folder_path.'.htpasswd', $website['system_user']);
-			$app->system->chgrp($folder_path.'.htpasswd', $website['system_group']);
+			$app->system->touch($folder_path.'.htpasswd', false, $website['system_user']);
+			$app->system->chmod($folder_path.'.htpasswd', 0751, false, $website['system_user']);
 			$app->log('Created file '.$folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 		}
 
 		if(($data['new']['username'] != $data['old']['username'] || $data['new']['active'] == 'n') && $data['old']['username'] != '') {
-			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':');
+			$app->system->removeLine($folder_path.'.htpasswd', 'REGEX:/^' . preg_quote($data['old']['username'], '/') . ':/', 0, $website['system_user']);
 			$app->log('Removed user: '.$data['old']['username'], LOGLEVEL_DEBUG);
 		}
 
 		//* Add or remove the user from .htpasswd file
 		if($event_name == 'web_folder_user_delete') {
-			$app->system->removeLine($folder_path.'.htpasswd', $data['old']['username'].':');
+			$app->system->removeLine($folder_path.'.htpasswd', 'REGEX:/^' . preg_quote($data['old']['username'], '/') . ':/', 0, $website['system_user']);
 			$app->log('Removed user: '.$data['old']['username'], LOGLEVEL_DEBUG);
 		} else {
 			if($data['new']['active'] == 'y') {
-				$app->system->replaceLine($folder_path.'.htpasswd', $data['new']['username'].':', $data['new']['username'].':'.$data['new']['password'], 0, 1);
+				$app->system->replaceLine($folder_path.'.htpasswd', 'REGEX:/^' . preg_quote($data['new']['username'], '/') . ':/', $data['new']['username'].':'.$data['new']['password'], 0, 1, $website['system_user']);
 				$app->log('Added or updated user: '.$data['new']['username'], LOGLEVEL_DEBUG);
 			}
 		}
@@ -2588,7 +2720,11 @@ class apache2_plugin {
 		$ht_file = $begin_marker."\nAuthType Basic\nAuthName \"Members Only\"\nAuthUserFile ".$folder_path.".htpasswd\nrequire valid-user\n".$end_marker;
 
 		if(file_exists($folder_path.'.htaccess')) {
-			$old_content = $app->system->file_get_contents($folder_path.'.htaccess');
+			$old_content = $app->system->file_get_contents($folder_path.'.htaccess', false, $website['system_user']);
+			if($old_content === false) {
+				$app->log('Could not read file '.$folder_path.'.htaccess', LOGLEVEL_WARN);
+				return false;
+			}
 
 			if(preg_match('/' . preg_quote($begin_marker, '/') . '(.*?)' . preg_quote($end_marker, '/') . '/s', $old_content, $matches)) {
 				$ht_file = str_replace($matches[0], $ht_file, $old_content);
@@ -2598,10 +2734,8 @@ class apache2_plugin {
 		}
 		unset($old_content);
 
-		$app->system->file_put_contents($folder_path.'.htaccess', $ht_file);
-		$app->system->chmod($folder_path.'.htaccess', 0751);
-		$app->system->chown($folder_path.'.htaccess', $website['system_user']);
-		$app->system->chgrp($folder_path.'.htaccess', $website['system_group']);
+		$app->system->file_put_contents($folder_path.'.htaccess', $ht_file, false, $website['system_user']);
+		$app->system->chmod($folder_path.'.htaccess', 0751, false, $website['system_user']);
 		$app->log('Created/modified file '.$folder_path.'.htaccess', LOGLEVEL_DEBUG);
 		//}
 
@@ -2631,14 +2765,14 @@ class apache2_plugin {
 		if(substr($folder_path, -1) != '/') $folder_path .= '/';
 
 		//* Check if the resulting path is inside the docroot
-		if(substr($folder_path, 0, strlen($website['document_root'])) != $website['document_root']) {
+		if(strpos($folder_path, rtrim($website['document_root'], '/').'/') !== 0) {
 			$app->log('Folder path is outside of docroot.', LOGLEVEL_DEBUG);
 			return false;
 		}
 
-		//* Remove .htpasswd file
+		//* Remove .htpasswd file (as the website user, like all files of the folder)
 		if(is_file($folder_path.'.htpasswd')) {
-			$app->system->unlink($folder_path.'.htpasswd');
+			$app->system->exec_safe('sudo -u ? rm -f -- ?', $website['system_user'], $folder_path.'.htpasswd');
 			$app->log('Removed file '.$folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 		}
 
@@ -2647,7 +2781,11 @@ class apache2_plugin {
 			$begin_marker = '### ISPConfig folder protection begin ###';
 			$end_marker = "### ISPConfig folder protection end ###\n\n";
 
-			$ht_file = $app->system->file_get_contents($folder_path.'.htaccess');
+			$ht_file = $app->system->file_get_contents($folder_path.'.htaccess', false, $website['system_user']);
+			if($ht_file === false) {
+				$app->log('Could not read file '.$folder_path.'.htaccess', LOGLEVEL_WARN);
+				return false;
+			}
 
 			if(preg_match('/' . preg_quote($begin_marker, '/') . '(.*?)' . preg_quote($end_marker, '/') . '/s', $ht_file, $matches)) {
 				$ht_file = str_replace($matches[0], '', $ht_file);
@@ -2656,12 +2794,10 @@ class apache2_plugin {
 			}
 
 			if(trim($ht_file) == '') {
-				$app->system->unlink($folder_path.'.htaccess');
+				$app->system->exec_safe('sudo -u ? rm -f -- ?', $website['system_user'], $folder_path.'.htaccess');
 				$app->log('Removed file '.$folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			} else {
-				$app->system->file_put_contents($folder_path.'.htaccess', $ht_file);
-				$app->system->chown($folder_path.'.htaccess', $website['system_user']);
-				$app->system->chgrp($folder_path.'.htaccess', $website['system_group']);
+				$app->system->file_put_contents($folder_path.'.htaccess', $ht_file, false, $website['system_user']);
 				$app->log('Removed protection content from file '.$folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			}
 		}
@@ -2703,17 +2839,17 @@ class apache2_plugin {
 		}
 
 		//* Check if the resulting path is inside the docroot
-		if(substr($old_folder_path, 0, strlen($website['document_root'])) != $website['document_root']) {
+		if(strpos($old_folder_path, rtrim($website['document_root'], '/').'/') !== 0) {
 			$app->log('Old folder path '.$old_folder_path.' is outside of docroot.', LOGLEVEL_DEBUG);
 			return false;
 		}
-		if(substr($new_folder_path, 0, strlen($website['document_root'])) != $website['document_root']) {
+		if(strpos($new_folder_path, rtrim($website['document_root'], '/').'/') !== 0) {
 			$app->log('New folder path '.$new_folder_path.' is outside of docroot.', LOGLEVEL_DEBUG);
 			return false;
 		}
 
 		//* Create the folder path, if it does not exist
-		if(!is_dir($new_folder_path)) $app->system->mkdirpath($new_folder_path);
+		if(!is_dir($new_folder_path)) $app->system->mkdirpath($new_folder_path, 0755, $website['system_user'], $website['system_group'], $website['system_user']);
 
 		$begin_marker = '### ISPConfig folder protection begin ###';
 		$end_marker = "### ISPConfig folder protection end ###\n\n";
@@ -2723,13 +2859,17 @@ class apache2_plugin {
 
 			//* move .htpasswd file
 			if(is_file($old_folder_path.'.htpasswd')) {
-				$app->system->rename($old_folder_path.'.htpasswd', $new_folder_path.'.htpasswd');
+				$app->system->exec_safe('sudo -u ? mv -f -- ? ?', $website['system_user'], $old_folder_path.'.htpasswd', $new_folder_path.'.htpasswd');
 				$app->log('Moved file '.$old_folder_path.'.htpasswd to '.$new_folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 			}
 
 			//* delete old .htaccess file
 			if(is_file($old_folder_path.'.htaccess')) {
-				$ht_file = $app->system->file_get_contents($old_folder_path.'.htaccess');
+				$ht_file = $app->system->file_get_contents($old_folder_path.'.htaccess', false, $website['system_user']);
+				if($ht_file === false) {
+					$app->log('Could not read file '.$old_folder_path.'.htaccess', LOGLEVEL_WARN);
+					return false;
+				}
 
 				if(preg_match('/' . preg_quote($begin_marker, '/') . '(.*?)' . preg_quote($end_marker, '/') . '/s', $ht_file, $matches)) {
 					$ht_file = str_replace($matches[0], '', $ht_file);
@@ -2738,12 +2878,10 @@ class apache2_plugin {
 				}
 
 				if(trim($ht_file) == '') {
-					$app->system->unlink($old_folder_path.'.htaccess');
+					$app->system->exec_safe('sudo -u ? rm -f -- ?', $website['system_user'], $old_folder_path.'.htaccess');
 					$app->log('Removed file '.$old_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 				} else {
-					$app->system->file_put_contents($old_folder_path.'.htaccess', $ht_file);
-					$app->system->chown($old_folder_path.'.htaccess', $website['system_user']);
-					$app->system->chgrp($old_folder_path.'.htaccess', $website['system_group']);
+					$app->system->file_put_contents($old_folder_path.'.htaccess', $ht_file, false, $website['system_user']);
 					$app->log('Removed protection content from file '.$old_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 				}
 			}
@@ -2755,7 +2893,11 @@ class apache2_plugin {
 			$ht_file = $begin_marker."\nAuthType Basic\nAuthName \"Members Only\"\nAuthUserFile ".$new_folder_path.".htpasswd\nrequire valid-user\n".$end_marker;
 
 			if(file_exists($new_folder_path.'.htaccess')) {
-				$old_content = $app->system->file_get_contents($new_folder_path.'.htaccess');
+				$old_content = $app->system->file_get_contents($new_folder_path.'.htaccess', false, $website['system_user']);
+				if($old_content === false) {
+					$app->log('Could not read file '.$new_folder_path.'.htaccess', LOGLEVEL_WARN);
+					return false;
+				}
 
 				if(preg_match('/' . preg_quote($begin_marker, '/') . '(.*?)' . preg_quote($end_marker, '/') . '/s', $old_content, $matches)) {
 					$ht_file = str_replace($matches[0], $ht_file, $old_content);
@@ -2764,25 +2906,25 @@ class apache2_plugin {
 				}
 			}
 
-			$app->system->file_put_contents($new_folder_path.'.htaccess', $ht_file);
-			$app->system->chmod($new_folder_path.'.htaccess', 0751);
-			$app->system->chown($new_folder_path.'.htaccess', $website['system_user']);
-			$app->system->chgrp($new_folder_path.'.htaccess', $website['system_group']);
+			$app->system->file_put_contents($new_folder_path.'.htaccess', $ht_file, false, $website['system_user']);
+			$app->system->chmod($new_folder_path.'.htaccess', 0751, false, $website['system_user']);
 			$app->log('Created/modified file '.$new_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 
 			//* Create empty .htpasswd file, if it does not exist
-			if(!is_file($folder_path.'.htpasswd')) {
-				$app->system->touch($new_folder_path.'.htpasswd');
-				$app->system->chmod($new_folder_path.'.htpasswd', 0751);
-				$app->system->chown($new_folder_path.'.htpasswd', $website['system_user']);
-				$app->system->chgrp($new_folder_path.'.htpasswd', $website['system_group']);
+			if(!is_file($new_folder_path.'.htpasswd')) {
+				$app->system->touch($new_folder_path.'.htpasswd', false, $website['system_user']);
+				$app->system->chmod($new_folder_path.'.htpasswd', 0751, false, $website['system_user']);
 				$app->log('Created file '.$new_folder_path.'.htpasswd', LOGLEVEL_DEBUG);
 			}
 		}
 
 		//* Remove .htaccess file
 		if($data['new']['active'] == 'n' && is_file($new_folder_path.'.htaccess')) {
-			$ht_file = $app->system->file_get_contents($new_folder_path.'.htaccess');
+			$ht_file = $app->system->file_get_contents($new_folder_path.'.htaccess', false, $website['system_user']);
+			if($ht_file === false) {
+				$app->log('Could not read file '.$new_folder_path.'.htaccess', LOGLEVEL_WARN);
+				return false;
+			}
 
 			if(preg_match('/' . preg_quote($begin_marker, '/') . '(.*?)' . preg_quote($end_marker, '/') . '/s', $ht_file, $matches)) {
 				$ht_file = str_replace($matches[0], '', $ht_file);
@@ -2791,12 +2933,10 @@ class apache2_plugin {
 			}
 
 			if(trim($ht_file) == '') {
-				$app->system->unlink($new_folder_path.'.htaccess');
+				$app->system->exec_safe('sudo -u ? rm -f -- ?', $website['system_user'], $new_folder_path.'.htaccess');
 				$app->log('Removed file '.$new_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			} else {
-				$app->system->file_put_contents($new_folder_path.'.htaccess', $ht_file);
-				$app->system->chown($new_folder_path.'.htaccess', $website['system_user']);
-				$app->system->chgrp($new_folder_path.'.htaccess', $website['system_group']);
+				$app->system->file_put_contents($new_folder_path.'.htaccess', $ht_file, false, $website['system_user']);
 				$app->log('Removed protection content from file '.$new_folder_path.'.htaccess', LOGLEVEL_DEBUG);
 			}
 		}
@@ -2807,8 +2947,8 @@ class apache2_plugin {
 	public function ftp_user_delete($event_name, $data) {
 		global $app, $conf;
 
-		$ftpquota_file = $data['old']['dir'].'/.ftpquota';
-		if(file_exists($ftpquota_file)) $app->system->unlink($ftpquota_file);
+		$ftpquota_file = rtrim($data['old']['dir'], '/').'/.ftpquota';
+		if(is_file($ftpquota_file) && realpath($ftpquota_file) === $ftpquota_file) $app->system->unlink($ftpquota_file);
 
 	}
 
@@ -2836,6 +2976,10 @@ class apache2_plugin {
 			 * Get additional informations
 			*/
 			$sitedata = $app->db->queryOneRecord('SELECT document_root, domain, system_user, system_group FROM web_domain WHERE domain_id = ?', $data['new']['parent_domain_id']);
+			if(!is_array($sitedata)) {
+				$app->log('WebDAV user '.$data['new']['username'].' not written, the website '.$data['new']['parent_domain_id'].' does not exist.', LOGLEVEL_WARN);
+				return;
+			}
 			$documentRoot = $sitedata['document_root'];
 			$domain = $sitedata['domain'];
 			$user = $sitedata['system_user'];
@@ -2863,14 +3007,6 @@ class apache2_plugin {
 			}
 
 			/*
-			 * First the webdav-root - folder has to exist
-			*/
-			if(!is_dir($webdav_user_dir)) {
-				$app->log('Webdav User directory '.$webdav_user_dir.' does not exist. Creating it now.', LOGLEVEL_DEBUG);
-				$app->system->mkdirpath($webdav_user_dir);
-			}
-
-			/*
 			 * The webdav - Root needs the group/user as owner and the apache as read and write
 			*/
 			$app->system->chown($documentRoot . '/webdav', $user);
@@ -2878,23 +3014,30 @@ class apache2_plugin {
 			$app->system->chmod($documentRoot . '/webdav', 0770);
 
 			/*
-			 * The webdav folder (not the webdav-root!) needs the same (not in ONE step, because the
-			 * pwd-files are owned by root)
+			 * Then the webdav folder has to exist, it is created as the website user
+			*/
+			if(!is_dir($webdav_user_dir)) {
+				$app->log('Webdav User directory '.$webdav_user_dir.' does not exist. Creating it now.', LOGLEVEL_DEBUG);
+				$app->system->mkdirpath($webdav_user_dir, 0770, $user, $group, $user);
+			}
+
+			/*
+			 * The webdav folder (not the webdav-root!) needs the same (not in ONE step)
 			*/
 			$app->system->chown($webdav_user_dir, $user);
 			$app->system->chgrp($webdav_user_dir, $group);
-			$app->system->chmod($webdav_user_dir, 0770);
+			$app->system->chmod($webdav_user_dir, 0770, false, $user);
 
 			/*
 			 * if the user is active, we have to write/update the password - file
 			 * if the user is inactive, we have to inactivate the user by removing the user from the file
 			*/
 			if ($data['new']['active'] == 'y') {
-				$this->_writeHtDigestFile( $webdav_user_dir . '.htdigest', $data['new']['username'], $data['new']['dir'], $data['new']['password']);
+				$this->_writeHtDigestFile( $webdav_user_dir . '.htdigest', $data['new']['username'], $data['new']['dir'], $data['new']['password'], $user);
 			}
 			else {
 				/* empty pwd removes the user! */
-				$this->_writeHtDigestFile( $webdav_user_dir . '.htdigest', $data['new']['username'], $data['new']['dir'], '');
+				$this->_writeHtDigestFile( $webdav_user_dir . '.htdigest', $data['new']['username'], $data['new']['dir'], '', $user);
 			}
 
 			/*
@@ -2919,7 +3062,9 @@ class apache2_plugin {
 			/*
 			 * Get additional informations
 			*/
-			$sitedata = $app->db->queryOneRecord('SELECT document_root, domain FROM web_domain WHERE domain_id = ?', $data['old']['parent_domain_id']);
+			$sitedata = $app->db->queryOneRecord('SELECT document_root, domain, system_user FROM web_domain WHERE domain_id = ?', $data['old']['parent_domain_id']);
+			//* the website and its WebDAV files are gone already
+			if(!is_array($sitedata)) return;
 			$documentRoot = $sitedata['document_root'];
 			$domain = $sitedata['domain'];
 
@@ -2927,7 +3072,7 @@ class apache2_plugin {
 			 * We dont't want to destroy any (transfer)-Data. So we do NOT delete any dir.
 			 * So the only thing, we have to do, is to delete the user from the password-file
 			*/
-			$this->_writeHtDigestFile( $documentRoot . '/webdav/' . $data['old']['dir'] . '.htdigest', $data['old']['username'], $data['old']['dir'], '');
+			$this->_writeHtDigestFile( $documentRoot . '/webdav/' . $data['old']['dir'] . '.htdigest', $data['old']['username'], $data['old']['dir'], '', $sitedata['system_user']);
 
 			/*
 			 * Next step, patch the vhost - file
@@ -2956,18 +3101,24 @@ class apache2_plugin {
 	 * @param string $username The name of the webdav-user
 	 * @param string $authname The name of the realm
 	 * @param string $pwd      The password-hash of the user
+	 * @param string $run_as_user The website user that reads and writes the file
 	 */
-	private function _writeHtDigestFile($filename, $username, $authname, $pwdhash ) {
+	private function _writeHtDigestFile($filename, $username, $authname, $pwdhash, $run_as_user ) {
 		global $app;
 
 		$changed = false;
+		$output = '';
 		if(is_file($filename) && !is_link($filename)) {
-			$in = fopen($filename, 'r');
-			$output = '';
 			/*
 			* read line by line and search for the username and authname
 			*/
-			while (preg_match("/:/", $line = fgets($in))) {
+			$content = $app->system->file_get_contents($filename, false, $run_as_user);
+			if($content === false) {
+				$app->log('Could not read file '.$filename, LOGLEVEL_WARN);
+				return;
+			}
+			foreach(explode("\n", $content) as $line) {
+				if(!preg_match("/:/", $line)) break;
 				$line = rtrim($line);
 				$tmp = explode(':', $line);
 				if ($tmp[0] == $username && $tmp[1] == $authname) {
@@ -2983,7 +3134,6 @@ class apache2_plugin {
 					$output .= $line . "\n";
 				}
 			}
-			fclose($in);
 		}
 		/*
 		 * if we didn't change anything, we have to add the new user at the end of the file
@@ -2999,7 +3149,7 @@ class apache2_plugin {
 		if(trim($output) == '') {
 			$app->system->unlink($filename);
 		} else {
-			$app->system->file_put_contents($filename, $output);
+			$app->system->file_put_contents($filename, $output, false, $run_as_user);
 		}
 	}
 
@@ -3013,7 +3163,11 @@ class apache2_plugin {
 	 */
 	private function _patchVhostWebdav($fileName, $webdavRoot) {
 		global $app;
-		$in = fopen($fileName, 'r');
+		$in = @fopen($fileName, 'r');
+		if($in === false) {
+			$app->log('WebDAV section not written, the vhost file '.$fileName.' can not be read.', LOGLEVEL_WARN);
+			return;
+		}
 		$output = '';
 		$inWebdavSection = false;
 
@@ -3100,7 +3254,7 @@ class apache2_plugin {
 		if($data['new']['type'] == 'vhost') $web_folder = 'web';
 		$awstats_conf_dir = $web_config['awstats_conf_dir'];
 
-		if(!is_dir($data['new']['document_root']."/" . $web_folder . "/stats/")) mkdir($data['new']['document_root']."/" . $web_folder . "/stats");
+		if(!is_dir($data['new']['document_root']."/" . $web_folder . "/stats/")) $app->system->mkdir($data['new']['document_root']."/" . $web_folder . "/stats", false, 0755, false, $data['new']['system_user']);
 		if(!@is_file($awstats_conf_dir.'/awstats.'.$data['new']['domain'].'.conf') || ($data['old']['domain'] != '' && $data['new']['domain'] != $data['old']['domain'])) {
 			if ( @is_file($awstats_conf_dir.'/awstats.'.$data['old']['domain'].'.conf') ) {
 				$app->system->unlink($awstats_conf_dir.'/awstats.'.$data['old']['domain'].'.conf');
@@ -3125,11 +3279,11 @@ class apache2_plugin {
 			}
 		}
 
-		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->unlink($data['new']['document_root']."/" . $web_folder . "/stats/index.html");
+		if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->exec_safe('sudo -u ? rm -f -- ?', $data['new']['system_user'], $data['new']['document_root']."/" . $web_folder . "/stats/index.html");
 		if(file_exists("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master")) {
-			$app->system->copy("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		} else {
-			$app->system->copy("/usr/local/ispconfig/server/conf/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+			$app->system->copy("/usr/local/ispconfig/server/conf/awstats_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
 		}
 	}
 
@@ -3206,11 +3360,11 @@ class apache2_plugin {
                         $app->log('Created GoAccess config file: '.$goaccess_conf, LOGLEVEL_DEBUG);
                 }
 
-                if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->unlink($data['new']['document_root']."/" . $web_folder . "/stats/index.html");
+                if(is_file($data['new']['document_root']."/" . $web_folder . "/stats/index.html")) $app->system->exec_safe('sudo -u ? rm -f -- ?', $data['new']['system_user'], $data['new']['document_root']."/" . $web_folder . "/stats/index.html");
                 if(file_exists("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master")) {
-                        $app->system->copy("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+                        $app->system->copy("/usr/local/ispconfig/server/conf-custom/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
                 } else {
-                        $app->system->copy("/usr/local/ispconfig/server/conf/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php");
+                        $app->system->copy("/usr/local/ispconfig/server/conf/goaccess_index.php.master", $data['new']['document_root']."/" . $web_folder . "/stats/index.php", false, $data['new']['system_user']);
                 }
         }
 
@@ -3465,6 +3619,11 @@ class apache2_plugin {
 					$value = trim($value);
 					if($value != ''){
 						$key = trim($key);
+						//* PHP-FPM refuses the whole configuration for a key it cannot parse
+						if(!preg_match('/^[a-zA-Z0-9._]+$/', $key)) {
+							$app->log('Custom php.ini setting of ' . $data['new']['domain'] . ' skipped, invalid key: ' . $key, LOGLEVEL_WARN);
+							continue;
+						}
 						if($key == 'session.save_path') $custom_session_save_path = true;
 						if($key == 'sendmail_path') $custom_sendmail_path = true;
 						switch (strtolower($value)) {
@@ -3710,15 +3869,7 @@ class apache2_plugin {
 
 		$app->uses('system');
 
-		if (isset($this->jailkit_config) && isset($this->jailkit_config['jailkit_hardlinks'])) {
-			if ($this->jailkit_config['jailkit_hardlinks'] == 'yes') {
-				$options = array('hardlink');
-			} elseif ($this->jailkit_config['jailkit_hardlinks'] == 'no') {
-				$options = array();
-			}
-		} else {
-			$options = array('allow_hardlink');
-		}
+		$options = $app->system->jailkit_link_options($this->jailkit_config);
 
 		// should move return here if $this->website['new_jailkit_hash'] == $this->website['last_jailkit_hash'] ?
 
@@ -3808,7 +3959,7 @@ class apache2_plugin {
 		// add the user to the chroot
 		$jailkit_chroot_userhome = $this->_get_home_dir($this->website['system_user']);
 
-		if(!is_dir($this->website['document_root'].'/etc')) $app->system->mkdir($this->website['document_root'].'/etc', 0755, true);
+		if(!is_dir($this->website['document_root'].'/etc')) $app->system->mkdir($this->website['document_root'].'/etc', false, 0755, true);
 		if(!is_file($this->website['document_root'].'/etc/passwd')) $app->system->exec_safe('touch ?', $this->website['document_root'].'/etc/passwd');
 
 		// IMPORTANT!
@@ -3818,7 +3969,7 @@ class apache2_plugin {
 		$app->system->create_jailkit_user($this->website['system_user'], $this->website['document_root'], $jailkit_chroot_userhome);
 
 		if(!is_dir($this->website['document_root'].$jailkit_chroot_userhome)) {
-			$app->system->mkdir($this->website['document_root'].$jailkit_chroot_userhome, 0750, true);
+			$app->system->mkdir($this->website['document_root'].$jailkit_chroot_userhome, false, 0750, true);
 			$app->system->chown($this->website['document_root'].$jailkit_chroot_userhome, $this->website['system_user']);
 			$app->system->chgrp($this->website['document_root'].$jailkit_chroot_userhome, $this->website['system_group']);
 		}

@@ -43,6 +43,8 @@ $form["db_history"]  = "yes";
 $form["tab_default"] = "whitelist";
 $form["list_default"] = "mail_whitelist_list.php";
 $form["auth"]   = 'yes'; // yes / no
+//* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
+$form["keep_stored_values"] = array('access', 'source');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
@@ -75,6 +77,10 @@ $form["tabs"]['whitelist'] = array (
 			'default' => '',
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'source_error_notempty'),
+				1 => array ( 'type' => 'CUSTOM',
+					'class' => 'validate_mail',
+					'function' => 'wblist_source',
+					'errmsg'=> 'source_error_regex'),
 			),
 			'filters'   => array(
 					0 => array( 'event' => 'SAVE',
@@ -95,6 +101,11 @@ $form["tabs"]['whitelist'] = array (
 					1 => array( 'event' => 'SAVE',
 					'type' => 'STRIPNL')
 			),
+			//* Postfix access action, optionally followed by one line of text
+			'validators' => array (  0 => array ( 'type' => 'REGEX',
+					'regex' => '/^(OK|REJECT|DUNNO|DISCARD|HOLD|DEFER|DEFER_IF_REJECT|DEFER_IF_PERMIT|[45]\d\d)( [^\x00-\x1F\x7F]{1,240})?$/Di',
+					'errmsg'=> 'access_error_regex'),
+			),
 			'default' => 'OK',
 			'value'  => 'OK',
 			'width'  => '30',
@@ -103,7 +114,7 @@ $form["tabs"]['whitelist'] = array (
 		'type' => array (
 			'datatype' => 'VARCHAR',
 			'formtype' => 'SELECT',
-			'default' => 'y',
+			'default' => 'recipient',
 			'value'  => array('recipient' => 'recipient_txt', 'sender' => 'sender_txt', 'client' => 'client_txt')
 		),
 		'active' => array (

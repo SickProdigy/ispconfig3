@@ -86,6 +86,20 @@ class cronjob_letsencrypt extends cronjob {
 					exec($letsencrypt . ' -n renew');
 					$app->services->restartServiceDelayed('httpd', 'force-reload');
 				}
+
+				//* reload also when a certificate was renewed outside of this job (e.g. by a certbot timer) since the last run
+				$state_file = '/usr/local/ispconfig/server/temp/letsencrypt_renew.ts';
+				$now = time();
+				if(is_file($state_file)) {
+					$last_run = filemtime($state_file);
+					foreach(glob('/etc/letsencrypt/live/*/cert.pem') ?: [] as $cert_file) {
+						if(@filemtime($cert_file) >= $last_run) {
+							$app->services->restartServiceDelayed('httpd', 'force-reload');
+							break;
+						}
+					}
+				}
+				@touch($state_file, $now);
 			}
 		} else {
 			$app->log('Migration mode active, not running Let\'s Encrypt renewal.', LOGLEVEL_DEBUG);

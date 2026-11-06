@@ -54,12 +54,13 @@ class page_action extends tform_actions {
 
 	//* Returna a "3/2/1" path hash from a numeric id '123'
 	function id_hash($id, $levels) {
+		$id = intval($id);
 		$hash = "" . $id % 10 ;
-		$id /= 10 ;
+		$id = intdiv($id, 10);
 		$levels -- ;
 		while ( $levels > 0 ) {
 			$hash .= "/" . $id % 10 ;
-			$id /= 10 ;
+			$id = intdiv($id, 10);
 			$levels-- ;
 		}
 		return $hash;
@@ -209,71 +210,6 @@ class page_action extends tform_actions {
 				}
 			}
 
-			//* Fill the IPv4 select field with the IP addresses that are allowed for this client on the current server
-			$sql = "SELECT ip_address FROM server_ip WHERE server_id = ? AND ip_type = 'IPv4' AND virtualhost = 'y' AND (client_id = 0 OR client_id=".$_SESSION['s']['user']['client_id'].")";
-			$ips = $app->db->queryAllRecords($sql, $server_id);
-			$ip_select = ($web_config[$server_id]['enable_ip_wildcard'] == 'y')?"<option value='*'>*</option>":"";
-			//if(!in_array($this->dataRecord["ip_address"], $ips)) $ip_select .= "<option value='".$this->dataRecord["ip_address"]."' SELECTED>".$this->dataRecord["ip_address"]."</option>\r\n";
-			//$ip_select = "";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ip_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ip_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
-			//* Fill the IPv6 select field with the IP addresses that are allowed for this client
-			$sql = "SELECT ip_address FROM server_ip WHERE server_id = ? AND ip_type = 'IPv6' AND virtualhost = 'y' AND (client_id = 0 OR client_id=?)";
-			$ips = $app->db->queryAllRecords($sql, $server_id, $_SESSION['s']['user']['client_id']);
-			//$ip_select = ($web_config[$server_id]['enable_ip_wildcard'] == 'y')?"<option value='*'>*</option>":"";
-			//$ip_select = "";
-			$ip_select = "<option value=''></option>";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ipv6_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ipv6_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
-			//PHP Version Selection (FastCGI)
-			$server_type = 'apache';
-			if(!empty($web_config[$server_id]['server_type'])) $server_type = $web_config[$server_id]['server_type'];
-			if($server_type == 'nginx' && $this->dataRecord['php'] == 'fast-cgi') $this->dataRecord['php'] = 'php-fpm';
-
-			if($this->_vhostdomain_type == 'domain') {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", ($this->id > 0 ? $this->dataRecord['server_id'] : $client['default_webserver']), $_SESSION['s']['user']['client_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi'){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", ($this->id > 0 ? $this->dataRecord['server_id'] : $client['default_webserver']), $_SESSION['s']['user']['client_id']);
-				}
-			} else {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id'], $_SESSION['s']['user']['client_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi'){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id'], $_SESSION['s']['user']['client_id']);
-				}
-			}
-			if (empty($web_config['php_default_hide']) || 'n' === $web_config['php_default_hide']) {
-				$php_select = "<option value='0'>".$app->functions->htmlentities($web_config['php_default_name'])."</option>";
-			}
-			if(is_array($php_records) && !empty($php_records)) {
-				foreach( $php_records as $php_record) {
-					$selected = ($php_record['server_php_id'] == $this->dataRecord["server_php_id"])?'SELECTED':'';
-					$php_select .= "<option value='" . $php_record['server_php_id'] . "' $selected>".$app->functions->htmlentities($php_record['name'])."</option>\r\n";
-				}
-			}
-
-			$app->tpl->setVar("server_php_id", $php_select);
-			unset($php_records);
-
 			// add limits to template to be able to hide settings
 			foreach($read_limits as $limit) $app->tpl->setVar($limit, $client[$limit]);
 
@@ -340,7 +276,6 @@ class page_action extends tform_actions {
 				if(is_array($records)) {
 					foreach($records as $rec) $client_group_ids[] = $rec['groupid'];
 				}
-				// $selected_client_group_id is also needed to get the list of PHP versions
 				$selected_client_group_id = $app->auth->get_selected_client_group_id($this->dataRecord, $client_group_ids, 'web_domain', 'domain_id', $this->id);
 				$selected = ($tmp['groupid'] == $selected_client_group_id)?'SELECTED':'';
 				$client_select = '<option value="'.$tmp['groupid'].'" '.$selected.'>'.$client['contactname'].'</option>';
@@ -362,70 +297,8 @@ class page_action extends tform_actions {
 				}
 			}
 
-			//* Fill the IPv4 select field with the IP addresses that are allowed for this client
-			$sql = "SELECT ip_address FROM server_ip WHERE server_id = ? AND ip_type = 'IPv4' AND virtualhost = 'y' AND (client_id = 0 OR client_id=?)";
-			$ips = $app->db->queryAllRecords($sql, $server_id, $_SESSION['s']['user']['client_id']);
-			$ip_select = ($web_config[$server_id]['enable_ip_wildcard'] == 'y')?"<option value='*'>*</option>":"";
-			//if(!in_array($this->dataRecord["ip_address"], $ips)) $ip_select .= "<option value='".$this->dataRecord["ip_address"]."' SELECTED>".$this->dataRecord["ip_address"]."</option>\r\n";
-			//$ip_select = "";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ip_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ip_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
-			//* Fill the IPv6 select field with the IP addresses that are allowed for this client
-			$sql = "SELECT ip_address FROM server_ip WHERE server_id = ? AND ip_type = 'IPv6' AND virtualhost = 'y' AND (client_id = 0 OR client_id=?)";
-			$ips = $app->db->queryAllRecords($sql, $server_id, $_SESSION['s']['user']['client_id']);
-			$ip_select = "<option value=''></option>";
-			//$ip_select = "";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ipv6_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ipv6_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
-			//PHP Version Selection (FastCGI)
 			$server_type = 'apache';
 			if(!empty($web_config[$server_id]['server_type'])) $server_type = $web_config[$server_id]['server_type'];
-			if($server_type == 'nginx' && $this->dataRecord['php'] == 'fast-cgi') $this->dataRecord['php'] = 'php-fpm';
-			$selected_client = $app->db->queryOneRecord("SELECT client_id FROM sys_group WHERE groupid = ?", $selected_client_group_id);
-			$sql_where = " AND (client_id = 0 OR client_id = ?) AND active = 'y' ORDER BY sortprio, server_php_id DESC";
-			if($this->_vhostdomain_type == 'domain') {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ?".$sql_where, ($this->id > 0 ? $this->dataRecord['server_id'] : $client['default_webserver']), $selected_client['client_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi') {
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ?".$sql_where, ($this->id > 0 ? $this->dataRecord['server_id'] : $client['default_webserver']), $selected_client['client_id']);
-				}
-			} else {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id'], $_SESSION['s']['user']['client_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi') {
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ? AND (client_id = 0 OR client_id=?) AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id'], $_SESSION['s']['user']['client_id']);
-				}
-			}
-			if (empty($web_config['php_default_hide']) || 'n' === $web_config['php_default_hide']) {
-				$php_select = "<option value='0'>".$app->functions->htmlentities($web_config['php_default_name'])."</option>";
-			}
-			if(is_array($php_records) && !empty($php_records)) {
-				foreach( $php_records as $php_record) {
-					$selected = ($php_record['server_php_id'] == $this->dataRecord["server_php_id"])?'SELECTED':'';
-					$php_select .= "<option value='" . $php_record['server_php_id'] . "' $selected>".$app->functions->htmlentities($php_record['name'])."</option>\r\n";
-				}
-			}
-
-			$app->tpl->setVar("server_php_id", $php_select);
-			unset($php_records);
 
 			// add limits to template to be able to hide settings
 			foreach($read_limits as $limit) $app->tpl->setVar($limit, $client[$limit]);
@@ -502,8 +375,8 @@ class page_action extends tform_actions {
 					}
 					$server_id = intval(@$this->dataRecord["server_id"]);
 				} else {
-					$settings = $app->getconf->get_global_config('sites');
-					$server_id = intval($settings['default_webserver']);
+					$sites_settings = $app->getconf->get_global_config('sites');
+					$server_id = intval($sites_settings['default_webserver']);
 					if (!$server_id) {
 						// Get the first server ID
 						$tmp = $app->db->queryOneRecord("SELECT server_id FROM server WHERE web_server = 1 ORDER BY server_name LIMIT 0,1");
@@ -520,36 +393,6 @@ class page_action extends tform_actions {
 				$web_config = $app->getconf->get_server_config($server_id, 'web');
 			}
 
-			//* Fill the IPv4 select field
-			$sql = "SELECT ip_address FROM server_ip WHERE ip_type = 'IPv4' AND virtualhost = 'y' AND server_id = ?";
-			$ips = $app->db->queryAllRecords($sql, $server_id);
-			$ip_select = ($web_config['enable_ip_wildcard'] == 'y')?"<option value='*'>*</option>":"";
-			//$ip_select = "";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ip_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ip_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
-			//* Fill the IPv6 select field
-			$sql = "SELECT ip_address FROM server_ip WHERE ip_type = 'IPv6' AND virtualhost = 'y' AND server_id = ?";
-			$ips = $app->db->queryAllRecords($sql, $server_id);
-			$ip_select = "<option value=''></option>";
-			//$ip_select = "";
-			if(is_array($ips)) {
-				foreach( $ips as $ip) {
-					$selected = ($ip["ip_address"] == $this->dataRecord["ipv6_address"])?'SELECTED':'';
-					$ip_select .= "<option value='" . $app->functions->htmlentities($ip['ip_address']) . "' $selected>" . $app->functions->htmlentities($ip['ip_address']) . "</option>\r\n";
-				}
-			}
-			$app->tpl->setVar("ipv6_address", $ip_select);
-			unset($tmp);
-			unset($ips);
-
 			if ($settings['use_domain_module'] != 'y') {
 				// Fill the client select field
 				$sql = "SELECT sys_group.groupid, sys_group.name, CONCAT(IF(client.company_name != '', CONCAT(client.company_name, ' :: '), ''), client.contact_name, ' (', client.username, IF(client.customer_no != '', CONCAT(', ', client.customer_no), ''), ')') as contactname FROM sys_group, client WHERE sys_group.client_id = client.client_id AND sys_group.client_id > 0 ORDER BY client.company_name, client.contact_name, sys_group.name";
@@ -559,7 +402,6 @@ class page_action extends tform_actions {
 				if(is_array($clients)) {
 					foreach($clients as $client) $client_group_ids[] = $client['groupid'];
 				}
-				// $selected_client_group_id is also needed to get the list of PHP versions
 				$selected_client_group_id = $app->auth->get_selected_client_group_id($this->dataRecord, $client_group_ids, 'web_domain', 'domain_id', $this->id);
 				$client_select = "<option value='0'></option>";
 				if(is_array($clients)) {
@@ -571,39 +413,8 @@ class page_action extends tform_actions {
 				$app->tpl->setVar("client_group_id", $client_select);
 			}
 
-			//PHP Version Selection (FastCGI)
 			$server_type = 'apache';
 			if(!empty($web_config['server_type'])) $server_type = $web_config['server_type'];
-			if($server_type == 'nginx' && $this->dataRecord['php'] == 'fast-cgi') $this->dataRecord['php'] = 'php-fpm';
-			$selected_client = $app->db->queryOneRecord("SELECT client_id FROM sys_group WHERE groupid = ?", $selected_client_group_id);
-			$sql_where = " AND (client_id = 0 OR client_id = ?) AND active = 'y' ORDER BY sortprio, server_php_id DESC";
-			if($this->_vhostdomain_type == 'domain') {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ?".$sql_where, $server_id, $selected_client['client_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi') {
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ?".$sql_where, $server_id, $selected_client['client_id']);
-				}
-			} else {
-				if($this->dataRecord['php'] == 'php-fpm' || ($this->dataRecord['php'] == 'hhvm' && $server_type == 'nginx')){
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ? AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id']);
-				}
-				if($this->dataRecord['php'] == 'fast-cgi') {
-					$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ? AND active = 'y' ORDER BY sortprio, server_php_id DESC", $parent_domain['server_id']);
-				}
-			}
-			if (empty($web_config['php_default_hide']) || 'n' === $web_config['php_default_hide']) {
-				$php_select = "<option value='0'>".$app->functions->htmlentities($web_config['php_default_name'])."</option>";
-			}
-			if(is_array($php_records) && !empty($php_records)) {
-				foreach( $php_records as $php_record) {
-					$selected = ($php_record['server_php_id'] == $this->dataRecord["server_php_id"])?'SELECTED':'';
-					$php_select .= "<option value='" . $php_record['server_php_id'] . "' $selected>".$app->functions->htmlentities($php_record['name'])."</option>\r\n";
-				}
-			}
-
-			$app->tpl->setVar("server_php_id", $php_select);
-			unset($php_records);
 
 			foreach($read_limits as $limit) $app->tpl->setVar($limit, ($limit == 'force_suexec' ? 'n' : 'y'));
 
@@ -662,15 +473,7 @@ class page_action extends tform_actions {
 		}
 
 		$ssl_domain_select = '';
-		$ssl_domains = array();
-		$tmpd = $app->db->queryAllRecords("SELECT domain, type FROM web_domain WHERE domain_id = ? OR parent_domain_id = ?", $this->id, $this->id);
-		foreach($tmpd as $tmp) {
-			if($tmp['type'] == 'subdomain' || $tmp['type'] == 'vhostsubdomain') {
-				$ssl_domains[] = $tmp["domain"];
-			} else {
-				$ssl_domains = array_merge($ssl_domains, array($tmp["domain"],'www.'.$tmp["domain"],'*.'.$tmp["domain"]));
-			}
-		}
+		$ssl_domains = $this->ssl_domain_list();
 		if(is_array($ssl_domains)) {
 			foreach( $ssl_domains as $ssl_domain) {
 				$selected = ($ssl_domain == $this->dataRecord['ssl_domain'])?'SELECTED':'';
@@ -772,7 +575,7 @@ class page_action extends tform_actions {
 			if(!empty($messages)) {
 				foreach($messages as $tmp) {
 					if($tmp['message_state'] == 'warning' || $tmp['message_state'] == 'error') {
-						$config_error_msg[] = $tmp['message'];
+						$config_error_msg[] = nl2br($app->functions->htmlentities($tmp['message']));
 						$config_error_tstamp = strtotime($tmp['message_date']);
 					}
 				}
@@ -781,7 +584,7 @@ class page_action extends tform_actions {
 			$datalog = $app->db->queryOneRecord("SELECT sys_datalog.error, sys_log.tstamp FROM sys_datalog, sys_log WHERE sys_datalog.dbtable = 'web_domain' AND sys_datalog.dbidx = ? AND sys_datalog.datalog_id = sys_log.datalog_id AND sys_log.message = CONCAT('Processed datalog_id ',sys_log.datalog_id) ORDER BY sys_datalog.tstamp DESC", 'domain_id:' . $this->id);
 			if(is_array($datalog) && !empty($datalog)){
 				if(trim($datalog['error']) != ''){
-					$config_error_msg[] = $datalog['error'];
+					$config_error_msg[] = nl2br($app->functions->htmlentities($datalog['error']));
 					$config_error_tstamp = strtotime($datalog['tstamp']);
 				}
 			}
@@ -813,24 +616,10 @@ class page_action extends tform_actions {
 			$app->tpl->setVar('use_combobox', 'y');
 		}
 
-		$directive_snippets_id_select = '<option value="0"'.($this->dataRecord['directive_snippets_id'] == 0? ' selected="selected"' : '').'>-</option>';
-		$server_type = $app->getconf->get_server_config($server_id, 'web');
-		$server_type = $server_type['server_type'];
-
-		// it does not make sense to display those for admins as they are NOT applied to vhosts anyway!
-		/*if($is_admin) {
-			$directive_snippets = $app->db->queryAllRecords("SELECT directive_snippets_id, name FROM directive_snippets WHERE active = 'y' AND type = ? ORDER BY name ASC", $server_type);
-		} else {*/
-			$directive_snippets = $app->db->queryAllRecords("SELECT directive_snippets_id, name FROM directive_snippets WHERE customer_viewable = 'y' AND active = 'y' AND type = ? ORDER BY name ASC", $server_type);
-		//}
-		if(is_array($directive_snippets) && !empty($directive_snippets)){
-			$directive_snippets_id_select .= '<optgroup label="'.$app->tform->wordbook["select_directive_snippet_txt"].'">';
-			foreach($directive_snippets as $directive_snippet){
-				$directive_snippets_id_select .= '<option value="'.$directive_snippet['directive_snippets_id'].'"'.($this->dataRecord['directive_snippets_id'] == $directive_snippet['directive_snippets_id']? ' selected="selected"' : '').'>'.$app->functions->htmlentities($directive_snippet['name']).'</option>';
-			}
-			$directive_snippets_id_select .= '</optgroup>';
-		}
-		$app->tpl->setVar("directive_snippets_id", $directive_snippets_id_select);
+		// the snippets that clients may see, also for admins as the others are not applied to vhosts
+		$app->uses('custom_datasource');
+		$directive_snippets = $app->custom_datasource->web_domain_directive_snippets(null, array('server_id' => $server_id));
+		$app->tpl->setVar("directive_snippets_id", $this->directive_snippets_options($directive_snippets, $this->dataRecord['directive_snippets_id']));
 
 		// folder_directive_snippets
 		if(isset($_POST['folder_directive_snippets']) && !isset($this->dataRecord['folder_directive_snippets'])){
@@ -843,7 +632,7 @@ class page_action extends tform_actions {
 			$this->dataRecord['folder_directive_snippets'] = trim($this->dataRecord['folder_directive_snippets']);
 		}
 
-		$c_directive_snippets = $app->db->queryAllRecords("SELECT directive_snippets_id, name FROM directive_snippets WHERE customer_viewable = 'y' AND active = 'y' AND snippet LIKE '%{FOLDER}%' AND type = ? ORDER BY name ASC", $server_type);
+		$c_directive_snippets = $app->custom_datasource->web_domain_folder_directive_snippets(null, array('server_id' => $server_id));
 
 		$folder_directive_snippets = array();
 		$this->dataRecord['folder_directive_snippets'] = str_replace("\r\n", "\n", $this->dataRecord['folder_directive_snippets']);
@@ -859,24 +648,10 @@ class page_action extends tform_actions {
 			}
 			if(trim($folder_directive_snippets_lines[$i]) != ''){
 				list($folder_directive_snippets[$i]['folder_directive_snippets_folder'], $selected_snippet) = explode(':', trim($folder_directive_snippets_lines[$i]));
-				$folder_directive_snippets[$i]['folder_directive_snippets_id'] = '<option value="0">-</option>';
-				if(is_array($c_directive_snippets) && !empty($c_directive_snippets)){
-					$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '<optgroup label="'.$app->tform->wordbook["select_directive_snippet_txt"].'">';
-					foreach($c_directive_snippets as $c_directive_snippet){
-						$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '<option value="'.$c_directive_snippet['directive_snippets_id'].'"'.($c_directive_snippet['directive_snippets_id'] == $selected_snippet? ' selected="selected"' : '').'>'.$c_directive_snippet['name'].'</option>';
-					}
-					$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '</optgroup>';
-				}
+				$folder_directive_snippets[$i]['folder_directive_snippets_id'] = $this->directive_snippets_options($c_directive_snippets, $selected_snippet);
 			} else {
 				$folder_directive_snippets[$i]['folder_directive_snippets_folder'] = '';
-				$folder_directive_snippets[$i]['folder_directive_snippets_id'] = '<option value="0">-</option>';
-				if(is_array($c_directive_snippets) && !empty($c_directive_snippets)){
-					$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '<optgroup label="'.$app->tform->wordbook["select_directive_snippet_txt"].'">';
-					foreach($c_directive_snippets as $c_directive_snippet){
-						$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '<option value="'.$c_directive_snippet['directive_snippets_id'].'">'.$c_directive_snippet['name'].'</option>';
-					}
-					$folder_directive_snippets[$i]['folder_directive_snippets_id'] .= '</optgroup>';
-				}
+				$folder_directive_snippets[$i]['folder_directive_snippets_id'] = $this->directive_snippets_options($c_directive_snippets, 0);
 			}
 		}
 		$app->tpl->setLoop('folder_directive_snippets', $folder_directive_snippets);
@@ -898,6 +673,19 @@ class page_action extends tform_actions {
 		parent::onShowEnd();
 	}
 
+	//* Options of a directive snippet select: none and the snippets in an option group
+	function directive_snippets_options($snippets, $selected) {
+		global $app;
+
+		$html = '';
+		foreach($snippets as $snippet_id => $snippet_name) {
+			if($snippet_id == 0) continue;
+			$html .= '<option value="'.$snippet_id.'"'.($selected == $snippet_id ? ' selected="selected"' : '').'>'.$app->functions->htmlentities($snippet_name).'</option>';
+		}
+		if($html != '') $html = '<optgroup label="'.$app->tform->wordbook["select_directive_snippet_txt"].'">'.$html.'</optgroup>';
+		return '<option value="0"'.($selected == 0 ? ' selected="selected"' : '').'>-</option>'.$html;
+	}
+
 	function onShowEdit() {
 		global $app;
 		if($app->tform->checkPerm($this->id, 'riud')) $app->tform->formDef['tabs']['domain']['readonly'] = false;
@@ -911,6 +699,9 @@ class page_action extends tform_actions {
 
 	function onSubmit() {
 		global $app, $conf;
+
+		//* The main tab is saved under the same rule as it is shown in onShowEdit()
+		if($this->id > 0 && $app->tform->checkPerm($this->id, 'riud')) $app->tform->formDef['tabs']['domain']['readonly'] = false;
 
 		//* A reseller may only assign a record to himself or to one of his sub clients,
 		//* so a client group that was sent with the form but may not be used is discarded here.
@@ -933,6 +724,12 @@ class page_action extends tform_actions {
 
 			$parent_domain = $app->db->queryOneRecord("select * FROM web_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('r'), @$this->dataRecord["parent_domain_id"]);
 			if(!$parent_domain || $parent_domain['domain_id'] != @$this->dataRecord['parent_domain_id']) $app->tform->errorMessage .= $app->tform->lng("no_domain_perm");
+			//* The new parent website must be on the server of the current one
+			if($this->id > 0 && $parent_domain) {
+				$tmp = $app->db->queryOneRecord("SELECT server_id FROM web_domain WHERE domain_id = ?", $this->id);
+				if(is_array($tmp) && $tmp['server_id'] != $parent_domain['server_id']) $app->tform->errorMessage .= $app->tform->lng('error_parent_server_change_not_possible');
+				unset($tmp);
+			}
 
 			if($this->_vhostdomain_type == 'subdomain') {
 				$this->dataRecord["type"] = 'vhostsubdomain';
@@ -1015,7 +812,7 @@ class page_action extends tform_actions {
 			if($client['limit_python'] != 'y') $this->dataRecord['python'] = 'n';
 			if($client['force_suexec'] == 'y') $this->dataRecord['suexec'] = 'y';
 			if($client['limit_hterror'] != 'y') $this->dataRecord['errordocs'] = 'n';
-			if($client['limit_wildcard'] != 'y' && $this->dataRecord['subdomain'] == '*') $this->dataRecord['subdomain'] = 'n';
+			if($client['limit_wildcard'] != 'y' && $this->dataRecord['subdomain'] == '*') $this->dataRecord['subdomain'] = ($this->id > 0 ? 'n' : 'none');
 			if($client['limit_ssl'] != 'y') $this->dataRecord['ssl'] = 'n';
 			if($client['limit_ssl_letsencrypt'] != 'y') $this->dataRecord['ssl_letsencrypt'] = 'n';
 			if($client['limit_directive_snippets'] != 'y') $this->dataRecord['directive_snippets_id'] = 0;
@@ -1109,28 +906,32 @@ class page_action extends tform_actions {
 			// When the record is updated
 			if($this->id > 0) {
 				// restore the server ID if the user is not admin and record is edited
-				$tmp = $app->db->queryOneRecord("SELECT server_id, `system_user`, `system_group`, `web_folder`, `cgi`, `ssi`, `perl`, `ruby`, `python`, `suexec`, `errordocs`, `subdomain`, `ssl`, `ssl_letsencrypt`, `directive_snippets_id` FROM web_domain WHERE domain_id = ?", $this->id);
+				$tmp = $app->db->queryOneRecord("SELECT server_id, `system_user`, `system_group`, `document_root`, `web_folder`, `cgi`, `ssi`, `perl`, `ruby`, `python`, `suexec`, `errordocs`, `subdomain`, `ssl`, `ssl_letsencrypt`, `directive_snippets_id`, `php_fpm_use_socket` FROM web_domain WHERE domain_id = ?", $this->id);
 				$this->dataRecord["server_id"] = $tmp["server_id"];
 				if($this->_vhostdomain_type != 'domain') $this->dataRecord['web_folder'] = $tmp['web_folder']; // cannot be changed!
 				$this->dataRecord['system_user'] = $tmp['system_user'];
 				$this->dataRecord['system_group'] = $tmp['system_group'];
+				$this->dataRecord['document_root'] = $tmp['document_root'];
+				//* only the admin can switch PHP-FPM between socket and TCP
+				$this->dataRecord['php_fpm_use_socket'] = $tmp['php_fpm_use_socket'];
 
-				// set the settings to current if not provided (or cleared due to limits)
-				if($this->dataRecord['cgi'] == 'n') $this->dataRecord['cgi'] = $tmp['cgi'];
-				if($this->dataRecord['ssi'] == 'n') $this->dataRecord['ssi'] = $tmp['ssi'];
-				if($this->dataRecord['perl'] == 'n') $this->dataRecord['perl'] = $tmp['perl'];
-				if($this->dataRecord['ruby'] == 'n') $this->dataRecord['ruby'] = $tmp['ruby'];
-				if($this->dataRecord['python'] == 'n') $this->dataRecord['python'] = $tmp['python'];
-				if($this->dataRecord['suexec'] == 'n') $this->dataRecord['suexec'] = $tmp['suexec'];
-				if($this->dataRecord['errordocs'] == 'n') $this->dataRecord['errordocs'] = $tmp['errordocs'];
+				// keep the current settings that the limits of the client hide from the form
+				if($client['limit_cgi'] != 'y') $this->dataRecord['cgi'] = $tmp['cgi'];
+				if($client['limit_ssi'] != 'y') $this->dataRecord['ssi'] = $tmp['ssi'];
+				if($client['limit_perl'] != 'y') $this->dataRecord['perl'] = $tmp['perl'];
+				if($client['limit_ruby'] != 'y') $this->dataRecord['ruby'] = $tmp['ruby'];
+				if($client['limit_python'] != 'y') $this->dataRecord['python'] = $tmp['python'];
+				if($client['limit_hterror'] != 'y') $this->dataRecord['errordocs'] = $tmp['errordocs'];
 				if($this->dataRecord['subdomain'] == 'n') $this->dataRecord['subdomain'] = $tmp['subdomain'];
-				if($this->dataRecord['ssl'] == 'n') $this->dataRecord['ssl'] = $tmp['ssl'];
-				if($this->dataRecord['ssl_letsencrypt'] == 'n') $this->dataRecord['ssl_letsencrypt'] = $tmp['ssl_letsencrypt'];
-				if($this->dataRecord['directive_snippets_id'] == 0) $this->dataRecord['directive_snippets_id'] = $tmp['directive_snippets_id'];
+				if($client['limit_ssl'] != 'y') $this->dataRecord['ssl'] = $tmp['ssl'];
+				if($client['limit_ssl'] != 'y' || $client['limit_ssl_letsencrypt'] != 'y') $this->dataRecord['ssl_letsencrypt'] = $tmp['ssl_letsencrypt'];
+				if($client['limit_directive_snippets'] != 'y') $this->dataRecord['directive_snippets_id'] = $tmp['directive_snippets_id'];
 
 				unset($tmp);
 				// When the record is inserted
 			} else {
+				$this->dataRecord['php_fpm_use_socket'] = 'y';
+
 				if($this->_vhostdomain_type == 'domain') {
 					//* display an error if chosen server is not allowed for this client
 					if (!is_array($client['web_servers_ids']) || !in_array($this->dataRecord['server_id'], $client['web_servers_ids'])) {
@@ -1206,46 +1007,42 @@ class page_action extends tform_actions {
 			$rewrite_rules = str_replace("\r\n", "\n", $rewrite_rules);
 			$rewrite_rules = str_replace("\r", "\n", $rewrite_rules);
 			$rewrite_rule_lines = explode("\n", $rewrite_rules);
-			if(is_array($rewrite_rule_lines) && !empty($rewrite_rule_lines)){
-				foreach($rewrite_rule_lines as $rewrite_rule_line){
-					// ignore comments
-					if(substr(ltrim($rewrite_rule_line), 0, 1) == '#') continue;
-					// empty lines
-					if(trim($rewrite_rule_line) == '') continue;
-					// rewrite
-					if(preg_match('@^\s*rewrite\s+(^/)?\S+(\$)?\s+\S+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $rewrite_rule_line)) continue;
-					if(preg_match('@^\s*rewrite\s+(^/)?(\'[^\']+\'|"[^"]+")+(\$)?\s+(\'[^\']+\'|"[^"]+")+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $rewrite_rule_line)) continue;
-					if(preg_match('@^\s*rewrite\s+(^/)?(\'[^\']+\'|"[^"]+")+(\$)?\s+\S+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $rewrite_rule_line)) continue;
-					if(preg_match('@^\s*rewrite\s+(^/)?\S+(\$)?\s+(\'[^\']+\'|"[^"]+")+(\s+(last|break|redirect|permanent|))?\s*;\s*$@', $rewrite_rule_line)) continue;
-					// if
-					if(preg_match('@^\s*if\s+\(\s*\$\S+(\s+(\!?(=|~|~\*))\s+(\S+|\".+\"))?\s*\)\s*\{\s*$@', $rewrite_rule_line)){
-						$if_level += 1;
-						continue;
-					}
-					// if - check for files, directories, etc.
-					if(preg_match('@^\s*if\s+\(\s*\!?-(f|d|e|x)\s+\S+\s*\)\s*\{\s*$@', $rewrite_rule_line)){
-						$if_level += 1;
-						continue;
-					}
-					// break
-					if(preg_match('@^\s*break\s*;\s*$@', $rewrite_rule_line)){
-						continue;
-					}
-					// return code [ text ]
-					if(preg_match('@^\s*return\s+\d\d\d.*;\s*$@', $rewrite_rule_line)) continue;
-					// return code URL
-					// return URL
-					if(preg_match('@^\s*return(\s+\d\d\d)?\s+(http|https|ftp)\://([a-zA-Z0-9\.\-]+(\:[a-zA-Z0-9\.&%\$\-]+)*\@)*((25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9])\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[0-9])|localhost|([a-zA-Z0-9\-]+\.)*[a-zA-Z0-9\-]+\.(com|edu|gov|int|mil|net|org|biz|arpa|info|name|pro|aero|coop|museum|[a-zA-Z]{2}))(\:[0-9]+)*(/($|[a-zA-Z0-9\.\,\?\'\\\+&%\$#\=~_\-]+))*\s*;\s*$@', $rewrite_rule_line)) continue;
-					// set
-					if(preg_match('@^\s*set\s+\$\S+\s+\S+\s*;\s*$@', $rewrite_rule_line)) continue;
-					// closing curly bracket
-					if(trim($rewrite_rule_line) == '}'){
-						$if_level -= 1;
-						continue;
-					}
-					$rewrites_are_valid = false;
-					break;
+			// the same rules as rewrite_rules_valid() of the nginx plugin: an argument is one nginx token or one quoted string
+			$token = '(?:[^\s;{}#"\'\\\\]|\\\\[^\s;{}"\']|\$\{\w+\})(?:[^\s;{}"\'\\\\]|\\\\[^\s;{}"\']|\$\{\w+\})*';
+			$arg = '(?:'.$token.'|"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')';
+			$patterns = array(
+				'@^\s*rewrite\s+'.$arg.'\s+'.$arg.'(\s+(last|break|redirect|permanent))?\s*;\s*$@',
+				'@^\s*break\s*;\s*$@',
+				// return code [ text ]
+				'@^\s*return\s+\d\d\d(\s+'.$arg.')?\s*;\s*$@',
+				// return [ code ] URL
+				'@^\s*return(\s+\d\d\d)?\s+(http|https|ftp)\://([a-zA-Z0-9\.\-]+(\:[a-zA-Z0-9\.&%\$\-]+)*\@)*((25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9])\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[1-9]|0)\.(25[0-5]|2[0-4][0-9]|[0-1]{1}[0-9]{2}|[1-9]{1}[0-9]{1}|[0-9])|localhost|([a-zA-Z0-9\-]+\.)*[a-zA-Z0-9\-]+\.(com|edu|gov|int|mil|net|org|biz|arpa|info|name|pro|aero|coop|museum|[a-zA-Z]{2}))(\:[0-9]+)*(/($|[a-zA-Z0-9\.\,\?\'\+&%\$#\=~_\-]+))*\s*;\s*$@',
+				'@^\s*set\s+\$'.$token.'\s+'.$arg.'\s*;\s*$@'
+			);
+			$if_patterns = array(
+				'@^\s*if\s+\(\s*\$'.$token.'(\s+\!?(=|~|~\*)\s+'.$arg.')?\s*\)\s*\{\s*$@',
+				// check for files, directories, etc.
+				'@^\s*if\s+\(\s*\!?-(f|d|e|x)\s+'.$arg.'\s*\)\s*\{\s*$@'
+			);
+			foreach($rewrite_rule_lines as $rewrite_rule_line){
+				// comments and empty lines
+				if(substr(ltrim($rewrite_rule_line), 0, 1) == '#' || trim($rewrite_rule_line) == '') continue;
+				foreach($patterns as $pattern) {
+					if(preg_match($pattern, $rewrite_rule_line)) continue 2;
 				}
+				foreach($if_patterns as $pattern) {
+					if(preg_match($pattern, $rewrite_rule_line)) {
+						$if_level += 1;
+						continue 2;
+					}
+				}
+				// closing curly bracket of an open if
+				if(trim($rewrite_rule_line) == '}' && $if_level > 0){
+					$if_level -= 1;
+					continue;
+				}
+				$rewrites_are_valid = false;
+				break;
 			}
 
 			if(!$rewrites_are_valid || $if_level != 0){
@@ -1266,13 +1063,13 @@ class page_action extends tform_actions {
 					if(trim($custom_php_ini_settings_line) == '') continue;
 					if(substr(trim($custom_php_ini_settings_line),0,1) == ';') continue;
 					// empty value
-					if(preg_match('@^\s*;*\s*[a-zA-Z0-9._]*\s*=\s*;*\s*$@', $custom_php_ini_settings_line)) continue;
+					if(preg_match('@^\s*;*\s*[a-zA-Z0-9._]+\s*=\s*;*\s*$@', $custom_php_ini_settings_line)) continue;
 					// value inside ""
-					if(preg_match('@^\s*;*\s*[a-zA-Z0-9._]*\s*=\s*".*"\s*;*\s*$@', $custom_php_ini_settings_line)) continue;
+					if(preg_match('@^\s*;*\s*[a-zA-Z0-9._]+\s*=\s*".*"\s*;*\s*$@', $custom_php_ini_settings_line)) continue;
 					// value inside ''
-					if(preg_match('@^\s*;*\s*[a-zA-Z0-9._]*\s*=\s*\'.*\'\s*;*\s*$@', $custom_php_ini_settings_line)) continue;
+					if(preg_match('@^\s*;*\s*[a-zA-Z0-9._]+\s*=\s*\'.*\'\s*;*\s*$@', $custom_php_ini_settings_line)) continue;
 					// everything else
-					if(preg_match('@^\s*;*\s*[a-zA-Z0-9._]*\s*=\s*[-a-zA-Z0-9~&=_\@/,.#\{\}\s\|]*\s*;*\s*$@', $custom_php_ini_settings_line)) continue;
+					if(preg_match('@^\s*;*\s*[a-zA-Z0-9._]+\s*=\s*[-a-zA-Z0-9~&=_\@/,.#\{\}\s\|]*\s*;*\s*$@', $custom_php_ini_settings_line)) continue;
 					$custom_php_ini_settings_are_valid = false;
 					break;
 				}
@@ -1301,26 +1098,26 @@ class page_action extends tform_actions {
 						}
 						$this->dataRecord['folder_directive_snippets'] .= $folder_directive_snippet['folder'].':'.intval($folder_directive_snippet['snippets_id'])."\n";
 					}
-					if(!preg_match('@^((?!(.*\.\.)|(.*\./)|(.*//))[^/][\w/_\.\-]{1,100})?$@', $folder_directive_snippet['folder'])) $app->tform->errorMessage .= $app->tform->lng("web_folder_error_regex").'<br>';
+					if(!preg_match('@^((?!(.*\.\.)|(.*\./)|(.*//))[\w\.\-][\w/_\.\-]{1,100})?$@', $folder_directive_snippet['folder'])) $app->tform->errorMessage .= $app->tform->lng("web_folder_error_regex").'<br>';
 				}
 			}
 			$this->dataRecord['folder_directive_snippets'] = trim($this->dataRecord['folder_directive_snippets']);
 		}
 
-		// Check custom PHP version
+		// Check custom PHP version: an inactive version or one without settings for the PHP mode is refused
 		if(isset($this->dataRecord['server_php_id']) && $this->dataRecord['server_php_id'] != 0) {
 			// Check php-fpm mode
 			if($this->dataRecord['php'] == 'php-fpm'){
 				$tmp = $app->db->queryOneRecord("SELECT * FROM server_php WHERE active = 'y' AND server_php_id = ?", $this->dataRecord['server_php_id']);
 				if(!is_array($tmp) || !$tmp['php_fpm_init_script']) {
-					$this->dataRecord['server_php_id'] = 0;
+					$app->tform->errorMessage .= $app->tform->lng('server_php_id_invalid_txt').'<br>';
 				}
 				unset($tmp);
 			// Check fast-cgi mode
 			} elseif($this->dataRecord['php'] == 'fast-cgi') {
 				$tmp = $app->db->queryOneRecord("SELECT * FROM server_php WHERE active = 'y' AND server_php_id = ?", $this->dataRecord['server_php_id']);
 				if(!is_array($tmp) || !$tmp['php_fastcgi_binary']) {
-					$this->dataRecord['server_php_id'] = 0;
+					$app->tform->errorMessage .= $app->tform->lng('server_php_id_invalid_txt').'<br>';
 				}
 				unset($tmp);
 			} else {
@@ -1329,9 +1126,78 @@ class page_action extends tform_actions {
 			}
 		}
 
+		//* The directive snippets must be offered for the server of the website, the stored snippets stay valid
+		$app->uses('custom_datasource');
+		$stored = ($this->id > 0) ? $app->db->queryOneRecord("SELECT directive_snippets_id, folder_directive_snippets FROM web_domain WHERE domain_id = ?", $this->id) : null;
+		$snippet_ids = array();
+		if(isset($this->dataRecord['directive_snippets_id'])) {
+			$snippets = $app->custom_datasource->web_domain_directive_snippets(null, $this->dataRecord + array('domain_id' => $this->id));
+			$snippet_id = $app->functions->intval($this->dataRecord['directive_snippets_id']);
+			if(!isset($snippets[$snippet_id]) && (!is_array($stored) || $snippet_id != $stored['directive_snippets_id'])) $snippet_ids[] = $snippet_id;
+		}
+		if(isset($_POST['folder_directive_snippets']) && $this->dataRecord['folder_directive_snippets'] != '') {
+			$snippets = $app->custom_datasource->web_domain_folder_directive_snippets(null, $this->dataRecord + array('domain_id' => $this->id));
+			$stored_ids = array();
+			if(is_array($stored)) {
+				foreach(explode("\n", $stored['folder_directive_snippets']) as $line) $stored_ids[] = $app->functions->intval(substr($line, strrpos($line, ':') + 1));
+			}
+			foreach(explode("\n", $this->dataRecord['folder_directive_snippets']) as $line) {
+				$snippet_id = $app->functions->intval(substr($line, strrpos($line, ':') + 1));
+				if(!isset($snippets[$snippet_id]) && !in_array($snippet_id, $stored_ids)) $snippet_ids[] = $snippet_id;
+			}
+		}
+		if(!empty($snippet_ids)) $app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['directive_snippets_id_txt']).'<br />';
+
+		//* Only the names of the website can be chosen as SSL domain, a stored name stays valid
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && isset($this->dataRecord['ssl_domain']) && $this->dataRecord['ssl_domain'] != '' && !in_array($this->dataRecord['ssl_domain'], $this->ssl_domain_list(), true)) {
+			$tmp = ($this->id > 0) ? $app->db->queryOneRecord("SELECT ssl_domain FROM web_domain WHERE domain_id = ?", $this->id) : null;
+			if(!is_array($tmp) || $tmp['ssl_domain'] !== $this->dataRecord['ssl_domain']) $app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['ssl_domain_txt']).'<br />';
+			unset($tmp);
+		}
+
+		//* A certificate saved on the SSL tab must be readable, a key must match it, bundle and request are optional
+		if(isset($this->dataRecord['ssl_action']) && $this->dataRecord['ssl_action'] == 'save') {
+			$ssl = array();
+			foreach(array('ssl_cert', 'ssl_key', 'ssl_bundle', 'ssl_request') as $field) $ssl[$field] = isset($this->dataRecord[$field]) ? trim($this->dataRecord[$field]) : '';
+			$cert = ($ssl['ssl_cert'] != '') ? @openssl_x509_read($ssl['ssl_cert']) : false;
+			if($ssl['ssl_cert'] != '' && $cert === false) $app->tform->errorMessage .= $app->tform->lng('error_ssl_cert_invalid').'<br />';
+			if($ssl['ssl_key'] != '') {
+				$key = @openssl_pkey_get_private($ssl['ssl_key']);
+				if($key === false) {
+					$app->tform->errorMessage .= $app->tform->lng('error_ssl_key_invalid').'<br />';
+				} elseif($cert !== false && !openssl_x509_check_private_key($cert, $key)) {
+					$app->tform->errorMessage .= $app->tform->lng('error_ssl_key_mismatch').'<br />';
+				}
+			}
+			if($ssl['ssl_bundle'] != '') {
+				$bundle_ok = preg_match_all('/-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----/s', $ssl['ssl_bundle'], $matches) > 0;
+				foreach($matches[0] as $pem) if(@openssl_x509_read($pem) === false) $bundle_ok = false;
+				if(!$bundle_ok) $app->tform->errorMessage .= $app->tform->lng('error_ssl_bundle_invalid').'<br />';
+			}
+			if($ssl['ssl_request'] != '' && @openssl_csr_get_subject($ssl['ssl_request']) === false) $app->tform->errorMessage .= $app->tform->lng('error_ssl_request_invalid').'<br />';
+		}
+
 		$this->validateDefaultFastcgiPhpVersion();
 
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
+
 		parent::onSubmit();
+	}
+
+	//* The names a website can use as SSL domain: its own name and those of its aliases and subdomains
+	private function ssl_domain_list() {
+		global $app;
+
+		$ssl_domains = array();
+		$tmpd = $app->db->queryAllRecords("SELECT domain, type FROM web_domain WHERE domain_id = ? OR parent_domain_id = ?", $this->id, $this->id);
+		foreach($tmpd as $tmp) {
+			if($tmp['type'] == 'subdomain' || $tmp['type'] == 'vhostsubdomain') {
+				$ssl_domains[] = $tmp["domain"];
+			} else {
+				$ssl_domains = array_merge($ssl_domains, array($tmp["domain"],'www.'.$tmp["domain"],'*.'.$tmp["domain"]));
+			}
+		}
+		return $ssl_domains;
 	}
 
 	function onBeforeInsert() {
@@ -1470,6 +1336,17 @@ class page_action extends tform_actions {
 					}
 					unset($rec);
 				}
+				//* The database users of the website move with it to the new client, so none may be used by a database outside the website
+				if(isset($this->dataRecord["client_group_id"])) {
+					$rec = $app->db->queryOneRecord("SELECT sys_groupid FROM web_domain WHERE domain_id = ?", $this->id);
+					if($rec['sys_groupid'] != $this->dataRecord["client_group_id"]) {
+						$rec = $app->db->queryOneRecord("SELECT u.database_user, o.database_name FROM web_database d, web_database_user u, web_database o WHERE d.parent_domain_id = ? AND u.database_user_id IN (d.database_user_id, d.database_ro_user_id) AND u.database_user_id IN (o.database_user_id, o.database_ro_user_id) AND o.parent_domain_id != ?", $this->id, $this->id);
+						if(is_array($rec)) {
+							$app->tform->errorMessage .= str_replace(array('{user}', '{database}'), array(htmlentities($rec['database_user'], ENT_QUOTES, 'UTF-8'), htmlentities($rec['database_name'], ENT_QUOTES, 'UTF-8')), $app->tform->lng('error_client_change_database_user')).'<br />';
+						}
+					}
+					unset($rec);
+				}
 				//* If the user is neither admin nor reseller
 			} else {
 				//* We do not allow users to change a domain which has been created by the admin
@@ -1515,6 +1392,8 @@ class page_action extends tform_actions {
 		global $app, $conf;
 
 		if($insert) return;
+
+		$app->plugin->raiseEvent('sites:web_vhost_domain:on_after_datalog_save', $this);
 
 		// Triggers an update of the website's cronjobs and shell users when the PHP version is changed.
 		// This must run after the web_domain datalog entry is saved (i.e. in onAfterDatalogSave, not
@@ -1568,7 +1447,7 @@ class page_action extends tform_actions {
 			$old_server_php_id = $existing['server_php_id'];
 		}
 
-		if ('' === $old_server_php_id) {
+		if ($this->id > 0 && empty($old_server_php_id)) {
 			// Warning was already shown, user confirmed the new PHP version
 			if (!empty($_POST['server_php_id_default_hidden_warning_confirmed'])) {
 				return;

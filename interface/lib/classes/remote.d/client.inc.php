@@ -158,14 +158,16 @@ class remoting_client extends remoting {
 
 	public function client_add($session_id, $reseller_id, $params)
 	{
-		global $app;
+		global $app, $conf;
 
 		if (!$this->checkPerm($session_id, 'client_add'))
 		{
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->_check_crypted_password($params);
 		if(!isset($params['usertheme'])) $params['usertheme'] = 'default';
+		if(!isset($params['limit_cron_type'])) $params['limit_cron_type'] = 'url';
 		if(!isset($params['parent_client_id']) || $params['parent_client_id'] == 0) $params['parent_client_id'] = $reseller_id;
 
 		if($params['parent_client_id']) {
@@ -180,7 +182,27 @@ class remoting_client extends remoting {
 			}
 		}
 
-		$affected_rows = $this->klientadd('../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php', $reseller_id, $params);
+		if(isset($params['template_additional'])) $this->_check_template_additional(0, $params['template_additional']);
+
+		$form_file = '../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php';
+		//* missing checkboxes and server fields get the default of the form, missing counts stay 0
+		if(!(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2)) {
+			$app->uses('remoting_lib');
+			$app->remoting_lib->loadFormDef($form_file);
+			$app->remoting_lib->loadUserProfile($reseller_id);
+			foreach($app->remoting_lib->formDef['fields'] as $key => $field) {
+				if(isset($params[$key]) || !isset($field['default'])) continue;
+				if($field['formtype'] == 'CHECKBOX') {
+					$params[$key] = $field['default'];
+				} elseif(preg_match('/^default_\w+server$|_servers$/', $key)) {
+					//* the default server only when it has this service
+					$options = $app->remoting_lib->getFieldOptions($field, $params, '', true);
+					if(is_array($options) && isset($options[$field['default']])) $params[$key] = $field['default'];
+				}
+			}
+		}
+
+		$affected_rows = $this->klientadd($form_file, $reseller_id, $params);
 
 		return $affected_rows;
 
@@ -188,7 +210,7 @@ class remoting_client extends remoting {
 
 	public function client_update($session_id, $client_id, $reseller_id, $params)
 	{
-		global $app;
+		global $app, $conf;
 
 		if (!$this->checkPerm($session_id, 'client_update'))
 		{
@@ -199,6 +221,13 @@ class remoting_client extends remoting {
 		$app->uses('remoting_lib');
 		$app->remoting_lib->loadFormDef('../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php');
 		$old_rec = $app->remoting_lib->getDataRecord($client_id);
+		//* without a new password the stored one stays, the hash must not be hashed again
+		if(isset($params['password'], $old_rec['password']) && $params['password'] !== '' && $params['password'] === $old_rec['password']) unset($params['password']);
+		unset($old_rec['password']);
+		$this->_check_crypted_password($params);
+
+		//* the templates are only changed when the caller sent them
+		$templates_sent = isset($params['template_additional']);
 
 		//* merge old record with params, so only new values have to be set in $params
 		$params = $app->functions->array_merge($old_rec,$params);
@@ -219,42 +248,77 @@ class remoting_client extends remoting {
 			}
 		}
 
-		// we need the previous templates assigned here
-		$this->oldTemplatesAssigned = $app->db->queryAllRecords('SELECT * FROM `client_template_assigned` WHERE `client_id` = ?', $client_id);
-		if(!is_array($this->oldTemplatesAssigned) || count($this->oldTemplatesAssigned) < 1) {
-			// check previous type of storing templates
-			$tpls = explode('/', $old_rec['template_additional']);
-			$this->oldTemplatesAssigned = array();
-			foreach($tpls as $item) {
-				$item = trim($item);
-				if(!$item) continue;
-				$this->oldTemplatesAssigned[] = array('assigned_template_id' => 0, 'client_template_id' => $item, 'client_id' => $client_id);
-			}
-			unset($tpls);
-		}
-		if(isset($params['template_additional'])) {
-			$app->uses('client_templates');
+		if(!(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2)) $this->_check_template_fields($params, $old_rec);
+
+		if($templates_sent) {
+			$this->_check_template_additional($client_id, $params['template_additional']);
 			$templates = explode('/', $params['template_additional']);
 			$params['template_additional'] = '';
+		}
+
+		//* the record is validated before the templates are changed, the update event applies them
+		$sql = $this->updateQueryPrepare('../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php', $reseller_id, $client_id, $params);
+		if($templates_sent) {
+			$app->uses('client_templates');
 			$app->client_templates->update_client_templates($client_id, $templates);
 			unset($templates);
 		}
-
-
-		$affected_rows = $this->updateQuery('../client/form/' . (isset($params['limit_client']) && $params['limit_client'] != 0 ? 'reseller' : 'client') . '.tform.php', $reseller_id, $client_id, $params, 'client:' . ($reseller_id ? 'reseller' : 'client') . ':on_after_update');
+		$affected_rows = $sql !== false ? $this->updateQueryExecute($sql, $client_id, $params, 'client:' . ($reseller_id ? 'reseller' : 'client') . ':on_after_update') : false;
 
 		$app->remoting_lib->ispconfig_sysuser_update($params, $client_id);
 
-		// if canceled
-        if ($params['canceled']) {
-        	$result = $app->functions->func_client_cancel($client_id, $params['canceled']);
-        }
-        // if locked
-        if ($params['locked']) {
-        	$result = $app->functions->func_client_lock($client_id, $params['locked']);
+		//* cancel and lock only when the value changes, as the client form does
+		if(isset($params['canceled']) && $params['canceled'] != $old_rec['canceled']) {
+			$result = $app->functions->func_client_cancel($client_id, $params['canceled']);
+		}
+		if(isset($params['locked']) && $params['locked'] != $old_rec['locked']) {
+			$result = $app->functions->func_client_lock($client_id, $params['locked']);
 		}
 
 		return $affected_rows;
+	}
+
+	//* A password sent as hash must be a hash that PHP crypt() can verify, as the panel login does
+	private function _check_crypted_password($params) {
+		if(!isset($params['_ispconfig_pw_crypted']) || $params['_ispconfig_pw_crypted'] != 1 || !isset($params['password']) || $params['password'] === '') return;
+		$hash = (string)$params['password'];
+		$test = crypt('x', $hash);
+		if(substr($hash, 0, 1) !== '$' || $test === '*0' || $test === '*1') {
+			throw new SoapFault('data_processing_error', 'The password hash has a format that can not be verified.');
+		}
+	}
+
+	//* A client with a master template gets the fields the templates write from the templates, other values are refused
+	private function _check_template_fields($params, $old_rec) {
+		global $app;
+
+		if(!isset($params['template_master']) || $app->functions->intval($params['template_master']) <= 0) return;
+		$template = $app->db->queryOneRecord('SELECT * FROM `client_template` WHERE `template_id` = ?', $app->functions->intval($params['template_master']));
+		if(!is_array($template)) return;
+		$is_reseller = isset($params['limit_client']) && $params['limit_client'] != 0;
+		//* the same fields as client_templates::apply_client_templates() writes
+		foreach($template as $key => $value) {
+			if(strpos($key, 'limit') === false && strpos($key, 'default') === false && strpos($key, '_servers') === false && !in_array($key, array('ssh_chroot', 'web_php_options', 'force_suexec'), true)) continue;
+			if((strpos($key, 'default') !== false && $value == 0) || ($key == 'limit_client' && !$is_reseller)) continue;
+			if(!array_key_exists($key, $params) || !is_array($old_rec) || !array_key_exists($key, $old_rec)) continue;
+			$new_value = is_array($params[$key]) ? implode(',', $params[$key]) : (string)$params[$key];
+			if($new_value !== (string)$old_rec[$key]) {
+				throw new SoapFault('data_processing_error', 'The field '.$key.' is set by the master template of the client.');
+			}
+		}
+	}
+
+	//* The additional templates (format of template_additional) must be additional templates or already assigned to the client
+	private function _check_template_additional($client_id, $template_additional) {
+		global $app, $conf;
+
+		if(isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return;
+		// the templates are read as admin
+		$app->remoting_lib->loadUserProfile(0);
+		$app->uses('client_templates');
+		if(!$app->client_templates->check_additional_templates($app->functions->intval($client_id), explode('/', (string)$template_additional))) {
+			throw new SoapFault('data_processing_error', sprintf($app->lng('err_invalid_option'), 'template_additional'));
+		}
 	}
 
 	public function client_template_additional_get($session_id, $client_id) {
@@ -269,7 +333,7 @@ class remoting_client extends remoting {
 			$sql = "SELECT * FROM `client_template_assigned` WHERE `client_id` = ?";
 			return $app->db->queryAllRecords($sql, $client_id);
 		} else {
-			throw new SoapFault('The ID must be an integer.');
+			throw new SoapFault('invalid_id', 'The ID must be an integer.');
 			return array();
 		}
 	}
@@ -280,19 +344,6 @@ class remoting_client extends remoting {
 		$this->id = $client_id;
 		$this->dataRecord = $app->db->queryOneRecord('SELECT * FROM `client` WHERE `client_id` = ?', $client_id);
 		$this->oldDataRecord = $this->dataRecord;
-
-		$this->oldTemplatesAssigned = $app->db->queryAllRecords('SELECT * FROM `client_template_assigned` WHERE `client_id` = ?', $client_id);
-		if(!is_array($this->oldTemplatesAssigned) || count($this->oldTemplatesAssigned) < 1) {
-			// check previous type of storing templates
-			$tpls = explode('/', $this->oldDataRecord['template_additional']);
-			$this->oldTemplatesAssigned = array();
-			foreach($tpls as $item) {
-				$item = trim($item);
-				if(!$item) continue;
-				$this->oldTemplatesAssigned[] = array('assigned_template_id' => 0, 'client_template_id' => $item, 'client_id' => $client_id);
-			}
-			unset($tpls);
-		}
 	}
 
 	public function client_template_additional_add($session_id, $client_id, $template_id) {
@@ -307,15 +358,16 @@ class remoting_client extends remoting {
 			// check if client exists
 			$check = $app->db->queryOneRecord('SELECT `client_id` FROM `client` WHERE `client_id` = ?', $client_id);
 			if(!$check) {
-				throw new SoapFault('Invalid client');
+				throw new SoapFault('invalid_client_id', 'Invalid client');
 				return false;
 			}
 			// check if template exists
 			$check = $app->db->queryOneRecord('SELECT `template_id` FROM `client_template` WHERE `template_id` = ?', $template_id);
 			if(!$check) {
-				throw new SoapFault('Invalid template');
+				throw new SoapFault('invalid_template_id', 'Invalid template');
 				return false;
 			}
+			$this->_check_template_additional($client_id, $template_id);
 
 			// for the update event we have to cheat a bit
 			$this->_set_client_formdata($client_id);
@@ -328,13 +380,13 @@ class remoting_client extends remoting {
 
 			return $insert_id;
 		} else {
-			throw new SoapFault('The IDs must be of type integer.');
+			throw new SoapFault('invalid_id', 'The IDs must be of type integer.');
 			return false;
 		}
 	}
 
 	public function client_template_additional_delete($session_id, $client_id, $assigned_template_id) {
-		global $app;
+		global $app, $conf;
 
 		if(!$this->checkPerm($session_id, 'client_update')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
@@ -345,13 +397,14 @@ class remoting_client extends remoting {
 			// check if client exists
 			$check = $app->db->queryOneRecord('SELECT `client_id` FROM `client` WHERE `client_id` = ?', $client_id);
 			if(!$check) {
-				throw new SoapFault('Invalid client');
+				throw new SoapFault('invalid_client_id', 'Invalid client');
 				return false;
 			}
-			// check if template exists
-			$check = $app->db->queryOneRecord('SELECT `assigned_template_id` FROM `client_template_assigned` WHERE `client_id` = ? AND `client_template_id` = ?', $client_id, $assigned_template_id);
+			//* check if the assignment exists, API version 1 takes the template id
+			$id_column = (isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) ? 'client_template_id' : 'assigned_template_id';
+			$check = $app->db->queryOneRecord('SELECT `assigned_template_id` FROM `client_template_assigned` WHERE `client_id` = ? AND ?? = ?', $client_id, $id_column, $assigned_template_id);
 			if(!$check) {
-				throw new SoapFault('Invalid template');
+				throw new SoapFault('invalid_template_id', 'Invalid template');
 				return false;
 			}
 
@@ -366,7 +419,7 @@ class remoting_client extends remoting {
 
 			return $affected_rows;
 		} else {
-			throw new SoapFault('The IDs must be of type integer.');
+			throw new SoapFault('invalid_id', 'The IDs must be of type integer.');
 			return false;
 		}
 	}
@@ -393,7 +446,7 @@ class remoting_client extends remoting {
 	{
 		global $app, $conf;
 
-		if(!$this->checkPerm($session_id, 'client_delete_everything')) {
+		if(!$this->checkPerm($session_id, 'client_delete_everything') || !$this->checkPerm($session_id, 'client_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
@@ -404,19 +457,24 @@ class remoting_client extends remoting {
 
 		if($client_id > 0) {
 			//* remove the group of the client from the resellers group
-			$parent_client_id = $app->functions->intval($this->dataRecord['parent_client_id']);
-			$parent_user = $app->db->queryOneRecord("SELECT userid FROM sys_user WHERE client_id = ?", $parent_client_id);
+			$client = $app->db->queryOneRecord("SELECT parent_client_id FROM client WHERE client_id = ?", $client_id);
+			$parent_client_id = is_array($client) ? $app->functions->intval($client['parent_client_id']) : 0;
 			$client_group = $app->db->queryOneRecord("SELECT groupid FROM sys_group WHERE client_id = ?", $client_id);
-			$app->auth->remove_group_from_user($parent_user['userid'], $client_group['groupid']);
+			if($parent_client_id > 0 && is_array($client_group)) {
+				$parent_user = $app->db->queryOneRecord("SELECT userid FROM sys_user WHERE client_id = ?", $parent_client_id);
+				if(is_array($parent_user)) $app->auth->remove_group_from_user($parent_user['userid'], $client_group['groupid']);
+			}
 
 			//* delete the group of the client
-			$app->db->query("DELETE FROM sys_group WHERE client_id = ?", $client_id);
+			foreach($app->db->queryAllRecords("SELECT groupid FROM sys_group WHERE client_id = ?", $client_id) as $group) {
+				$app->db->datalogDelete('sys_group', 'groupid', $group['groupid']);
+			}
 
 			//* delete the sys user(s) of the client
 			$app->db->query("DELETE FROM sys_user WHERE client_id = ?", $client_id);
 
 			//* Delete all records (sub-clients, mail, web, etc....)  of this client.
-			$tables = 'cron,dns_rr,dns_soa,dns_slave,ftp_user,mail_access,mail_content_filter,mail_forwarding,mail_get,mail_user,mail_user_filter,shell_user,spamfilter_users,mail_domain,support_message,web_database,web_database_user,web_domain,web_traffic,domain,mail_mailinglist,client,spamfilter_wblist';
+			$tables = 'cron,dns_rr,dns_soa,dns_slave,ftp_user,mail_access,mail_content_filter,mail_forwarding,mail_get,mail_user,mail_user_filter,shell_user,spamfilter_users,mail_domain,mail_transport,support_message,web_database,web_database_user,webdav_user,web_domain,web_folder,web_folder_user,domain,mail_mailinglist,client,spamfilter_wblist,spamfilter_policy';
 			$tables_array = explode(',', $tables);
 			$client_group_id = $app->functions->intval($client_group['groupid']);
 			if($client_group_id > 1) {
@@ -450,10 +508,6 @@ class remoting_client extends remoting {
 				}
 			}
 
-		}
-		if (!$this->checkPerm($session_id, 'client_delete')) {
-			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
-			return false;
 		}
 		$affected_rows = $this->deleteQuery('../client/form/client.tform.php', $client_id);
 
@@ -511,15 +565,17 @@ class remoting_client extends remoting {
 	 * @return Array of all client_id's
 	 */
 	public function client_get_all($session_id) {
-		global $app;
+		global $app, $conf;
 		if(!$this->checkPerm($session_id, 'client_get_all')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
 		$result = $app->db->queryAllRecords("SELECT client_id FROM client WHERE 1");
 		if(!$result) {
-			return false;
+			//* API version 1 returns false without clients
+			return (isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) ? false : array();
 		}
+		$rarrary = array();
 		foreach( $result as $record) {
 			$rarrary[] = $record['client_id'];
 		}
@@ -547,7 +603,7 @@ class remoting_client extends remoting {
 
 		$client = $app->db->queryOneRecord("SELECT client_id FROM client WHERE client_id = ?", $client_id);
 		if($client['client_id'] > 0) {
-			$new_password = $app->auth->crypt_password($new_password);
+			$new_password = $app->auth->crypt_password(stripslashes($new_password));
 			$sql = "UPDATE client SET password = ? 	WHERE client_id = ?";
 			$app->db->query($sql, $new_password, $client_id);
 			$sql = "UPDATE sys_user SET passwort = ? 	WHERE client_id = ?";
@@ -594,19 +650,15 @@ class remoting_client extends remoting {
 			return false;
 		}
 
-		//* Check failed logins
-		$sql = "SELECT * FROM `attempts_login` WHERE `ip`= ? AND  `login_time` > (NOW() - INTERVAL 1 MINUTE) LIMIT 1";
-		$alreadyfailed = $app->db->queryOneRecord($sql, $remote_ip);
-
-		//* too many failedlogins
-		if($alreadyfailed['times'] > 5) {
+		//* too many logins, from the address the caller passes and for the user name
+		if(!$app->auth->login_attempt(6, 1, $remote_ip) || !$app->auth->login_attempt(10, 5, 'user:'.strtolower($username))) {
 			throw new SoapFault('error_user_too_many_logins', 'Too many failed logins.');
 			return false;
 		}
 
 
 		//*Set variables
-		$returnval == false;
+		$returnval = false;
 
 		if(strstr($username,'@')) {
 			// Check against client table
@@ -614,20 +666,18 @@ class remoting_client extends remoting {
 			$user = $app->db->queryOneRecord($sql, $username);
 
 			if($user) {
+				//* Only passwords encrypted with crypt are accepted
 				$saved_password = stripslashes($user['password']);
-
-				if(preg_match('/^\$[156]\$/', $saved_password)) {
-					//* The password is crypt encrypted
-					if(!hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
-						$user = false;
-					}
-				} else {
-
-					//* The password is md5 encrypted
-					if(!hash_equals($saved_password, md5($password))) {
-						$user = false;
-					}
+				if(!preg_match('/^\$[156]\$/', $saved_password) || !hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
+					$user = false;
 				}
+				//* the panel user of the client must be active, as for the panel login
+				if($user && !is_array($app->db->queryOneRecord("SELECT userid FROM sys_user WHERE client_id = ? AND active = 1", $user['client_id']))) {
+					$user = false;
+				}
+			} else {
+				// same time as the password check of a known user
+				$app->auth->crypt_password($password);
 			}
 
 			if(is_array($user)) {
@@ -644,47 +694,36 @@ class remoting_client extends remoting {
 			$user = $app->db->queryOneRecord($sql, $username);
 
 			if($user) {
+				//* Only passwords encrypted with crypt are accepted
 				$saved_password = stripslashes($user['passwort']);
-
-				if(preg_match('/^\$[156]\$/', $saved_password)) {
-					//* The password is crypt-md5 encrypted
-					if(!hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
-						$user = false;
-					}
-				} else {
-
-					//* The password is md5 encrypted
-					if(!hash_equals($saved_password, md5($password))) {
-						$user = false;
-					} else {
-						$sql = 'UPDATE `sys_user` SET `passwort` = ? WHERE `username` = ?';
-						$app->db->query($sql, $app->auth->crypt_password($password), $username);
-					}
+				if(!preg_match('/^\$[156]\$/', $saved_password) || !hash_equals($saved_password, crypt(stripslashes($password), $saved_password))) {
+					$user = false;
 				}
+				//* only active users, as for the panel login
+				if($user && $user['active'] != 1) {
+					$user = false;
+				}
+			} else {
+				// same time as the password check of a known user
+				$app->auth->crypt_password($password);
 			}
 
 			if(is_array($user)) {
+				$client = $user['client_id'] > 0 ? $app->db->queryOneRecord('SELECT `country` FROM `client` WHERE `client_id` = ?', $user['client_id']) : false;
 				$returnval = array(	'username' 	=> 	$user['username'],
 									'type'		=>	$user['typ'],
 									'client_id'	=>	$user['client_id'],
 									'language'	=>	$user['language'],
-									'country'	=>	'de');
+									'country'	=>	is_array($client) ? $client['country'] : 'de');
 			} else {
 				throw new SoapFault('login_failed', 'Login failed.');
 			}
 		}
 
-		//* Log failed login attempts
-		if($user === false) {
-			if(!$alreadyfailed['times'] ) {
-				//* user login the first time wrong
-				$sql = "INSERT INTO `attempts_login` (`ip`, `times`, `login_time`) VALUES (?, 1, NOW())";
-				$app->db->query($sql, $remote_ip);
-			} elseif($alreadyfailed['times'] >= 1) {
-				//* update times wrong
-				$sql = "UPDATE `attempts_login` SET `times`=`times`+1, `login_time`=NOW() WHERE `ip` = ? AND `login_time` > (NOW() - INTERVAL 1 MINUTE) ORDER BY `login_time` DESC LIMIT 1";
-				$app->db->query($sql, $remote_ip);
-			}
+		//* A successful login does not count as attempt
+		if(is_array($returnval)) {
+			$app->auth->login_attempt_success($remote_ip);
+			$app->auth->login_attempt_success('user:'.strtolower($username));
 		}
 
 		return $returnval;

@@ -59,4 +59,15 @@ $wb['create_certificate_txt'] = 'Создать сертификат';
 $wb['delete_certificate_txt'] = 'Удалить сертификат';
 $wb['ssl_error_isemail'] = 'Пожалуйста, введите действительный адрес электронной почты для генерации сертификата SSL';
 $wb['limit_xmppdomain_txt'] = 'Макс. количество доменов XMPP для вашей учётной записи достигнуто.';
+$wb['domain_error_empty'] = 'Домен пустой.';
+$wb['domain_error_unique'] = 'Имя должно быть уникальным.';
+$wb['domain_error_regex'] = 'Некорректное имя домена.';
+$wb['redirect_error_regex'] = 'Invalid registration URL.';
+$wb['domain_admins_error_regex'] = 'Invalid domain admins. Enter a comma separated list of JIDs (user@domain).';
+$wb['muc_admins_error_regex'] = 'Invalid MUC admins. Enter a comma separated list of JIDs (user@domain).';
+$wb['muc_name_error_regex'] = 'Invalid MUC name. One line without double quotes and backslashes, max. 30 characters.';
+$wb['pastebin_trigger_error_regex'] = 'Invalid pastebin trigger. Max. 10 characters without spaces, double quotes and backslashes.';
+$wb['error_ssl_cert_invalid'] = 'The SSL certificate can not be read.';
+$wb['error_ssl_key_invalid'] = 'The SSL key can not be read or does not match the certificate.';
+$wb['error_ssl_request_invalid'] = 'The SSL request can not be read.';
 ?>

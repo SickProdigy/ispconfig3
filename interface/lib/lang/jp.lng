@@ -203,3 +203,6 @@ $wb['unlimited_txt'] = '無制限';
 $wb['weak_password_length_txt'] = 'The chosen password does not match the security guidelines. It has to be at least {chars} chars in length. / パスワードは最低 {chars} 文字以上にしてください。';
 $wb['weak_password_txt'] = 'The chosen password does not match the security guidelines. It has to be at least {chars} chars in length and have a strength of "{strength}". / パスワードがポリシーに適合しません。最低 {chars} 文字以上で、強度は "{strength}" 以上にする必要があります。';
 $wb['yes_txt'] = 'はい';
+$wb['err_invalid_option'] = 'フィールド %s の値が無効です。';
+$wb['err_invalid_domain_name'] = 'Invalid domain name in the field %s.';
+$wb['stored_values_kept_txt'] = 'These stored values were saved unchanged although they do not pass the current checks, please correct them:';

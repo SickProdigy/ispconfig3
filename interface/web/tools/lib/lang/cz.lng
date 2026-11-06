@@ -8,5 +8,6 @@ $wb['Resync'] = 'Resynchronizace';
 $wb['Sync Tools'] = 'Synchronizační nástroje';
 $wb['Import'] = 'Importovat';
 $wb['ISPConfig 3 mail'] = 'ISPConfig 3 vzdalený e-mail server';
-$wb['PDNS Tupa'] = 'PowerDNS Tupa';
 $wb['Interface'] = 'Rozhraní';
+$wb['Security'] = 'Security';
+$wb['Security check'] = 'Security check';

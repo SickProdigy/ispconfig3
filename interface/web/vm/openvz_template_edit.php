@@ -51,6 +51,13 @@ $app->load('tform_actions');
 
 class page_action extends tform_actions {
 
+	function onSubmit() {
+		global $app;
+
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
+		parent::onSubmit();
+	}
+
 	function onAfterInsert() {
 		global $app, $conf;
 

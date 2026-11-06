@@ -38,8 +38,10 @@ ob_start('ob_gzhandler');
 //* Set timezone
 if(isset($conf['timezone']) && $conf['timezone'] != '') date_default_timezone_set($conf['timezone']);
 
-//* Set error reporting level when we are not on a developer system
-if(DEVSYSTEM !== true) {
+//* Set error reporting level when we are not on a developer system, config.inc.local.php may set $conf['error_reporting']
+if(isset($conf['error_reporting'])) {
+	@ini_set('error_reporting', $conf['error_reporting']);
+} elseif(DEVSYSTEM !== true) {
 	@ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED & ~E_WARNING);
 }
 
@@ -128,15 +130,26 @@ class app extends stdClass {
 				array($this->session, 'read'),
 				array($this->session, 'write'),
 				array($this->session, 'destroy'),
-				array($this->session, 'gc'));
+				array($this->session, 'gc'),
+				array($this->session, 'create_sid'),
+				array($this->session, 'validate_sid'));
 
+			ini_set('session.use_strict_mode', true);
 			ini_set('session.cookie_httponly', true);
 			@ini_set('session.cookie_samesite', 'Lax');
 
 			session_start();
 
+			//* The session ends when its user (or the admin or reseller behind a "login as") was deleted, deactivated or got a new password; the request goes on without login
+			if((isset($_SESSION['s']['user']) && !$this->auth->is_session_user_valid($_SESSION['s']['user']))
+				|| (isset($_SESSION['s_old']['user']) && !$this->auth->is_session_user_valid($_SESSION['s_old']['user']))) {
+				$_SESSION = array();
+				session_regenerate_id(true);
+			}
+
 			//* Initialize session variables
-			if(!isset($_SESSION['s']['id']) ) $_SESSION['s']['id'] = session_id();
+			//* Random ID of the session for logs and the datalog, never the session ID itself
+			if(!isset($_SESSION['s']['log_id'])) $_SESSION['s']['log_id'] = bin2hex(random_bytes(16));
 			if(empty($_SESSION['s']['theme'])) $_SESSION['s']['theme'] = $this->_conf['theme'];
 			if(empty($_SESSION['s']['language'])) $_SESSION['s']['language'] = $this->_conf['language'];
 		}
@@ -215,7 +228,8 @@ class app extends stdClass {
 	public function auth_log($msg) {
 		$authlog_handle = fopen($this->_conf['ispconfig_log_dir'].'/auth.log', 'a');
 		if($authlog_handle) {
-			fwrite($authlog_handle, $msg . PHP_EOL);
+			//* one line per message: control characters are replaced
+			fwrite($authlog_handle, preg_replace('/[\x00-\x1F\x7F]/', '?', $msg) . PHP_EOL);
 			fclose($authlog_handle);
 		}
 	}
@@ -313,8 +327,6 @@ class app extends stdClass {
 		}
 		*/
 		$this->tpl->setVar('app_logo', $this->_conf['logo']);
-
-		$this->tpl->setVar('phpsessid', session_id());
 
 		$this->tpl->setVar('theme', $_SESSION['s']['theme'], true);
 		$this->tpl->setVar('html_content_encoding', $this->_conf['html_content_encoding']);

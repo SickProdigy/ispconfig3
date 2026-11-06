@@ -6,4 +6,6 @@ $wb['data_txt'] = 'Podaci';
 $wb['action_txt'] = 'Akcija';
 $wb['active_txt'] = 'Aktivno';
 $wb['pattern_error_empty'] = 'Postupak je prazan.';
+$wb['pattern_error_regex'] = 'The pattern must be one line without control characters.';
+$wb['data_error_regex'] = 'The data must be one line without control characters.';
 ?>

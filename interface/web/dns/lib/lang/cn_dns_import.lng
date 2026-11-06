@@ -23,4 +23,5 @@ $wb['ignore_record_unknown_type'] = '忽略DNS记录，未知类型。';
 $wb['ignore_record_invalid_owner'] = '忽略DNS记录，无法验证所有者名称。';
 $wb['zone_file_import_fail'] = '区域文件未导入。';
 $wb['ignore_ns_records_txt'] = 'Ignore NS records';
+$wb['ignore_record_outside_zone'] = 'Ignoring DNS record, the name is not in the zone.';
 ?>

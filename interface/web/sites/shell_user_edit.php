@@ -51,9 +51,15 @@ $app->load('tform_actions');
 class page_action extends tform_actions {
 
 	function onShowNew() {
-		global $app, $conf;
+		$this->checkLimits();
 
-		// we will check only users, not admins
+		parent::onShowNew();
+	}
+
+	//* Checks the client and reseller limits, only for users, not admins
+	function checkLimits() {
+		global $app;
+
 		if($_SESSION["s"]["user"]["typ"] == 'user') {
 			if(!$app->tform->checkClientLimit('limit_shell_user')) {
 				$app->error($app->tform->wordbook["limit_shell_user_txt"]);
@@ -62,8 +68,6 @@ class page_action extends tform_actions {
 				$app->error('Reseller: '.$app->tform->wordbook["limit_shell_user_txt"]);
 			}
 		}
-
-		parent::onShowNew();
 	}
 
 	function onShowEnd() {
@@ -105,6 +109,8 @@ class page_action extends tform_actions {
 	function onSubmit() {
 		global $app, $conf;
 
+		if($this->id == 0) $this->checkLimits();
+
 		// Get the record of the parent domain
 		if(isset($this->dataRecord["parent_domain_id"])) {
 			$parent_domain = $app->db->queryOneRecord("select * FROM web_domain WHERE domain_id = ? AND ".$app->tform->getAuthSQL('r'), @$this->dataRecord["parent_domain_id"]);
@@ -128,11 +134,11 @@ class page_action extends tform_actions {
 
 		$system_config = $app->getconf->get_global_config();
 
-		if($system_config['misc']['ssh_authentication'] == 'password') {
+		if($system_config['sites']['ssh_authentication'] == 'password') {
 			$this->dataRecord['ssh_rsa'] = null;
 		}
 
-		if($system_config['misc']['ssh_authentication'] == 'key') {
+		if($system_config['sites']['ssh_authentication'] == 'key') {
 			$this->dataRecord['password'] = null;
 			$this->dataRecord['repeat_password'] = null;
 		}

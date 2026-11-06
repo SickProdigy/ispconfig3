@@ -23,4 +23,5 @@ $wb['ignore_record_unknown_type'] = 'Ignoro record DNS record di tipo sconosciut
 $wb['ignore_record_invalid_owner'] = 'Ignoro record DNS non essendo possibile di validare il nome del titolare.';
 $wb['zone_file_import_fail'] = 'Il file di zona non è stato importato.';
 $wb['ignore_ns_records_txt'] = 'Ignore NS records';
+$wb['ignore_record_outside_zone'] = 'Ignoring DNS record, the name is not in the zone.';
 ?>

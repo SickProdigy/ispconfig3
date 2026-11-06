@@ -46,8 +46,8 @@ $sm_default_subject = '';
 if(isset($_GET['reply']))
 {
 	$sm_msg_id = preg_replace("/[^0-9]/", "", $_GET['reply']);
-	$res = $app->db->queryOneRecord("SELECT sender_id, subject FROM support_message WHERE support_message_id=?", $sm_msg_id);
-	if($res['sender_id'])
+	$res = $app->db->queryOneRecord("SELECT sender_id, subject FROM support_message WHERE support_message_id=? AND ".$app->tform->getAuthSQL('r'), $sm_msg_id);
+	if(is_array($res) && $res['sender_id'])
 	{
 		$sm_default_recipient_id = $res['sender_id'];
 		$sm_default_subject = (preg_match("/^Re:/", $res['subject'])?"":"Re: ") . $res['subject'];
@@ -84,10 +84,9 @@ $form["tabs"]['message'] = array (
 			'datatype' => 'INTEGER',
 			'formtype' => 'SELECT',
 			'default' => '',
-			'datasource' => array (  'type'   => 'SQL',
-				'querystring'  => 'SELECT userid,username FROM sys_user WHERE {AUTHSQL} ORDER BY username',
-				'keyfield'  => 'userid',
-				'valuefield' => 'username'
+			'datasource' => array (  'type'   => 'CUSTOM',
+				'class'  => 'custom_datasource',
+				'function' => 'help_support_message_senders'
 			),
 			'validators' => array (  0 => array ( 'type' => 'ISINT',
 					'errmsg'=> 'recipient_id_is_not_integer'),

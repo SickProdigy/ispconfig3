@@ -55,4 +55,5 @@ $wb['generate_password_txt'] = 'Generera lösenord';
 $wb['password_strength_txt'] = 'Lösenordsstyrka';
 $wb['password_mismatch_txt'] = 'Lösenorden stämmer inte överens';
 $wb['password_match_txt'] = 'Lösenorden stämmer överens';
+$wb['pw_reset_request_txt'] = 'If the username and email address belong to an account, a password reset link has been sent to the email address. Please visit the link to confirm your password reset request.';
 ?>

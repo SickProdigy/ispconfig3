@@ -62,6 +62,13 @@ class cronjob_awstats extends cronjob {
 
 		$web_config = $app->getconf->get_server_config($conf['server_id'], 'web');
 
+		//* AWStats is not installed on this server
+		if(!empty($records) && (!is_file($web_config['awstats_pl']) || !is_file($web_config['awstats_buildstaticpages_pl']))) {
+			$app->log('No awstats statistics created, '.$web_config['awstats_pl'].' or '.$web_config['awstats_buildstaticpages_pl'].' does not exist.', LOGLEVEL_WARN);
+			parent::onRunJob();
+			return;
+		}
+
 		foreach($records as $rec) {
 			$yesterday = date('Ymd', strtotime("-1 day", time()));
 
@@ -83,6 +90,12 @@ class cronjob_awstats extends cronjob {
 			$web_folder = (($rec['type'] == 'vhostsubdomain' || $rec['type'] == 'vhostalias') ? $rec['web_folder'] : 'web');
 			$domain = $rec['domain'];
 			$statsdir = $rec['document_root'].'/'.$web_folder.'/stats';
+			if(!$app->system->checkpath($statsdir)) {
+				$app->log('No awstats statistics created for '.$domain.', symlink or invalid characters in the path: '.$statsdir, LOGLEVEL_WARN);
+				continue;
+			}
+			$username = $rec['system_user'];
+			$groupname = $rec['system_group'];
 			$awstats_pl = $web_config['awstats_pl'];
 			$awstats_buildstaticpages_pl = $web_config['awstats_buildstaticpages_pl'];
 
@@ -127,11 +140,9 @@ class cronjob_awstats extends cronjob {
 				}
 			}
 
-			if(!@is_dir($statsdir)) mkdir($statsdir);
-			$username = $rec['system_user'];
-			$groupname = $rec['system_group'];
-			chown($statsdir, $username);
-			chgrp($statsdir, $groupname);
+			if(!@is_dir($statsdir)) $app->system->mkdir($statsdir);
+			$app->system->chown($statsdir, $username);
+			$app->system->chgrp($statsdir, $groupname);
 			if(is_link('/var/log/ispconfig/httpd/'.$domain.'/yesterday-access.log')) unlink('/var/log/ispconfig/httpd/'.$domain.'/yesterday-access.log');
 			symlink($logfile, '/var/log/ispconfig/httpd/'.$domain.'/yesterday-access.log');
 
@@ -146,7 +157,14 @@ class cronjob_awstats extends cronjob {
 				}
 			}
 
-			$command = escapeshellcmd($awstats_buildstaticpages_pl) . ' -month=' . escapeshellarg($awmonth) . ' -year=' . escapeshellarg($awyear) . ' -update -config=' . escapeshellarg($domain) . ' -dir=' . escapeshellarg($statsdir) . ' -awstatsprog=' . escapeshellarg($awstats_pl);
+			// the pages are built in a directory of root and copied into the stats folder as the website user
+			$tmpdir = sys_get_temp_dir().'/ispconfig-awstats-'.bin2hex(random_bytes(8));
+			if(!mkdir($tmpdir, 0700)) {
+				$app->log('No awstats statistics created for '.$domain.', unable to create the directory '.$tmpdir, LOGLEVEL_WARN);
+				continue;
+			}
+
+			$command = escapeshellarg($awstats_buildstaticpages_pl) . ' -month=' . escapeshellarg($awmonth) . ' -year=' . escapeshellarg($awyear) . ' -update -config=' . escapeshellarg($domain) . ' -dir=' . escapeshellarg($tmpdir) . ' -awstatsprog=' . escapeshellarg($awstats_pl);
 
 			if (date("d") == 2) {
 				$awmonth = date("m")-1;
@@ -157,7 +175,7 @@ class cronjob_awstats extends cronjob {
 
 				$statsdirold = $statsdir."/".$awyear."-".$awmonth."/";
 				if(!is_dir($statsdirold)) {
-					mkdir($statsdirold);
+					$app->system->exec_safe('sudo -u ? mkdir ?', $username, $statsdirold);
 				}
 				$files = scandir($statsdir);
 
@@ -166,34 +184,32 @@ class cronjob_awstats extends cronjob {
 				}
 
 				foreach ($files as $file) {
-					if (substr($file, 0, 1) != "." && !is_dir("$statsdir"."/"."$file") && substr($file, 0, 1) != "w" && substr($file, 0, 1) != "i") $app->system->move("$statsdir"."/"."$file", "$statsdirold"."$file");
+					if (substr($file, 0, 1) != "." && !is_dir("$statsdir"."/"."$file") && substr($file, 0, 1) != "w" && substr($file, 0, 1) != "i") $app->system->exec_safe('sudo -u ? mv -f -- ? ?', $username, "$statsdir"."/"."$file", "$statsdirold"."$file");
 				}
 			}
 
 
-			if($awstats_pl != '' && $awstats_buildstaticpages_pl != '' && fileowner($awstats_pl) == 0 && fileowner($awstats_buildstaticpages_pl) == 0) {
+			if($awstats_pl != '' && $awstats_buildstaticpages_pl != '' && fileowner($awstats_pl) === 0 && fileowner($awstats_buildstaticpages_pl) === 0) {
 				exec($command);
-				if(is_file($rec['document_root'].'/'.$web_folder.'/stats/index.html')) unlink($rec['document_root'].'/'.$web_folder.'/stats/index.html');
-				rename($rec['document_root'].'/'.$web_folder.'/stats/awstats.'.$domain.'.html', $rec['document_root'].'/'.$web_folder.'/stats/awsindex.html');
-				if(!is_file($rec['document_root']."/".$web_folder."/stats/index.php")) {
+				if(is_file($tmpdir.'/awstats.'.$domain.'.html')) rename($tmpdir.'/awstats.'.$domain.'.html', $tmpdir.'/awsindex.html');
+				if(!is_file($statsdir.'/index.php')) {
 					if(file_exists("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master")) {
-						copy("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master", $rec['document_root']."/".$web_folder."/stats/index.php");
+						copy("/usr/local/ispconfig/server/conf-custom/awstats_index.php.master", $tmpdir.'/index.php');
 					} else {
-						copy("/usr/local/ispconfig/server/conf/awstats_index.php.master", $rec['document_root']."/".$web_folder."/stats/index.php");
+						copy("/usr/local/ispconfig/server/conf/awstats_index.php.master", $tmpdir.'/index.php');
 					}
 				}
+				$app->system->exec_safe('chown -R ?:? ?', $username, $groupname, $tmpdir);
+				$app->system->exec_safe('sudo -u ? rm -f ?', $username, $statsdir.'/index.html');
+				$app->system->exec_safe('sudo -u ? cp -R -- ? ?', $username, $tmpdir.'/.', $statsdir.'/');
 
 				$app->log('Created awstats statistics with command: '.$command, LOGLEVEL_DEBUG);
 			} else {
 				$app->log("No awstats statistics created. Either $awstats_pl or $awstats_buildstaticpages_pl is not owned by root user.", LOGLEVEL_WARN);
 			}
-
-			if(is_file($rec['document_root']."/".$web_folder."/stats/index.php")) {
-				chown($rec['document_root']."/".$web_folder."/stats/index.php", $rec['system_user']);
-				chgrp($rec['document_root']."/".$web_folder."/stats/index.php", $rec['system_group']);
-			}
-
-			$app->system->exec_safe('chown -R ?:? ?', $username, $groupname, $statsdir);
+			$app->system->exec_safe('rm -rf ?', $tmpdir);
+			// the web server plugin copies index.php as root
+			if(is_file($statsdir.'/index.php')) $app->system->exec_safe('chown -h ?:? ?', $username, $groupname, $statsdir.'/index.php');
 		}
 
 

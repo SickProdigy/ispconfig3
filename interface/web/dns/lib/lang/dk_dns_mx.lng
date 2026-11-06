@@ -15,4 +15,5 @@ $wb['data_error_empty'] = 'Mailserver værtsnavn er tom';
 $wb['data_error_regex'] = 'Mailserver værtsnavn format er ugyldigt';
 $wb['duplicate_mx_record_txt'] = 'Dupliker MX post.';
 $wb['ttl_range_error'] = 'Min. TTL tid er 60 sekunder.';
+$wb['aux_range_error'] = 'The priority must be between 0 and 65535.';
 ?>

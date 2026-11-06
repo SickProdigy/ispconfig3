@@ -88,7 +88,7 @@ $form["tabs"]['dns'] = array (
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'name_error_empty'),
 				1 => array ( 'type' => 'REGEX',
-					'regex' => '/^[a-zA-Z0-9\.\-]{1,64}$/',
+					'regex' => '/^[a-zA-Z0-9\.\-]{1,255}$/',
 					'errmsg'=> 'name_error_regex'),
 			),
 			'default' => '',
@@ -109,6 +109,10 @@ $form["tabs"]['dns'] = array (
 			'formtype' => 'TEXT',
 			'validators' => array (  0 => array ( 'type' => 'NOTEMPTY',
 					'errmsg'=> 'data_error_empty'),
+				//* CPU and OS, each a quoted string or one word
+				1 => array ( 'type' => 'REGEX',
+					'regex' => '/^("([^"\\\\]|\\\\.)*"|[^\s"();\\\\]+)\s+("([^"\\\\]|\\\\.)*"|[^\s"();\\\\]+)$/',
+					'errmsg'=> 'data_error_regex'),
 			),
 			'default' => '',
 			'value'  => '',
@@ -165,6 +169,6 @@ $form["tabs"]['dns'] = array (
 	)
 );
 
-
-
+//* name and data are written into one line of the zone file
+foreach(array('name', 'data') as $key) $form['tabs']['dns']['fields'][$key]['validators'][] = array('type' => 'CUSTOM', 'class' => 'validate_dns', 'function' => 'validate_no_line_break');
 ?>

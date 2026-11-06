@@ -60,7 +60,7 @@ function finish_password_change_success() {
 	unset($_SESSION['s_pending']);
 	unset($_SESSION['force_password_change']);
 	$username = $_SESSION['s']['user']['username'];
-	$app->auth_log('Successful login for user \''. $username .'\' after forced password change from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session ID ' .session_id());
+	$app->auth_log('Successful login for user \''. $username .'\' after forced password change from '. $_SERVER['REMOTE_ADDR'] .' at '. date('Y-m-d H:i:s') . ' with session log ID ' . $_SESSION['s']['log_id']);
 	session_write_close();
 	header('Location: ../index.php');
 	die();
@@ -83,16 +83,17 @@ if(isset($_POST['new_password']) && isset($_POST['confirm_password'])) {
 		$current_user = $app->db->queryOneRecord('SELECT `passwort` FROM `sys_user` WHERE `userid` = ?', $_SESSION['s_pending']['user']['userid']);
 		
 		// Use ISPConfig's password verification method
-		if(crypt($new_password, $current_user['passwort']) === $current_user['passwort']) {
+		if(crypt(stripslashes($new_password), $current_user['passwort']) === $current_user['passwort']) {
 			$error = $wb['error_password_same_as_current'];
 		} else {
 			// Hash the new password using ISPConfig's method and update the database
-			$hashed_password = $app->auth->crypt_password($new_password);
+			$hashed_password = $app->auth->crypt_password(stripslashes($new_password));
 			$app->db->query('UPDATE `sys_user` SET `passwort` = ?, `last_password_change` = CURDATE() WHERE `userid` = ?', 
 				$hashed_password, $_SESSION['s_pending']['user']['userid']);
 			
 			if($app->db->errorMessage == '') {
-				// Password changed successfully
+				// Password changed successfully, the session keeps the new hash
+				$_SESSION['s_pending']['user']['passwort'] = $hashed_password;
 				finish_password_change_success();
 			} else {
 				$error = $wb['error_password_change_failed'];

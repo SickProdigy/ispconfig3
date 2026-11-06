@@ -11,7 +11,9 @@ $wb['origin_error_empty'] = 'Zone empty.';
 $wb['origin_error_unique'] = 'There is already a record for this zone.';
 $wb['origin_error_regex'] = 'Zone has an invalid format.';
 $wb['ns_error_regex'] = 'NS has a invalid format.';
+$wb['ns_error_public'] = 'NS: only public IP addresses can be used.';
 $wb['eg_domain_tld'] = 'e.g. domain.tld.';
 $wb['ipv4_form_txt'] = 'Separate multiple IPs with commas';
 $wb['secondary_zone_txt'] = 'Secondary DNS Zone';
+$wb['xfer_error_regex'] = 'Zone transfers: Please use a valid IP range, one or more IP addresses separated by a comma or use the keyword: any';
 ?>

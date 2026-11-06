@@ -33,6 +33,9 @@ require_once '../../lib/app.inc.php';
 //* Check permissions for module
 $app->auth->check_module_permissions('dashboard');
 
+//* CSRF Check
+$app->auth->csrf_token_check('GET');
+
 $app->uses('message');
 
 if(!empty($_GET['message_state'])) {

@@ -38,22 +38,24 @@ class server_services_plugin {
 
 	var $services = array('mail_server', 'web_server', 'dns_server', 'db_server', 'vserver_server', 'xmpp_server');
 
-	var $mail_plugins = array('getmail_plugin', 'mail_plugin', 'mail_plugin_dkim', 'mailman_plugin', 'postfix_filter_plugin', 'postfix_server_plugin');
+	var $mail_plugins = array('getmail_plugin', 'mail_plugin', 'mail_plugin_dkim', 'mailman_plugin', 'postfix_filter_plugin', 'postfix_server_plugin', 'rspamd_plugin');
 	var $courier_plugins = array('maildrop_plugin');
 	var $dovecot_plugins = array('maildeliver_plugin');
 
-	var $web_plugins = array('cron_plugin', 'cron_jailkit_plugin', 'ftpuser_base_plugin', 'shelluser_base_plugin', 'shelluser_jailkit_plugin', 'webserver_plugin');
+	var $web_plugins = array('apps_vhost_plugin', 'aps_plugin', 'cron_plugin', 'cron_jailkit_plugin', 'ftpuser_base_plugin', 'pureftpd_sni_plugin', 'shelluser_base_plugin', 'shelluser_jailkit_plugin', 'webserver_plugin', 'z_php_fpm_incron_reload_plugin');
 	var $apache_plugins = array('apache2_plugin');
 	var $nginx_plugins = array('nginx_plugin');
 
 	var $bind_plugins = array('bind_plugin');
 	var $powerdns_plugins = array('powerdns_plugin');
 
-	var $db_plugins = array('mysql_clientdb_plugin');
+	var $db_plugins = array('mysql_clientdb_plugin', 'postgresql_clientdb_plugin');
 
 	var $openvz_plugins = array('openvz_plugin');
 
 	var $xmpp_plugins = array('xmpp_plugin');
+
+	var $modules = array('mail_server' => 'mail_module', 'web_server' => 'web_module', 'dns_server' => 'dns_module', 'db_server' => 'database_module', 'vserver_server' => 'vm_module', 'xmpp_server' => 'xmpp_module');
 
 	function onInstall() {
 
@@ -66,17 +68,11 @@ class server_services_plugin {
 
 		$app->plugins->registerEvent('server_insert', 'server_services_plugin', 'insert');
 		$app->plugins->registerEvent('server_update', 'server_services_plugin', 'update');
-		$app->plugins->registerEvent('server_delete', 'server_services_delete', 'delete');
+		//* No server_delete handler: the enabled plugins stay as they are when the record of the server is deleted
 
 	}
 
 	function insert($event_name, $data) {
-
-		$this->update($event_name, $data);
-
-	}
-
-	function delete($event_name, $data) {
 
 		$this->update($event_name, $data);
 
@@ -94,55 +90,56 @@ class server_services_plugin {
 		}
 		$changed_services=array_diff_assoc($new_services,$old_services);
 		foreach($changed_services as $service => $value) {
+			$plugins = array();
 			switch($service) {
 				case 'mail_server':
         			$config = $app->getconf->get_server_config($conf['server_id'], 'mail');
 					$plugins = @($config['pop3_imap_daemon'] == 'dovecot')?$this->dovecot_plugins:$this->courier_plugins;
 					$plugins = array_merge($plugins, $this->mail_plugins);
-					$this->change_state($plugins, $value, $config);
 				break;
 				case 'web_server':
         			$config = $app->getconf->get_server_config($conf['server_id'], 'web');
 					$plugins = @($config['server_type'] == 'apache')?$this->apache_plugins:$this->nginx_plugins;
 					$plugins = array_merge($plugins, $this->web_plugins);
-					$this->change_state($plugins, $value, $config);
 				break;
 				case 'dns_server':
         			$config = $app->getconf->get_server_config($conf['server_id'], 'dns');
 					$plugins = @(isset($config['bind_user']))?$this->bind_plugins:$this->powerdns_plugins;
-					$this->change_state($plugins, $value, $config);
 				break;
 				case 'db_server':
-					$this->change_state($this->db_plugins, $value, $config);
+					$plugins = $this->db_plugins;
 				break;
 				case 'vserver_server':
-					$this->change_state($this->openvz_plugins, $value, $config);
+					//* The OpenVZ plugin is enabled only on an OpenVZ host
+					if($value == 0 || @file_exists('/proc/vz/version')) $plugins = $this->openvz_plugins;
 				break;
 				case 'xmpp_server':
-					$this->change_state($this->xmpp_plugins, $value, $config);
+					$plugins = $this->xmpp_plugins;
 				break;
 			}
+			$this->change_state('mods', array($this->modules[$service]), $value);
+			$this->change_state('plugins', $plugins, $value);
+			if($value == 1) $app->log('The server service '.$service.' was enabled, run ispconfig_update.sh with "reconfigure services" to configure its services.', LOGLEVEL_WARN);
 		}
 
 	}
 
-	function change_state($plugins, $value, $config) {
+	//* Enables ($value 1) or disables ($value 0) the modules ($type mods) or plugins ($type plugins) in $names
+	function change_state($type, $names, $value) {
+		global $app, $conf;
 
-		$enabled_dir = '/usr/local/ispconfig/server/plugins-enabled/';
-		$available_dir = '/usr/local/ispconfig/server/plugins-available/';
+		$enabled_dir = $conf['rootpath'].'/'.$type.'-enabled/';
+		$available_dir = $conf['rootpath'].'/'.$type.'-available/';
 
-		if($value == 0) { //* disable services
-			foreach($plugins as $plugin) {
-				if(is_link($enabled_dir.$plugin.'.inc.php')) {
-					unlink($enabled_dir.$plugin.'.inc.php');
-				}
+		foreach($names as $name) {
+			$file = $name.'.inc.php';
+			if($value == 0 && is_link($enabled_dir.$file)) { //* disable
+				if(@unlink($enabled_dir.$file)) $app->modules->stop_after_entry = true;
+				else $app->log('Unable to disable '.$name.', the link '.$enabled_dir.$file.' can not be removed.', LOGLEVEL_ERROR);
 			}
-		} 
-		if ($value == 1) { //* enable services
-			foreach($plugins as $plugin) {
-				if(is_file($available_dir.$plugin.'.inc.php') && !is_link($enabled_dir.$plugin.'.inc.php')) {
-					symlink($available_dir.$plugin.'.inc.php', $enabled_dir.$plugin.'.inc.php');
-				}
+			if($value == 1 && is_file($available_dir.$file) && !is_link($enabled_dir.$file)) { //* enable
+				if(@symlink($available_dir.$file, $enabled_dir.$file)) $app->modules->stop_after_entry = true;
+				else $app->log('Unable to enable '.$name.', the link '.$enabled_dir.$file.' can not be created.', LOGLEVEL_ERROR);
 			}
 		}
 

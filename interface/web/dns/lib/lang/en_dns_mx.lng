@@ -16,4 +16,5 @@ $wb['data_error_regex'] = 'Mailserver hostname format invalid';
 $wb['duplicate_mx_record_txt'] = 'Duplicate MX record.';
 $wb['cname_conflict_txt'] = 'A CNAME record already exists for this hostname. CNAME records cannot coexist with other record types at the same hostname.';
 $wb['ttl_range_error'] = 'Min. TTL time is 60 seconds.';
+$wb['aux_range_error'] = 'The priority must be between 0 and 65535.';
 ?>

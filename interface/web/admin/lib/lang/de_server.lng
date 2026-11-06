@@ -14,4 +14,5 @@ $wb['proxy_server_txt'] = 'Proxy Server';
 $wb['firewall_server_txt'] = 'Firewall Server';
 $wb['xmpp_server_txt'] = 'XMPP Server';
 $wb['server_name_error_regex'] = 'Ungültiger Servername. Nur Buchstaben, Zahlen, Leerzeichen, Bindestriche, Punkte, Unterstriche und Klammern sind erlaubt.';
+$wb['server_in_use_error'] = 'Der Server kann nicht gelöscht werden, solange Webseiten, Datenbanken, E-Mail-Domains, E-Mail-Konten, DNS-Zonen, sekundäre DNS-Zonen, XMPP-Domains oder Mirror-Server ihn verwenden.';
 ?>

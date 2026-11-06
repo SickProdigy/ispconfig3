@@ -474,9 +474,16 @@ class monitor_tools {
 			}
 		}
 
+		/* The protocols that Dovecot serves, both when doveconf is not available */
+		$mail_protocols = array('pop3', 'imap');
+		if ($services['mail_server'] == 1) {
+			$dovecot_protocols = trim((string)shell_exec('doveconf -h protocols 2>/dev/null'));
+			if ($dovecot_protocols != '') $mail_protocols = preg_split('/\s+/', $dovecot_protocols);
+		}
+
 		/* Monitor POP3-Server */
 		$data['pop3server'] = -1; // unknown - not needed
-		if ($services['mail_server'] == 1) {
+		if ($services['mail_server'] == 1 && in_array('pop3', $mail_protocols)) {
 			if ($this->_checkTcp('localhost', 110)) {
 				$data['pop3server'] = 1;
 			} else {
@@ -487,7 +494,7 @@ class monitor_tools {
 
 		/* Monitor IMAP-Server */
 		$data['imapserver'] = -1; // unknown - not needed
-		if ($services['mail_server'] == 1) {
+		if ($services['mail_server'] == 1 && in_array('imap', $mail_protocols)) {
 			if ($this->_checkTcp('localhost', 143)) {
 				$data['imapserver'] = 1;
 			} else {
@@ -510,16 +517,19 @@ class monitor_tools {
         /* Monitor MySQL Server */
         $data['mysqlserver'] = -1; // unknown - not needed
         if ($services['db_server'] == 1) {
-            // hail MySQL server:
-            mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-            $ispcDB = mysqli_connect($conf['db_host'], $conf['db_user'], $conf['db_password'], $conf['db_database'], $conf['db_port']);
+            // hail MySQL server, a failed connection returns false instead of throwing; the report mode of the process is restored
+            $mysqli_driver = new mysqli_driver();
+            $report_mode = $mysqli_driver->report_mode;
+            mysqli_report(MYSQLI_REPORT_OFF);
+            $ispcDB = @mysqli_connect($conf['db_host'], $conf['db_user'], $conf['db_password'], $conf['db_database'], $conf['db_port']);
+            mysqli_report($report_mode);
             if ($ispcDB !== false) {
                 $data['mysqlserver'] = 1;
+                mysqli_close($ispcDB);
             } else {
                 $data['mysqlserver'] = 0;
                 $state = 'error'; // because service is down
             }
-            mysqli_close($ispcDB);  // we can ignore the result (gwyneth 20220605)
         }
 
 /*
@@ -543,12 +553,16 @@ class monitor_tools {
 		return $res;
 	}
 
-	public function _getLogData($log, $max_lines = 100) {
+	//* returns the log file, the journalctl match (used when there is no log file) and the allowed log files outside of /var/log/
+	public function getLogSource($log) {
 		global $conf;
 
 		$dist = '';
 		$logfile = '';
 		$journalmatch = '';
+		$fixed_logfiles = array();
+		//* journalctl match for a log type whose log file does not exist (no rsyslog)
+		$journal_fallback = array('log_mail' => 'SYSLOG_FACILITY=2', 'log_mail_warn' => 'SYSLOG_FACILITY=2 -p warning', 'log_mail_err' => 'SYSLOG_FACILITY=2 -p err', 'log_messages' => ' ');
 
 		if (@is_file('/etc/debian_version')) {
 			$dist = 'debian';
@@ -576,7 +590,8 @@ class monitor_tools {
 			if ($dist == 'debian') {
 				$logfile = '/var/log/mail.warn';
 			} elseif ($dist == 'redhat') {
-				$logfile = '/var/log/maillog';
+				//* maillog has all priorities
+				$journalmatch = $journal_fallback[$log];
 			} elseif ($dist == 'suse') {
 				$logfile = '/var/log/mail.warn';
 			} elseif ($dist == 'gentoo') {
@@ -587,7 +602,8 @@ class monitor_tools {
 			if ($dist == 'debian') {
 				$logfile = '/var/log/mail.err';
 			} elseif ($dist == 'redhat') {
-				$logfile = '/var/log/maillog';
+				//* maillog has all priorities
+				$journalmatch = $journal_fallback[$log];
 			} elseif ($dist == 'suse') {
 				$logfile = '/var/log/mail.err';
 			} elseif ($dist == 'gentoo') {
@@ -640,6 +656,8 @@ class monitor_tools {
 						$logfile = $file;
 					}
 				}
+				//* the candidates are fixed paths, also outside of /var/log/
+				$fixed_logfiles = $check_files;
 				unset($check_files);
 			break;
 		case 'log_freshclam':
@@ -694,9 +712,20 @@ class monitor_tools {
 			break;
 		}
 
+		if ($logfile != '' && isset($journal_fallback[$log]) && !file_exists($logfile)) {
+			$logfile = '';
+			$journalmatch = $journal_fallback[$log];
+		}
+
+		return array($logfile, $journalmatch, $fixed_logfiles);
+	}
+
+	public function _getLogData($log, $max_lines = 100) {
+		list($logfile, $journalmatch, $fixed_logfiles) = $this->getLogSource($log);
+
 		// Getting the logfile content
 		if ($logfile != '') {
-			if (stristr($logfile, ';') or substr($logfile, 0, 9) != '/var/log/' or stristr($logfile, '..')) {
+			if (stristr($logfile, ';') or (substr($logfile, 0, 9) != '/var/log/' && !in_array($logfile, $fixed_logfiles, true)) or stristr($logfile, '..')) {
 				$log = 'Logfile path error.';
 			} else {
 				if (is_readable($logfile)) {

@@ -48,8 +48,8 @@ $alert = '';
 $data_dir = '/usr/local/ispconfig/security/data';
 
 
-// Check if a new ispconfig user has been added
-if($security_config['warn_new_admin'] == 'yes') {
+// Check if a new ispconfig user has been added (only where the local database is the master database)
+if($security_config['warn_new_admin'] == 'yes' && is_object($app->db) && $app->dbmaster === $app->db) {
 	$data_file = $data_dir.'/admincount';
 	//get number of admins
 	$tmp = $app->db->queryOneRecord("SELECT count(userid) AS number FROM sys_user WHERE typ = 'admin'");

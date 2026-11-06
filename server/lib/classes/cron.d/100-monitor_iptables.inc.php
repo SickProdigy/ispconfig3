@@ -66,34 +66,18 @@ class cronjob_monitor_iptables extends cronjob {
 
 		$type = 'iptables_rules';
 
-		/* This monitoring is only available if fail2ban is installed */
+		/* At this moment, there is no state (maybe later) */
+		$state = 'no_state';
+
+		/* The rules of the installed tools, no data when neither is installed */
+		$output = '';
 		if ($app->system->is_installed('iptables')) {
-			/*  Get the data of the log */
-			$data['output'] = '<h2>iptables -S (ipv4)</h2>'.shell_exec('iptables -S 2>/dev/null');
-
-			/*
-                 * At this moment, there is no state (maybe later)
-                 */
-			$state = 'no_state';
-		} else {
-			$state = 'no_state';
-			$data = '';
+			$output .= '<h2>iptables -S (ipv4)</h2>'.shell_exec('iptables -S 2>/dev/null');
 		}
-
-
-		/* This monitoring is only available if fail2ban is installed */
 		if ($app->system->is_installed('ip6tables')) {
-			/*  Get the data of the log */
-			$data['output'] .= '<br><h2>ip6tables -S (ipv6)</h2>'.shell_exec('ip6tables -S 2>/dev/null');
-
-			/*
-                 * At this moment, there is no state (maybe later)
-                 */
-			$state = 'no_state';
-		} else {
-			$state = 'no_state';
-			$data = '';
+			$output .= ($output != '' ? '<br>' : '').'<h2>ip6tables -S (ipv6)</h2>'.shell_exec('ip6tables -S 2>/dev/null');
 		}
+		$data = ($output != '') ? array('output' => $output) : '';
 
 		$res = array();
 		$res['server_id'] = $server_id;

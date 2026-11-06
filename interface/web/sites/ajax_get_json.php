@@ -64,64 +64,14 @@ if($type == 'getserverid'){
 }
 
 if($type == 'getserverphp'){
-	$json = '{"phpversion":['; //Wrap Objects into Array because chrome reorder objects itself
-
-	$server_type = 'apache';
-	$web_config = $app->getconf->get_server_config($server_id, 'web');
-	if(!empty($web_config['server_type'])) $server_type = $web_config['server_type'];
-	if($server_type == 'nginx' && $php_type == 'fast-cgi') $php_type = 'php-fpm';
-	$sql_where = '';
-
-	//* Client: If the logged in user is not admin and has no sub clients (no reseller)
-	if($_SESSION["s"]["user"]["typ"] != 'admin' && !$app->auth->has_clients($_SESSION['s']['user']['userid'])) {
-		$sql_where = " AND (client_id = 0 OR client_id = ".$app->functions->intval($_SESSION["s"]["user"]["client_id"]) . ") ORDER BY sortprio, server_php_id DESC";
-		//* Reseller: If the logged in user is not admin and has sub clients (is a reseller)
-	} elseif ($_SESSION["s"]["user"]["typ"] != 'admin' && $app->auth->has_clients($_SESSION['s']['user']['userid'])) {
-		$client = $app->db->queryOneRecord("SELECT client_id FROM sys_group WHERE groupid = ?", $client_group_id);
-		//$sql_where = " AND (client_id = 0 OR client_id = ".$_SESSION["s"]["user"]["client_id"];
-		$sql_where = " AND (client_id = 0";
-		if($app->functions->intval($client['client_id']) > 0) $sql_where .= " OR client_id = ".$app->functions->intval($client['client_id']);
-		$sql_where .= ") ORDER BY sortprio, server_php_id DESC";
-		//* Admin: If the logged in user is admin
-	} else {
-		//$sql_where = '';
-		$client = $app->db->queryOneRecord("SELECT client_id FROM sys_group WHERE groupid = ?", $client_group_id);
-		//$sql_where = " AND (client_id = 0 OR client_id = ".$_SESSION["s"]["user"]["client_id"];
-		$sql_where = " AND (client_id = 0";
-		if($app->functions->intval($client['client_id']) > 0) $sql_where .= " OR client_id = ".$app->functions->intval($client['client_id']);
-		$sql_where .= ") ORDER BY sortprio, server_php_id DESC";
+	//* The PHP versions that the website form offers for the server, PHP mode and client, the same list is checked when the form is saved
+	$app->uses('custom_datasource');
+	$versions = array();
+	//Wrap Objects into Array because chrome reorder objects itself
+	foreach($app->custom_datasource->web_domain_php_versions(null, array('server_id' => $server_id, 'php' => $php_type, 'client_group_id' => $client_group_id)) as $php_version => $name) {
+		$versions[] = (object)array($php_version => $name);
 	}
-
-	$php_records = array();
-	if($php_type == 'php-fpm' || ($php_type == 'hhvm' && $server_type == 'nginx')){
-		$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fpm_init_script != '' AND php_fpm_ini_dir != '' AND php_fpm_pool_dir != '' AND server_id = ? AND active = 'y'".$sql_where, $server_id);
-	} elseif($php_type == 'fast-cgi'){
-		$php_records = $app->db->queryAllRecords("SELECT * FROM server_php WHERE php_fastcgi_binary != '' AND php_fastcgi_ini_dir != '' AND server_id = ? AND active = 'y'".$sql_where, $server_id);
-	}
-        $usePHPDefault=false;
-        $usePHPDefaultDone=false;
-	if (empty($web_config['php_default_hide']) || 'n' === $web_config['php_default_hide']) {
-                $usePHPDefault=true;
-	}
-	$php_select = "";
-	if(is_array($php_records) && !empty($php_records)) {
-		foreach( $php_records as $php_record) {
-			if($php_type == 'php-fpm' || ($php_type == 'hhvm' && $server_type == 'nginx')){
-				$php_version = $php_record['server_php_id'];
-			} else {
-				$php_version = $php_record['server_php_id'];
-			}
-                        if ($php_record['sortprio'] > 0 && $usePHPDefault && $usePHPDefaultDone == false)  //if DefaultPHP is enable insert it on virtual position 0
-                        {
-                            $json .= '{"0": "'.$web_config['php_default_name'].'"},';
-                            $usePHPDefaultDone = true;
-                        }
-			$json .= '{"'.$php_version.'": "'.$php_record['name'].'"},';
-		}
-	}
-	unset($php_records);
-	if(substr($json, -1) == ',') $json = substr($json, 0, -1);
-	$json .= ']}';
+	$json = json_encode(array('phpversion' => $versions));
 }
 
 if($type == 'getphptype'){

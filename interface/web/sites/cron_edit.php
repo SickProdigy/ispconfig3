@@ -116,22 +116,13 @@ class page_action extends tform_actions {
 	function onSubmit() {
 		global $app, $conf;
 
-		if($_SESSION["s"]["user"]["typ"] != 'admin') {
-			// Get the limits of the client
-			$client_group_id = $app->functions->intval($_SESSION["s"]["user"]["default_group"]);
-			$client = $app->db->queryOneRecord("SELECT limit_cron, limit_cron_type FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
-
-			// When the record is updated
-			if($this->id > 0) {
-				// When the record is inserted
-			} else {
-				// Check if the user may add another cron job.
-				if($client["limit_cron"] >= 0) {
-					$tmp = $app->db->queryOneRecord("SELECT count(id) as number FROM cron WHERE sys_groupid = ?", $client_group_id);
-					if($tmp["number"] >= $client["limit_cron"]) {
-						$app->error($app->tform->wordbook["limit_cron_txt"]);
-					}
-				}
+		//* Check if the user may add another cron job
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && $this->id == 0) {
+			if(!$app->tform->checkClientLimit('limit_cron')) {
+				$app->error($app->tform->wordbook["limit_cron_txt"]);
+			}
+			if(!$app->tform->checkResellerLimit('limit_cron')) {
+				$app->error('Reseller: '.$app->tform->wordbook["limit_cron_txt"]);
 			}
 		}
 
@@ -176,7 +167,8 @@ class page_action extends tform_actions {
 			$client = $app->db->queryOneRecord("SELECT limit_cron_frequency, limit_cron_type FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
 
 			if($client["limit_cron_frequency"] > 1) {
-				if($app->tform->cron_min_freq < $client["limit_cron_frequency"]) {
+				$app->uses('validate_cron');
+				if($app->validate_cron->min_interval($this->dataRecord['run_min'], $this->dataRecord['run_hour'], $this->dataRecord['run_mday'], $this->dataRecord['run_month'], $this->dataRecord['run_wday']) < $client["limit_cron_frequency"]) {
 					$app->error($app->tform->wordbook["limit_cron_frequency_txt"]);
 					$has_error = true;
 				}
@@ -206,7 +198,8 @@ class page_action extends tform_actions {
 			$client = $app->db->queryOneRecord("SELECT limit_cron_frequency, limit_cron_type FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
 
 			if($client["limit_cron_frequency"] > 1) {
-				if($app->tform->cron_min_freq < $client["limit_cron_frequency"]) {
+				$app->uses('validate_cron');
+				if($app->validate_cron->min_interval($this->dataRecord['run_min'], $this->dataRecord['run_hour'], $this->dataRecord['run_mday'], $this->dataRecord['run_month'], $this->dataRecord['run_wday']) < $client["limit_cron_frequency"]) {
 					$app->error($app->tform->wordbook["limit_cron_frequency_txt"]);
 					$has_error = true;
 				}

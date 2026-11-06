@@ -13,4 +13,10 @@ $wb['language_txt'] = 'Dil';
 $wb['startmodule_txt'] = 'Başlangıç modülü';
 $wb['app_theme_txt'] = 'Tasarım';
 $wb['otp_auth_txt'] = 'Two Factor Authentication';
+$wb['otp_auth_empty'] = 'No Two Factor Authentication method selected.';
+$wb['otp_auth_regex'] = 'Invalid Two Factor Authentication method.';
+$wb['language_is_empty'] = 'Language is empty.';
+$wb['language_regex_mismatch'] = 'Invalid language.';
+$wb['current_password_txt'] = 'Current password';
+$wb['current_password_error_txt'] = 'The current password is missing or wrong.';
 ?>

@@ -32,6 +32,33 @@ EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 class dns_wizard
 {
+	//* Validator of the DNS template text: known sections, known zone settings and records with all columns
+	public function check_template($field_name, $field_value, $validator) {
+		global $app;
+
+		$zone_keys = array('origin', 'ns', 'mbox', 'refresh', 'retry', 'expire', 'minimum', 'ttl', 'xfer', 'also_notify', 'update_acl', 'dnssec_wanted', 'dnssec_algo');
+		$section = '';
+		$error_lines = array();
+		foreach(explode("\n", (string)$field_value) as $line_number => $row) {
+			$row = trim($row);
+			if($row == '') continue;
+			if($row == '[ZONE]') {
+				$section = 'zone';
+			} elseif($row == '[DNS_RECORDS]') {
+				$section = 'dns_records';
+			} elseif(substr($row, 0, 1) == '[') {
+				$section = '';
+				$error_lines[] = $line_number + 1;
+			} elseif($section == 'zone') {
+				$parts = explode('=', $row, 2);
+				if(count($parts) != 2 || !in_array(trim($parts[0]), $zone_keys)) $error_lines[] = $line_number + 1;
+			} elseif($section != 'dns_records' || count(explode('|', $row)) < 5) {
+				$error_lines[] = $line_number + 1;
+			}
+		}
+		if(!empty($error_lines)) return sprintf($app->tform->wordbook[$validator['errmsg']], implode(', ', $error_lines))."<br />\r\n";
+	}
+
 	function create(array $data)
 	{
         global $app;
@@ -120,26 +147,29 @@ class dns_wizard
 
         # fixme: this regex is pretty poor for domain validation
         if(isset($data['domain']) && $data['domain'] == '') $error .= $app->lng('error_domain_empty').'<br />';
-        elseif(isset($data['domain']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9\-]{2,63}$/', $data['domain'])) $error .= $app->lng('error_domain_regex').'<br />';
+        elseif(isset($data['domain']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9\-]{2,63}$/D', $data['domain'])) $error .= $app->lng('error_domain_regex').'<br />';
 
         if(isset($data['ip']) && $data['ip'] == '') $error .= $app->lng('error_ip_empty').'<br />';
+        elseif(isset($data['ip']) && filter_var($data['ip'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) $error .= $app->lng('error_ip_regex').'<br />';
 
         //if(isset($data['ipv6']) && $data['ipv6'] == '') $error .= $app->lng('error_ipv6_empty').'<br />';
+        if(isset($data['ipv6']) && $data['ipv6'] != '' && filter_var($data['ipv6'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) $error .= $app->lng('error_ipv6_regex').'<br />';
 
         # fixme: this regex is pretty poor for hostname validation
         if(isset($data['ns1']) && $data['ns1'] == '') $error .= $app->lng('error_ns1_empty').'<br />';
-        elseif(isset($data['ns1']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9]{2,63}$/', $data['ns1'])) $error .= $app->lng('error_ns1_regex').'<br />';
+        elseif(isset($data['ns1']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9]{2,63}$/D', $data['ns1'])) $error .= $app->lng('error_ns1_regex').'<br />';
 
         if(isset($data['ns2']) && $data['ns2'] == '') $error .= $app->lng('error_ns2_empty').'<br />';
-        elseif(isset($data['ns2']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9]{2,63}$/', $data['ns2'])) $error .= $app->lng('error_ns2_regex').'<br />';
+        elseif(isset($data['ns2']) && !preg_match('/^[\w\.\-]{1,64}\.[a-zA-Z0-9]{2,63}$/D', $data['ns2'])) $error .= $app->lng('error_ns2_regex').'<br />';
 
+        //* the address becomes the mbox of the zone, so no quoted local part
         if(isset($data['email']) && $data['email'] == '') $error .= $app->lng('error_email_empty').'<br />';
-        elseif(isset($data['email']) && filter_var($data['email'], FILTER_VALIDATE_EMAIL) === false) $error .= $app->lng('error_email_regex').'<br />';
+        elseif(isset($data['email']) && (filter_var($data['email'], FILTER_VALIDATE_EMAIL) === false || preg_match('/[\s"|\\\\]/', $data['email']))) $error .= $app->lng('error_email_regex').'<br />';
 
         // make sure that the record belongs to the client group and not the admin group when admin inserts it
         if($_SESSION["s"]["user"]["typ"] == 'admin' && isset($data['client_group_id'])) {
             $sys_groupid = $app->functions->intval($data['client_group_id']);
-        } elseif($app->auth->has_clients($_SESSION['s']['user']['userid']) && isset($data['client_group_id'])) {
+        } elseif(isset($data['client_group_id']) && $app->auth->is_allowed_client_group_id($data['client_group_id'])) {
             $sys_groupid = $app->functions->intval($data['client_group_id']);
         } else {
             $sys_groupid = $_SESSION["s"]["user"]["default_group"];
@@ -159,38 +189,26 @@ class dns_wizard
         }
 
 
-        // replace template placeholders
-        $template_id = (isset($data['template_id']))?$app->functions->intval($data['template_id']):0;
-        $template_record = $app->db->queryOneRecord("SELECT * FROM dns_template WHERE template_id = ?", $template_id);
-        $tpl_content = $template_record['template'];
-        if($data['domain'] != '') $tpl_content = str_replace('{DOMAIN}', $data['domain'], $tpl_content);
-        if($data['ip'] != '') $tpl_content = str_replace('{IP}', $data['ip'], $tpl_content);
-        if($data['ipv6'] != '') $tpl_content = str_replace('{IPV6}',$data['ipv6'],$tpl_content);
-        if($data['ns1'] != '') $tpl_content = str_replace('{NS1}', $data['ns1'], $tpl_content);
-        if($data['ns2'] != '') $tpl_content = str_replace('{NS2}', $data['ns2'], $tpl_content);
-        if($data['email'] != '') $tpl_content = str_replace('{EMAIL}', $data['email'], $tpl_content);
-        // $enable_dnssec = (($data['dnssec'] == 'Y') ? 'Y' : 'N');
-        // if(isset($data['dnssec'])) $vars['dnssec_wanted'] = 'Y';
-        if(isset($data['dnssec'])) $tpl_content = str_replace('[ZONE]', '[ZONE]'."\n".'dnssec_wanted=Y', $tpl_content);
-        if(isset($data['dkim']) && preg_match('/^[\w\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/', $data['domain'])) {
-            $sql = $app->db->queryOneRecord("SELECT dkim_public, dkim_selector FROM mail_domain WHERE domain = ? AND dkim = 'y' AND ".$app->tform->getAuthSQL('r'), $data['domain']);
-            $public_key = $sql['dkim_public'];
-            if ($public_key!='') {
-                if (empty($sql['dkim_selector'])) $sql['dkim_selector'] = 'default';
-                $dns_record=str_replace(array("\r\n", "\n", "\r", "-----BEGIN PUBLIC KEY-----", "-----END PUBLIC KEY-----"), '', $public_key);
-                $tpl_content .= "\n".'TXT|'.$sql['dkim_selector'].'._domainkey.'.$data['domain'].'.|v=DKIM1; t=s; p='.$dns_record;
-            }
+        // the values replace the template placeholders in the parsed fields
+        $placeholders = array();
+        foreach(array('{DOMAIN}' => 'domain', '{IP}' => 'ip', '{IPV6}' => 'ipv6', '{NS1}' => 'ns1', '{NS2}' => 'ns2', '{EMAIL}' => 'email') as $placeholder => $key) {
+            if(isset($data[$key]) && $data[$key] != '') $placeholders[$placeholder] = $data[$key];
         }
 
         // Parse the template
-        $tpl_rows = explode("\n", $tpl_content);
+        $template_id = (isset($data['template_id']))?$app->functions->intval($data['template_id']):0;
+        //* clients and resellers can use only the templates that the wizard offers
+        $template_record = $app->db->queryOneRecord("SELECT * FROM dns_template WHERE template_id = ?".($_SESSION['s']['user']['typ'] == 'admin' ? '' : " AND visible = 'Y'"), $template_id);
+        $tpl_rows = explode("\n", is_array($template_record) ? $template_record['template'] : '');
         $section = '';
         $vars = array();
         $vars['xfer']='';
-        $vars['dnssec_wanted']='N';
+        //* the template can override the checkbox
+        $vars['dnssec_wanted'] = isset($data['dnssec']) ? 'Y' : 'N';
         $vars['dnssec_algo']='ECDSAP256SHA256';
         $dns_rr = array();
-        foreach($tpl_rows as $row) {
+        $unknown_sections = array();
+        foreach($tpl_rows as $line_number => $row) {
             $row = trim($row);
             if(substr($row, 0, 1) == '[') {
                 if($row == '[ZONE]') {
@@ -198,7 +216,8 @@ class dns_wizard
                 } elseif($row == '[DNS_RECORDS]') {
                     $section = 'dns_records';
                 } else {
-                    die('Unknown section type');
+                    $section = '';
+                    $unknown_sections[] = $line_number + 1;
                 }
             } else {
                 if($row != '') {
@@ -206,12 +225,13 @@ class dns_wizard
                     if($section == 'zone') {
                         $parts = explode('=', $row);
                         $key = trim($parts[0]);
-                        $val = trim($parts[1]);
+                        $val = strtr(trim($parts[1]), $placeholders);
                         if($key != '') $vars[$key] = $val;
                     }
                     // Handle DNS Record rows
                     if($section == 'dns_records') {
                         $parts = explode('|', $row);
+                        foreach($parts as $i => $part) $parts[$i] = strtr($part, $placeholders);
                         $dns_rr[] = array(
                             'name' => $parts[1],
                             'type' => $parts[0],
@@ -224,6 +244,17 @@ class dns_wizard
             }
 
         } // end foreach
+        if(!empty($unknown_sections)) $error .= sprintf($app->lng('error_template_lines'), implode(', ', $unknown_sections)).'<br />';
+
+        if(isset($data['dkim']) && preg_match('/^[\w\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/D', $data['domain'])) {
+            $sql = $app->db->queryOneRecord("SELECT dkim_public, dkim_selector FROM mail_domain WHERE domain = ? AND dkim = 'y' AND ".$app->tform->getAuthSQL('r'), $data['domain']);
+            $public_key = $sql['dkim_public'];
+            if ($public_key!='') {
+                if (empty($sql['dkim_selector'])) $sql['dkim_selector'] = 'default';
+                $dns_record=str_replace(array("\r\n", "\n", "\r", "-----BEGIN PUBLIC KEY-----", "-----END PUBLIC KEY-----"), '', $public_key);
+                $dns_rr[] = array('name' => $sql['dkim_selector'].'._domainkey.'.$data['domain'].'.', 'type' => 'TXT', 'data' => 'v=DKIM1; t=s; p='.$dns_record, 'aux' => null, 'ttl' => null);
+            }
+        }
 
         if($vars['origin'] == '') $error .= $app->lng('error_origin_empty').'<br />';
         if($vars['ns'] == '') $error .= $app->lng('error_ns_empty').'<br />';
@@ -234,17 +265,36 @@ class dns_wizard
         if($vars['minimum'] == '') $error .= $app->lng('error_minimum_empty').'<br />';
         if($vars['ttl'] == '') $error .= $app->lng('error_ttl_empty').'<br />';
 
+        $app->uses('validate_dns');
+        if($vars['origin'] != '' && $app->validate_dns->zone_of_other_owner($vars['origin'])) $error .= sprintf($app->lng('err_invalid_option'), $app->tform->wordbook['origin_txt']).'<br />';
+        elseif($vars['origin'] != '' && is_array($app->db->queryOneRecord('SELECT id FROM dns_soa WHERE origin = ?', $vars['origin']))) $error .= $app->lng('error_zone_exists').'<br />';
+
+        //* dots of the local part are escaped
+        $at = strrpos($vars['mbox'], '@');
+        if($at !== false) $vars['mbox'] = str_replace('.', '\.', substr($vars['mbox'], 0, $at)).'.'.substr($vars['mbox'], $at + 1);
+
+        //* the template values get the format checks of the zone form and the TXT record form
+        foreach(array('origin', 'ns', 'mbox') as $key) {
+            foreach($app->tform->formDef['tabs']['dns_soa']['fields'][$key]['validators'] as $validator) {
+                if($validator['type'] == 'REGEX' && !preg_match($validator['regex'].'sD', (string)$vars[$key])) $error .= $app->tform->wordbook[$validator['errmsg']].'<br />';
+            }
+        }
+        $error .= $app->validate_dns->validate_update_acl('update_acl', isset($vars['update_acl']) ? $vars['update_acl'] : '', array());
+        foreach($dns_rr as $rr) {
+            if($rr['type'] == 'TXT') $error .= $app->validate_dns->validate_txt_data('data', $rr['data'], array());
+        }
+
         if($error == '') {
             // Insert the soa record
             $sys_userid = $_SESSION['s']['user']['userid'];
             $origin = $vars['origin'];
             $ns = $vars['ns'];
-            $mbox = str_replace('@', '.', $vars['mbox']);
-            $refresh = $vars['refresh'];
-            $retry = $vars['retry'];
-            $expire = $vars['expire'];
-            $minimum = $vars['minimum'];
-            $ttl = $vars['ttl'];
+            $mbox = $vars['mbox'];
+            $refresh = $app->functions->intval($vars['refresh']);
+            $retry = $app->functions->intval($vars['retry']);
+            $expire = $app->functions->intval($vars['expire']);
+            $minimum = $app->functions->intval($vars['minimum']);
+            $ttl = $app->functions->intval($vars['ttl']);
             $xfer = $vars['xfer'];
             $also_notify = $vars['also_notify'];
             $update_acl = $vars['update_acl'];
@@ -277,7 +327,8 @@ class dns_wizard
             );
 
             $dns_soa_id = $app->db->datalogInsert('dns_soa', $insert_data, 'id');
-            if($dns_soa_id > 0) $app->plugin->raiseEvent('dns:wizard:on_after_insert', $dns_soa_id);
+            if(!($dns_soa_id > 0)) return $app->lng('error_zone_exists');
+            $app->plugin->raiseEvent('dns:wizard:on_after_insert', $dns_soa_id);
 
             // Insert the dns_rr records
             if(is_array($dns_rr) && $dns_soa_id > 0) {

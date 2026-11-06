@@ -57,6 +57,7 @@ class extension_cli extends cli {
         $this->swriteln("ispc extension install <extension_name> - Install the ISPConfig extension <extension_name>.");
         $this->swriteln("ispc extension install <extension_name> <version> - Install the ISPConfig extension <extension_name> version <version>.");
         $this->swriteln("ispc extension update <extension_name> - Update the ISPConfig extension <extension_name>.");
+        $this->swriteln("  --allow-unsigned with install or update - Use a package that has no valid signature of a trusted key.");
         $this->swriteln("ispc extension uninstall <extension_name> - Uninstall the ISPConfig extension <extension_name>.");
         $this->swriteln("ispc extension enable <extension_name> - Enable the ISPConfig extension <extension_name>.");
         $this->swriteln("ispc extension disable <extension_name> - Disable the ISPConfig extension <extension_name>.");
@@ -68,6 +69,10 @@ class extension_cli extends cli {
 
     public function install($arg) {
         global $app, $conf;
+
+        // --allow-unsigned: use a package without a valid signature of a trusted key
+        $allow_unsigned = in_array('--allow-unsigned', $arg, true);
+        $arg = array_values(array_diff($arg, array('--allow-unsigned')));
 
         // Get extension name
         $extension_name = $arg[0];
@@ -93,7 +98,7 @@ class extension_cli extends cli {
                     $this->swriteln($error);
                 }
                 $this->swriteln();
-                die();
+                exit(1);
             }
         }
 
@@ -102,11 +107,11 @@ class extension_cli extends cli {
             $this->swriteln();
             $this->swriteln('Error: Version contains invalid characters.');
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // Install extension
-        $app->extension_installer->install_extension($extension_name, $version);
+        $app->extension_installer->install_extension($extension_name, $version, true, $allow_unsigned);
 
         // Show errors
         if(!empty($app->extension_installer->getErrors())) {
@@ -115,7 +120,7 @@ class extension_cli extends cli {
                 $this->swriteln($error);
             }
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // scan extensions
@@ -123,12 +128,19 @@ class extension_cli extends cli {
 
         // Show success message
         $this->swriteln();
+        foreach($app->extension_installer->getWarnings() as $warning) {
+            $this->swriteln('Warning: '.$warning);
+        }
         $this->swriteln('Extension - '.$extension_name.' - has been installed.');
         $this->swriteln();
     }
 
     public function update($arg) {
         global $app, $conf;
+
+        // --allow-unsigned: use a package without a valid signature of a trusted key
+        $allow_unsigned = in_array('--allow-unsigned', $arg, true);
+        $arg = array_values(array_diff($arg, array('--allow-unsigned')));
 
         // Get extension name
         $extension_name = $arg[0];
@@ -153,7 +165,7 @@ class extension_cli extends cli {
                     $this->swriteln($error);
                 }
                 $this->swriteln();
-                die();
+                exit(1);
             }
         }
 
@@ -162,11 +174,11 @@ class extension_cli extends cli {
             $this->swriteln();
             $this->swriteln('Error: Version contains invalid characters.');
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // Update extension
-        $app->extension_installer->update_extension($extension_name, $version);
+        $app->extension_installer->update_extension($extension_name, $version, $allow_unsigned);
 
         // Show errors
         if(!empty($app->extension_installer->getErrors())) {
@@ -175,7 +187,7 @@ class extension_cli extends cli {
                 $this->swriteln($error);
             }
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // scan extensions
@@ -183,6 +195,9 @@ class extension_cli extends cli {
 
         // Show success message
         $this->swriteln();
+        foreach($app->extension_installer->getWarnings() as $warning) {
+            $this->swriteln('Warning: '.$warning);
+        }
         $this->swriteln('Extension - '.$extension_name.' - has been updated.');
         $this->swriteln();
     }
@@ -198,19 +213,6 @@ class extension_cli extends cli {
         $app->uses('extension_installer');
         $app->load('extension_installer_base');
 
-        // Check if extension name is valid
-        if (!$app->extension_installer->checkExtensionName($extension_name)) {
-            // Show errors
-            if(!empty($app->extension_installer->getErrors())) {
-                $this->swriteln();
-                foreach($app->extension_installer->getErrors() as $error) {
-                    $this->swriteln($error);
-                }
-                $this->swriteln();
-                die();
-            }
-        }
-
         // Uninstall extension
         $app->extension_installer->uninstall_extension($extension_name);
 
@@ -221,7 +223,7 @@ class extension_cli extends cli {
                 $this->swriteln($error);
             }
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // scan extensions
@@ -244,19 +246,6 @@ class extension_cli extends cli {
         $app->uses('extension_installer');
         $app->load('extension_installer_base');
 
-        // Check if extension name is valid
-        if (!$app->extension_installer->checkExtensionName($extension_name)) {
-            // Show errors
-            if(!empty($app->extension_installer->getErrors())) {
-                $this->swriteln();
-                foreach($app->extension_installer->getErrors() as $error) {
-                    $this->swriteln($error);
-                }
-                $this->swriteln();
-                die();
-            }
-        }
-
         // Enable extension
         $app->extension_installer->enable_extension($extension_name);
 
@@ -267,7 +256,7 @@ class extension_cli extends cli {
                 $this->swriteln($error);
             }
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // scan extensions
@@ -290,19 +279,6 @@ class extension_cli extends cli {
         $app->uses('extension_installer');
         $app->load('extension_installer_base');
 
-        // Check if extension name is valid
-        if (!$app->extension_installer->checkExtensionName($extension_name)) {
-            // Show errors
-            if(!empty($app->extension_installer->getErrors())) {
-                $this->swriteln();
-                foreach($app->extension_installer->getErrors() as $error) {
-                    $this->swriteln($error);
-                }
-                $this->swriteln();
-                die();
-            }
-        }
-
         // Disable extension
         $app->extension_installer->disable_extension($extension_name);
 
@@ -313,7 +289,7 @@ class extension_cli extends cli {
                 $this->swriteln($error);
             }
             $this->swriteln();
-            die();
+            exit(1);
         }
 
         // scan extensions
@@ -346,14 +322,10 @@ class extension_cli extends cli {
         $this->swriteln();
 
         // Get available extensions form repo API server in json format
-        $url = 'https://repo.ispconfig.com/api/v1/list/';
-        $response = file_get_contents($url);
-        $available_extensions = json_decode($response, true);
+        $available_extensions = $app->extension_installer->getRepoExtensions();
 
-        if(empty($available_extensions)) {
-            $this->swriteln('No extensions available.');
-            return;
-        }
+        // without the repository the installed extensions are listed without description
+        if(!is_array($available_extensions)) $available_extensions = array();
 
         // Define ANSI color codes
         $ansi_reset = "\033[0m";
@@ -367,13 +339,13 @@ class extension_cli extends cli {
         
         foreach($extensions as $extension) {
             // Format each field
-            $name = $extension['name'];
+            $name = $this->plain_text($extension['name']);
             // Truncate long names
             if (strlen($name) > 18) {
                 $name = substr($name, 0, 15) . '...';
             }
             
-            $version = $extension['version'] ?: 'Unknown';
+            $version = $this->plain_text($extension['version'] ?: 'Unknown');
             // Truncate long versions
             if (strlen($version) > 10) {
                 $version = substr($version, 0, 7) . '...';
@@ -382,9 +354,10 @@ class extension_cli extends cli {
             $status = $extension['active'] ? $green . 'Active' . $ansi_reset : $red . 'Inactive' . $ansi_reset;
 
             // get description from available extensions
+            $title = '';
             foreach($available_extensions as $available_extension) {
-                if($available_extension['name'] == $name) {
-                    $title = $available_extension['title'];
+                if($available_extension['name'] == $extension['name']) {
+                    $title = $this->plain_text($available_extension['title']);
                     break;
                 }
             }
@@ -408,8 +381,8 @@ class extension_cli extends cli {
         
         // Display a footer with helpful information
         $this->swriteln();
-        $this->swriteln("Use " . $bold . "ispconfig extension:enable <name>" . $ansi_reset . " to enable an extension");
-        $this->swriteln("Use " . $bold . "ispconfig extension:disable <name>" . $ansi_reset . " to disable an extension");
+        $this->swriteln("Use " . $bold . "ispc extension enable <name>" . $ansi_reset . " to enable an extension");
+        $this->swriteln("Use " . $bold . "ispc extension disable <name>" . $ansi_reset . " to disable an extension");
         $this->swriteln();
     }
 
@@ -422,9 +395,7 @@ class extension_cli extends cli {
         $app->load('extension_installer_base');
 
         // Get available extensions form repo API server in json format
-        $url = $app->extension_installer->getRepoListUrl();
-        $response = file_get_contents($url);
-        $extensions = json_decode($response, true);
+        $extensions = $app->extension_installer->getRepoExtensions();
 
         if(empty($extensions)) {
             $this->swriteln('No extensions available.');
@@ -450,25 +421,25 @@ class extension_cli extends cli {
         
         foreach($extensions as $extension) {
             // Format each field
-            $name = $extension['name'];
+            $name = $this->plain_text($extension['name']);
             // Truncate long names
             if (strlen($name) > 18) {
                 $name = substr($name, 0, 15) . '...';
             }
             
-            $version = $extension['version'] ?: 'Unknown';
+            $version = $this->plain_text($extension['version'] ?: 'Unknown');
             // Truncate long versions
             if (strlen($version) > 10) {
                 $version = substr($version, 0, 7) . '...';
             }
             
-            $date = isset($extension['date']) ? $extension['date'] : 'Unknown';
+            $date = isset($extension['date']) ? $this->plain_text($extension['date']) : 'Unknown';
             // Truncate long date
             if (strlen($date) > 10) {
                 $date = substr($date, 0, 7) . '...';
             }
             
-            $title = isset($extension['title']) ? $extension['title'] : 'No title available';
+            $title = isset($extension['title']) ? $this->plain_text($extension['title']) : 'No title available';
             
             // Output each row with fixed column positions
             $this->swrite($bold . $name . $ansi_reset);
@@ -488,10 +459,15 @@ class extension_cli extends cli {
         
         // Display a footer with helpful information
         $this->swriteln();
-        $this->swriteln("Use " . $bold . "ispconfig extension:install <name>" . $ansi_reset . " to install an extension");
-        $this->swriteln("Use " . $bold . "ispconfig extension:enable <name>" . $ansi_reset . " to enable an extension");
-        $this->swriteln("Use " . $bold . "ispconfig extension:disable <name>" . $ansi_reset . " to disable an extension");
+        $this->swriteln("Use " . $bold . "ispc extension install <name>" . $ansi_reset . " to install an extension");
+        $this->swriteln("Use " . $bold . "ispc extension enable <name>" . $ansi_reset . " to enable an extension");
+        $this->swriteln("Use " . $bold . "ispc extension disable <name>" . $ansi_reset . " to disable an extension");
         $this->swriteln();
+    }
+
+    // Text of an extension or the catalog without control characters (C0, DEL and UTF-8 C1)
+    private function plain_text($text) {
+        return preg_replace('/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/', '', (string)$text);
     }
 
 }

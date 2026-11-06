@@ -97,6 +97,10 @@ class tform_base {
 	 */
 	var $errorMessage = '';
 
+	//* stored values (field => value) of the record; when set, a stored value sent back unchanged that fails a check is saved and its error goes to $warnings
+	var $stored_values = null;
+	var $warnings = array();
+
 	var $dateformat = "d.m.Y";
 	var $datetimeformat = 'd.m.Y H:i'; // is set to the correct value in loadFormDef
 	var $formDef = array();
@@ -336,6 +340,26 @@ class tform_base {
 		return $this->_getDatasourceData($field, $record, false);
 	}
 
+	/**
+	 * Get the options of a field as the form shows them: the values of the field definition, the datasource and the value limit.
+	 * With $raw the keys of the datasource are not passed through the SHOW filters (the stored values).
+	 *
+	 * @return key => value array, 'on' / 'off' for a CHECKBOX with a forced value limit, or the value of the field definition if there are no options
+	 */
+	function getFieldOptions($field, $record, $current_value, $raw = false) {
+		global $app;
+
+		$values = isset($field['value']) ? $field['value'] : '';
+		if(isset($field['datasource']) && is_array($field['datasource'])) {
+			$data = $raw ? $this->_getDatasourceData($field, $record, true) : $this->getDatasourceData($field, $record);
+			$values = is_array($values) ? $app->functions->array_merge($values, $data) : $data;
+		}
+		if(isset($field['valuelimit']) && is_array($values)) {
+			$values = $this->applyValueLimit($field['formtype'], $field['valuelimit'], $values, $current_value);
+		}
+		return $values;
+	}
+
 	//* If the parameter 'valuelimit' is set
 	function applyValueLimit($formtype, $limit, $values, $current_value = '') {
 
@@ -481,20 +505,7 @@ class tform_base {
 						$val = $field['default'];
 					}
 
-					// If Datasource is set, get the data from there
-					if(isset($field['datasource']) && is_array($field['datasource'])) {
-						if(is_array($field["value"])) {
-							//$field["value"] = array_merge($field["value"],$this->getDatasourceData($field, $record));
-							$field["value"] = $app->functions->array_merge($field["value"], $this->getDatasourceData($field, $record));
-						} else {
-							$field["value"] = $this->getDatasourceData($field, $record);
-						}
-					}
-
-					// If a limitation for the values is set
-					if(isset($field['valuelimit']) && is_array($field["value"])) {
-						$field["value"] = $this->applyValueLimit($field['formtype'], $field['valuelimit'], $field["value"], $val);
-					}
+					$field['value'] = $this->getFieldOptions($field, $record, $val);
 
 					switch ($field['formtype']) {
 					case 'SELECT':
@@ -504,7 +515,7 @@ class tform_base {
 								$selected = ($k == $val)?' SELECTED':'';
 								if(isset($this->wordbook[$v])) $v = $this->wordbook[$v];
 								else $v = $app->functions->htmlentities($v);
-								$out .= "<option value='$k'$selected>".$this->lng($v)."</option>\r\n";
+								$out .= "<option value='".$app->functions->htmlentities($k)."'$selected>".$this->lng($v)."</option>\r\n";
 							}
 						}
 						$new_record[$key] = $out;
@@ -524,7 +535,7 @@ class tform_base {
 									if(trim($tvl) == trim($k)) $selected = ' SELECTED';
 								}
 								$v = $app->functions->htmlentities($v);
-								$out .= "<option value='$k'$selected>$v</option>\r\n";
+								$out .= "<option value='".$app->functions->htmlentities($k)."'$selected>$v</option>\r\n";
 							}
 						}
 						$new_record[$key] = $out;
@@ -565,7 +576,8 @@ class tform_base {
 									$datacheckfields = " data-check-fields=\"{$field['data-check-fields']}\"";
 								}
 								// $out .= "<label for=\"".$key."[]\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key."[]\" value=\"$k\" type=\"checkbox\" $checked /> $v</label>\r\n";
-								$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"$datacheckfields><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"$k\" type=\"checkbox\" $checked /> $v</label>";
+								$v = isset($this->wordbook[$v]) ? $this->wordbook[$v] : $app->functions->htmlentities($v);
+								$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"$datacheckfields><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"".$app->functions->htmlentities($k)."\" type=\"checkbox\" $checked /> $v</label>";
 								if (isset($field['render_inline']) && $field['render_inline'] == 'n') {
 									$out .= "<br/>\r\n";
 								}
@@ -587,7 +599,8 @@ class tform_base {
 							foreach($field['value'] as $k => $v) {
 								$checked = ($k == $val)?' CHECKED':'';
 								//$out .= "<label for=\"".$key."[]\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key."[]\" value=\"$k\" type=\"radio\" $checked/> $v</label>\r\n";
-								$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"$k\" type=\"radio\" $checked/> $v </label>\r\n";
+								$v = isset($this->wordbook[$v]) ? $this->wordbook[$v] : $app->functions->htmlentities($v);
+								$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"".$app->functions->htmlentities($k)."\" type=\"radio\" $checked/> $v </label>\r\n";
 								$elementNo++;
 							}
 						}
@@ -629,19 +642,7 @@ class tform_base {
 			// Action: NEW
 			foreach($this->formDef['tabs'][$tab]['fields'] as $key => $field) {
 
-				// If Datasource is set, get the data from there
-				if(@is_array($field['datasource'])) {
-					if(is_array($field["value"])) {
-						$field["value"] = $app->functions->array_merge($field["value"], $this->getDatasourceData($field, $record));
-					} else {
-						$field["value"] = $this->getDatasourceData($field, $record);
-					}
-				}
-
-				// If a limitation for the values is set
-				if(isset($field['valuelimit']) && is_array($field["value"])) {
-					$field["value"] = $this->applyValueLimit($field['formtype'], $field['valuelimit'], $field["value"], $field['default']);
-				}
+				$field['value'] = $this->getFieldOptions($field, $record, $field['default']);
 
 				switch ($field['formtype']) {
 				case 'SELECT':
@@ -650,7 +651,7 @@ class tform_base {
 						foreach($field['value'] as $k => $v) {
 							$selected = ($k == $field["default"])?' SELECTED':'';
 							$v = $app->functions->htmlentities($this->lng($v));
-							$out .= "<option value='$k'$selected>".$v."</option>\r\n";
+							$out .= "<option value='".$app->functions->htmlentities($k)."'$selected>".$v."</option>\r\n";
 						}
 					}
 					if(isset($out)) $new_record[$key] = $out;
@@ -665,7 +666,7 @@ class tform_base {
 						$out = '';
 						foreach($field['value'] as $k => $v) {
 							$v = $app->functions->htmlentities($v);
-							$out .= "<option value='$k'>$v</option>\r\n";
+							$out .= "<option value='".$app->functions->htmlentities($k)."'>$v</option>\r\n";
 						}
 					}
 					$new_record[$key] = $out;
@@ -704,7 +705,8 @@ class tform_base {
 								if(trim($tvl) == trim($k)) $checked = ' CHECKED';
 							}
 							// $out .= "<label for=\"".$key."[]\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key."[]\" value=\"$k\" type=\"checkbox\" $checked /> $v</label>\r\n";
-							$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"$k\" type=\"checkbox\" $checked /> $v</label>";
+							$v = isset($this->wordbook[$v]) ? $this->wordbook[$v] : $app->functions->htmlentities($v);
+							$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"".$app->functions->htmlentities($k)."\" type=\"checkbox\" $checked /> $v</label>";
 							if (isset($field['render_inline']) && $field['render_inline'] == 'n') {
 								$out .= "<br/>\r\n";
 							}
@@ -726,7 +728,8 @@ class tform_base {
 						foreach($field['value'] as $k => $v) {
 							$checked = ($k == $field["default"])?' CHECKED':'';
 							//$out .= "<label for=\"".$key."[]\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key."[]\" value=\"$k\" type=\"radio\" $checked/> $v</label>\r\n";
-							$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"$k\" type=\"radio\" $checked/> $v</label>\r\n";
+							$v = isset($this->wordbook[$v]) ? $this->wordbook[$v] : $app->functions->htmlentities($v);
+							$out .= "<label for=\"".$key.$elementNo."\" class=\"inlineLabel\"><input name=\"".$key."[]\" id=\"".$key.$elementNo."\" value=\"".$app->functions->htmlentities($k)."\" type=\"radio\" $checked/> $v</label>\r\n";
 							$elementNo++;
 						}
 					}
@@ -758,6 +761,15 @@ class tform_base {
 		return $new_record;
 	}
 
+	/* Checks the CSRF token of the submitted form, the token stays valid for further submits of the form (tabs) */
+	function csrf_token_valid() {
+		if(!isset($_POST['_csrf_id']) || !isset($_POST['_csrf_key'])) return false;
+		$_csrf_id = trim($_POST['_csrf_id']);
+		$_csrf_key = trim($_POST['_csrf_key']);
+		if(!isset($_SESSION['_csrf'][$_csrf_id]) || !isset($_SESSION['_csrf_timeout'][$_csrf_id])) return false;
+		return hash_equals($_SESSION['_csrf'][$_csrf_id], $_csrf_key) && $_SESSION['_csrf_timeout'][$_csrf_id] >= time();
+	}
+
 	/**
 	 * Rewrite the record data to be stored in the database
 	 * and check values with regular expressions.
@@ -773,15 +785,7 @@ class tform_base {
 			$fields = &$this->formDef['tabs'][$tab]['fields'];
 			/* CSRF PROTECTION */
 			if(isset($_POST) && is_array($_POST)) {
-				$_csrf_valid = false;
-				if(isset($_POST['_csrf_id']) && isset($_POST['_csrf_key'])) {
-					$_csrf_id = trim($_POST['_csrf_id']);
-					$_csrf_key = trim($_POST['_csrf_key']);
-					if(isset($_SESSION['_csrf']) && isset($_SESSION['_csrf'][$_csrf_id]) && isset($_SESSION['_csrf_timeout']) && isset($_SESSION['_csrf_timeout'][$_csrf_id])) {
-						if(hash_equals($_SESSION['_csrf'][$_csrf_id], $_csrf_key) && $_SESSION['_csrf_timeout'][$_csrf_id] >= time()) $_csrf_valid = true;
-					}
-				}
-				if($_csrf_valid !== true) {
+				if(!$this->csrf_token_valid()) {
 					$app->log('CSRF attempt blocked. Referer: ' . (isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'unknown'), LOGLEVEL_WARN);
 					$errmsg = 'err_csrf_attempt_blocked';
 					$this->errorMessage .= ($api == true ? $errmsg : $this->wordbook[$errmsg]."<br />") . "\r\n";
@@ -821,7 +825,12 @@ class tform_base {
 					if(($field['formtype'] == 'RADIO' || $field['formtype'] == 'CHECKBOX') && is_array($validate_value)) {
 						$validate_value = implode($field['separator'] ?? '', $validate_value);
 					}
+					$errors_before = $this->errorMessage;
 					$this->validateField($key, $validate_value, $field['validators']);
+					if($this->errorMessage !== $errors_before && is_array($this->stored_values) && array_key_exists($key, $this->stored_values) && !is_array($validate_value) && (string)$validate_value === (string)$this->stored_values[$key]) {
+						$this->warnings[$key] = substr($this->errorMessage, strlen($errors_before));
+						$this->errorMessage = $errors_before;
+					}
 				}
 
 				switch ($field['datatype']) {
@@ -900,8 +909,8 @@ class tform_base {
 
 				// The use of the field value is deprecated, use validators instead
 				if(isset($field['regex']) && $field['regex'] != '') {
-					// Enable that "." matches also newlines
-					$field['regex'] .= 's';
+					// Enable that "." matches also newlines, "$" matches only at the very end
+					$field['regex'] .= 'sD';
 					if(!preg_match($field['regex'], $record[$key])) {
 						$errmsg = $field['errmsg'];
 						$this->errorMessage .= ($api == true ? $errmsg : $this->wordbook[$errmsg]."<br />") . "\r\n";
@@ -956,7 +965,16 @@ class tform_base {
 					$returnval = strtoupper($returnval);
 					break;
 				case 'IDNTOASCII':
-					$returnval = $app->functions->idn_encode($returnval);
+					$encoded = $app->functions->idn_encode($returnval);
+					if($app->functions->idn_failed) {
+						//* a name the conversion refuses is kept, not saved as empty
+						if($filter_event == 'SAVE') {
+							$label = isset($this->wordbook[$field_name.'_txt']) ? $this->wordbook[$field_name.'_txt'] : $field_name;
+							$this->errorMessage .= sprintf($app->lng('err_invalid_domain_name'), $label)."<br />\r\n";
+						}
+					} else {
+						$returnval = $encoded;
+					}
 					break;
 				case 'IDNTOUTF8':
 					$returnval = $app->functions->idn_decode($returnval);
@@ -1008,7 +1026,8 @@ class tform_base {
 
 			switch ($validator['type']) {
 			case 'REGEX':
-				$validator['regex'] .= 's';
+				//* "." matches also newlines, "$" matches only at the very end
+				$validator['regex'] .= 'sD';
 				if(!preg_match($validator['regex'], $field_value)) {
 					$errmsg = $validator['errmsg'];
 					if(isset($this->wordbook[$errmsg])) {
@@ -1181,20 +1200,21 @@ class tform_base {
 				}
 				break;
 			case 'V6PREFIXLENGTH':
-				// find shortes ipv6 subnet can`t be longer
-				$sql_v6 = $app->db->queryOneRecord("SELECT ip_address FROM server_ip WHERE ip_type = 'IPv6' AND virtualhost = 'y' ORDER BY CHAR_LENGTH(ip_address) ASC LIMIT 0,1");
-				$sql_v6_explode=explode(':',$sql_v6['ip_address']);
-				$explode_field_value = explode(':',$field_value);
-				if (count($sql_v6_explode) < count($explode_field_value) && isset($sql_v6['ip_address'])) {
+				//* the groups before '::' replace the leading groups of the vhost IPv6 addresses, at least one group must remain
+				if($field_value == '') break;
+				$head = strstr($field_value, '::', true);
+				if(@inet_pton($field_value) === false || $head === false || ($head !== '' && count(explode(':', $head)) >= 8)) {
 					$errmsg = $validator['errmsg'];
 					if(isset($this->wordbook[$errmsg])) {
-						$this->errorMessage .= $this->wordbook[$errmsg].$sql_v6['ip_address']."<br />\r\n";
+						$this->errorMessage .= $this->wordbook[$errmsg]."<br />\r\n";
 					} else {
 						$this->errorMessage .= $errmsg."<br />\r\n";
 					}
 				}
 				break;
 			case 'ISV6PREFIX':
+				//* the prefix is optional
+				if($field_value == '') break;
 				$v6_prefix_ok=0;
 				$explode_field_value = explode(':',$field_value);
 				if ($explode_field_value[count($explode_field_value)-1]=='' && $explode_field_value[count($explode_field_value)-2]=='' ){
@@ -1330,6 +1350,67 @@ class tform_base {
 	}
 
 	/**
+	 * Check that the submitted values of SELECT, MULTIPLE, RADIO, CHECKBOX and CHECKBOXARRAY fields are options of the field.
+	 * Fields that are not submitted or have no options are skipped, a value that is already stored in the record is accepted.
+	 */
+	protected function checkFieldOptions($record, $fields, $action, $primary_id, $api) {
+		global $app, $conf;
+
+		if($api == true && isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) return;
+		if(!is_array($record) || !is_array($fields)) return;
+		if($primary_id > 0) $record[$this->formDef['db_table_idx']] = $primary_id;
+		$stored = null;
+
+		foreach($fields as $key => $field) {
+			if(!isset($record[$key]) || !in_array($field['formtype'], array('SELECT', 'MULTIPLE', 'RADIO', 'CHECKBOX', 'CHECKBOXARRAY'))) continue;
+			$multiple = ($field['formtype'] == 'MULTIPLE' || $field['formtype'] == 'CHECKBOXARRAY');
+			$separator = isset($field['separator']) && $field['separator'] != '' ? $field['separator'] : ',';
+
+			$options = $this->getFieldOptions($field, $record, '', true);
+			if($field['formtype'] == 'CHECKBOX') {
+				// a value limit forces the checkbox on or off
+				if($options === 'on') $allowed = array($field['value'][1]);
+				elseif($options === 'off') $allowed = array($field['value'][0]);
+				else $allowed = is_array($options) ? array_values($options) : null;
+			} else {
+				$allowed = is_array($options) ? array_keys($options) : null;
+			}
+			if($allowed === null) continue;
+			$allowed = array_map('strval', $allowed);
+			// checkbox columns are enums, the database ignores the case of the value
+			if($field['formtype'] == 'CHECKBOX') $allowed = array_map('strtolower', $allowed);
+
+			$values = $record[$key];
+			if(!is_array($values)) $values = $multiple ? explode($separator, $values) : array($values);
+			foreach($values as $value) {
+				// a nested array is never an option
+				if(!is_array($value)) {
+					if(isset($field['filters']) && is_array($field['filters'])) $value = $this->filterField($key, $value, $field['filters'], 'SAVE');
+					if($multiple) {
+						$value = trim($value);
+						if($value === '') continue;
+					}
+					if($field['datatype'] == 'INTEGER') $value = $app->functions->intval($value);
+					if($field['formtype'] == 'CHECKBOX') $value = strtolower($value);
+					if(in_array((string)$value, $allowed, true)) continue;
+
+					if($action == 'UPDATE' && $primary_id > 0) {
+						if($stored === null) $stored = $this->getDataRecord($primary_id);
+						if(is_array($stored) && isset($stored[$key])) {
+							$stored_values = $multiple ? array_map('trim', explode($separator, $stored[$key])) : array($stored[$key]);
+							if(in_array((string)$value, array_map('strval', $stored_values), true)) continue;
+						}
+					}
+				}
+
+				$label = ($api == false && isset($this->wordbook[$key.'_txt'])) ? $this->wordbook[$key.'_txt'] : $key;
+				$this->errorMessage .= sprintf($app->lng('err_invalid_option'), $label).($api == true ? '' : '<br />')."\r\n";
+				break;
+			}
+		}
+	}
+
+	/**
 	 * Create SQL statement
 	 *
 	 * @param record = Datensatz als Array
@@ -1349,6 +1430,7 @@ class tform_base {
 		$sql_insert_val = '';
 		$sql_update = '';
 
+		$this->checkFieldOptions($record, ($api == true) ? $this->formDef['fields'] : $this->formDef['tabs'][$tab]['fields'], $action, $primary_id, $api);
 		$record = $this->encode($record, $tab, true);
 
 		if(($this->primary_id_override > 0)) {
@@ -1370,6 +1452,10 @@ class tform_base {
 						if($field['formtype'] == 'PASSWORD') {
 							$sql_insert_key .= "`$key`, ";
 							if ((isset($field['encryption']) && $field['encryption'] == 'CLEARTEXT') || (isset($record['_ispconfig_pw_crypted']) && $record['_ispconfig_pw_crypted'] == 1)) {
+								$sql_insert_val .= "'".$app->db->quote($record[$key])."', ";
+							} elseif(isset($field['encryption']) && $field['encryption'] == 'HTDIGEST') {
+								// Apache digest authentication: user name, realm (the directory of the record) and password
+								$record[$key] = md5($record['username'].':'.$record['dir'].':'.$record[$key]);
 								$sql_insert_val .= "'".$app->db->quote($record[$key])."', ";
 							} elseif(isset($field['encryption']) && $field['encryption'] == 'CRYPT') {
 								$record[$key] = $app->auth->crypt_password(stripslashes($record[$key]));
@@ -1408,6 +1494,10 @@ class tform_base {
 					} else {
 						if($field['formtype'] == 'PASSWORD') {
 							if ((isset($field['encryption']) && $field['encryption'] == 'CLEARTEXT') || (isset($record['_ispconfig_pw_crypted']) && $record['_ispconfig_pw_crypted'] == 1)) {
+								$sql_update .= "`$key` = '".$app->db->quote($record[$key])."', ";
+							} elseif(isset($field['encryption']) && $field['encryption'] == 'HTDIGEST') {
+								// Apache digest authentication: user name, realm (the directory of the record) and password
+								$record[$key] = md5($record['username'].':'.$record['dir'].':'.$record[$key]);
 								$sql_update .= "`$key` = '".$app->db->quote($record[$key])."', ";
 							} elseif(isset($field['encryption']) && $field['encryption'] == 'CRYPT') {
 								$record[$key] = $app->auth->crypt_password(stripslashes($record[$key]));
@@ -1631,8 +1721,11 @@ class tform_base {
 	}
 
        function getAuthSQL($perm, $table = '', $userid = NULL, $groups  = NULL) {
-               if(($_SESSION["s"]["user"]["typ"] == 'admin' || $_SESSION['s']['user']['mailuser_id'] > 0 ) && $userid == NULL && $groups == NULL) {
+               if($_SESSION["s"]["user"]["typ"] == 'admin' && $userid == NULL && $groups == NULL) {
 			return '1';
+		} elseif(isset($_SESSION['s']['user']['mailuser_id']) && $_SESSION['s']['user']['mailuser_id'] > 0 && $userid == NULL && $groups == NULL) {
+			// a mailbox user only has access to the records of the own mailbox
+			return ($table != '' ? $table.'.' : '').'mailuser_id = '.intval($_SESSION['s']['user']['mailuser_id']);
 		} else {
 			if ($table != ''){
 				$table = ' ' . $table . '.';

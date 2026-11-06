@@ -19,11 +19,12 @@ $app->uses('functions');
 
 $app->load('listform_actions');
 
-$tmp_rec =  $app->db->queryAllRecords("SELECT data from monitor_data WHERE type = 'harddisk_quota' ORDER BY created DESC");
+$tmp_rec =  $app->db->queryAllRecords("SELECT server_id, data from monitor_data WHERE type = 'harddisk_quota' ORDER BY created DESC");
 $monitor_data = array();
 if(is_array($tmp_rec)) {
 	foreach ($tmp_rec as $tmp_mon) {
-		$monitor_data = array_merge_recursive($monitor_data, unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]));
+		//* Only the newest data of each server
+		if(!isset($monitor_data[$tmp_mon['server_id']])) $monitor_data[$tmp_mon['server_id']] = unserialize($app->db->unquote($tmp_mon['data']), ['allowed_classes' => false]);
 	}
 }
 
@@ -44,10 +45,11 @@ class list_action extends listform_actions {
 		$server = $app->db->queryOneRecord("SELECT server_name FROM server WHERE server_id = ?", $rec['server_id']);
 		$rec['domain'] = $rec['domain'].($server['server_name'] != '' ? ' ('.$server['server_name'].')' : '');
 		
-		$rec['used'] = $monitor_data['user'][$username]['used'];
-		$rec['soft'] = $monitor_data['user'][$username]['soft'];
-		$rec['hard'] = $monitor_data['user'][$username]['hard'];
-		$rec['files'] = $monitor_data['user'][$username]['files'];
+		$user_data = isset($monitor_data[$rec['server_id']]['user'][$username]) ? $monitor_data[$rec['server_id']]['user'][$username] : array();
+		$rec['used'] = isset($user_data['used']) ? $user_data['used'] : null;
+		$rec['soft'] = isset($user_data['soft']) ? $user_data['soft'] : null;
+		$rec['hard'] = isset($user_data['hard']) ? $user_data['hard'] : null;
+		$rec['files'] = isset($user_data['files']) ? $user_data['files'] : null;
 
 		if (!is_numeric($rec['used'])){
 			if ($rec['used'][0] > $rec['used'][1]){

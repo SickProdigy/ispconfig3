@@ -201,15 +201,13 @@ class page_action extends tform_actions {
 		}
 
 		// Get the spamfilter policies for the user
-		$tmp_user = $app->db->queryOneRecord("SELECT policy_id FROM spamfilter_users WHERE email = ?", '@' . $this->dataRecord["domain"]);
-		$sql = "SELECT id, policy_name FROM spamfilter_policy WHERE ".$app->tform->getAuthSQL('r')." ORDER BY policy_name";
-		$policies = $app->db->queryAllRecords($sql);
+		$tmp_user = $app->db->queryOneRecord("SELECT policy_id FROM spamfilter_users WHERE email = ? AND server_id = ?", '@' . $this->dataRecord["domain"], $this->dataRecord["server_id"] ?? 0);
+		$app->uses('custom_datasource');
+		$policies = $app->custom_datasource->mail_spamfilter_policies(array(), $this->dataRecord);
 		$policy_select = "<option value='0'".(($tmp_user['policy_id'] == 0) ? " SELECTED>":">").$app->tform->wordbook["no_policy"]."</option>";
-		if(is_array($policies)) {
-			foreach( $policies as $p) {
-				$selected = ($p["id"] == $tmp_user["policy_id"])?'SELECTED':'';
-				$policy_select .= "<option value='$p[id]' $selected>" . $app->functions->htmlentities($p['policy_name']) . "</option>\r\n";
-			}
+		foreach($policies as $policy_id => $policy_name) {
+			$selected = ($policy_id == $tmp_user["policy_id"])?'SELECTED':'';
+			$policy_select .= "<option value='$policy_id' $selected>" . $app->functions->htmlentities($policy_name) . "</option>\r\n";
 		}
 		$app->tpl->setVar("policy", $policy_select);
 		unset($policies);
@@ -296,6 +294,19 @@ class page_action extends tform_actions {
 			unset($this->dataRecord["client_group_id"]);
 		}
 
+		//* The spamfilter policy must be one of the policies of the select field or the policy that is already set
+		if(isset($this->dataRecord["policy"])) {
+			$app->uses('custom_datasource');
+			$policy_id = $app->functions->intval($this->dataRecord["policy"]);
+			$policies = $app->custom_datasource->mail_spamfilter_policies(array(), $this->dataRecord);
+			if($policy_id != 0 && !isset($policies[$policy_id])) {
+				$tmp = ($this->id > 0) ? $app->db->queryOneRecord("SELECT spamfilter_users.policy_id FROM mail_domain, spamfilter_users WHERE mail_domain.domain_id = ? AND spamfilter_users.email = CONCAT('@', mail_domain.domain) AND spamfilter_users.server_id = mail_domain.server_id", $this->id) : null;
+				if(!is_array($tmp) || $tmp['policy_id'] != $policy_id) $app->tform->errorMessage .= sprintf($app->lng('err_invalid_option'), $app->tform->lng('policy_txt'))."<br />";
+				unset($tmp);
+			}
+			unset($policy_id, $policies);
+		}
+
 		/* check if the domain module is used - and check if the selected domain can be used! */
 		$app->uses('ini_parser,getconf');
 		$settings = $app->getconf->get_global_config('domains');
@@ -321,7 +332,10 @@ class page_action extends tform_actions {
 		if($_SESSION["s"]["user"]["typ"] != 'admin') {
 			// Get the limits of the client
 			$client_group_id = $app->functions->intval($_SESSION["s"]["user"]["default_group"]);
-			$client = $app->db->queryOneRecord("SELECT client.mail_servers, limit_maildomain, default_mailserver FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
+			$client = $app->db->queryOneRecord("SELECT client.mail_servers, limit_maildomain, default_mailserver, limit_relayhost FROM sys_group, client WHERE sys_group.client_id = client.client_id and sys_group.groupid = ?", $client_group_id);
+			//* the relay settings can only be set with the client limit and the per domain relay options enabled
+			$mail_config = $app->getconf->get_global_config('mail');
+			$relay_allowed = ($client['limit_relayhost'] == 'y' && $mail_config['show_per_domain_relay_options'] == 'y');
 			// When the record is updated
 			if($this->id > 0) {
 				// restore the server ID if the user is not admin and record is edited
@@ -329,13 +343,15 @@ class page_action extends tform_actions {
 				$this->dataRecord["server_id"] = $tmp["server_id"];
 
 				// set the settings to current if not provided (or cleared due to limits)
-				if($this->dataRecord['relay_host'] == '') $this->dataRecord['relay_host'] = $tmp['relay_host'];
-				if($this->dataRecord['relay_user'] == '') $this->dataRecord['relay_user'] = $tmp['relay_user'];
-				if($this->dataRecord['relay_pass'] == '') $this->dataRecord['relay_pass'] = $tmp['relay_pass'];
+				foreach(array('relay_host', 'relay_user', 'relay_pass') as $field) {
+					if(!$relay_allowed || !isset($this->dataRecord[$field]) || $this->dataRecord[$field] == '') $this->dataRecord[$field] = $tmp[$field];
+				}
 
 				unset($tmp);
 				// When the record is inserted
 			} else {
+				if(!$relay_allowed) $this->dataRecord['relay_host'] = $this->dataRecord['relay_user'] = $this->dataRecord['relay_pass'] = '';
+
 				$client['mail_servers_ids'] = explode(',', $client['mail_servers']);
 
 				// Check if chosen server is in authorized servers for this client
@@ -362,13 +378,25 @@ class page_action extends tform_actions {
 			$this->dataRecord["domain"] = strtolower(strip_tags($this->dataRecord["domain"]));
 		}
 
-		// Extract the dkim public key if not submitted.
-		if (!empty($this->dataRecord['dkim_private']) && empty( $this->dataRecord['dkim_public']) && function_exists('openssl_pkey_get_details')) {
-			$this->dataRecord['dkim_public'] = openssl_pkey_get_details(openssl_pkey_get_private($this->dataRecord['dkim_private']))['key'];
+		//* without the domain module, clients and resellers can not use the name of a mail domain of another owner, a mail domain keeps its own name
+		if($_SESSION["s"]["user"]["typ"] != 'admin' && $settings['use_domain_module'] != 'y' && isset($this->dataRecord["domain"])) {
+			$tmp = ($this->id > 0) ? $app->db->queryOneRecord("SELECT domain FROM mail_domain WHERE domain_id = ?", $this->id) : null;
+			$groups = array_map('intval', explode(',', $_SESSION['s']['user']['groups']));
+			if((!is_array($tmp) || $tmp['domain'] != $this->dataRecord["domain"]) && is_array($app->db->queryOneRecord("SELECT domain_id FROM mail_domain WHERE domain = ? AND sys_groupid NOT IN ?", $this->dataRecord["domain"], $groups))) {
+				$app->tform->errorMessage .= $app->tform->lng("domain_error_unique")."<br />";
+			}
+			unset($tmp, $groups);
 		}
+
+		//* the public dkim key is the one of the private key
+		$app->uses('validate_dkim');
+		$this->dataRecord['dkim_public'] = $app->validate_dkim->get_public_key($this->dataRecord['dkim_private'] ?? '');
 
 		//* server_id must be > 0
 		if(isset($this->dataRecord["server_id"]) && $this->dataRecord["server_id"] < 1) $app->tform->errorMessage .= $app->lng("server_id_0_error_txt");
+
+		//* stored values that fail a check are kept when they are sent back unchanged
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
 
 		parent::onSubmit();
 	}
@@ -377,10 +405,11 @@ class page_action extends tform_actions {
 		global $app, $conf;
 
 		$domain = $app->functions->idn_encode($this->dataRecord["domain"]);
+		$server_id = $app->functions->intval($this->dataRecord["server_id"]);
 
 		// Spamfilter policy
 		$policy_id = $app->functions->intval($this->dataRecord["policy"]);
-		$tmp_user = $app->db->queryOneRecord("SELECT id, policy_id FROM spamfilter_users WHERE email = ?", '@' . $domain);
+		$tmp_user = $app->db->queryOneRecord("SELECT id, policy_id FROM spamfilter_users WHERE email = ? AND server_id = ?", '@' . $domain, $server_id);
 		if($tmp_user["id"] > 0) {
 			// There is already a record that we will update
 			if($policy_id != $tmp_user['policy_id']) {
@@ -448,6 +477,7 @@ class page_action extends tform_actions {
 
 		$domain = $app->functions->idn_encode($this->dataRecord["domain"]);
 		$old_domain = $app->functions->idn_encode($this->oldDataRecord["domain"]);
+		$server_id = $app->functions->intval($this->dataRecord["server_id"]);
 
 		// Spamfilter policy
 		$policy_id = $app->functions->intval($this->dataRecord["policy"]);
@@ -456,9 +486,9 @@ class page_action extends tform_actions {
 		// and fire spamfilter_wblist_update events so rspamd files are rewritten
 		$skip_spamfilter_users_update = false;
 		if($old_domain != $domain) {
-			$tmp_old = $app->db->queryOneRecord("SELECT id,fullname FROM spamfilter_users WHERE email = ?", '@' . $old_domain);
+			$tmp_old = $app->db->queryOneRecord("SELECT id,fullname FROM spamfilter_users WHERE email = ? AND server_id = ?", '@' . $old_domain, $server_id);
 			if($tmp_old['id'] > 0) {
-				$tmp_new = $app->db->queryOneRecord("SELECT id,fullname FROM spamfilter_users WHERE email = ?", '@' . $domain);
+				$tmp_new = $app->db->queryOneRecord("SELECT id,fullname FROM spamfilter_users WHERE email = ? AND server_id = ?", '@' . $domain, $server_id);
 				if($tmp_new['id'] > 0) {
 					// There is a spamfilter_users for both old and new domain, we'll update old wblist entries
 					$tmp_wblist = $app->db->queryAllRecords("SELECT wblist_id FROM spamfilter_wblist WHERE rid = ?", $tmp_old['id']);
@@ -482,7 +512,7 @@ class page_action extends tform_actions {
 			}
 		}
 
-		$tmp_user = $app->db->queryOneRecord("SELECT id, policy_id FROM spamfilter_users WHERE email = ?", '@' . $domain);
+		$tmp_user = $app->db->queryOneRecord("SELECT id, policy_id FROM spamfilter_users WHERE email = ? AND server_id = ?", '@' . $domain, $server_id);
 		if($tmp_user["id"] > 0) {
 			// There is already a record that we will update
 			if((! $skip_spamfilter_users_update) && ($policy_id != $tmp_user['policy_id'])) {
@@ -514,7 +544,7 @@ class page_action extends tform_actions {
 			$mail_config = $app->getconf->get_server_config($this->dataRecord["server_id"], 'mail');
 
 			//* Update the mailboxes
-			$mailusers = $app->db->queryAllRecords("SELECT * FROM mail_user WHERE email like ?", '%@' . $old_domain);
+			$mailusers = $app->db->queryAllRecords("SELECT * FROM mail_user WHERE email like ? AND server_id = ?", '%@' . $old_domain, $server_id);
 			$sys_groupid = $app->functions->intval((isset($this->dataRecord['client_group_id']))?$this->dataRecord['client_group_id']:$this->oldDataRecord['sys_groupid']);
 			$tmp = $app->db->queryOneRecord("SELECT userid FROM sys_user WHERE default_group = ?", $sys_groupid);
 			$client_user_id = $app->functions->intval(($tmp['userid'] > 0)?$tmp['userid']:1);
@@ -528,9 +558,9 @@ class page_action extends tform_actions {
 					// update spamfilter_users and spamfilter_wblist if email change
 					$skip_spamfilter_users_update = false;
 					if($email != $rec['email']) {
-						$tmp_olduser = $app->db->queryOneRecord("SELECT id,fullname FROM spamfilter_users WHERE email = ?", $rec['email']);
+						$tmp_olduser = $app->db->queryOneRecord("SELECT id,fullname FROM spamfilter_users WHERE email = ? AND server_id = ?", $rec['email'], $server_id);
 						if($tmp_olduser['id'] > 0) {
-							$tmp_newuser = $app->db->queryOneRecord("SELECT id FROM spamfilter_users WHERE email = ?", $email);
+							$tmp_newuser = $app->db->queryOneRecord("SELECT id FROM spamfilter_users WHERE email = ? AND server_id = ?", $email, $server_id);
 							if($tmp_newuser['id'] > 0) {
 								// There is a spamfilter_users for both old and new email, we'll update old wblist entries
 								$tmp_wblist = $app->db->queryAllRecords("SELECT wblist_id FROM spamfilter_wblist WHERE rid = ?", $tmp_olduser['id']);
@@ -568,7 +598,7 @@ class page_action extends tform_actions {
 							}
 						}
 
-						$tmp_user = $app->db->queryOneRecord("SELECT id FROM spamfilter_users WHERE email = ?", $email);
+						$tmp_user = $app->db->queryOneRecord("SELECT id FROM spamfilter_users WHERE email = ? AND server_id = ?", $email, $server_id);
 						if($tmp_user["id"] > 0) {
 							// There is already a record that we will update
 							if(!$skip_spamfilter_users_update) {
@@ -606,18 +636,21 @@ class page_action extends tform_actions {
 			}
 
 			//* Update the aliases
-			$forwardings = $app->db->queryAllRecords("SELECT * FROM mail_forwarding WHERE source like ? OR destination like ?", '%@' . $old_domain, '%@' . $old_domain);
+			//* aliases of the domain move with it, other forwards of the old owner only get the new destination address
+			$forwardings = $app->db->queryAllRecords("SELECT * FROM mail_forwarding WHERE (source like ? AND server_id = ?) OR (destination like ? AND sys_groupid = ?)", '%@' . $old_domain, $server_id, '%@' . $old_domain, $this->oldDataRecord['sys_groupid']);
+			$address_re = '/@'.preg_quote($old_domain, '/').'(?=$|[\s,])/mi';
 			if(is_array($forwardings)) {
 				foreach($forwardings as $rec) {
-					$destination = str_replace($old_domain, $domain, $rec['destination']);
-					$source = str_replace($old_domain, $domain, $rec['source']);
+					$of_domain = ($rec['server_id'] == $server_id && preg_match($address_re, $rec['source']));
+					$destination = preg_replace($address_re, '@' . $domain, $rec['destination']);
+					$source = $of_domain ? preg_replace($address_re, '@' . $domain, $rec['source']) : $rec['source'];
 
 					// update spamfilter_users and spamfilter_wblist if source email changes
 					$skip_spamfilter_users_update = false;
 					if(strpos($rec['source'],'@'.$old_domain) && $source != $rec['source']) {
-						$tmp_olduser = $app->db->queryOneRecord("SELECT id,fullname FROM spamfilter_users WHERE email = ?", $rec['source']);
+						$tmp_olduser = $app->db->queryOneRecord("SELECT id,fullname FROM spamfilter_users WHERE email = ? AND server_id = ?", $rec['source'], $server_id);
 						if($tmp_olduser['id'] > 0) {
-							$tmp_newuser = $app->db->queryOneRecord("SELECT id FROM spamfilter_users WHERE email = ?", $source);
+							$tmp_newuser = $app->db->queryOneRecord("SELECT id FROM spamfilter_users WHERE email = ? AND server_id = ?", $source, $server_id);
 							if($tmp_newuser['id'] > 0) {
 								// There is a spamfilter_users for both old and new email, we'll update old wblist entries
 								$tmp_wblist = $app->db->queryAllRecords("SELECT wblist_id FROM spamfilter_wblist WHERE rid = ?", $tmp_olduser['id']);
@@ -656,7 +689,7 @@ class page_action extends tform_actions {
 						}
 
 
-						$tmp_user = $app->db->queryOneRecord("SELECT id FROM spamfilter_users WHERE email = ?", $source);
+						$tmp_user = $app->db->queryOneRecord("SELECT id FROM spamfilter_users WHERE email = ? AND server_id = ?", $source, $server_id);
 						if($tmp_user["id"] > 0) {
 							// There is already a record that we will update
 							if(!$skip_spamfilter_users_update) {
@@ -691,29 +724,33 @@ class page_action extends tform_actions {
 
 					}
 
-					$app->db->datalogUpdate('mail_forwarding', array("source" => $source, "destination" => $destination, "sys_userid" => $client_user_id, "sys_groupid" => $sys_groupid), 'forwarding_id', $rec['forwarding_id']);
+					if($of_domain) {
+						$app->db->datalogUpdate('mail_forwarding', array("source" => $source, "destination" => $destination, "sys_userid" => $client_user_id, "sys_groupid" => $sys_groupid), 'forwarding_id', $rec['forwarding_id']);
+					} elseif($destination != $rec['destination']) {
+						$app->db->datalogUpdate('mail_forwarding', array("destination" => $destination), 'forwarding_id', $rec['forwarding_id']);
+					}
 				}
 			}
 
 			//* Update the mailinglist
-			$mailinglists = $app->db->queryAllRecords("SELECT * FROM mail_mailinglist WHERE domain = ?", $old_domain);
+			$mailinglists = $app->db->queryAllRecords("SELECT * FROM mail_mailinglist WHERE domain = ? AND server_id = ?", $old_domain, $server_id);
 			if(is_array($mailinglists)) {
 				foreach($mailinglists as $rec) {
 					$update_data = array(
 						'sys_userid' => $client_user_id,
 						'sys_groupid' => $sys_groupid,
 						'domain' => $domain,
-						'email' => str_replace($old_domain, $domain, $rec['email']),
+						'email' => preg_replace($address_re, '@' . $domain, $rec['email']),
 					);
 					$app->db->datalogUpdate('mail_mailinglist', $update_data, 'mailinglist_id', $rec['mailinglist_id']);
 				}
 			}
 
 			//* Update fetchmail accounts
-			$fetchmail = $app->db->queryAllRecords("SELECT * FROM mail_get WHERE destination like ?", '%@' . $old_domain);
+			$fetchmail = $app->db->queryAllRecords("SELECT * FROM mail_get WHERE destination like ? AND server_id = ?", '%@' . $old_domain, $server_id);
 			if(is_array($fetchmail)) {
 				foreach($fetchmail as $rec) {
-					$destination = str_replace($old_domain, $domain, $rec['destination']);
+					$destination = preg_replace($address_re, '@' . $domain, $rec['destination']);
 					$app->db->datalogUpdate('mail_get', array("destination" => $destination, "sys_userid" => $client_user_id, "sys_groupid" => $sys_groupid), 'mailget_id', $rec['mailget_id']);
 				}
 			}
@@ -761,6 +798,8 @@ class page_action extends tform_actions {
 			$soa = $app->db->queryOneRecord("SELECT `id` AS `zone`, `sys_userid`, `sys_groupid`, `sys_perm_user`, `sys_perm_group`, `sys_perm_other`, `server_id`, `ttl`, `serial` FROM `dns_soa` WHERE `active` = 'Y' AND `origin` = ?", $soaDomain);
 			$soaDomain = preg_replace("/^[^\.]+\./","",$soaDomain);
 		}
+		// only a zone that the user may change gets the DKIM record
+		if($soa && !$app->db->queryOneRecord("SELECT id FROM dns_soa WHERE id = ? AND " . $app->tform->getAuthSQL('u'), $soa['zone'])) $soa = null;
 		return $soa;
 	}
 

@@ -17,3 +17,4 @@ $wb['caa_exists_error'] = 'CAAレコードが既に存在します。';
 $wb['ca_option_error'] = 'Invalid format for additional options; OPTION=VALUE / 追加オプションの形式が不正です（例：OPTION=VALUE）。';
 $wb['cname_conflict_txt'] = 'A CNAME record already exists for this hostname. / このホスト名にはCNAMEレコードが既に存在します（共存不可）。';
 $wb['ttl_range_error'] = 'Min. TTL time is 60 seconds. / TTLの最小値は60秒です。';
+$wb['name_error_regex'] = 'The hostname has the wrong format. / ホスト名の形式が正しくありません。';

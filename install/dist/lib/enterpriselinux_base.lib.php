@@ -70,7 +70,7 @@ class installer_enterpriselinux extends installer_dist {
 		// Executing the postconf commands
 		foreach($postconf_commands as $cmd) {
 			$command = "postconf -e '$cmd'";
-			caselog($command." &> /dev/null", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+			caselog($command." > /dev/null 2>&1", __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 		}
 
 		$config_dir = $conf['postfix']['config_dir'];
@@ -159,7 +159,8 @@ class installer_enterpriselinux extends installer_dist {
 		$writable_paths = array(
 			$install_dir.'/interface/temp',
 			$install_dir.'/interface/web/temp',
-			$install_dir.'/interface/cache'
+			$install_dir.'/interface/cache',
+			$install_dir.'/interface/invoices'
 		);
 
 		// Filter to only existing directories
@@ -188,7 +189,7 @@ class installer_enterpriselinux extends installer_dist {
 
 		// Reload systemd to apply changes
 		$command = 'systemctl daemon-reload';
-		caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+		caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 	}
 
 	public function set_selinux_contexts() {
@@ -220,15 +221,15 @@ class installer_enterpriselinux extends installer_dist {
 			if(is_dir($dir)) {
 				// Set the context immediately
 				$command = 'chcon -R -t httpd_sys_rw_content_t '.escapeshellarg($dir);
-				caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+				caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 				// Make the context persistent across relabels
 				$command = 'semanage fcontext -a -t httpd_sys_rw_content_t '.escapeshellarg($dir.'(/.*)?').' 2>/dev/null || semanage fcontext -m -t httpd_sys_rw_content_t '.escapeshellarg($dir.'(/.*)?');
-				caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+				caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 
 				// Apply the persistent context
 				$command = 'restorecon -Rv '.escapeshellarg($dir);
-				caselog($command.' &> /dev/null', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
+				caselog($command.' > /dev/null 2>&1', __FILE__, __LINE__, "EXECUTED: $command", "Failed to execute the command $command");
 			}
 		}
 	}

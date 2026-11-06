@@ -124,9 +124,6 @@ class db
 	 * @return boolean returns true if db connection is good.
 	 */
 	public function testConnection() {
-		if(mysqli_connect_errno()) {
-			return false;
-		}
 		if (!is_object($this->_iConnId)) {
 			return false;
 		}
@@ -587,7 +584,7 @@ class db
 			$mysql_errno = mysqli_errno($this->_iConnId);
 			$mysql_error = mysqli_error($this->_iConnId);
 		}
-		$this->errorNumber = $mysql_error;
+		$this->errorNumber = (int)$mysql_errno;
 		$this->errorMessage = $mysql_error;
 
 		//$sAddMsg .= getDebugBacktrace();
@@ -759,7 +756,8 @@ class db
 			if($action == 'UPDATE') $action = 'u';
 			if($action == 'DELETE') $action = 'd';
 			$sql = "INSERT INTO sys_datalog (dbtable,dbidx,server_id,action,tstamp,user,data,session_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-			$app->db->query($sql, $db_table, $dbidx, $server_id, $action, time(), $username, $diffstr, session_id());
+			$log_id = isset($_SESSION['s']['log_id']) ? $_SESSION['s']['log_id'] : '';
+			$this->query($sql, $db_table, $dbidx, $server_id, $action, time(), $username, $diffstr, $log_id);
 		}
 
 		return true;
@@ -1036,7 +1034,7 @@ class db
 				$column['name'] = $name;
 				//$column['type'] = $type;
 				$column['defaultValue'] = $default;
-				if(stristr($key, 'PRI')) $column['option'] = 'primary';
+				$column['option'] = stristr($key, 'PRI') ? 'primary' : '';
 				if(stristr($isnull, 'YES')) {
 					$column['notNull'] = false;
 				} else {

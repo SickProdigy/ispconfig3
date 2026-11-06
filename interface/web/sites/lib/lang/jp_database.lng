@@ -54,3 +54,4 @@ $wb['monthly_backup_txt'] = '毎月';
 $wb['backup_interval_txt'] = 'バックアップ間隔';
 $wb['error_db_user_in_use_txt'] = 'The database user is already in use. / そのユーザーは既に使用されています。';
 $wb['error_db_ro_user_in_use_txt'] = 'The readonly database user is already in use. / その読み取り専用ユーザーは既に使用されています。';
+$wb['database_name_error_prefix_digit'] = 'The database name cannot start with a digit when the prefix ends with a digit.';

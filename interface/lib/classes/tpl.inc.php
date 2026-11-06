@@ -1249,6 +1249,7 @@ if (!defined('vlibTemplateClassLoaded')) {
 			// arrange attributes
 			$tmp_atts = $args[3];
 			$atts = preg_split('/\s+/', $tmp_atts);
+			$name = '';
 			foreach($atts as $att) {
 				$regex =    '/(?:';
 				$regex.=        '(name|format|escape|op|value|file)';

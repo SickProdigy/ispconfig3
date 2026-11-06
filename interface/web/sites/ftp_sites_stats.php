@@ -52,8 +52,8 @@ class list_action extends listform_actions {
 		$this->sum_this_year += $tmp_rec['ftp_in']+$tmp_rec['ftp_out'];
 
 		//** Traffic of the last month
-		$tmp_year = date('Y', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
-		$tmp_month = date('m', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));		
+		$tmp_year = date('Y', mktime(0, 0, 0, date("m")-1, 1, date("Y")));
+		$tmp_month = date('m', mktime(0, 0, 0, date("m")-1, 1, date("Y")));		
 		$tmp_rec = $app->db->queryOneRecord("SELECT SUM(in_bytes) AS ftp_in, SUM(out_bytes) AS ftp_out FROM ftp_traffic WHERE hostname = ? AND YEAR(traffic_date) = ? AND MONTH(traffic_date) = ?", $rec['domain'], $tmp_year, $tmp_month);
 		$rec['last_month_in'] = $app->functions->formatBytes($tmp_rec['ftp_in']);
 		$rec['last_month_out'] = $app->functions->formatBytes($tmp_rec['ftp_out']);
@@ -120,8 +120,8 @@ class list_action extends listform_actions {
 			$order = str_replace(' DESC', '', $_SESSION['search'][$_SESSION['s']['module']['name'].$app->listform->listDef["name"].$app->listform->listDef['table']]['order']);
 			list($tmp_table, $order) = explode('.', $order);
 			if($order == 'ftp_traffic_last_month'){
-				$tmp_year = date('Y', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
-				$tmp_month = date('m', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
+				$tmp_year = date('Y', mktime(0, 0, 0, date("m")-1, 1, date("Y")));
+				$tmp_month = date('m', mktime(0, 0, 0, date("m")-1, 1, date("Y")));
 				$extselect .= ', SUM(ft.in_bytes+out_bytes) as calctraffic';
 				$join .= ' INNER JOIN ftp_traffic as ft ON '.$app->listform->listDef['table'].'.domain = ft.hostname ';
 				$sql_where .= " AND YEAR(ft.traffic_date) = '$tmp_year' AND MONTH(ft.traffic_date) = '$tmp_month'";
@@ -136,7 +136,7 @@ class list_action extends listform_actions {
 				$order_by_sql = str_replace($app->listform->listDef['table'].'.ftp_traffic_this_month', 'calctraffic', $order_by_sql);
 				$order_by_sql = "GROUP BY domain ".$order_by_sql;
 			} elseif($order == 'ftp_traffic_last_year'){
-				$tmp_year = date('Y', mktime(0, 0, 0, date("m")-1, date("d"), date("Y")));
+				$tmp_year = date('Y') - 1;
 				$extselect .= ', SUM(ft.in_bytes+out_bytes) as calctraffic';
 				$join .= ' INNER JOIN ftp_traffic as ft ON '.$app->listform->listDef['table'].'.domain = ft.hostname ';
 				$sql_where .= " AND YEAR(ft.traffic_date) = '$tmp_year'";

@@ -12,3 +12,4 @@ $wb['destination_error_isemail'] = '目标不是有效的电子邮件地址。';
 $wb['greylisting_txt'] = '启用灰名单';
 $wb['send_as_txt'] = '发送为';
 $wb['send_as_exp'] = '允许目标从此域中的电子邮件地址发送。';
+$wb['domain_error_empty'] = '域名为空。';

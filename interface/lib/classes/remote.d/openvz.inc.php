@@ -240,11 +240,15 @@ class remoting_openvz extends remoting {
 	//* Add a openvz vm record
 	public function openvz_vm_add($session_id, $client_id, $params)
 	{
+		global $conf;
+
 		if(!$this->checkPerm($session_id, 'vm_openvz')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		return $this->insertQuery('../vm/form/openvz_vm.tform.php', $client_id, $params);
+		//* As in the panel, the insert event sets the VEID, the IPs and the config and applies the VM template
+		$event = (isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2) ? '' : 'vm:openvz_vm:on_after_insert';
+		return $this->insertQuery('../vm/form/openvz_vm.tform.php', $client_id, $params, $event);
 	}
 
 	//* Add a openvz vm record from template
@@ -330,9 +334,22 @@ class remoting_openvz extends remoting {
 	//* Update openvz vm record
 	public function openvz_vm_update($session_id, $client_id, $vm_id, $params)
 	{
+		global $app, $conf;
+
 		if(!$this->checkPerm($session_id, 'vm_openvz')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
+		}
+		//* Each additional IP must be 0 (not set) or one of the IPs of the additional IPs tab of the virtual server
+		if(isset($params['additional_ip']) && (!isset($conf['remote_api_version']) || $conf['remote_api_version'] >= 2)) {
+			$app->uses('custom_datasource');
+			$additional_ips = $app->custom_datasource->vm_openvz_vm_additional_ips(array(), array_merge($params, array('vm_id' => $vm_id)));
+			foreach(is_array($params['additional_ip']) ? $params['additional_ip'] : array(null) as $ip) {
+				if(!is_scalar($ip) || ((string)$ip !== '0' && !isset($additional_ips[(string)$ip]))) {
+					throw new SoapFault('data_processing_error', sprintf($app->lng('err_invalid_option'), 'additional_ip'));
+					return false;
+				}
+			}
 		}
 		$affected_rows = $this->updateQuery('../vm/form/openvz_vm.tform.php', $client_id, $vm_id, $params, 'vm:openvz_vm:on_after_update');
 		return $affected_rows;

@@ -27,10 +27,12 @@ $items[] = array( 'title'  => 'Jobqueue',
 	'link' => 'monitor/datalog_list.php',
 	'html_id' => 'jobqueue');
 
-$items[] = array( 'title'  => 'Data Log History',
-	'target'  => 'content',
-	'link' => 'monitor/dataloghistory_list.php',
-	'html_id' => 'dataloghistory');
+if($app->auth->is_admin()) {
+	$items[] = array( 'title'  => 'Data Log History',
+		'target'  => 'content',
+		'link' => 'monitor/dataloghistory_list.php',
+		'html_id' => 'dataloghistory');
+}
 
 $module["nav"][] = array( 'title' => 'System State (All Servers)',
 	'open'  => 1,
@@ -43,10 +45,21 @@ $module["nav"][] = array( 'title' => 'System State (All Servers)',
 
 $servers = $app->db->queryAllRecords("SELECT server_id, server_name FROM server order by server_name");
 
+/*
+  The selected server stays selected, the first server of the list is the default
+ */
+$selected_server = isset($servers[0]) ? $servers[0] : array('server_id' => 0, 'server_name' => '');
+foreach ($servers as $server)
+{
+	if (isset($_SESSION['monitor']['server_id']) && $server['server_id'] == $_SESSION['monitor']['server_id']) $selected_server = $server;
+}
+$_SESSION['monitor']['server_id']   = $selected_server['server_id'];
+$_SESSION['monitor']['server_name'] = $selected_server['server_name'];
+
 $dropDown = "<select id='server_id' onchange=\"ISPConfig.loadContent('monitor/show_sys_state.php?state=server&server=' + document.getElementById('server_id').value);\" class='form-control'>";
 foreach ($servers as $server)
 {
-	$dropDown .= "<option value='" . $server['server_id'] . "|" . $server['server_name'] . "'>" . $server['server_name'] . "</option>";
+	$dropDown .= "<option value='" . $server['server_id'] . "|" . $server['server_name'] . "'" . ($server['server_id'] == $selected_server['server_id'] ? " selected='selected'" : '') . ">" . $server['server_name'] . "</option>";
 }
 $dropDown .= "</select>";
 
@@ -62,12 +75,6 @@ $items[] = array( 'title'  => $dropDown,
 $module["nav"][] = array( 'title' => 'Server to Monitor',
 	'open'  => 1,
 	'items' => $items);
-
-/*
-  The first Server at the list is the server first selected
- */
-$_SESSION['monitor']['server_id']   = $servers[0]['server_id'];
-$_SESSION['monitor']['server_name'] = $servers[0]['server_name'];
 
 /*
  * Clear and set the Navigation-Items
