@@ -241,10 +241,10 @@ EOF
 }
 
 # copy_src <name> <git dir>: the working tree (tracked and untracked, not ignored files, LF as
-# in the repository) to /root/ispconfig3_src; a temporary index leaves the real one alone
+# in the repository) to /root/ispconfig3_src; a temporary index per run leaves the real one alone
 # src_tree <git dir>: the working tree incl. local changes and untracked files as a git tree object
 src_tree() {
-	(cd "$1" && idx="$(git rev-parse --git-dir)/ispc3-docker.index" && cp "$(git rev-parse --git-dir)/index" "$idx" \
+	(cd "$1" && idx="$(git rev-parse --git-dir)/ispc3-docker.$$.index" && cp "$(git rev-parse --git-dir)/index" "$idx" \
 		&& GIT_INDEX_FILE="$idx" git add -A && GIT_INDEX_FILE="$idx" git write-tree; rm -f "$idx") || die "can not read the working tree of $1"
 }
 

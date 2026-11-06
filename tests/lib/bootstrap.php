@@ -40,6 +40,11 @@ function test_config($key) {
 	return ($value === false || $value === '') ? $defaults[$key] : $value;
 }
 
+/* True when the server runs Apache (the Apache plugin is enabled) */
+function test_apache() {
+	return is_link(test_config('ISPC_DIR').'/server/plugins-enabled/apache2_plugin.inc.php');
+}
+
 /* $conf of the server part (database credentials, server_id), read once: the file defines constants */
 function server_conf() {
 	static $cache = null;
@@ -99,6 +104,10 @@ class TestContext {
 
 	public function skip($message) {
 		throw new TestSkipped($message);
+	}
+
+	public function requireApache() {
+		if(!test_apache()) $this->skip('the web server is not Apache');
 	}
 
 	public function assertTrue($value, $message) {

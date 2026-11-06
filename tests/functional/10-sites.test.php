@@ -2,7 +2,6 @@
 /* Hosting functions of the sites module, end to end: remote API / panel -> server.sh -> effect on the server */
 
 // shortcut: Apache only (vhost path, configtest), add nginx when an nginx test image is used
-if(!is_dir('/etc/apache2')) return;
 
 /* PHP version of the system PHP, the default PHP-FPM of new websites */
 function sites_php() {
@@ -43,6 +42,7 @@ function sites_panel_create_website(TestContext $t, PanelClient $panel, $fields)
 }
 
 test('website created by the API: vhost, FPM pool, PHP runs as web user', function (TestContext $t) {
+	$t->requireApache();
 	$client = $t->createClient();
 	$web = $t->createWebsite($client);
 	$t->processDatalog();
@@ -64,6 +64,7 @@ test('website created by the API: vhost, FPM pool, PHP runs as web user', functi
 });
 
 test('website update by the API is applied (PHP version, apache directive)', function (TestContext $t) {
+	$t->requireApache();
 	$client = $t->createClient();
 	$web = $t->createWebsite($client);
 	$t->processDatalog();
@@ -87,6 +88,7 @@ test('website update by the API is applied (PHP version, apache directive)', fun
 });
 
 test('admin creates and changes a website in the panel', function (TestContext $t) {
+	$t->requireApache();
 	$client = $t->createClient();
 	$panel = $t->panel();
 	$web = sites_panel_create_website($t, $panel, array('client_group_id' => $client['sys_groupid']));
@@ -105,6 +107,7 @@ test('admin creates and changes a website in the panel', function (TestContext $
 });
 
 test('client creates and changes a website in the panel', function (TestContext $t) {
+	$t->requireApache();
 	$client = $t->createClient();
 	$panel = $t->panel($client['username'], $client['password']);
 	$web = sites_panel_create_website($t, $panel, array());
@@ -123,6 +126,7 @@ test('client creates and changes a website in the panel', function (TestContext 
 });
 
 test('vhost subdomain of a website is served from its folder', function (TestContext $t) {
+	$t->requireApache();
 	$client = $t->createClient();
 	$web = $t->createWebsite($client);
 	$t->processDatalog();
@@ -148,6 +152,7 @@ test('vhost subdomain of a website is served from its folder', function (TestCon
 });
 
 test('alias domain of a website is served by the website', function (TestContext $t) {
+	$t->requireApache();
 	$client = $t->createClient();
 	$web = $t->createWebsite($client);
 	$t->processDatalog();
@@ -255,6 +260,7 @@ test('database user can log in to MariaDB and sees its database', function (Test
 });
 
 test('website delete removes vhost, FPM pool and web user', function (TestContext $t) {
+	$t->requireApache();
 	$client = $t->createClient();
 	$web = $t->createWebsite($client);
 	$t->processDatalog();
