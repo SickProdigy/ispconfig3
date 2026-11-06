@@ -42,7 +42,10 @@ class extension_installer
 	private $repo_cache = [];
 	// Trusted package signing keys (key id => base64 of the Ed25519 public key): the current and the next key.
 	// The same list is in server/lib/classes/extension_installer.inc.php.
-	private $package_keys = [];
+	private $package_keys = [
+		'ispconfig-2026' => 'P1Uz46UfGbP18Cr+3/rvTt3l20IDTxbr9h61XZYxSBM=',
+		'ispconfig-2027' => 'KbTLt6SqdRYJ33SuaWA+sxh4jK78YLQa30F7HaNm9rE=',
+	];
 
 	/**
 	 * Get the repository list URL

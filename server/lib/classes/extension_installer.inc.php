@@ -9,7 +9,10 @@ class extension_installer {
 	private $repo_cache = [];
 	// Trusted package signing keys (key id => base64 of the Ed25519 public key): the current and the next key.
 	// The same list is in interface/lib/classes/extension_installer.inc.php.
-	private $package_keys = [];
+	private $package_keys = [
+		'ispconfig-2026' => 'P1Uz46UfGbP18Cr+3/rvTt3l20IDTxbr9h61XZYxSBM=',
+		'ispconfig-2027' => 'KbTLt6SqdRYJ33SuaWA+sxh4jK78YLQa30F7HaNm9rE=',
+	];
 
 	public $errors = [];
 	public $warnings = [];
@@ -848,7 +851,7 @@ class extension_installer {
 	}
 
 	/**
-	 * Verify an Ed25519 signature with PHP sodium, PHP openssl (PHP 8.4 and newer) or the openssl command (OpenSSL 1.1.1 and newer).
+	 * Verify an Ed25519 signature with PHP sodium, PHP openssl (PHP 8.4 and newer) or the openssl command (OpenSSL 3.0 and newer).
 	 * @return bool|null null when none of them can check it
 	 */
 	private function verifyEd25519($signature, $message, $public_key) {
