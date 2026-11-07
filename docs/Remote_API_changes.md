@@ -63,6 +63,10 @@ English text of the field's error message, for example `Invalid value for the fi
   functions of websites, alias domains and subdomains and `sites_web_domain_set_status` refuse the ID of another
   record type with `invalid_id` (before: the type was not checked, e.g. `sites_web_aliasdomain_delete` deleted a
   website; remote API v1 keeps that).
+- `sites_web_folder_add`, `sites_web_folder_update`: a path that is already protected in the same website is
+  refused with `data_processing_error` `error_folder_already_protected_txt`; `sites_web_folder_user_add`,
+  `sites_web_folder_user_update`: a user name that exists already in the same folder is refused with
+  `error_user_exists_already_txt`, like in the panel (before: the duplicate was stored; remote API v1 keeps that).
 
 ## ISPConfig 3.3.3
 

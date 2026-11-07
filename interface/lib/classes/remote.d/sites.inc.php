@@ -863,6 +863,20 @@ class remoting_sites extends remoting {
 		return $app->remoting_lib->getDataRecord($primary_id);
 	}
 
+	//* A folder is protected once per website and a user exists once per folder, like in the panel (remote API v1: not checked)
+	private function web_folder_unique($table, $index, $parent_column, $column, $primary_id, $params, $message) {
+		global $app;
+		if($this->api_v1()) return;
+		$primary_id = $app->functions->intval($primary_id);
+		$stored = $primary_id > 0 ? $app->db->queryOneRecord('SELECT ?? AS parent, ?? AS value FROM ?? WHERE ?? = ?', $parent_column, $column, $table, $index, $primary_id) : array();
+		if(!is_array($stored)) return;
+		$parent = isset($params[$parent_column]) ? $params[$parent_column] : (isset($stored['parent']) ? $stored['parent'] : null);
+		$value = isset($params[$column]) ? $params[$column] : (isset($stored['value']) ? $stored['value'] : null);
+		if($parent === null || $value === null) return;
+		$rec = $app->db->queryOneRecord('SELECT ?? FROM ?? WHERE ?? = ? AND ?? = ? AND ?? != ?', $index, $table, $parent_column, $parent, $column, $value, $index, $primary_id);
+		if(is_array($rec)) throw new SoapFault('data_processing_error', $message);
+	}
+
 	//* Add a record
 	public function sites_web_folder_add($session_id, $client_id, $params)
 	{
@@ -870,6 +884,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_folder_unique('web_folder', 'web_folder_id', 'parent_domain_id', 'path', 0, $params, 'error_folder_already_protected_txt');
 		return $this->insertQuery('../sites/form/web_folder.tform.php', $client_id, $params);
 	}
 
@@ -880,6 +895,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_folder_unique('web_folder', 'web_folder_id', 'parent_domain_id', 'path', $primary_id, $params, 'error_folder_already_protected_txt');
 		$affected_rows = $this->updateQuery('../sites/form/web_folder.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -928,6 +944,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_folder_unique('web_folder_user', 'web_folder_user_id', 'web_folder_id', 'username', 0, $params, 'error_user_exists_already_txt');
 		return $this->insertQuery('../sites/form/web_folder_user.tform.php', $client_id, $params);
 	}
 
@@ -938,6 +955,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_folder_unique('web_folder_user', 'web_folder_user_id', 'web_folder_id', 'username', $primary_id, $params, 'error_user_exists_already_txt');
 		$affected_rows = $this->updateQuery('../sites/form/web_folder_user.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
