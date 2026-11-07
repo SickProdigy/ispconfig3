@@ -821,26 +821,36 @@ class remoting_mail extends remoting {
 	}
 
 	//* Get of one record type in a table with several types: -1 and a filter return only records of that type,
-	//* an ID of another type returns nothing (remote API v1: all records)
-	private function typed_get($formdef_file, $primary_id, $column, $type) {
+	//* an ID of another type returns nothing (remote API v1: all records). $not: the type is every value except $type
+	private function typed_get($formdef_file, $primary_id, $column, $type, $not = false) {
 		global $app;
 		$app->uses('remoting_lib');
 		$app->remoting_lib->loadFormDef($formdef_file);
 		if($this->api_v1()) return $app->remoting_lib->getDataRecord($primary_id);
 		if(is_object($primary_id)) $primary_id = get_object_vars($primary_id);
-		if(is_array($primary_id)) $primary_id[$column] = $type;
-		elseif($primary_id == -1) $primary_id = array($column => $type);
-		$record = $app->remoting_lib->getDataRecord($primary_id);
-		if(!is_array($primary_id) && is_array($record) && $record[$column] !== $type) return null;
-		return $record;
+		if(!is_array($primary_id) && $primary_id != -1) {
+			$record = $app->remoting_lib->getDataRecord($primary_id);
+			return (is_array($record) && ($record[$column] === $type) === $not) ? null : $record;
+		}
+		$filter = is_array($primary_id) ? $primary_id : array();
+		if(!$not) {
+			$filter[$column] = $type;
+			return $app->remoting_lib->getDataRecord($filter);
+		}
+		//* the filter can only compare for equality: the other types are removed here, offset and limit apply afterwards
+		$offset = isset($filter['#OFFSET#']) ? max(0, $app->functions->intval($filter['#OFFSET#'])) : 0;
+		$limit = isset($filter['#LIMIT#']) ? $app->functions->intval($filter['#LIMIT#']) : 0;
+		unset($filter['#OFFSET#'], $filter['#LIMIT#']);
+		$records = array_values(array_filter((array)$app->remoting_lib->getDataRecord($filter), function ($r) use ($column, $type) { return $r[$column] !== $type; }));
+		return $limit > 0 ? array_slice($records, $offset, $limit) : $records;
 	}
 
-	//* Refuses the ID of a record of another type (remote API v1: not checked)
-	private function typed_check($table, $index, $primary_id, $column, $type, $message) {
+	//* Refuses the ID of a record of another type (remote API v1: not checked). $not: the type is every value except $type
+	private function typed_check($table, $index, $primary_id, $column, $type, $message, $not = false) {
 		global $app;
 		if($this->api_v1()) return;
 		$rec = $app->db->queryOneRecord('SELECT ?? AS record_type FROM ?? WHERE ?? = ?', $column, $table, $index, $app->functions->intval($primary_id));
-		if(is_array($rec) && $rec['record_type'] !== $type) throw new SoapFault('invalid_id', $message);
+		if(is_array($rec) && ($rec['record_type'] === $type) === $not) throw new SoapFault('invalid_id', $message);
 	}
 
 	//* The black- and whitelist functions act on the entries of their own list only
@@ -1161,7 +1171,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		return $this->typed_get('../mail/form/mail_blacklist.tform.php', $primary_id, 'access', 'REJECT');
+		return $this->typed_get('../mail/form/mail_blacklist.tform.php', $primary_id, 'access', 'OK', true);
 	}
 
 	//* Add blacklist
@@ -1184,7 +1194,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$this->typed_check('mail_access', 'access_id', $primary_id, 'access', 'REJECT', 'The ID is not the ID of a blacklist entry.');
+		$this->typed_check('mail_access', 'access_id', $primary_id, 'access', 'OK', 'The ID is not the ID of a blacklist entry.', true);
 		$affected_rows = $this->updateQuery('../mail/form/mail_blacklist.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -1197,7 +1207,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$this->typed_check('mail_access', 'access_id', $primary_id, 'access', 'REJECT', 'The ID is not the ID of a blacklist entry.');
+		$this->typed_check('mail_access', 'access_id', $primary_id, 'access', 'OK', 'The ID is not the ID of a blacklist entry.', true);
 		$affected_rows = $this->deleteQuery('../mail/form/mail_blacklist.tform.php', $primary_id);
 		return $affected_rows;
 	}
