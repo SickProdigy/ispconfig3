@@ -94,6 +94,11 @@ class remoting_mail extends remoting {
 		}
 		$app->uses('validate_dkim');
 		$params['dkim_public'] = $app->validate_dkim->get_public_key($params['dkim_private']);
+		//* the client given by client_id also gets the mailboxes, forwards and spamfilter records of the domain (remote API v1: only the domain)
+		if(!$this->api_v1() && $client_id > 0 && !isset($params['client_group_id'])) {
+			$group = $app->db->queryOneRecord('SELECT groupid FROM sys_group WHERE client_id = ?', $app->functions->intval($client_id));
+			if(is_array($group)) $params['client_group_id'] = $group['groupid'];
+		}
 		$affected_rows = $this->updateQuery('../mail/form/mail_domain.tform.php', $client_id, $primary_id, $params, 'mail:mail_domain:on_after_update');
 		return $affected_rows;
 	}

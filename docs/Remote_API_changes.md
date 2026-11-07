@@ -50,6 +50,9 @@ English text of the field's error message, for example `Invalid value for the fi
   spamfilter users with their white- and blacklist entries and the mailing lists of the domain, and
   `mail_user_delete` deletes the spamfilter user, the filters and the fetchmail accounts of the mailbox, like the
   panel (before: only the domain or mailbox record; remote API v1 keeps that).
+- `mail_domain_update`: when `client_id` gives the domain another client, the mailboxes, forwards, spamfilter
+  users and white- and blacklist entries of the domain get that client too, like in the panel (before: only the
+  domain changed its owner unless `client_group_id` was sent as well; remote API v1 keeps that).
 
 ## ISPConfig 3.3.3
 
