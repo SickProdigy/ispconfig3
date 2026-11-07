@@ -1,48 +1,38 @@
 <?php
+/**
+ * system_config_get
+ *
+ * Reads the system configuration of the panel (System > Interface > Main Config).
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - section: the section, e.g. 'sites', 'mail', 'dns', 'domains', 'misc'
+ * - key: the name of the setting within the section (optional, default null: the whole section)
+ *
+ * Returns: the value of the setting, or the section as array key => value; false when it does not exist.
+ *
+ * Notes: Needs the remote permission "Server functions".
+ */
 
 require 'soap_config.php';
 
-$context = stream_context_create([
-    'ssl' => [
-        // set some SSL/TLS specific options
-        'verify_peer' => false,
-        'verify_peer_name' => false,
-        'allow_self_signed' => true
-    ]
-]);
-
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1,
-		'stream_context' => $context));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
-	$server_id = 1;
+	$section = 'misc';
+	$key = 'use_loadindicator';
 
-	$result = $client->system_config_get($session_id, 'misc');
-	print_r($result);
-	echo "<br>";
+	$config_value = $client->system_config_get($session_id, $section, $key);
+	print_r($config_value);
+	echo "\n";
 
-	$result = $client->system_config_get($session_id, 'misc', 'maintenance_mode');
-	print_r($result);
-	echo "<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

@@ -1,36 +1,35 @@
 <?php
+/**
+ * openvz_ip_delete
+ *
+ * Deletes an IP address for virtual servers.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - ip_id: the ID of the IP address
+ *
+ * Returns: the number of deleted records.
+ *
+ * Notes: Needs the remote permission "OpenVZ VM functions".
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Parameters
-	$ip_id = 2;
+	//* Set the function parameters.
+	$ip_id = 1;
 
-
-	//* delete the ip record
 	$affected_rows = $client->openvz_ip_delete($session_id, $ip_id);
+	echo "Deleted records: $affected_rows\n";
 
-	echo "Number of records that have been deleted: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

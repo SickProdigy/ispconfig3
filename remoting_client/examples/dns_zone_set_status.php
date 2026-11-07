@@ -1,36 +1,37 @@
 <?php
+/**
+ * dns_zone_set_status
+ *
+ * Enables or disables a primary DNS zone.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - primary_id: the ID of the zone
+ * - status: 'active' or 'inactive'
+ *
+ * Returns: 1 when the status changed, 0 otherwise.
+ *
+ * Notes: Other status values are refused with status_undefined.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
-	$primary_id = 3;
+	$primary_id = 1;
 	$status = 'inactive';
 
-	$record_record = $client->dns_zone_set_status($session_id, $primary_id, $status);
+	$changed = $client->dns_zone_set_status($session_id, $primary_id, $status);
+	echo "Changed: $changed\n";
 
-	print_r($record_record);
-	echo "<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

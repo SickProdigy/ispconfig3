@@ -1,38 +1,36 @@
 <?php
+/**
+ * mail_user_get
+ *
+ * Returns a mailbox.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - primary_id: the ID of the mailbox; -1 returns all mailboxes, an array of field => value returns the matching
+ *   records (% as wildcard, #OFFSET# and #LIMIT# for paging), e.g. array('email' => 'info@example.com')
+ *
+ * Returns: the record as an array (field => value); with -1 or a filter array, an array of records.
+ *
+ * Notes: The password is not part of the result.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
-	$mailuser_id = 1;
+	$primary_id = 1;
 
-	// Lookup by primary key, gets back a single record.
-	$mail_user = $client->mail_user_get($session_id, $mailuser_id);
-	print_r($mail_user);
+	$mailbox = $client->mail_user_get($session_id, $primary_id);
+	print_r($mailbox);
 
-	// Lookup by pattern gives an array of records.
-	$mail_users_array = $client->mail_user_get($session_id, array('email' => '%@example.com'));
-	print_r($mail_user_array);
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

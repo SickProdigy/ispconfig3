@@ -1,34 +1,32 @@
 <?php
+/**
+ * get_function_list
+ *
+ * Lists the functions of the remote API.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ *
+ * Returns: an array with the names of all functions of the remote API (not only the ones the remote user may
+ * call).
+ *
+ * Notes: Needs the remote permission "Server functions".
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Set the function parameters.
+	$functions = $client->get_function_list($session_id);
+	print_r($functions);
 
-	$record_record = $client->get_function_list($session_id);
-
-	print_r($record_record);
-	echo "<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

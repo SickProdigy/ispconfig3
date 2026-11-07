@@ -16,6 +16,10 @@ English text of the field's error message, for example `Invalid value for the fi
   An update that sends only some fields no longer has side effects of the missing ones; for example
   `mail_domain_update` without `domain` renamed every mailbox, forward and mailing list of the domain to
   `<local part>@` (before: only callers that sent the whole record were safe).
+- The examples in `remoting_client/examples` were rewritten for 3.3.3 and cover every function, each with a SOAP
+  and a JSON example; the documentation in `remoting_client/API-docs` is generated from them as Markdown
+  (`remoting_client/API-docs/README.md`, one page per function). The old HTML pages and `rest_example.php` are
+  removed.
 
 ## ISPConfig 3.3.3
 
@@ -91,7 +95,7 @@ English text of the field's error message, for example `Invalid value for the fi
   group of the deleted client is removed from its reseller.
 - `client_change_password`: a password with a backslash is hashed as the panel login checks it, so the client
   can log in (before: the login failed).
-- `client_delete`, `client_delete_everything`: also delete the WebDAV users, mail transports, spam filter
+- `client_delete_everything`: also deletes the WebDAV users, mail transports, spam filter
   policies, protected folders and folder users of the client.
 - `client_login_get`: users whose panel login is deactivated (`sys_user.active` not 1; for an email login the
   panel user of the client) are refused like in the panel login. `country` is the country of the client

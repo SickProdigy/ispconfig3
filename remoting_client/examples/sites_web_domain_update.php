@@ -1,45 +1,42 @@
 <?php
+/**
+ * sites_web_domain_update
+ *
+ * Changes a website.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client that owns the record (0: keeps the owner; another client moves the record to
+ *   that client)
+ * - primary_id: the ID of the website
+ * - params: the fields to change (fields that are not sent keep their value), see sites_web_domain_add
+ *
+ * Returns: the number of changed records (0 when nothing changed).
+ *
+ * Notes: The type of the record stays 'vhost', the ID of a subdomain or alias domain is refused (invalid_id).
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Parameters
-	$client_id = 0;
-	$domain_id = 1;
+	//* Set the function parameters.
+	$client_id = 1;
+	$primary_id = 1;
+	$params = array(
+		'hd_quota' => 2048 // MB, -1: unlimited
+	);
 
+	$affected_rows = $client->sites_web_domain_update($session_id, $client_id, $primary_id, $params);
+	echo "Changed records: $affected_rows\n";
 
-	//* Get the web domain record
-	$domain_record = $client->sites_web_domain_get($session_id, $domain_id);
-
-	//* Change parameters
-	$domain_record['active'] = 'n';
-	$domain_record['document_root'] = '/web/doc';
-	$domain_record['allow_override'] = 'All';
-	$domain_record['php_open_basedir'] = '/php';
-
-	$affected_rows = $client->sites_web_domain_update($session_id, $client_id, $domain_id, $domain_record);
-
-	echo "Number of records that have been changed in the database: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

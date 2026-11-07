@@ -1,31 +1,26 @@
 <?php
+/**
+ * logout
+ *
+ * Ends a session of the remote API.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ *
+ * Returns: true.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Set the function parameters.
-	$session = $session_id;
-	echo "Logging out: ";
-	$client->logout($session);
-
-	//Logged out
-	echo "Logged out.";
-
-
+	$logged_out = $client->logout($session_id);
+	echo 'Logged out: ' . ($logged_out ? 'yes' : 'no') . "\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

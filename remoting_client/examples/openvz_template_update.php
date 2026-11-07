@@ -1,42 +1,42 @@
 <?php
+/**
+ * openvz_template_update
+ *
+ * Changes a template for virtual servers. Existing virtual servers keep their values.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client the record belongs to (0: the admin)
+ * - template_id: the ID of the template
+ * - params: the fields to change, see openvz_template_add (fields that are not sent keep their value)
+ *
+ * Returns: the number of changed records.
+ *
+ * Notes: Needs the remote permission "OpenVZ VM functions".
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Parameters
-	$template_id = 2;
-	$client_id = 1;
+	//* Set the function parameters.
+	$client_id = 0;
+	$template_id = 1;
+	$params = array(
+		'ram' => 512,
+		'ram_burst' => 1024
+	);
 
+	$affected_rows = $client->openvz_template_update($session_id, $client_id, $template_id, $params);
+	echo "Changed records: $affected_rows\n";
 
-	//* Get the openvz template record
-	$template_record = $client->openvz_template_get($session_id, $template_id);
-
-	//* Change the status to inactive
-	$template_record['active'] = 'n';
-
-	$affected_rows = $client->openvz_template_update($session_id, $client_id, $template_id, $template_record);
-
-	echo "Number of records that have been changed in the database: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

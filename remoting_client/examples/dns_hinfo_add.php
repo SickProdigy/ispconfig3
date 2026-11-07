@@ -1,45 +1,45 @@
 <?php
+/**
+ * dns_hinfo_add
+ *
+ * Adds an HINFO record (CPU and operating system of a host) to a DNS zone.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of a client (0: the admin); the record gets the owner of its zone
+ * - params: the fields of the record (see the example; fields that are not sent get the default of the panel form)
+ * - update_serial: true increases the serial of the zone (optional, default false)
+ *
+ * Returns: the ID of the new record.
+ *
+ * Notes: server_id is taken from the zone, the type is set by the function and the change time to the current time.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
 	$client_id = 1;
 	$params = array(
-		'server_id' => 1,
-		'zone' => 2,
-		'name' => 'info',
-		'type' => 'hinfo',
-		'data' => '"Pentium Pro" Linux',
-		'aux' => '0',
-		'ttl' => '3600',
-		'active' => 'y',
-		'serial' => '1',
+		'zone' => 1, // the ID of the DNS zone
+		'name' => 'www', // relative to the zone, or the full name with a trailing dot
+		'data' => '"x86_64" "Linux"', // CPU and OS, each a quoted string or one word
+		'ttl' => 3600, // seconds, at least 60
+		'active' => 'Y' // 'Y' or 'N'
 	);
+	$update_serial = true;
 
-	$id = $client->dns_hinfo_add($session_id, $client_id, $params);
+	$record_id = $client->dns_hinfo_add($session_id, $client_id, $params, $update_serial);
+	echo "Record ID: $record_id\n";
 
-	echo "ID: ".$id."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

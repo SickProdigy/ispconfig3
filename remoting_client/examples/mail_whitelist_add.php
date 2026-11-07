@@ -1,41 +1,41 @@
 <?php
+/**
+ * mail_whitelist_add
+ *
+ * Adds an entry to the Postfix whitelist (the access table of the mail server).
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client that owns the record (0: the admin)
+ * - params: the fields of the entry (see the example; fields that are not sent get the default of the panel form)
+ *
+ * Returns: the ID of the new entry.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
 	$client_id = 1;
 	$params = array(
-		'server_id' => 1,
-		'source' => 'hmmnoeoe@test.int',
-		'access' => 'OK',
-		'type' => 'sender',
+		'server_id' => 1, // a mail server that is not a mirror
+		'source' => 'someone@example.net', // 'client': a host name or IP address, otherwise an address, 'user@', '@domain' or a domain
+		'type' => 'sender', // 'recipient', 'sender' or 'client'
+		'access' => 'OK', // 'OK', 'DUNNO' or another Postfix access action
 		'active' => 'y'
 	);
 
-	$whitelist_id = $client->mail_whitelist_add($session_id, $client_id, $params);
+	$access_id = $client->mail_whitelist_add($session_id, $client_id, $params);
+	echo "Whitelist entry ID: $access_id\n";
 
-	echo "Whitelist ID: ".$whitelist_id."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

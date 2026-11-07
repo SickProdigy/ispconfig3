@@ -1,47 +1,57 @@
 <?php
+/**
+ * sites_cron_add
+ *
+ * Adds a cron job to a website.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client that owns the cron job (the client of the website)
+ * - params: the fields of the cron job:
+ *   - server_id: the server of the website
+ *   - parent_domain_id: the ID of the website
+ *   - run_min, run_hour, run_mday, run_month, run_wday: the schedule in crontab format ('*', numbers, lists,
+ *     ranges and steps such as '0-30/10'); run_month also accepts '@reboot'
+ *   - type: 'url' (the server calls the URL), 'chrooted' (command in the jailkit chroot of the website)
+ *     or 'full' (command without chroot)
+ *   - command: the URL (type 'url', http or https) or the shell command; {DOMAIN} is replaced with the
+ *     domain of the website
+ *   - log: 'y' logs the output of the job
+ *   - active: 'y' or 'n'
+ *
+ * Returns: the ID of the new cron job.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
-
+	$client_id = 1;
 	$params = array(
 		'server_id' => 1,
 		'parent_domain_id' => 1,
-		'type' => 'url',
-		'command' => 'echo 1',
-		'run_min' => '1',
-		'run_hour' => '1',
-		'run_mday' => '1',
-		'run_month' => '1',
-		'run_wday' => '1',
-		'active' => 'y',
+		'run_min' => '30',
+		'run_hour' => '3',
+		'run_mday' => '*',
+		'run_month' => '*',
+		'run_wday' => '*',
+		'type' => 'url', // 'url', 'chrooted' or 'full'
+		'command' => 'https://www.example.com/cron.php',
+		'log' => 'n',
+		'active' => 'y'
 	);
 
-	$affected_rows = $client->sites_cron_add($session_id, $client_id, $params);
+	$cron_id = $client->sites_cron_add($session_id, $client_id, $params);
+	echo "Cron job ID: $cron_id\n";
 
-	echo "Cron ID: ".$affected_rows."<br>";
-
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>
