@@ -276,23 +276,29 @@ class TestContext {
 		return $panel;
 	}
 
+	/* A temporary remote user with all functions, deleted after the test. Returns array(username, password) */
+	public function remoteUser() {
+		$user = $this->uid('api').bin2hex(random_bytes(2));
+		$password = 'Api-'.bin2hex(random_bytes(8));
+		$functions = array();
+		foreach(glob(test_config('ISPC_DIR').'/interface/web/*/lib/remote.conf.php') as $file) {
+			$function_list = array();
+			include $file;
+			$functions = array_merge($functions, array_keys($function_list));
+		}
+		$hash = crypt($password, '$6$rounds=5000$'.bin2hex(random_bytes(8)).'$');
+		$this->sql("INSERT INTO remote_user (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, remote_username, remote_password, remote_access, remote_ips, remote_functions)
+			VALUES (1, 1, 'riud', 'riud', ?, ?, 'y', '', ?)", $user, $hash, implode(';', $functions));
+		$this->cleanup(function () use ($user) {
+			$this->sql('DELETE FROM remote_user WHERE remote_username = ?', $user);
+		});
+		return array($user, $password);
+	}
+
 	/* A remote API session of a temporary remote user with all functions */
 	public function api() {
 		if(!$this->api) {
-			$user = $this->uid('api');
-			$password = 'Api-'.bin2hex(random_bytes(8));
-			$functions = array();
-			foreach(glob(test_config('ISPC_DIR').'/interface/web/*/lib/remote.conf.php') as $file) {
-				$function_list = array();
-				include $file;
-				$functions = array_merge($functions, array_keys($function_list));
-			}
-			$hash = crypt($password, '$6$rounds=5000$'.bin2hex(random_bytes(8)).'$');
-			$this->sql("INSERT INTO remote_user (sys_userid, sys_groupid, sys_perm_user, sys_perm_group, remote_username, remote_password, remote_access, remote_ips, remote_functions)
-				VALUES (1, 1, 'riud', 'riud', ?, ?, 'y', '', ?)", $user, $hash, implode(';', $functions));
-			$this->cleanup(function () use ($user) {
-				$this->sql('DELETE FROM remote_user WHERE remote_username = ?', $user);
-			});
+			list($user, $password) = $this->remoteUser();
 			$this->api = new RemoteApiClient(test_config('ISPC_URL').'/remote/json.php');
 			$this->api->login($user, $password);
 		}
