@@ -470,12 +470,14 @@ class remoting_mail extends remoting {
 			return false;
 		}
 
-		//* Check if there is no active mailbox with this address
-		$tmp = $app->db->queryOneRecord("SELECT count(mailuser_id) as number FROM mail_user WHERE postfix = 'y' AND email = ?", $params["source"]);
-		if($tmp['number'] > 0) {
-			throw new SoapFault('duplicate', 'There is already a mailbox with this email address.');
+		//* Check if there is no active mailbox with this address (a missing source keeps the stored one or fails the form check)
+		if(isset($params['source'])) {
+			$tmp = $app->db->queryOneRecord("SELECT count(mailuser_id) as number FROM mail_user WHERE postfix = 'y' AND email = ?", $params["source"]);
+			if($tmp['number'] > 0) {
+				throw new SoapFault('duplicate', 'There is already a mailbox with this email address.');
+			}
+			unset($tmp);
 		}
-		unset($tmp);
 
 		$affected_rows = $this->insertQuery('../mail/form/mail_alias.tform.php', $client_id, $params, 'mail:mail_alias:on_after_insert');
 		$this->mail_domain_owner('mail_forwarding', $affected_rows);
@@ -493,12 +495,14 @@ class remoting_mail extends remoting {
 			return false;
 		}
 
-		//* Check if there is no active mailbox with this address
-		$tmp = $app->db->queryOneRecord("SELECT count(mailuser_id) as number FROM mail_user WHERE postfix = 'y' AND email = ?", $params["source"]);
-		if($tmp['number'] > 0) {
-			throw new SoapFault('duplicate', 'There is already a mailbox with this email address.');
+		//* Check if there is no active mailbox with this address (a missing source keeps the stored one or fails the form check)
+		if(isset($params['source'])) {
+			$tmp = $app->db->queryOneRecord("SELECT count(mailuser_id) as number FROM mail_user WHERE postfix = 'y' AND email = ?", $params["source"]);
+			if($tmp['number'] > 0) {
+				throw new SoapFault('duplicate', 'There is already a mailbox with this email address.');
+			}
+			unset($tmp);
 		}
-		unset($tmp);
 
 		$affected_rows = $this->updateQuery('../mail/form/mail_alias.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'mail:mail_alias:on_after_update');
 		$this->mail_domain_owner('mail_forwarding', $primary_id);
