@@ -24,6 +24,8 @@ English text of the field's error message, for example `Invalid value for the fi
   valid answer).
 - `dns_zone_set_dnssec`: when `client_id` gives the zone another owner, the records of the zone get that owner
   too, like with `dns_zone_update` (before: the records stayed with the previous owner; remote API v1 keeps that).
+- `mail_relay_domain_add`, `mail_relay_domain_update`: a relay domain that exists already on the server is
+  refused with `domain_error_unique` (before: `database_error` with the failed query).
 
 ## ISPConfig 3.3.3
 
