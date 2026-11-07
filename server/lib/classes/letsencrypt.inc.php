@@ -474,13 +474,24 @@ class letsencrypt {
 
 		if($use_acme) {
 			if(!$migration_mode) {
-				//* the certificate of the server host name is installed as the certificate of the ISPConfig services, the website links to it
-				$server_cert = isset($server_config['hostname']) && strtolower($main_domain) == strtolower($server_config['hostname']);
-				if($server_cert) {
-					$renew_hook = is_file('/usr/local/bin/letsencrypt_renew_hook.sh') ? '/usr/local/bin/letsencrypt_renew_hook.sh' : '';
-					$letsencrypt_cmd = $this->get_acme_command($certificate_domains, '/usr/local/ispconfig/interface/ssl/ispserver.key', $bundle_file, '/usr/local/ispconfig/interface/ssl/ispserver.crt', $server_type, $desired_signature_type, $renew_hook);
+				//* a website named like the server host name shares its certificate with the ISPConfig services when the server config says so:
+				//* 'server' installs it as the server certificate and links the website files to it, 'website' links the server files to the website
+				$server_key = '/usr/local/ispconfig/interface/ssl/ispserver.key';
+				$server_crt = '/usr/local/ispconfig/interface/ssl/ispserver.crt';
+				$host_cert = isset($server_config['hostname'], $web_config['le_server_hostname_cert']) && strtolower($main_domain) == strtolower($server_config['hostname']) ? $web_config['le_server_hostname_cert'] : 'n';
+				$renew_hook = in_array($host_cert, ['server', 'website']) && is_file('/usr/local/bin/letsencrypt_renew_hook.sh') ? '/usr/local/bin/letsencrypt_renew_hook.sh' : '';
+				if($host_cert == 'server') {
+					//* links of the server files become copies, so that acme.sh does not write into the files they point to
+					foreach([$server_key, $server_crt] as $file) {
+						if(@is_link($file)) {
+							$source = realpath($file);
+							unlink($file);
+							if($source && copy($source, $file)) chmod($file, $file == $server_key ? 0600 : 0644);
+						}
+					}
+					$letsencrypt_cmd = $this->get_acme_command($certificate_domains, $server_key, $bundle_file, $server_crt, $server_type, $desired_signature_type, $renew_hook);
 				} else {
-					$letsencrypt_cmd = $this->get_acme_command($certificate_domains, $key_file, $bundle_file, $crt_file, $server_type, $desired_signature_type);
+					$letsencrypt_cmd = $this->get_acme_command($certificate_domains, $key_file, $bundle_file, $crt_file, $server_type, $desired_signature_type, $renew_hook);
 				}
 				// Cleanup ssl cert symlinks, if exists so that amcme.sh can install copies of its files to the target location
 				if(@is_link($key_file)) unlink($key_file);
@@ -496,9 +507,12 @@ class letsencrypt {
 					$app->log("Let's Encrypt SSL Cert for " . $main_domain . ' via acme.sh could not be issued. Used command: ' . $letsencrypt_cmd . "\nOutput (last lines):\n" . $output, LOGLEVEL_WARN);
 					return false;
 				}
-				if($server_cert) {
-					$this->link_file($key_file, '/usr/local/ispconfig/interface/ssl/ispserver.key');
-					$this->link_file($crt_file, '/usr/local/ispconfig/interface/ssl/ispserver.crt');
+				if($host_cert == 'server') {
+					$this->link_file($key_file, $server_key);
+					$this->link_file($crt_file, $server_crt);
+				} elseif($host_cert == 'website') {
+					$this->link_file($server_key, $key_file);
+					$this->link_file($server_crt, $crt_file);
 				}
 			}
 			// acme.sh directly installs a copy of the certificate at the place we expect them to be, so we are done here
