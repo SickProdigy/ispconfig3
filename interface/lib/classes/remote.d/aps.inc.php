@@ -47,10 +47,14 @@ class remoting_aps extends remoting {
 		$app->load('aps_crawler');
 		
 		$aps = new ApsCrawler($app, true); // true = Interface mode, false = Server mode
-		$aps->startCrawler();
-		$aps->parseFolderToDB();
-		$aps->fixURLs();
-	
+		try {
+			$aps->startCrawler();
+			$aps->parseFolderToDB();
+			$aps->fixURLs();
+		} catch(Exception $e) {
+			throw new SoapFault('package_error', $e->getMessage());
+		}
+
 		return true;
 	}
 	

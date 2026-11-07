@@ -607,6 +607,8 @@ class ApsCrawler extends ApsBase
 		catch(Exception $e)
 		{
 			$app->log($this->log_prefix.$e->getMessage(), LOGLEVEL_ERROR);
+			//* the remote API answers with a fault, not with the error page
+			if(defined('REMOTE_API_CALL')) throw $e;
 			$app->error($e->getMessage());
 			return false;
 		}
@@ -640,6 +642,8 @@ class ApsCrawler extends ApsBase
 		catch(Exception $e)
 		{
 			$app->log($this->log_prefix.$e->getMessage(), LOGLEVEL_ERROR);
+			//* the remote API answers with a fault, not with the error page
+			if(defined('REMOTE_API_CALL')) throw $e;
 			$app->error($e->getMessage());
 			return false;
 		}

@@ -36,6 +36,8 @@ English text of the field's error message, for example `Invalid value for the fi
   its password hash failed there).
 - `sites_aps_instance_delete`: `keep_database` also takes 1, '1', 'y', 'yes' and 'true' (before: only boolean
   true kept the database; any other value deleted it).
+- `sites_aps_update_package_list`: an error of the package crawler is returned as the fault `package_error`
+  (before: the HTML error page of the panel).
 
 ## ISPConfig 3.3.3
 
