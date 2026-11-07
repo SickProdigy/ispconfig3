@@ -42,6 +42,10 @@ English text of the field's error message, for example `Invalid value for the fi
   `log_retention`, `pm_max_children`, `pm_start_servers`, `pm_min_spare_servers` and `pm_max_spare_servers` keep
   their stored values when they are not sent; a value sent empty still gets the default (before: a value that was
   not sent was reset to 30, 10, 2, 1 and 5; remote API v1 keeps that).
+- The get, update and delete functions of mail aliases, forwards, catchalls, alias domains, whitelist and
+  blacklist entries act on records of their own type only: `-1` and filters return only that type, the ID of
+  another type returns nothing, and update and delete refuse it with `invalid_id` (before: any record of the
+  table, e.g. `mail_alias_delete` deleted a forward; remote API v1 keeps that).
 
 ## ISPConfig 3.3.3
 
