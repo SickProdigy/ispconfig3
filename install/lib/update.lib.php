@@ -360,6 +360,37 @@ function updateDbAndIni() {
 				$tpl_ini_array[$tmp_section_name][$tmp_var_name] = $tmp_var_content;
 			}
 		}
+		//* 3.3.3 linked the Let's Encrypt files of the website named like the host name to the server certificate, such a server keeps that;
+		//* server files that link back to the website were set up by the admin, 3.3.3 turned them into a loop
+		if(!isset($old_ini_array['web']['le_server_hostname_cert'])) {
+			$tmp_server_key = $conf['ispconfig_install_dir'] . '/interface/ssl/ispserver.key';
+			$tmp_recs = $inst->db->queryAllRecords("SELECT document_root FROM ?? WHERE server_id = ? AND domain = ? AND ssl_letsencrypt = 'y'", $conf['mysql']['database'] . '.web_domain', $conf['server_id'], strtolower($tpl_ini_array['server']['hostname']));
+			foreach(is_array($tmp_recs) ? $tmp_recs : [] as $tmp_rec) {
+				foreach(glob($tmp_rec['document_root'] . '/ssl/*-le.key') ?: [] as $tmp_file) {
+					if(@readlink($tmp_file) != $tmp_server_key) continue;
+					if(!is_link($tmp_server_key)) {
+						$tpl_ini_array['web']['le_server_hostname_cert'] = 'server';
+						continue;
+					}
+					if(readlink($tmp_server_key) != $tmp_file) continue;
+					$tpl_ini_array['web']['le_server_hostname_cert'] = 'website';
+					//* the website files get the certificate that acme.sh keeps
+					$tmp_domain = basename($tmp_file, '-le.key');
+					foreach([$tmp_domain . '_ecc', $tmp_domain] as $tmp_dir) {
+						$tmp_dir = '/root/.acme.sh/' . $tmp_dir;
+						if(!is_file($tmp_dir . '/' . $tmp_domain . '.key') || !is_file($tmp_dir . '/fullchain.cer')) continue;
+						$tmp_crt = substr($tmp_file, 0, -4) . '.crt';
+						unlink($tmp_file);
+						copy($tmp_dir . '/' . $tmp_domain . '.key', $tmp_file);
+						chmod($tmp_file, 0600);
+						if(is_link($tmp_crt)) unlink($tmp_crt);
+						copy($tmp_dir . '/fullchain.cer', $tmp_crt);
+						break;
+					}
+				}
+			}
+			unset($tmp_server_key, $tmp_recs, $tmp_rec, $tmp_file, $tmp_domain, $tmp_dir, $tmp_crt);
+		}
 	}
 
 	$new_ini = array_to_ini($tpl_ini_array);

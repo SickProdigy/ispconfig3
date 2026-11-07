@@ -255,6 +255,12 @@
                     </select></div>
                 </div>
                 <div class="form-group">
+                    <label for="le_server_hostname_cert" class="col-sm-3 control-label">{tmpl_var name='le_server_hostname_cert_txt'}</label>
+                    <div class="col-sm-9"><select name="le_server_hostname_cert" id="le_server_hostname_cert" class="form-control">
+                        {tmpl_var name='le_server_hostname_cert'}
+                    </select><p class="help-block">{tmpl_var name='le_server_hostname_cert_note_txt'}</p></div>
+                </div>
+                <div class="form-group">
                     <div class="col-sm-9 col-sm-offset-3"><label class="control-label control-label-plain"><tmpl_var name="le_delete_on_site_remove">  <tmpl_var name="le_delete_on_site_remove_txt"></label></div>
                 </div>
                 <div class="form-group">

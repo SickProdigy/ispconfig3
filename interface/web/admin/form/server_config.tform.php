@@ -1764,6 +1764,12 @@ $form["tabs"]['web'] = array(
 			'default' => 'ECDSA',
 			'value' => array('RSA' => 'RSA (RSA encryption with SHA-256)', 'ECDSA' => 'ECDSA (Elliptic Curve Digital Signature Algorithm)')
 		),
+		'le_server_hostname_cert' => array(
+			'datatype' => 'VARCHAR',
+			'formtype' => 'SELECT',
+			'default' => 'n',
+			'value' => array('n' => 'le_server_hostname_cert_n_txt', 'server' => 'le_server_hostname_cert_server_txt', 'website' => 'le_server_hostname_cert_website_txt')
+		),
 		'le_delete_on_site_remove' => array(
 			'datatype' => 'VARCHAR',
 			'formtype' => 'CHECKBOX',

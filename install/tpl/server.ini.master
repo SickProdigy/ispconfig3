@@ -109,6 +109,7 @@ php_ini_path_cgi=/etc/php5/cgi/php.ini
 check_apache_config=y
 enable_sni=y
 skip_le_check=n
+le_server_hostname_cert=n
 enable_ip_wildcard=y
 overtraffic_notify_admin=y
 overtraffic_notify_reseller=y

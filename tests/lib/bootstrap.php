@@ -167,6 +167,12 @@ class TestContext {
 			return $v === null ? 'NULL' : "'".$db->real_escape_string((string)$v)."'";
 		}, $query);
 		$result = $db->query($query);
+		// an update restarts the database server: connect again once
+		if($result === false && in_array($db->errno, array(2006, 2013))) {
+			$this->db = null;
+			$db = $this->db();
+			$result = $db->query($query);
+		}
 		if($result === false) throw new Exception('SQL error: '.$db->error.' in: '.$query);
 		return $result === true ? array() : $result->fetch_all(MYSQLI_ASSOC);
 	}
