@@ -3146,7 +3146,7 @@ class system{
 					$group = $matches[2];
 
 					// Validate username and group to prevent path traversal
-					if(!preg_match('/^[a-z0-9_][a-z0-9_-]*$/i', $username) || !preg_match('/^[a-z0-9_][a-z0-9_-]*$/i', $group)) {
+					if(!preg_match('/^[a-z0-9_][a-z0-9_.-]*$/i', $username) || !preg_match('/^[a-z0-9_][a-z0-9_.-]*$/i', $group)) {
 						$app->log('Invalid username or group format: '.$username.':'.$group, LOGLEVEL_WARN);
 						continue;
 					}
@@ -3433,7 +3433,7 @@ class system{
 	}
 
 	private function check_run_as_user($username) {
-		if(preg_match('/^[a-zA-Z0-9_\-]+$/', $username)) {
+		if(preg_match('/^[a-zA-Z0-9_.\-]+$/', $username)) {
 			return true;
 		} else{
 			return false;
