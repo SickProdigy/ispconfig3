@@ -29,6 +29,9 @@ English text of the field's error message, for example `Invalid value for the fi
 - `sites_aps_get_package_details`, `sites_aps_get_package_settings`, `sites_aps_get_package_file`: the answer is
   for the newest version of the package, like the panel shows it (before: the given version; remote API v1 keeps
   that). Text that is already UTF-8 is no longer encoded a second time.
+- `sites_aps_install_package`: `main_domain` = `www.<domain>` installs into the website `<domain>` with the
+  subdomain www (before: always refused with `error_main_domain`). Like in the panel, `main_domain` must be a
+  website, vhost subdomain or vhost alias domain with a document root (before: any web domain record).
 
 ## ISPConfig 3.3.3
 

@@ -280,22 +280,21 @@ class remoting_aps extends remoting {
 			return false;
 		}
 	
+		//* the websites the panel offers; www.<domain> is the website <domain> with the subdomain www
+		$sql = "SELECT * FROM web_domain WHERE domain = ? AND document_root != '' AND type IN ('vhost', 'vhostsubdomain', 'vhostalias')";
 		if (substr($params['main_domain'], 0, 4) == 'www.') {
-			$domain = substr($params['main_domain'], 4);
-			$sql = "SELECT * FROM web_domain WHERE domain = ? AND subdomain=?";
-			$domain = $app->db->queryOneRecord($sql, $domain, 'www');
+			$domain = $app->db->queryOneRecord($sql . " AND subdomain = ?", substr($params['main_domain'], 4), 'www');
 		}
 		else {
-			$sql = "SELECT * FROM web_domain WHERE domain = ?";
 			$domain = $app->db->queryOneRecord($sql, $params['main_domain']);
 		}
-	
+
 		if (!$domain) {
 			throw new SoapFault('invalid parameters', 'No valid domain given.');
 			return false;
 		}
-	
-		$domains = array($domain['domain']); // Simulate correct Domain-List
+
+		$domains = array($params['main_domain']); // Simulate correct Domain-List
 		$result = $gui->validateInstallerInput($params, $details, $domains, $settings);
 		if(empty($result['error']))
 		{
