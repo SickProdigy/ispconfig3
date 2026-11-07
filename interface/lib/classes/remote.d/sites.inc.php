@@ -503,14 +503,8 @@ class remoting_sites extends remoting {
 		$this->check_web_domain_type($primary_id, 'vhost');
 		$params['type'] = 'vhost';
 
-		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
-
-		//* Set a few defaults for nginx servers
-		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
-		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
-		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
-		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		$params = $this->web_domain_update_defaults($params);
 
 		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
@@ -545,6 +539,15 @@ class remoting_sites extends remoting {
 		global $app;
 		$rec = $app->db->queryOneRecord('SELECT type FROM web_domain WHERE domain_id = ?', $app->functions->intval($primary_id));
 		return is_array($rec) ? $rec['type'] : '';
+	}
+
+	//* An update gives log_retention and the PHP-FPM values of nginx their defaults only when they are sent empty,
+	//* values that are not sent keep the stored ones (remote API v1: they get the defaults too)
+	private function web_domain_update_defaults($params) {
+		foreach(array('log_retention' => 30, 'pm_max_children' => 10, 'pm_start_servers' => 2, 'pm_min_spare_servers' => 1, 'pm_max_spare_servers' => 5) as $key => $value) {
+			if(isset($params[$key]) ? $params[$key] == '' : $this->api_v1()) $params[$key] = $value;
+		}
+		return $params;
 	}
 
 	//* Refuses the id of a web_domain record of another type
@@ -620,14 +623,8 @@ class remoting_sites extends remoting {
 		$this->check_web_domain_type($primary_id, 'vhostalias');
 		$params['type'] = 'vhostalias';
 
-		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
-
-		//* Set a few defaults for nginx servers
-		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
-		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
-		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
-		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		$params = $this->web_domain_update_defaults($params);
 
 		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'sites:web_vhost_domain:on_after_update');
 		return $affected_rows;
@@ -699,14 +696,8 @@ class remoting_sites extends remoting {
 		$this->check_web_domain_type($primary_id, 'vhostsubdomain');
 		$params['type'] = 'vhostsubdomain';
 
-		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
-
-		//* Set a few defaults for nginx servers
-		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
-		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
-		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
-		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		$params = $this->web_domain_update_defaults($params);
 
 		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'sites:web_vhost_domain:on_after_update');
 		return $affected_rows;

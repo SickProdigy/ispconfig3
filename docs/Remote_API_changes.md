@@ -38,6 +38,10 @@ English text of the field's error message, for example `Invalid value for the fi
   true kept the database; any other value deleted it).
 - `sites_aps_update_package_list`: an error of the package crawler is returned as the fault `package_error`
   (before: the HTML error page of the panel).
+- `sites_web_domain_update`, `sites_web_vhost_aliasdomain_update`, `sites_web_vhost_subdomain_update`:
+  `log_retention`, `pm_max_children`, `pm_start_servers`, `pm_min_spare_servers` and `pm_max_spare_servers` keep
+  their stored values when they are not sent; a value sent empty still gets the default (before: a value that was
+  not sent was reset to 30, 10, 2, 1 and 5; remote API v1 keeps that).
 
 ## ISPConfig 3.3.3
 
