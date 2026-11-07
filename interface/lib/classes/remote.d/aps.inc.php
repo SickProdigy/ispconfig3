@@ -354,7 +354,7 @@ class remoting_aps extends remoting {
 			return false;
 		}
 	
-		$gui->deleteInstance($primary_id, (isset($params['keep_database']) && ($params['keep_database'] === true)));
+		$gui->deleteInstance($primary_id, (isset($params['keep_database']) && in_array($params['keep_database'], array(true, 1, '1', 'y', 'yes', 'true'), true)));
 	
 		return true;
 	}

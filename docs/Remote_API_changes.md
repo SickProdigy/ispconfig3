@@ -34,6 +34,8 @@ English text of the field's error message, for example `Invalid value for the fi
   website, vhost subdomain or vhost alias domain with a document root (before: any web domain record).
 - `sites_aps_install_package`: the database user of the instance also works with MySQL 8 (before: the query for
   its password hash failed there).
+- `sites_aps_instance_delete`: `keep_database` also takes 1, '1', 'y', 'yes' and 'true' (before: only boolean
+  true kept the database; any other value deleted it).
 
 ## ISPConfig 3.3.3
 
