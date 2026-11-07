@@ -423,7 +423,8 @@ class remoting {
 		// set a few values for compatibility with tform actions, mostly used by plugins
 		$this->oldDataRecord = $old_rec;
 		$this->id = $primary_id;
-		$this->dataRecord = $params;
+		//* the plugins get the whole record, also when only some fields are sent
+		$this->dataRecord = $app->functions->array_merge((array)$old_rec, $params);
 
 		$app->db->query($sql);
 

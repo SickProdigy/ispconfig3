@@ -12,6 +12,10 @@ English text of the field's error message, for example `Invalid value for the fi
 - All add functions: an empty value of a select or radio field without an empty option (for example `ssl_country`
   of a website) is handled like a field that is not sent (3.3.3: refused with `Invalid value for the field
   <field>.`).
+- All update functions: the plugins that run after the update see the stored record together with the sent fields.
+  An update that sends only some fields no longer has side effects of the missing ones; for example
+  `mail_domain_update` without `domain` renamed every mailbox, forward and mailing list of the domain to
+  `<local part>@` (before: only callers that sent the whole record were safe).
 
 ## ISPConfig 3.3.3
 
