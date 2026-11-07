@@ -22,6 +22,8 @@ English text of the field's error message, for example `Invalid value for the fi
   removed.
 - `openvz_get_free_ip`: without a free address the fault `no_free_ip` is returned (before: a PHP error and no
   valid answer).
+- `dns_zone_set_dnssec`: when `client_id` gives the zone another owner, the records of the zone get that owner
+  too, like with `dns_zone_update` (before: the records stayed with the previous owner; remote API v1 keeps that).
 
 ## ISPConfig 3.3.3
 

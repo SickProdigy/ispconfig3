@@ -854,7 +854,10 @@ class remoting_dns extends remoting {
 		}
 		$params["dnssec_wanted"] = "Y";
 		$params["dnssec_algo"] = $algo;
+		$old = $app->db->queryOneRecord('SELECT sys_userid, sys_groupid FROM dns_soa WHERE id = ?', $app->functions->intval($primary_id));
 		$affected_rows = $this->updateQuery('../dns/form/dns_soa.tform.php', $client_id, $primary_id, $params);
+		$new = $app->db->queryOneRecord('SELECT sys_userid, sys_groupid FROM dns_soa WHERE id = ?', $app->functions->intval($primary_id));
+		if(is_array($old) && is_array($new) && ($old['sys_userid'] != $new['sys_userid'] || $old['sys_groupid'] != $new['sys_groupid'])) $this->dns_rr_zone_owner('zone', $primary_id);
 		if($update_serial) {
 			$this->increase_serial($session_id, $client_id, ["zone" => $primary_id]);
 
