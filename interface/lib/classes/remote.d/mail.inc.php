@@ -101,9 +101,17 @@ class remoting_mail extends remoting {
 	//* Delete a mail domain
 	public function mail_domain_delete($session_id, $primary_id)
 	{
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'mail_domain_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
+		}
+		//* the records that belong to it are deleted first, like in the panel (remote API v1: only the record)
+		$rec = $this->api_v1() ? false : $app->db->queryOneRecord('SELECT * FROM mail_domain WHERE domain_id = ?', $app->functions->intval($primary_id));
+		if(is_array($rec)) {
+			$app->uses('tools_mail');
+			$app->tools_mail->delete_mail_domain_records($rec);
 		}
 		$affected_rows = $this->deleteQuery('../mail/form/mail_domain.tform.php', $primary_id, 'mail:mail_domain:on_after_delete');
 		return $affected_rows;
@@ -309,10 +317,18 @@ class remoting_mail extends remoting {
 	//* Delete mail user
 	public function mail_user_delete($session_id, $primary_id)
 	{
+		global $app;
+
 		if (!$this->checkPerm($session_id, 'mail_user_delete'))
 		{
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
+		}
+		//* the records that belong to it are deleted first, like in the panel (remote API v1: only the record)
+		$rec = $this->api_v1() ? false : $app->db->queryOneRecord('SELECT * FROM mail_user WHERE mailuser_id = ?', $app->functions->intval($primary_id));
+		if(is_array($rec)) {
+			$app->uses('tools_mail');
+			$app->tools_mail->delete_mail_user_records($rec);
 		}
 		$affected_rows = $this->deleteQuery('../mail/form/mail_user.tform.php', $primary_id, 'mail:mail_user:on_after_delete');
 		return $affected_rows;

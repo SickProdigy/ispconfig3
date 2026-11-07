@@ -46,6 +46,10 @@ English text of the field's error message, for example `Invalid value for the fi
   blacklist entries act on records of their own type only: `-1` and filters return only that type, the ID of
   another type returns nothing, and update and delete refuse it with `invalid_id` (before: any record of the
   table, e.g. `mail_alias_delete` deleted a forward; remote API v1 keeps that).
+- `mail_domain_delete` deletes the forwards and aliases, fetchmail accounts, mailboxes with their filters,
+  spamfilter users with their white- and blacklist entries and the mailing lists of the domain, and
+  `mail_user_delete` deletes the spamfilter user, the filters and the fetchmail accounts of the mailbox, like the
+  panel (before: only the domain or mailbox record; remote API v1 keeps that).
 
 ## ISPConfig 3.3.3
 
