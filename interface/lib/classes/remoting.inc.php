@@ -200,6 +200,8 @@ class remoting {
 		//* load the user profile of the client
 		$app->remoting_lib->loadUserProfile($reseller_id);
 
+		$params = $this->unset_empty_selects($params);
+
 		//* Get the SQL query
 		$sql = $app->remoting_lib->getSQL($params, 'INSERT', 0);
 
@@ -268,6 +270,20 @@ class remoting {
 		return $insert_id;
 	}
 
+	//* an empty value of a select field without an empty option is handled like a field that is not sent (loaded form)
+	private function unset_empty_selects($params)
+	{
+		global $app;
+
+		if(!is_array($params)) return $params;
+		foreach($app->remoting_lib->formDef['fields'] as $key => $field) {
+			if(!isset($params[$key]) || $params[$key] !== '' || !in_array($field['formtype'], array('SELECT', 'RADIO'))) continue;
+			$options = $app->remoting_lib->getFieldOptions($field, $params, '', true);
+			if(is_array($options) && !array_key_exists('', $options)) unset($params[$key]);
+		}
+		return $params;
+	}
+
 	protected function insertQuery($formdef_file, $client_id, $params, $event_identifier = '')
 	{
 		$sql = $this->insertQueryPrepare($formdef_file, $client_id, $params);
@@ -286,6 +302,8 @@ class remoting {
 
 		//* Load the form definition
 		$app->remoting_lib->loadFormDef($formdef_file);
+
+		$params = $this->unset_empty_selects($params);
 
 		//* Get the SQL query
 		$sql = $app->remoting_lib->getSQL($params, 'INSERT', 0);
