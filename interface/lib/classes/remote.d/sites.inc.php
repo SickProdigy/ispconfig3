@@ -541,6 +541,12 @@ class remoting_sites extends remoting {
 		return is_array($rec) ? $rec['type'] : '';
 	}
 
+	//* The child and vhost domain forms take their variant from the session, like the panel pages set it
+	//* (remote API v1: the alias domain and website variants)
+	private function web_form_variant($key, $type) {
+		if(!$this->api_v1()) $_SESSION['s']['var'][$key] = $type;
+	}
+
 	//* An update gives log_retention and the PHP-FPM values of nginx their defaults only when they are sent empty,
 	//* values that are not sent keep the stored ones (remote API v1: they get the defaults too)
 	private function web_domain_update_defaults($params) {
@@ -583,6 +589,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'aliasdomain');
 		return $this->web_domain_get_type('../sites/form/web_vhost_domain.tform.php', $primary_id, 'vhostalias');
 	}
 
@@ -594,6 +601,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'aliasdomain');
 
 		//* Set a few params to "not empty" values which get overwritten by the sites_web_domain_plugin
 		if($params['document_root'] == '') $params['document_root'] = '-';
@@ -620,6 +628,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'aliasdomain');
 		$this->check_web_domain_type($primary_id, 'vhostalias');
 		$params['type'] = 'vhostalias';
 
@@ -639,6 +648,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'aliasdomain');
 		$app->uses('tools_sites');
 		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
@@ -656,6 +666,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'subdomain');
 		return $this->web_domain_get_type('../sites/form/web_vhost_domain.tform.php', $primary_id, 'vhostsubdomain');
 	}
 
@@ -667,6 +678,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'subdomain');
 
 		//* Set a few params to "not empty" values which get overwritten by the sites_web_domain_plugin
 		if($params['document_root'] == '') $params['document_root'] = '-';
@@ -693,6 +705,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'subdomain');
 		$this->check_web_domain_type($primary_id, 'vhostsubdomain');
 		$params['type'] = 'vhostsubdomain';
 
@@ -712,6 +725,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'subdomain');
 		$app->uses('tools_sites');
 		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
@@ -778,6 +792,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('childdomain_type', 'subdomain');
 		return $this->web_domain_get_type('../sites/form/web_childdomain.tform.php', $primary_id, 'subdomain');
 	}
 
@@ -788,6 +803,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('childdomain_type', 'subdomain');
 		return $this->insertQuery('../sites/form/web_childdomain.tform.php', $client_id, $params);
 	}
 
@@ -798,6 +814,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('childdomain_type', 'subdomain');
 		$this->check_web_domain_type($primary_id, 'subdomain');
 		$params['type'] = 'subdomain';
 		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $this->child_client_id($client_id), $primary_id, $params);
@@ -812,6 +829,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('childdomain_type', 'subdomain');
 		$affected_rows = $this->deleteQuery('../sites/form/web_childdomain.tform.php', $primary_id);
 		return $affected_rows;
 	}

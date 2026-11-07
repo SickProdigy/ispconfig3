@@ -53,6 +53,10 @@ English text of the field's error message, for example `Invalid value for the fi
 - `mail_domain_update`: when `client_id` gives the domain another client, the mailboxes, forwards, spamfilter
   users and white- and blacklist entries of the domain get that client too, like in the panel (before: only the
   domain changed its owner unless `client_group_id` was sent as well; remote API v1 keeps that).
+- `sites_web_subdomain_*`, `sites_web_vhost_subdomain_*`, `sites_web_vhost_aliasdomain_*`: the record is checked
+  with the subdomain or alias domain form of the panel, so a wildcard subdomain such as `*.example.com` is
+  accepted and the website-only fields are not part of the vhost subdomain and alias domain records (before: the
+  alias domain or website form; a wildcard subdomain was refused; remote API v1 keeps that).
 
 ## ISPConfig 3.3.3
 
