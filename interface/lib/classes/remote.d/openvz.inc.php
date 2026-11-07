@@ -164,7 +164,7 @@ class remoting_openvz extends remoting {
 			$tmp = $app->db->queryOneRecord("SELECT ip_address_id, server_id, ip_address FROM openvz_ip WHERE reserved = 'n' AND vm_id = 0 LIMIT 0,1");
 		}
 
-		if(count($tmp) > 0) {
+		if(is_array($tmp)) {
 			return $tmp;
 		} else {
 			throw new SoapFault('no_free_ip', 'There is no free IP available.');
@@ -291,7 +291,7 @@ class remoting_openvz extends remoting {
 		$vtpl = $app->db->queryOneRecord("SELECT * FROM openvz_template WHERE template_id = ?", $template_id);
 
 		//* Get the IP address and server_id
-		if($override_params['server_id'] > 0) {
+		if(isset($override_params['server_id']) && $override_params['server_id'] > 0) {
 			$vmip = $app->db->queryOneRecord("SELECT ip_address_id, server_id, ip_address FROM openvz_ip WHERE reserved = 'n' AND vm_id = 0 AND server_id = ? LIMIT 0,1", $override_params['server_id']);
 		} else {
 			$vmip = $app->db->queryOneRecord("SELECT ip_address_id, server_id, ip_address FROM openvz_ip WHERE reserved = 'n' AND vm_id = 0 LIMIT 0,1");

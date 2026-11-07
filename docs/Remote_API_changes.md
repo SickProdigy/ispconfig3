@@ -20,6 +20,8 @@ English text of the field's error message, for example `Invalid value for the fi
   and a JSON example; the documentation in `remoting_client/API-docs` is generated from them as Markdown
   (`remoting_client/API-docs/README.md`, one page per function). The old HTML pages and `rest_example.php` are
   removed.
+- `openvz_get_free_ip`: without a free address the fault `no_free_ip` is returned (before: a PHP error and no
+  valid answer).
 
 ## ISPConfig 3.3.3
 
