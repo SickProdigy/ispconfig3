@@ -190,6 +190,12 @@ class remoting {
 
 	//** protected functions -----------------------------------------------------------------------------------
 
+	//* true when config.inc.php selects the behaviour of remote API version 1
+	protected function api_v1() {
+		global $conf;
+		return isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2;
+	}
+
 	protected function klientadd($formdef_file, $reseller_id, $params)
 	{
 		global $app;

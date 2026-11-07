@@ -262,12 +262,6 @@ class remoting_dns extends remoting {
 		return $soa['server_id'];
 	}
 
-	//* Remote API v1: records keep the owner given by client_id
-	private function api_v1() {
-		global $conf;
-		return isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2;
-	}
-
 	//* Records belong to the owner of their zone, as in the panel; $column 'id' for one record, 'zone' for all records of a zone
 	private function dns_rr_zone_owner($column, $id) {
 		global $app;

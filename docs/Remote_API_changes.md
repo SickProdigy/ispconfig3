@@ -26,6 +26,9 @@ English text of the field's error message, for example `Invalid value for the fi
   too, like with `dns_zone_update` (before: the records stayed with the previous owner; remote API v1 keeps that).
 - `mail_relay_domain_add`, `mail_relay_domain_update`: a relay domain that exists already on the server is
   refused with `domain_error_unique` (before: `database_error` with the failed query).
+- `sites_aps_get_package_details`, `sites_aps_get_package_settings`, `sites_aps_get_package_file`: the answer is
+  for the newest version of the package, like the panel shows it (before: the given version; remote API v1 keeps
+  that). Text that is already UTF-8 is no longer encoded a second time.
 
 ## ISPConfig 3.3.3
 
