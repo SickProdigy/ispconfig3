@@ -57,6 +57,12 @@ English text of the field's error message, for example `Invalid value for the fi
   with the subdomain or alias domain form of the panel, so a wildcard subdomain such as `*.example.com` is
   accepted and the website-only fields are not part of the vhost subdomain and alias domain records (before: the
   alias domain or website form; a wildcard subdomain was refused; remote API v1 keeps that).
+- `sites_web_aliasdomain_add`, `sites_web_subdomain_add`, `sites_web_vhost_aliasdomain_add`,
+  `sites_web_vhost_subdomain_add` store their own record type, a sent `type` is ignored. `sites_web_domain_get`
+  returns websites only (`-1` lists no child domains, the ID of another type returns nothing). The delete
+  functions of websites, alias domains and subdomains and `sites_web_domain_set_status` refuse the ID of another
+  record type with `invalid_id` (before: the type was not checked, e.g. `sites_web_aliasdomain_delete` deleted a
+  website; remote API v1 keeps that).
 
 ## ISPConfig 3.3.3
 
