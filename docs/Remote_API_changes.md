@@ -32,6 +32,8 @@ English text of the field's error message, for example `Invalid value for the fi
 - `sites_aps_install_package`: `main_domain` = `www.<domain>` installs into the website `<domain>` with the
   subdomain www (before: always refused with `error_main_domain`). Like in the panel, `main_domain` must be a
   website, vhost subdomain or vhost alias domain with a document root (before: any web domain record).
+- `sites_aps_install_package`: the database user of the instance also works with MySQL 8 (before: the query for
+  its password hash failed there).
 
 ## ISPConfig 3.3.3
 
