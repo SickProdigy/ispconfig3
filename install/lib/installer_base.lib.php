@@ -746,7 +746,7 @@ class installer_base extends stdClass {
 			$this->dbmaster->errorMessage = '';
 			$data = $this->dbmaster->queryAllRecords($query);
 			if($this->dbmaster->errorMessage != '') {
-				$this->error('Unable to get the user rights from the master database. Error: '.$this->dbmaster->errorMessage);
+				$this->warning('Unable to get the server users from the master database, their rights are not updated. Error: '.$this->dbmaster->errorMessage);
 				return;
 			}
 			//* A single server has no ispcsrv users, as they are only created for slave servers.
