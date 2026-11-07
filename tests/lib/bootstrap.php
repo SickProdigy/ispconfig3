@@ -135,6 +135,8 @@ class TestContext {
 	/* Runs a shell command, returns array(exit code, output incl. stderr) */
 	public function sh($cmd) {
 		exec($cmd.' 2>&1', $out, $code);
+		// the command may have changed files and symlinks, is_file() and friends must not answer from the caches
+		clearstatcache(true);
 		return array($code, implode("\n", $out));
 	}
 
@@ -200,8 +202,8 @@ class TestContext {
 			$done = (int)$this->sqlValue('SELECT updated FROM server WHERE server_id = ?', $server_id);
 			$last = (int)$this->sqlValue('SELECT IFNULL(MAX(datalog_id), 0) FROM sys_datalog WHERE server_id IN (0, ?)', $server_id);
 			if($done >= $last) {
-				// server.sh changed files, is_file() and friends must not answer from the stat cache
-				clearstatcache();
+				// server.sh changed files and symlinks, is_file() and friends must not answer from the caches
+				clearstatcache(true);
 				$this->assertNoDatalogErrors();
 				$this->ensurePanelAnswers();
 				return;
