@@ -46,6 +46,8 @@ class db
 	/**#@-*/
 
 	public $show_error_messages = false; // false in server, true in interface
+	public $errorNumber = 0; // last error number
+	public $errorMessage = ''; // last error message
 
 
 	/* old things - unused now ////
@@ -54,8 +56,6 @@ class db
 	private $record = array(); // last record fetched
 	private $autoCommit = 1;    // Autocommit Transactions
 	private $currentRow;  // current row number
-	public $errorNumber = 0; // last error number
-	public $errorMessage = ''; // last error message
 	private $errorLocation = '';// last error location
 	private $isConnected = false; // needed to know if we have a valid mysqli object from the constructor
 	////
@@ -500,6 +500,8 @@ class db
 
 		$mysql_error = (is_object($this->_iConnId) ? mysqli_error($this->_iConnId) : mysqli_connect_error());
 		$mysql_errno = (is_object($this->_iConnId) ? mysqli_errno($this->_iConnId) : mysqli_connect_errno());
+		$this->errorNumber = $mysql_errno;
+		$this->errorMessage = $mysql_error;
 
 		//$sAddMsg .= getDebugBacktrace();
 

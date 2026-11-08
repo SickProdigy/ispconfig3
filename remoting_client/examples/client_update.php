@@ -1,47 +1,46 @@
 <?php
+/**
+ * client_update
+ *
+ * Changes a client or reseller.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client
+ * - reseller_id: the ID of the reseller of the client (0: no reseller); used when the client has no
+ *   parent_client_id
+ * - params: the fields to change, see client_add (fields that are not sent keep their value). For a reseller
+ *   also send its limit_client, the record is checked with the reseller form only then.
+ *
+ * Returns: the number of changed records.
+ *
+ * Notes: Without password the password stays. template_additional is only changed when it is sent. locked and
+ * canceled lock or cancel the client (its websites, mail, ...) when the value changes. For a client with a
+ * master template, the fields the template sets can not be changed.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Parameters
-	$reseller_id = 1;
+	//* Set the function parameters.
 	$client_id = 1;
+	$reseller_id = 0;
+	$params = array(
+		'contact_name' => 'Smith',
+		'telephone' => '+49 30 7654321'
+	);
 
+	$affected_rows = $client->client_update($session_id, $client_id, $reseller_id, $params);
+	echo "Changed records: $affected_rows\n";
 
-	//* Get the client record
-	$client_record = $client->client_get($session_id, $client_id);
-
-	//* Change parameters
-	$client_record['country'] = 'de';
-	$client_record['username'] = 'mguy';
-	$client_record['contact_name'] = 'brush';
-
-	//* We set the client password to a empty string as we do not want to change it.
-	$client_record['password'] = '';
-
-	$affected_rows = $client->client_update($session_id, $c_id, $reseller_id, $client_record);
-
-	echo "Number of records that have been changed in the database: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

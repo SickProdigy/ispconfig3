@@ -1,50 +1,52 @@
 <?php
+/**
+ * dns_zone_add
+ *
+ * Adds a primary DNS zone (without records; dns_templatezone_add creates a zone with the records of a template).
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client that owns the zone (0: the admin)
+ * - params: the fields of the zone (see the example; fields that are not sent get the default of the panel form)
+ *
+ * Returns: the ID of the new zone.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
-	$client_id = 2;
+	$client_id = 1;
 	$params = array(
-		'server_id' => 1,
-		'origin' => 'test.intt.',
-		'ns' => 'one',
-		'mbox' => 'zonemaster.test.tld.',
-		'serial' => '1',
-		'refresh' => '28800',
-		'retry' => '7200',
-		'expire' => '604800',
-		'minimum' => '3600',
-		'ttl' => '3600',
-		'active' => 'y',
-		'xfer' => '',
-		'also_notify' => '',
-		'update_acl' => '',
+		'server_id' => 1, // the ID of the DNS server
+		'origin' => 'example.com.', // the zone name, a trailing dot is added when missing
+		'ns' => 'ns1.example.com.', // the primary name server (a host name, not an IP address)
+		'mbox' => 'hostmaster.example.com.', // the mailbox of the zone admin, @ written as .
+		'serial' => 2026110701, // YYYYMMDDnn
+		'refresh' => 7200, // seconds
+		'retry' => 540, // seconds
+		'expire' => 604800, // seconds
+		'minimum' => 3600, // seconds
+		'ttl' => 3600, // seconds
+		'xfer' => '', // IP addresses or networks that may transfer the zone, comma separated
+		'also_notify' => '', // IP addresses to notify on changes, comma separated
+		'update_acl' => '', // allow-update list: IP addresses, networks, key <name> or ACL names
+		'active' => 'Y', // 'Y' or 'N'
+		'dnssec_wanted' => 'N', // 'Y' signs the zone with DNSSEC
+		'dnssec_algo' => 'ECDSAP256SHA256' // 'ECDSAP256SHA256', 'NSEC3RSASHA1' or both, comma separated
 	);
 
-	$id = $client->dns_zone_add($session_id, $client_id, $params);
+	$zone_id = $client->dns_zone_add($session_id, $client_id, $params);
+	echo "Zone ID: $zone_id\n";
 
-	echo "DNS ID: ".$id."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

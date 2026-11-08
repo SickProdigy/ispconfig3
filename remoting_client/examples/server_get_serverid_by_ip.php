@@ -1,35 +1,35 @@
 <?php
+/**
+ * server_get_serverid_by_ip
+ *
+ * Finds the server that has an IP address (System > Server IP addresses).
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - ipaddress: the IPv4 or IPv6 address
+ *
+ * Returns: an array with server_id, or nothing (null) when no server has this address.
+ *
+ * Notes: Needs the remote permission "Server functions".
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
-	$ipaddress = '192.168.0.112';
+	$ipaddress = '192.0.2.10';
 
-	$record_record = $client->server_get_serverid_by_ip($session_id, $ipaddress);
+	$server = $client->server_get_serverid_by_ip($session_id, $ipaddress);
+	print_r($server);
 
-	print_r($record_record);
-	echo "<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

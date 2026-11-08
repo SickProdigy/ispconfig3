@@ -1,39 +1,34 @@
 <?php
+/**
+ * sites_web_domain_get
+ *
+ * Returns a website.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - primary_id: the ID of the website; -1 returns all web domains (also subdomains and alias domains, filter with
+ *   'type' => 'vhost'), an array of field => value (% as wildcard) works as filter
+ *
+ * Returns: the record as an array (with -1 or a filter: an array of records).
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
-	$domain_id = 2;
-	$domain_name = 'example.com';
+	$primary_id = 1;
 
-	// Lookup by ID.
-	$domain_record = $client->sites_web_domain_get($session_id, $domain_id);
+	$website = $client->sites_web_domain_get($session_id, $primary_id);
+	print_r($website);
 
-	// Lookup by name.
-	$domain_record = $client->sites_web_domain_get($session_id, array('domain' => $domain_name));
-
-	print_r($domain_record);
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

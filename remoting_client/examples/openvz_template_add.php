@@ -1,34 +1,45 @@
 <?php
+/**
+ * openvz_template_add
+ *
+ * Adds a template for virtual servers (VServer > VM Templates): the resources and limits that virtual servers
+ * made from it get.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client the record belongs to (0: the admin)
+ * - params: the fields of the template (see the example)
+ *
+ * Returns: the ID of the new template.
+ *
+ * Notes: Needs the remote permission "OpenVZ VM functions".
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
-	$client_id = 1;
+	$client_id = 0;
 	$params = array(
-		'template_name' => 'tone',
-		'diskspace' => 10,
-		'traffic' => -1,
-		'bandwidth' => -1,
-		'ram' => 256,
-		'ram_burst' => 512,
+		'template_name' => 'Small',
+		'diskspace' => 10, // GB
+		'ram' => 256, // MB
+		'ram_burst' => 512, // MB
 		'cpu_units' => 1000,
 		'cpu_num' => 4,
-		'cpu_limit' => 400,
-		'io_priority' => 4,
+		'cpu_limit' => 400, // %
+		'io_priority' => 4, // 0 to 7
+		'hostname' => 'vm{VEID}.example.com', // {VEID} is replaced by the VEID of the virtual server
+		'create_dns' => 'n',
+		'nameserver' => '8.8.8.8 8.8.4.4', // IP addresses separated by spaces
 		'active' => 'y',
-		'description' => 'howto',
+		'description' => '',
+		// resource limits: a number or 'unlimited', optionally as 'barrier:limit'
 		'numproc' => '999999:999999',
 		'numtcpsock' => '7999992:7999992',
 		'numothersock' => '7999992:7999992',
@@ -51,24 +62,18 @@ try {
 		'dcachesize' => '2147483646:2147483646',
 		'numiptent' => '999999:999999',
 		'swappages' => '256000:256000',
-		'hostname' => 'host',
-		'nameserver' => 'ns1',
-		'create_dns' => 'n',
-		'capability' => ''
+		'capability' => '', // 'name:on' / 'name:off' separated by spaces
+		'features' => '', // 'name:on' / 'name:off' separated by spaces
+		'iptables' => '', // iptables module names separated by spaces
+		'custom' => '' // additional OpenVZ config lines KEY="value"
 	);
 
 	$template_id = $client->openvz_template_add($session_id, $client_id, $params);
+	echo "Template ID: $template_id\n";
 
-	echo "Template ID: ".$template_id."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

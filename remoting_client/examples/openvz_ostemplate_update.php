@@ -1,42 +1,41 @@
 <?php
+/**
+ * openvz_ostemplate_update
+ *
+ * Changes an OS template for virtual servers.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client the record belongs to (0: the admin)
+ * - ostemplate_id: the ID of the OS template
+ * - params: the fields to change, see openvz_ostemplate_add (fields that are not sent keep their value)
+ *
+ * Returns: the number of changed records.
+ *
+ * Notes: Needs the remote permission "OpenVZ VM functions".
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Parameters
-	$ostemplate_id = 2;
-	$client_id = 1;
+	//* Set the function parameters.
+	$client_id = 0;
+	$ostemplate_id = 1;
+	$params = array(
+		'description' => 'Debian 12 minimal'
+	);
 
+	$affected_rows = $client->openvz_ostemplate_update($session_id, $client_id, $ostemplate_id, $params);
+	echo "Changed records: $affected_rows\n";
 
-	//* Get the os template record
-	$ostemplate_record = $client->openvz_ostemplate_get($session_id, $ostemplate_id);
-
-	//* Change the status to inactive
-	$ostemplate_record['active'] = 'n';
-
-	$affected_rows = $client->openvz_ostemplate_update($session_id, $client_id, $ostemplate_id, $ostemplate_record);
-
-	echo "Number of records that have been changed in the database: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

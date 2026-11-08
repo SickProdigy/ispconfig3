@@ -97,7 +97,8 @@ class mysql_clientdb_plugin {
 			if($result && $result->num_rows > 0) {
 				$app->log('Database ' . $data['new']['database_name'] . ' exists already, the database record is removed.', LOGLEVEL_WARN);
 				$app->db->query('DELETE FROM `web_database` WHERE `database_id` = ? AND `server_id` = ?', $data['new']['database_id'], $data['new']['server_id']);
-				$app->dbmaster->query('DELETE FROM `web_database` WHERE `database_id` = ? AND `server_id` = ?', $data['new']['database_id'], $data['new']['server_id']);
+				$app->uses('clientdb_conflicts');
+				$app->clientdb_conflicts->add($data['new']['database_id'], $data['new']['database_name'], '');
 				$result->free();
 				$this->disconnect();
 				return;
@@ -139,6 +140,11 @@ class mysql_clientdb_plugin {
 		if($data['new']['type'] != 'mysql') {
 			return;
 		}
+
+		//* a record whose name was refused on this server keeps its own database
+		$app->uses('clientdb_conflicts');
+		$data = $app->clientdb_conflicts->apply($data);
+		if($data === false) return;
 
 		// skip processing if database was and is inactive
 		if($data['new']['active'] == 'n' && $data['old']['active'] == 'n') {
@@ -189,7 +195,8 @@ class mysql_clientdb_plugin {
 			if(!$this->renameDatabase($data)) {
 				$app->log('Database ' . $data['old']['database_name'] . ' was not renamed to ' . $data['new']['database_name'] . ', the record keeps the old name.', LOGLEVEL_WARN);
 				$app->db->query('UPDATE `web_database` SET `database_name` = ? WHERE `database_id` = ? AND `server_id` = ?', $data['old']['database_name'], $data['new']['database_id'], $data['new']['server_id']);
-				$app->dbmaster->query('UPDATE `web_database` SET `database_name` = ? WHERE `database_id` = ? AND `server_id` = ?', $data['old']['database_name'], $data['new']['database_id'], $data['new']['server_id']);
+				$app->uses('clientdb_conflicts');
+				$app->clientdb_conflicts->add($data['new']['database_id'], $data['new']['database_name'], $data['old']['database_name']);
 				$this->disconnect();
 				return;
 			}
@@ -279,6 +286,11 @@ class mysql_clientdb_plugin {
 			return;
 		}
 
+		//* a record whose name was refused on this server keeps its own database
+		$app->uses('clientdb_conflicts');
+		$data = $app->clientdb_conflicts->apply($data);
+		if($data === false) return;
+
 		if (!$this->connect()) {
 			return;
 		}
@@ -360,7 +372,6 @@ class mysql_clientdb_plugin {
 		if($data['new']['database_user'] != $data['old']['database_user'] && $this->isForeignUser($data['new']['database_user'], $data['old'], $data['new'])) {
 			$app->log('Database user ' . $data['new']['database_user'] . ' exists already, ' . $data['old']['database_user'] . ' keeps its name.', LOGLEVEL_WARN);
 			$app->db->query('UPDATE `web_database_user` SET `database_user` = ? WHERE `database_user_id` = ?', $data['old']['database_user'], $data['old']['database_user_id']);
-			$app->dbmaster->query('UPDATE `web_database_user` SET `database_user` = ? WHERE `database_user_id` = ?', $data['old']['database_user'], $data['old']['database_user_id']);
 			$data['new']['database_user'] = $data['old']['database_user'];
 		}
 

@@ -1,36 +1,36 @@
 <?php
+/**
+ * sites_web_domain_delete
+ *
+ * Deletes a website.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - primary_id: the ID of the website
+ *
+ * Returns: the number of deleted records.
+ *
+ * Notes: Also deletes the subdomains, alias domains, FTP, shell and WebDAV users, cron jobs, backups, APS instances,
+ * protected folders and traffic statistics of the website; its databases stay and are no longer linked to a website.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Parameters
-	$domain_id = 2;
+	//* Set the function parameters.
+	$primary_id = 1;
 
+	$affected_rows = $client->sites_web_domain_delete($session_id, $primary_id);
+	echo "Deleted records: $affected_rows\n";
 
-	//* Delete the web domain record
-	$affected_rows = $client->sites_web_domain_delete($session_id, $domain_id);
-
-	echo "Number of records that have been deleted: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

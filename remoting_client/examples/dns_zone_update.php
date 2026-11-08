@@ -1,42 +1,40 @@
 <?php
+/**
+ * dns_zone_update
+ *
+ * Changes a primary DNS zone.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client that owns the zone; another client moves the zone and its records to that client (0: keep the owner)
+ * - primary_id: the ID of the zone
+ * - params: the fields that change (fields that are not sent keep their value)
+ *
+ * Returns: the number of changed records (0 or 1).
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Parameters
-	$id = 1;
+	//* Set the function parameters.
 	$client_id = 1;
+	$primary_id = 1;
+	$params = array(
+		'ttl' => 7200,
+		'xfer' => '192.0.2.53' // IP addresses or networks that may transfer the zone, comma separated
+	);
 
+	$affected_rows = $client->dns_zone_update($session_id, $client_id, $primary_id, $params);
+	echo "Changed records: $affected_rows\n";
 
-	//* Get the dns record
-	$dns_record = $client->dns_zone_get($session_id, $id);
-
-	//* Change active to inactive
-	$dns_record['active'] = 'n';
-
-	$affected_rows = $client->dns_zone_update($session_id, $client_id, $id, $dns_record);
-
-	echo "Number of records that have been changed in the database: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

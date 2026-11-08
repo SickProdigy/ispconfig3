@@ -94,6 +94,11 @@ class remoting_mail extends remoting {
 		}
 		$app->uses('validate_dkim');
 		$params['dkim_public'] = $app->validate_dkim->get_public_key($params['dkim_private']);
+		//* the client given by client_id also gets the mailboxes, forwards and spamfilter records of the domain (remote API v1: only the domain)
+		if(!$this->api_v1() && $client_id > 0 && !isset($params['client_group_id'])) {
+			$group = $app->db->queryOneRecord('SELECT groupid FROM sys_group WHERE client_id = ?', $app->functions->intval($client_id));
+			if(is_array($group)) $params['client_group_id'] = $group['groupid'];
+		}
 		$affected_rows = $this->updateQuery('../mail/form/mail_domain.tform.php', $client_id, $primary_id, $params, 'mail:mail_domain:on_after_update');
 		return $affected_rows;
 	}
@@ -101,9 +106,17 @@ class remoting_mail extends remoting {
 	//* Delete a mail domain
 	public function mail_domain_delete($session_id, $primary_id)
 	{
+		global $app;
+
 		if(!$this->checkPerm($session_id, 'mail_domain_delete')) {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
+		}
+		//* the records that belong to it are deleted first, like in the panel (remote API v1: only the record)
+		$rec = $this->api_v1() ? false : $app->db->queryOneRecord('SELECT * FROM mail_domain WHERE domain_id = ?', $app->functions->intval($primary_id));
+		if(is_array($rec)) {
+			$app->uses('tools_mail');
+			$app->tools_mail->delete_mail_domain_records($rec);
 		}
 		$affected_rows = $this->deleteQuery('../mail/form/mail_domain.tform.php', $primary_id, 'mail:mail_domain:on_after_delete');
 		return $affected_rows;
@@ -118,9 +131,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../mail/form/mail_aliasdomain.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->typed_get('../mail/form/mail_aliasdomain.tform.php', $primary_id, 'type', 'aliasdomain');
 	}
 
 	//* aliasy email
@@ -143,6 +154,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_forwarding', 'forwarding_id', $primary_id, 'type', 'aliasdomain', 'The ID is not the ID of an alias domain.');
 		$affected_rows = $this->updateQuery('../mail/form/mail_aliasdomain.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -154,6 +166,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_forwarding', 'forwarding_id', $primary_id, 'type', 'aliasdomain', 'The ID is not the ID of an alias domain.');
 		$affected_rows = $this->deleteQuery('../mail/form/mail_aliasdomain.tform.php', $primary_id);
 		return $affected_rows;
 	}
@@ -309,10 +322,18 @@ class remoting_mail extends remoting {
 	//* Delete mail user
 	public function mail_user_delete($session_id, $primary_id)
 	{
+		global $app;
+
 		if (!$this->checkPerm($session_id, 'mail_user_delete'))
 		{
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
+		}
+		//* the records that belong to it are deleted first, like in the panel (remote API v1: only the record)
+		$rec = $this->api_v1() ? false : $app->db->queryOneRecord('SELECT * FROM mail_user WHERE mailuser_id = ?', $app->functions->intval($primary_id));
+		if(is_array($rec)) {
+			$app->uses('tools_mail');
+			$app->tools_mail->delete_mail_user_records($rec);
 		}
 		$affected_rows = $this->deleteQuery('../mail/form/mail_user.tform.php', $primary_id, 'mail:mail_user:on_after_delete');
 		return $affected_rows;
@@ -454,9 +475,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../mail/form/mail_alias.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->typed_get('../mail/form/mail_alias.tform.php', $primary_id, 'type', 'alias');
 	}
 
 	//* aliasy email
@@ -470,12 +489,14 @@ class remoting_mail extends remoting {
 			return false;
 		}
 
-		//* Check if there is no active mailbox with this address
-		$tmp = $app->db->queryOneRecord("SELECT count(mailuser_id) as number FROM mail_user WHERE postfix = 'y' AND email = ?", $params["source"]);
-		if($tmp['number'] > 0) {
-			throw new SoapFault('duplicate', 'There is already a mailbox with this email address.');
+		//* Check if there is no active mailbox with this address (a missing source keeps the stored one or fails the form check)
+		if(isset($params['source'])) {
+			$tmp = $app->db->queryOneRecord("SELECT count(mailuser_id) as number FROM mail_user WHERE postfix = 'y' AND email = ?", $params["source"]);
+			if($tmp['number'] > 0) {
+				throw new SoapFault('duplicate', 'There is already a mailbox with this email address.');
+			}
+			unset($tmp);
 		}
-		unset($tmp);
 
 		$affected_rows = $this->insertQuery('../mail/form/mail_alias.tform.php', $client_id, $params, 'mail:mail_alias:on_after_insert');
 		$this->mail_domain_owner('mail_forwarding', $affected_rows);
@@ -493,13 +514,16 @@ class remoting_mail extends remoting {
 			return false;
 		}
 
-		//* Check if there is no active mailbox with this address
-		$tmp = $app->db->queryOneRecord("SELECT count(mailuser_id) as number FROM mail_user WHERE postfix = 'y' AND email = ?", $params["source"]);
-		if($tmp['number'] > 0) {
-			throw new SoapFault('duplicate', 'There is already a mailbox with this email address.');
+		//* Check if there is no active mailbox with this address (a missing source keeps the stored one or fails the form check)
+		if(isset($params['source'])) {
+			$tmp = $app->db->queryOneRecord("SELECT count(mailuser_id) as number FROM mail_user WHERE postfix = 'y' AND email = ?", $params["source"]);
+			if($tmp['number'] > 0) {
+				throw new SoapFault('duplicate', 'There is already a mailbox with this email address.');
+			}
+			unset($tmp);
 		}
-		unset($tmp);
 
+		$this->typed_check('mail_forwarding', 'forwarding_id', $primary_id, 'type', 'alias', 'The ID is not the ID of an alias.');
 		$affected_rows = $this->updateQuery('../mail/form/mail_alias.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'mail:mail_alias:on_after_update');
 		$this->mail_domain_owner('mail_forwarding', $primary_id);
 		return $affected_rows;
@@ -512,6 +536,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_forwarding', 'forwarding_id', $primary_id, 'type', 'alias', 'The ID is not the ID of an alias.');
 		$affected_rows = $this->deleteQuery('../mail/form/mail_alias.tform.php', $primary_id, 'mail:mail_alias:on_after_delete');
 		return $affected_rows;
 	}
@@ -525,9 +550,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../mail/form/mail_forward.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->typed_get('../mail/form/mail_forward.tform.php', $primary_id, 'type', 'forward');
 	}
 
 	//* przekierowania email
@@ -551,6 +574,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_forwarding', 'forwarding_id', $primary_id, 'type', 'forward', 'The ID is not the ID of a forward.');
 		$affected_rows = $this->updateQuery('../mail/form/mail_forward.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'mail:mail_forward:on_after_update');
 		$this->mail_domain_owner('mail_forwarding', $primary_id);
 		return $affected_rows;
@@ -564,6 +588,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_forwarding', 'forwarding_id', $primary_id, 'type', 'forward', 'The ID is not the ID of a forward.');
 		$affected_rows = $this->deleteQuery('../mail/form/mail_forward.tform.php', $primary_id, 'mail:mail_forward:on_after_delete');
 		return $affected_rows;
 	}
@@ -577,9 +602,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../mail/form/mail_domain_catchall.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->typed_get('../mail/form/mail_domain_catchall.tform.php', $primary_id, 'type', 'catchall');
 	}
 
 	//* catchall e-mail
@@ -602,6 +625,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_forwarding', 'forwarding_id', $primary_id, 'type', 'catchall', 'The ID is not the ID of a catchall.');
 		$affected_rows = $this->updateQuery('../mail/form/mail_domain_catchall.tform.php', $this->child_client_id($client_id), $primary_id, $params);
 		$this->mail_domain_owner('mail_forwarding', $primary_id);
 		return $affected_rows;
@@ -614,6 +638,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_forwarding', 'forwarding_id', $primary_id, 'type', 'catchall', 'The ID is not the ID of a catchall.');
 		$affected_rows = $this->deleteQuery('../mail/form/mail_domain_catchall.tform.php', $primary_id);
 		return $affected_rows;
 	}
@@ -795,32 +820,46 @@ class remoting_mail extends remoting {
 		if(is_array($domain)) $app->db->query('UPDATE ?? SET sys_userid = ?, sys_groupid = ? WHERE ?? = ?', $table, $domain['sys_userid'], $domain['sys_groupid'], $index, $primary_id);
 	}
 
-	//* The black- and whitelist functions act on the entries of their own list only
-	private function spamfilter_wblist_v1() {
-		global $conf;
-		return isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2;
-	}
-
-	private function spamfilter_wblist_get($primary_id, $wb) {
+	//* Get of one record type in a table with several types: -1 and a filter return only records of that type,
+	//* an ID of another type returns nothing (remote API v1: all records). $not: the type is every value except $type
+	private function typed_get($formdef_file, $primary_id, $column, $type, $not = false) {
 		global $app;
 		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../mail/form/spamfilter_'.($wb == 'B' ? 'black' : 'white').'list.tform.php');
-		if($this->spamfilter_wblist_v1()) return $app->remoting_lib->getDataRecord($primary_id);
+		$app->remoting_lib->loadFormDef($formdef_file);
+		if($this->api_v1()) return $app->remoting_lib->getDataRecord($primary_id);
 		if(is_object($primary_id)) $primary_id = get_object_vars($primary_id);
-		if(is_array($primary_id)) $primary_id['wb'] = $wb;
-		elseif($primary_id == -1) $primary_id = array('wb' => $wb);
-		$record = $app->remoting_lib->getDataRecord($primary_id);
-		if(!is_array($primary_id) && is_array($record) && $record['wb'] !== $wb) return null;
-		return $record;
+		if(!is_array($primary_id) && $primary_id != -1) {
+			$record = $app->remoting_lib->getDataRecord($primary_id);
+			return (is_array($record) && ($record[$column] === $type) === $not) ? null : $record;
+		}
+		$filter = is_array($primary_id) ? $primary_id : array();
+		if(!$not) {
+			$filter[$column] = $type;
+			return $app->remoting_lib->getDataRecord($filter);
+		}
+		//* the filter can only compare for equality: the other types are removed here, offset and limit apply afterwards
+		$offset = isset($filter['#OFFSET#']) ? max(0, $app->functions->intval($filter['#OFFSET#'])) : 0;
+		$limit = isset($filter['#LIMIT#']) ? $app->functions->intval($filter['#LIMIT#']) : 0;
+		unset($filter['#OFFSET#'], $filter['#LIMIT#']);
+		$records = array_values(array_filter((array)$app->remoting_lib->getDataRecord($filter), function ($r) use ($column, $type) { return $r[$column] !== $type; }));
+		return $limit > 0 ? array_slice($records, $offset, $limit) : $records;
+	}
+
+	//* Refuses the ID of a record of another type (remote API v1: not checked). $not: the type is every value except $type
+	private function typed_check($table, $index, $primary_id, $column, $type, $message, $not = false) {
+		global $app;
+		if($this->api_v1()) return;
+		$rec = $app->db->queryOneRecord('SELECT ?? AS record_type FROM ?? WHERE ?? = ?', $column, $table, $index, $app->functions->intval($primary_id));
+		if(is_array($rec) && ($rec['record_type'] === $type) === $not) throw new SoapFault('invalid_id', $message);
+	}
+
+	//* The black- and whitelist functions act on the entries of their own list only
+	private function spamfilter_wblist_get($primary_id, $wb) {
+		return $this->typed_get('../mail/form/spamfilter_'.($wb == 'B' ? 'black' : 'white').'list.tform.php', $primary_id, 'wb', $wb);
 	}
 
 	private function spamfilter_wblist_check($primary_id, $wb) {
-		global $app;
-		if($this->spamfilter_wblist_v1()) return;
-		$rec = $app->db->queryOneRecord('SELECT wb FROM spamfilter_wblist WHERE wblist_id = ?', $app->functions->intval($primary_id));
-		if(is_array($rec) && $rec['wb'] !== $wb) {
-			throw new SoapFault('invalid_id', 'The entry is not a '.($wb == 'B' ? 'blacklist' : 'whitelist').' entry.');
-		}
+		$this->typed_check('spamfilter_wblist', 'wblist_id', $primary_id, 'wb', $wb, 'The entry is not a '.($wb == 'B' ? 'blacklist' : 'whitelist').' entry.');
 	}
 
 	//* Get spamfilter whitelist details
@@ -841,7 +880,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		if(!$this->spamfilter_wblist_v1()) $params['wb'] = 'W';
+		if(!$this->api_v1()) $params['wb'] = 'W';
 		$affected_rows = $this->insertQuery('../mail/form/spamfilter_whitelist.tform.php', $client_id, $params);
 		return $affected_rows;
 	}
@@ -855,7 +894,7 @@ class remoting_mail extends remoting {
 			return false;
 		}
 		$this->spamfilter_wblist_check($primary_id, 'W');
-		if(!$this->spamfilter_wblist_v1()) $params['wb'] = 'W';
+		if(!$this->api_v1()) $params['wb'] = 'W';
 		$affected_rows = $this->updateQuery('../mail/form/spamfilter_whitelist.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -891,7 +930,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		if(!$this->spamfilter_wblist_v1()) $params['wb'] = 'B';
+		if(!$this->api_v1()) $params['wb'] = 'B';
 		$affected_rows = $this->insertQuery('../mail/form/spamfilter_blacklist.tform.php', $client_id, $params);
 		return $affected_rows;
 	}
@@ -905,7 +944,7 @@ class remoting_mail extends remoting {
 			return false;
 		}
 		$this->spamfilter_wblist_check($primary_id, 'B');
-		if(!$this->spamfilter_wblist_v1()) $params['wb'] = 'B';
+		if(!$this->api_v1()) $params['wb'] = 'B';
 		$affected_rows = $this->updateQuery('../mail/form/spamfilter_blacklist.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -1082,9 +1121,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../mail/form/mail_whitelist.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->typed_get('../mail/form/mail_whitelist.tform.php', $primary_id, 'access', 'OK');
 	}
 
 	//* wpisy białej listy
@@ -1107,6 +1144,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_access', 'access_id', $primary_id, 'access', 'OK', 'The ID is not the ID of a whitelist entry.');
 		$affected_rows = $this->updateQuery('../mail/form/mail_whitelist.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -1119,6 +1157,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_access', 'access_id', $primary_id, 'access', 'OK', 'The ID is not the ID of a whitelist entry.');
 		$affected_rows = $this->deleteQuery('../mail/form/mail_whitelist.tform.php', $primary_id);
 		return $affected_rows;
 	}
@@ -1132,9 +1171,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../mail/form/mail_blacklist.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->typed_get('../mail/form/mail_blacklist.tform.php', $primary_id, 'access', 'OK', true);
 	}
 
 	//* Add blacklist
@@ -1157,6 +1194,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_access', 'access_id', $primary_id, 'access', 'OK', 'The ID is not the ID of a blacklist entry.', true);
 		$affected_rows = $this->updateQuery('../mail/form/mail_blacklist.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -1169,6 +1207,7 @@ class remoting_mail extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->typed_check('mail_access', 'access_id', $primary_id, 'access', 'OK', 'The ID is not the ID of a blacklist entry.', true);
 		$affected_rows = $this->deleteQuery('../mail/form/mail_blacklist.tform.php', $primary_id);
 		return $affected_rows;
 	}

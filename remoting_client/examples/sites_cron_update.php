@@ -1,42 +1,40 @@
 <?php
+/**
+ * sites_cron_update
+ *
+ * Changes a cron job.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client that owns the cron job
+ * - cron_id: the ID of the cron job
+ * - params: the fields to change (see sites_cron_add); fields that are not sent keep their value
+ *
+ * Returns: the number of changed records (1, or 0 when nothing changed).
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Parameters
+	//* Set the function parameters.
 	$client_id = 1;
 	$cron_id = 1;
+	$params = array(
+		'run_min' => '15',
+		'run_hour' => '4'
+	);
 
+	$affected_rows = $client->sites_cron_update($session_id, $client_id, $cron_id, $params);
+	echo "Changed records: $affected_rows\n";
 
-	//* Get the cron record
-	$cron_record = $client->sites_cron_get($session_id, $cron_id);
-
-	//* Change active to no
-	$cron_record['active'] = 'n';
-
-	$affected_rows = $client->sites_cron_update($session_id, $client_id, $cron_id, $cron_record);
-
-	echo "Number of records that have been changed in the database: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

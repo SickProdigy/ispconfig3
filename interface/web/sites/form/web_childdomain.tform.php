@@ -44,6 +44,8 @@ $form["title"]    = ($childdomain_type == 'subdomain' ? "Subdomain" : 'Web Alias
 $form["description"]  = "";
 $form["name"]    = "web_childdomain";
 $form["record_name_field"] = "domain";
+//* a stored value sent back unchanged is kept when it fails a check (e.g. directives of another web server type)
+$form["keep_stored_values"] = array('proxy_directives');
 $form["action"]   = "web_childdomain_edit.php";
 $form["db_table"]  = "web_domain";
 $form["db_table_idx"] = "domain_id";

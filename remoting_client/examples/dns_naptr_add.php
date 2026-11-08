@@ -1,58 +1,46 @@
 <?php
+/**
+ * dns_naptr_add
+ *
+ * Adds a NAPTR record (a rewrite rule, e.g. for SIP or ENUM) to a DNS zone.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of a client (0: the admin); the record gets the owner of its zone
+ * - params: the fields of the record (see the example; fields that are not sent get the default of the panel form)
+ * - update_serial: true increases the serial of the zone (optional, default false)
+ *
+ * Returns: the ID of the new record.
+ *
+ * Notes: server_id is taken from the zone, the type is set by the function and the change time to the current time.
+ */
 
 require 'soap_config.php';
 
-$context = stream_context_create( array(
-	'ssl' => array(
-		// set some SSL/TLS specific options
-		'verify_peer' => false,
-		'verify_peer_name' => false,
-		'allow_self_signed' => true
-	),
-));
-
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1,
-		'stream_context' => $context));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
-
-	$timestamp = date("Y-m-d H:i:s");
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
 	$client_id = 1;
 	$params = array(
-		'server_id' => 1,
-		'zone' => 10,
-		'name' => 'server',
-		'type' => 'naptr',
-		'data' => '100 "s" "thttp+L2R" "" thttp.example.com.',
-		'aux' => '100',
-		'ttl' => '3600',
-		'active' => 'y',
-		'stamp' => $timestamp,
-		'serial' => '1',
+		'zone' => 1, // the ID of the DNS zone
+		'name' => 'example.com.', // relative to the zone, or the full name with a trailing dot
+		'data' => '10 "S" "SIP+D2U" "" _sip._udp.example.com.', // preference "flags" "service" "regexp" replacement ('.' or a host name)
+		'aux' => 100, // order, 0 to 65535
+		'ttl' => 3600, // seconds, at least 60
+		'active' => 'Y' // 'Y' or 'N'
 	);
+	$update_serial = true;
 
-	$id = $client->dns_naptr_add($session_id, $client_id, $params);
+	$record_id = $client->dns_naptr_add($session_id, $client_id, $params, $update_serial);
+	echo "Record ID: $record_id\n";
 
-	echo "ID: ".$id."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

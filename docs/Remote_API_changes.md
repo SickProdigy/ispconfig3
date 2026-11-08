@@ -7,6 +7,73 @@ the release notes.
 Validation errors of add and update functions are returned as a `data_processing_error` fault with the
 English text of the field's error message, for example `Invalid value for the field server_php_id.`.
 
+## ISPConfig 3.3.3p2
+
+- All add functions: an empty value of a select or radio field without an empty option (for example `ssl_country`
+  of a website) is handled like a field that is not sent (3.3.3: refused with `Invalid value for the field
+  <field>.`).
+- All update functions: the plugins that run after the update see the stored record together with the sent fields.
+  An update that sends only some fields no longer has side effects of the missing ones; for example
+  `mail_domain_update` without `domain` renamed every mailbox, forward and mailing list of the domain to
+  `<local part>@` (before: only callers that sent the whole record were safe).
+- The examples in `remoting_client/examples` were rewritten for 3.3.3 and cover every function, each with a SOAP
+  and a JSON example; the documentation in `remoting_client/API-docs` is generated from them as Markdown
+  (`remoting_client/API-docs/README.md`, one page per function). The old HTML pages and `rest_example.php` are
+  removed.
+- `openvz_get_free_ip`: without a free address the fault `no_free_ip` is returned (before: a PHP error and no
+  valid answer).
+- `dns_zone_set_dnssec`: when `client_id` gives the zone another owner, the records of the zone get that owner
+  too, like with `dns_zone_update` (before: the records stayed with the previous owner; remote API v1 keeps that).
+- `mail_relay_domain_add`, `mail_relay_domain_update`: a relay domain that exists already on the server is
+  refused with `domain_error_unique` (before: `database_error` with the failed query).
+- `sites_aps_get_package_details`, `sites_aps_get_package_settings`, `sites_aps_get_package_file`: the answer is
+  for the newest version of the package, like the panel shows it (before: the given version; remote API v1 keeps
+  that). Text that is already UTF-8 is no longer encoded a second time.
+- `sites_aps_install_package`: `main_domain` = `www.<domain>` installs into the website `<domain>` with the
+  subdomain www (before: always refused with `error_main_domain`). Like in the panel, `main_domain` must be a
+  website, vhost subdomain or vhost alias domain with a document root (before: any web domain record).
+- `sites_aps_install_package`: the database user of the instance also works with MySQL 8 (before: the query for
+  its password hash failed there).
+- `sites_aps_instance_delete`: `keep_database` also takes 1, '1', 'y', 'yes' and 'true' (before: only boolean
+  true kept the database; any other value deleted it).
+- `sites_aps_update_package_list`: an error of the package crawler is returned as the fault `package_error`
+  (before: the HTML error page of the panel).
+- `sites_web_domain_update`, `sites_web_vhost_aliasdomain_update`, `sites_web_vhost_subdomain_update`:
+  `log_retention`, `pm_max_children`, `pm_start_servers`, `pm_min_spare_servers` and `pm_max_spare_servers` keep
+  their stored values when they are not sent; a value sent empty still gets the default (before: a value that was
+  not sent was reset to 30, 10, 2, 1 and 5; remote API v1 keeps that).
+- The get, update and delete functions of mail aliases, forwards, catchalls, alias domains, whitelist and
+  blacklist entries act on records of their own type only: `-1` and filters return only that type, the ID of
+  another type returns nothing, and update and delete refuse it with `invalid_id` (before: any record of the
+  table, e.g. `mail_alias_delete` deleted a forward; remote API v1 keeps that).
+- `mail_domain_delete` deletes the forwards and aliases, fetchmail accounts, mailboxes with their filters,
+  spamfilter users with their white- and blacklist entries and the mailing lists of the domain, and
+  `mail_user_delete` deletes the spamfilter user, the filters and the fetchmail accounts of the mailbox, like the
+  panel (before: only the domain or mailbox record; remote API v1 keeps that).
+- `mail_domain_update`: when `client_id` gives the domain another client, the mailboxes, forwards, spamfilter
+  users and white- and blacklist entries of the domain get that client too, like in the panel (before: only the
+  domain changed its owner unless `client_group_id` was sent as well; remote API v1 keeps that).
+- `sites_web_subdomain_*`, `sites_web_vhost_subdomain_*`, `sites_web_vhost_aliasdomain_*`: the record is checked
+  with the subdomain or alias domain form of the panel, so a wildcard subdomain such as `*.example.com` is
+  accepted and the website-only fields are not part of the vhost subdomain and alias domain records (before: the
+  alias domain or website form; a wildcard subdomain was refused; remote API v1 keeps that).
+- `sites_web_aliasdomain_add`, `sites_web_subdomain_add`, `sites_web_vhost_aliasdomain_add`,
+  `sites_web_vhost_subdomain_add` store their own record type, a sent `type` is ignored. `sites_web_domain_get`
+  returns websites only (`-1` lists no child domains, the ID of another type returns nothing). The delete
+  functions of websites, alias domains and subdomains and `sites_web_domain_set_status` refuse the ID of another
+  record type with `invalid_id` (before: the type was not checked, e.g. `sites_web_aliasdomain_delete` deleted a
+  website; remote API v1 keeps that).
+- `sites_web_folder_add`, `sites_web_folder_update`: a path that is already protected in the same website is
+  refused with `data_processing_error` `error_folder_already_protected_txt`; `sites_web_folder_user_add`,
+  `sites_web_folder_user_update`: a user name that exists already in the same folder is refused with
+  `error_user_exists_already_txt`, like in the panel (before: the duplicate was stored; remote API v1 keeps that).
+- `sites_web_domain_update`, `sites_web_vhost_subdomain_update`, `sites_web_vhost_aliasdomain_update`:
+  `apache_directives`, `nginx_directives` and `proxy_directives`, and `sites_web_aliasdomain_update`,
+  `sites_web_subdomain_update`: `proxy_directives`, sent with their stored value are kept even when the directive
+  check refuses them (e.g. nginx directives of a website on an Apache server); a new or changed value is checked
+  as before (3.3.3: the update was refused with `Nginx directive blocked by security settings:` or the Apache
+  message).
+
 ## ISPConfig 3.3.3
 
 ### General
@@ -81,7 +148,7 @@ English text of the field's error message, for example `Invalid value for the fi
   group of the deleted client is removed from its reseller.
 - `client_change_password`: a password with a backslash is hashed as the panel login checks it, so the client
   can log in (before: the login failed).
-- `client_delete`, `client_delete_everything`: also delete the WebDAV users, mail transports, spam filter
+- `client_delete_everything`: also deletes the WebDAV users, mail transports, spam filter
   policies, protected folders and folder users of the client.
 - `client_login_get`: users whose panel login is deactivated (`sys_user.active` not 1; for an email login the
   panel user of the client) are refused like in the panel login. `country` is the country of the client

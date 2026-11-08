@@ -61,7 +61,7 @@ class aps_plugin
 		// Register the available events
 		$app->plugins->registerEvent('aps_instance_insert', $this->plugin_name, 'install');
 		$app->plugins->registerEvent('aps_instance_update', $this->plugin_name, 'install');
-		$app->plugins->registerEvent('aps_instance_delete', $this->plugin_name, 'delete');
+		//* an instance is uninstalled on its update to INSTANCE_REMOVE, see install()
 	}
 
 
@@ -105,23 +105,6 @@ class aps_plugin
     }
 	*/
 
-
-
-	/**
-	 * Uninstall an instance
-	 */
-	public function delete($event_name, $data)
-	{
-		global $app, $conf;
-
-		if(!isset($data['new']['id'])) return false;
-		$instanceid = $data['new']['id'];
-
-		if($data['new']['instance_status'] == INSTANCE_REMOVE) {
-			$aps = new ApsInstaller($app);
-			$aps->installHandler($instanceid, 'install');
-		}
-	}
 
 }
 

@@ -1,53 +1,43 @@
 <?php
+/**
+ * dns_naptr_update
+ *
+ * Changes a NAPTR record (a rewrite rule, e.g. for SIP or ENUM).
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: not used, the record keeps the owner of its zone
+ * - primary_id: the ID of the NAPTR record
+ * - params: the fields that change (fields that are not sent keep their value)
+ * - update_serial: true increases the serial of the zone (optional, default false)
+ *
+ * Returns: the number of changed records (0 or 1).
+ *
+ * Notes: The ID of a record of another type is refused with invalid_id.
+ */
 
 require 'soap_config.php';
 
-
-$context = stream_context_create( array(
-	'ssl' => array(
-		// set some SSL/TLS specific options
-		'verify_peer' => false,
-		'verify_peer_name' => false,
-		'allow_self_signed' => true
-	),
-));
-
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1,
-		'stream_context' => $context));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Parameters
-	$id = 11;
+	//* Set the function parameters.
 	$client_id = 1;
+	$primary_id = 1;
+	$params = array(
+		'aux' => 200
+	);
+	$update_serial = true;
 
+	$affected_rows = $client->dns_naptr_update($session_id, $client_id, $primary_id, $params, $update_serial);
+	echo "Changed records: $affected_rows\n";
 
-	//* Get the dns record
-	$dns_record = $client->dns_naptr_get($session_id, $id);
-
-	//* Change active to inactive
-	$dns_record['active'] = 'n';
-
-	$affected_rows = $client->dns_naptr_update($session_id, $client_id, $id, $dns_record);
-
-	echo "Number of records that have been changed in the database: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

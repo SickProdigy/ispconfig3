@@ -47,10 +47,14 @@ class remoting_aps extends remoting {
 		$app->load('aps_crawler');
 		
 		$aps = new ApsCrawler($app, true); // true = Interface mode, false = Server mode
-		$aps->startCrawler();
-		$aps->parseFolderToDB();
-		$aps->fixURLs();
-	
+		try {
+			$aps->startCrawler();
+			$aps->parseFolderToDB();
+			$aps->fixURLs();
+		} catch(Exception $e) {
+			throw new SoapFault('package_error', $e->getMessage());
+		}
+
 		return true;
 	}
 	
@@ -88,10 +92,10 @@ class remoting_aps extends remoting {
 		$app->load('aps_guicontroller');
 		$gui = new ApsGUIController($app);
 	
-		// Package-ID Check
-		if (isset($primary_id))
+		// Package-ID Check: the newest version of the package (remote API v1: the given version)
+		if (isset($primary_id) && !$this->api_v1())
 		{
-			$newest_pkg_id = $gui->getNewestPackageID($pkg_id);
+			$newest_pkg_id = $gui->getNewestPackageID($primary_id);
 			if($newest_pkg_id != 0) $primary_id = $newest_pkg_id;
 		}
 	
@@ -109,13 +113,18 @@ class remoting_aps extends remoting {
 		}
 	
 		// encode all parts to ensure SOAP-XML-format
-		array_walk_recursive($details, function(&$item, &$key) { $item = utf8_encode($item); } );
+		array_walk_recursive($details, array($this, 'aps_to_utf8'));
 		// Special handling for license-text because of too much problems with soap-transport
 		$details['License content'] = base64_encode($details['License content']);
 	
 		return $details;
 	}
 	
+	//* strings that are not UTF-8 are read as ISO-8859-1, UTF-8 strings stay as they are
+	private function aps_to_utf8(&$item) {
+		if(is_string($item) && !mb_check_encoding($item, 'UTF-8')) $item = mb_convert_encoding($item, 'UTF-8', 'ISO-8859-1');
+	}
+
 	public function sites_aps_get_package_file($session_id, $primary_id, $filename) {
 		global $app;
 	
@@ -127,10 +136,10 @@ class remoting_aps extends remoting {
 		$app->load('aps_guicontroller');
 		$gui = new ApsGUIController($app);
 	
-		// Package-ID Check
-		if (isset($primary_id))
+		// Package-ID Check: the newest version of the package (remote API v1: the given version)
+		if (isset($primary_id) && !$this->api_v1())
 		{
-			$newest_pkg_id = $gui->getNewestPackageID($pkg_id);
+			$newest_pkg_id = $gui->getNewestPackageID($primary_id);
 			if($newest_pkg_id != 0) $primary_id = $newest_pkg_id;
 		}
 	
@@ -173,10 +182,10 @@ class remoting_aps extends remoting {
 		$app->load('aps_guicontroller');
 		$gui = new ApsGUIController($app);
 	
-		// Package-ID Check
-		if (isset($primary_id))
+		// Package-ID Check: the newest version of the package (remote API v1: the given version)
+		if (isset($primary_id) && !$this->api_v1())
 		{
-			$newest_pkg_id = $gui->getNewestPackageID($pkg_id);
+			$newest_pkg_id = $gui->getNewestPackageID($primary_id);
 			if($newest_pkg_id != 0) $primary_id = $newest_pkg_id;
 		}
 	
@@ -194,7 +203,7 @@ class remoting_aps extends remoting {
 		}
 	
 		// encode all parts to ensure SOAP-XML-format
-		array_walk_recursive($settings, function(&$item, &$key) { $item = utf8_encode($item); } );
+		array_walk_recursive($settings, array($this, 'aps_to_utf8'));
 	
 		return $settings;
 	}
@@ -275,22 +284,21 @@ class remoting_aps extends remoting {
 			return false;
 		}
 	
+		//* the websites the panel offers; www.<domain> is the website <domain> with the subdomain www
+		$sql = "SELECT * FROM web_domain WHERE domain = ? AND document_root != '' AND type IN ('vhost', 'vhostsubdomain', 'vhostalias')";
 		if (substr($params['main_domain'], 0, 4) == 'www.') {
-			$domain = substr($params['main_domain'], 4);
-			$sql = "SELECT * FROM web_domain WHERE domain = ? AND subdomain=?";
-			$domain = $app->db->queryOneRecord($sql, $domain, 'www');
+			$domain = $app->db->queryOneRecord($sql . " AND subdomain = ?", substr($params['main_domain'], 4), 'www');
 		}
 		else {
-			$sql = "SELECT * FROM web_domain WHERE domain = ?";
 			$domain = $app->db->queryOneRecord($sql, $params['main_domain']);
 		}
-	
+
 		if (!$domain) {
 			throw new SoapFault('invalid parameters', 'No valid domain given.');
 			return false;
 		}
-	
-		$domains = array($domain['domain']); // Simulate correct Domain-List
+
+		$domains = array($params['main_domain']); // Simulate correct Domain-List
 		$result = $gui->validateInstallerInput($params, $details, $domains, $settings);
 		if(empty($result['error']))
 		{
@@ -350,7 +358,7 @@ class remoting_aps extends remoting {
 			return false;
 		}
 	
-		$gui->deleteInstance($primary_id, (isset($params['keep_database']) && ($params['keep_database'] === true)));
+		$gui->deleteInstance($primary_id, (isset($params['keep_database']) && in_array($params['keep_database'], array(true, 1, '1', 'y', 'yes', 'true'), true)));
 	
 		return true;
 	}

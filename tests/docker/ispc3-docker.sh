@@ -290,8 +290,8 @@ sync_src() {
 	if [ "$old" = "$new" ]; then log "$name: nothing to sync"; return 0; fi
 	git -C "$src" cat-file -e "$old^{tree}" 2>/dev/null || die "$name: tree $old of the last update is not in $src, run update"
 	changed="$(git -C "$src" diff-tree -r --no-renames --name-status "$old" "$new")"
-	# tests/ is copied by "test", interface/lib/config.inc.php is written by the installer
-	other="$(printf '%s\n' "$changed" | cut -f2 | grep -v -E '^(interface|server)/|^tests/|\.md$' || true)"
+	# tests/ and remoting_client/ are copied by "test", docs/ is not installed, interface/lib/config.inc.php is written by the installer
+	other="$(printf '%s\n' "$changed" | cut -f2 | grep -v -E '^(interface|server|tests|remoting_client|docs)/|\.md$' || true)"
 	other="$other$(printf '%s\n' "$changed" | cut -f2 | grep -x -E 'interface/lib/config\.inc\.php|server/scripts/run-getmail\.sh' || true)"
 	[ -z "$other" ] || die "changes that need update: $(echo $other)"
 	changed="$(printf '%s\n' "$changed" | grep -E $'^[A-Z]\t(interface|server)/' || true)"
@@ -406,7 +406,7 @@ run_tests() {
 	local name="$1" a i=0 d rc=0 args=()
 	shift
 	d="$(docker exec "$name" mktemp -d /root/ispc3-tests.XXXXXX)"
-	tar -C "$TESTS/.." -cf - --exclude=tests/docker tests | docker exec -i "$name" tar -x -C "$d"
+	tar -C "$TESTS/.." -cf - --exclude=tests/docker tests remoting_client | docker exec -i "$name" tar -x -C "$d"
 	for a in "$@"; do
 		case "$a" in
 			--*) args+=("$a") ;;

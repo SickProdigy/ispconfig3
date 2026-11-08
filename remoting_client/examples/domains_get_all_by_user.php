@@ -1,34 +1,33 @@
 <?php
+/**
+ * domains_get_all_by_user
+ *
+ * Lists the domains of the domain module that belong to a group.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - group_id: the ID of the group of the client (see client_get_groupid)
+ *
+ * Returns: an array of domains with domain_id and domain.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
-	$group_id = 0;
+	$group_id = 1;
 
-	$record_record = $client->domains_get_all_by_user($session_id, $group_id);
+	$domains = $client->domains_get_all_by_user($session_id, $group_id);
+	print_r($domains);
 
-	print_r($record_record);
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

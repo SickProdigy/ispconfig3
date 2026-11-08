@@ -1,42 +1,40 @@
 <?php
+/**
+ * mail_catchall_update
+ *
+ * Changes a catchall.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: not used, the record keeps the owner of its mail domain (remote API v1: a client ID > 0 becomes the
+ *   owner)
+ * - primary_id: the ID of the catchall
+ * - params: the fields to change (fields that are not sent keep their value)
+ *
+ * Returns: the number of changed records (0 when nothing changed).
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
-	//* Parameters
-	$catchall_id = 1;
+	//* Set the function parameters.
 	$client_id = 1;
+	$primary_id = 1;
+	$params = array(
+		'destination' => 'someone@example.net'
+	);
 
+	$affected_rows = $client->mail_catchall_update($session_id, $client_id, $primary_id, $params);
+	echo "Changed records: $affected_rows\n";
 
-	//* Get the email domain record
-	$mail_catchall_record = $client->mail_catchall_get($session_id, $catchall_id);
-
-	//* Change the status to inactive
-	$mail_catchall_record['active'] = 'n';
-
-	$affected_rows = $client->mail_catchall_update($session_id, $client_id, $catchall_id, $mail_catchall_record);
-
-	echo "Number of records that have been changed in the database: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

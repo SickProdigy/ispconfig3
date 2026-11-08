@@ -190,6 +190,12 @@ class remoting {
 
 	//** protected functions -----------------------------------------------------------------------------------
 
+	//* true when config.inc.php selects the behaviour of remote API version 1
+	protected function api_v1() {
+		global $conf;
+		return isset($conf['remote_api_version']) && $conf['remote_api_version'] < 2;
+	}
+
 	protected function klientadd($formdef_file, $reseller_id, $params)
 	{
 		global $app;
@@ -199,6 +205,8 @@ class remoting {
 
 		//* load the user profile of the client
 		$app->remoting_lib->loadUserProfile($reseller_id);
+
+		$params = $this->unset_empty_selects($params);
 
 		//* Get the SQL query
 		$sql = $app->remoting_lib->getSQL($params, 'INSERT', 0);
@@ -268,6 +276,20 @@ class remoting {
 		return $insert_id;
 	}
 
+	//* an empty value of a select field without an empty option is handled like a field that is not sent (loaded form)
+	private function unset_empty_selects($params)
+	{
+		global $app;
+
+		if(!is_array($params)) return $params;
+		foreach($app->remoting_lib->formDef['fields'] as $key => $field) {
+			if(!isset($params[$key]) || $params[$key] !== '' || !in_array($field['formtype'], array('SELECT', 'RADIO'))) continue;
+			$options = $app->remoting_lib->getFieldOptions($field, $params, '', true);
+			if(is_array($options) && !array_key_exists('', $options)) unset($params[$key]);
+		}
+		return $params;
+	}
+
 	protected function insertQuery($formdef_file, $client_id, $params, $event_identifier = '')
 	{
 		$sql = $this->insertQueryPrepare($formdef_file, $client_id, $params);
@@ -286,6 +308,8 @@ class remoting {
 
 		//* Load the form definition
 		$app->remoting_lib->loadFormDef($formdef_file);
+
+		$params = $this->unset_empty_selects($params);
 
 		//* Get the SQL query
 		$sql = $app->remoting_lib->getSQL($params, 'INSERT', 0);
@@ -405,7 +429,8 @@ class remoting {
 		// set a few values for compatibility with tform actions, mostly used by plugins
 		$this->oldDataRecord = $old_rec;
 		$this->id = $primary_id;
-		$this->dataRecord = $params;
+		//* the plugins get the whole record, also when only some fields are sent
+		$this->dataRecord = $app->functions->array_merge((array)$old_rec, $params);
 
 		$app->db->query($sql);
 

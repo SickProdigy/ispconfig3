@@ -1,34 +1,35 @@
 <?php
+/**
+ * mail_spamfilter_blacklist_get
+ *
+ * Returns a spamfilter blacklist entry.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - primary_id: the ID of the entry; -1 returns all blacklist entries, an array of field => value returns the
+ *   matching blacklist entries (% as wildcard, #OFFSET# and #LIMIT# for paging)
+ *
+ * Returns: the record as an array (field => value), null for an entry of the whitelist; with -1 or a filter array,
+ * an array of records.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
-	$wblist_id = 2;
+	$primary_id = 1;
 
-	$mail_wblist_record = $client->mail_spamfilter_blacklist_get($session_id, $wblist_id);
+	$blacklist_entry = $client->mail_spamfilter_blacklist_get($session_id, $primary_id);
+	print_r($blacklist_entry);
 
-	print_r($mail_wblist_record);
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

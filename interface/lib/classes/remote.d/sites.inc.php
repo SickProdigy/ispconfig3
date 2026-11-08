@@ -451,9 +451,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
-		$app->uses('remoting_lib');
-		$app->remoting_lib->loadFormDef('../sites/form/web_vhost_domain.tform.php');
-		return $app->remoting_lib->getDataRecord($primary_id);
+		return $this->web_domain_get_type('../sites/form/web_vhost_domain.tform.php', $primary_id, 'vhost');
 	}
 
 	//* Add a record
@@ -503,14 +501,8 @@ class remoting_sites extends remoting {
 		$this->check_web_domain_type($primary_id, 'vhost');
 		$params['type'] = 'vhost';
 
-		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
-
-		//* Set a few defaults for nginx servers
-		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
-		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
-		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
-		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		$params = $this->web_domain_update_defaults($params);
 
 		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
@@ -525,6 +517,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->check_existing_web_domain_type($primary_id, 'vhost');
 		$app->uses('tools_sites');
 		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
@@ -547,11 +540,32 @@ class remoting_sites extends remoting {
 		return is_array($rec) ? $rec['type'] : '';
 	}
 
+	//* The child and vhost domain forms take their variant from the session, like the panel pages set it
+	//* (remote API v1: the alias domain and website variants)
+	private function web_form_variant($key, $type) {
+		if(!$this->api_v1()) $_SESSION['s']['var'][$key] = $type;
+	}
+
+	//* An update gives log_retention and the PHP-FPM values of nginx their defaults only when they are sent empty,
+	//* values that are not sent keep the stored ones (remote API v1: they get the defaults too)
+	private function web_domain_update_defaults($params) {
+		foreach(array('log_retention' => 30, 'pm_max_children' => 10, 'pm_start_servers' => 2, 'pm_min_spare_servers' => 1, 'pm_max_spare_servers' => 5) as $key => $value) {
+			if(isset($params[$key]) ? $params[$key] == '' : $this->api_v1()) $params[$key] = $value;
+		}
+		return $params;
+	}
+
 	//* Refuses the id of a web_domain record of another type
 	private function check_web_domain_type($primary_id, $type) {
 		if($this->web_domain_type($primary_id) !== $type) {
 			throw new SoapFault('invalid_id', 'The ID is not the ID of a web domain record of the type '.$type.'.');
 		}
+	}
+
+	//* Delete and set_status refuse an existing web_domain record of another type, an id that does not exist changes nothing
+	//* as before (remote API v1: not checked)
+	private function check_existing_web_domain_type($primary_id, $type) {
+		if(!$this->api_v1() && $this->web_domain_type($primary_id) !== '') $this->check_web_domain_type($primary_id, $type);
 	}
 
 	//* Returns only web_domain records of the given type (remote API v1: records of any type)
@@ -580,6 +594,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'aliasdomain');
 		return $this->web_domain_get_type('../sites/form/web_vhost_domain.tform.php', $primary_id, 'vhostalias');
 	}
 
@@ -591,6 +606,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'aliasdomain');
 
 		//* Set a few params to "not empty" values which get overwritten by the sites_web_domain_plugin
 		if($params['document_root'] == '') $params['document_root'] = '-';
@@ -606,6 +622,7 @@ class remoting_sites extends remoting {
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
 		if(!isset($params['php_fpm_use_socket'])) $params['php_fpm_use_socket'] = 'y';
 
+		if(!$this->api_v1()) $params['type'] = 'vhostalias';
 		$domain_id = $this->insertQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $params, 'sites:web_vhost_domain:on_after_insert');
 		return $domain_id;
 	}
@@ -617,17 +634,12 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'aliasdomain');
 		$this->check_web_domain_type($primary_id, 'vhostalias');
 		$params['type'] = 'vhostalias';
 
-		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
-
-		//* Set a few defaults for nginx servers
-		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
-		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
-		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
-		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		$params = $this->web_domain_update_defaults($params);
 
 		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'sites:web_vhost_domain:on_after_update');
 		return $affected_rows;
@@ -642,6 +654,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'aliasdomain');
+		$this->check_existing_web_domain_type($primary_id, 'vhostalias');
 		$app->uses('tools_sites');
 		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
@@ -659,6 +673,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'subdomain');
 		return $this->web_domain_get_type('../sites/form/web_vhost_domain.tform.php', $primary_id, 'vhostsubdomain');
 	}
 
@@ -670,6 +685,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'subdomain');
 
 		//* Set a few params to "not empty" values which get overwritten by the sites_web_domain_plugin
 		if($params['document_root'] == '') $params['document_root'] = '-';
@@ -685,6 +701,7 @@ class remoting_sites extends remoting {
 		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
 		if(!isset($params['php_fpm_use_socket'])) $params['php_fpm_use_socket'] = 'y';
 
+		if(!$this->api_v1()) $params['type'] = 'vhostsubdomain';
 		$domain_id = $this->insertQuery('../sites/form/web_vhost_domain.tform.php', $client_id, $params, 'sites:web_vhost_domain:on_after_insert');
 		return $domain_id;
 	}
@@ -696,17 +713,12 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'subdomain');
 		$this->check_web_domain_type($primary_id, 'vhostsubdomain');
 		$params['type'] = 'vhostsubdomain';
 
-		if($params['log_retention'] == '') $params['log_retention'] = 30;
 		if(isset($params['subdomain']) && $params['subdomain'] === '') $params['subdomain'] = 'none';
-
-		//* Set a few defaults for nginx servers
-		if($params['pm_max_children'] == '') $params['pm_max_children'] = 10;
-		if($params['pm_start_servers'] == '') $params['pm_start_servers'] = 2;
-		if($params['pm_min_spare_servers'] == '') $params['pm_min_spare_servers'] = 1;
-		if($params['pm_max_spare_servers'] == '') $params['pm_max_spare_servers'] = 5;
+		$params = $this->web_domain_update_defaults($params);
 
 		$affected_rows = $this->updateQuery('../sites/form/web_vhost_domain.tform.php', $this->child_client_id($client_id), $primary_id, $params, 'sites:web_vhost_domain:on_after_update');
 		return $affected_rows;
@@ -721,6 +733,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('vhostdomain_type', 'subdomain');
+		$this->check_existing_web_domain_type($primary_id, 'vhostsubdomain');
 		$app->uses('tools_sites');
 		$app->tools_sites->delete_web_domain_children($primary_id);
 		$affected_rows = $this->deleteQuery('../sites/form/web_vhost_domain.tform.php', $primary_id);
@@ -748,6 +762,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		if(!$this->api_v1()) $params['type'] = 'alias';
 		return $this->insertQuery('../sites/form/web_childdomain.tform.php', $client_id, $params);
 	}
 
@@ -772,6 +787,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->check_existing_web_domain_type($primary_id, 'alias');
 		$affected_rows = $this->deleteQuery('../sites/form/web_childdomain.tform.php', $primary_id);
 		return $affected_rows;
 	}
@@ -787,6 +803,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('childdomain_type', 'subdomain');
 		return $this->web_domain_get_type('../sites/form/web_childdomain.tform.php', $primary_id, 'subdomain');
 	}
 
@@ -797,6 +814,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('childdomain_type', 'subdomain');
+		if(!$this->api_v1()) $params['type'] = 'subdomain';
 		return $this->insertQuery('../sites/form/web_childdomain.tform.php', $client_id, $params);
 	}
 
@@ -807,6 +826,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('childdomain_type', 'subdomain');
 		$this->check_web_domain_type($primary_id, 'subdomain');
 		$params['type'] = 'subdomain';
 		$affected_rows = $this->updateQuery('../sites/form/web_childdomain.tform.php', $this->child_client_id($client_id), $primary_id, $params);
@@ -821,6 +841,8 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_form_variant('childdomain_type', 'subdomain');
+		$this->check_existing_web_domain_type($primary_id, 'subdomain');
 		$affected_rows = $this->deleteQuery('../sites/form/web_childdomain.tform.php', $primary_id);
 		return $affected_rows;
 	}
@@ -841,6 +863,20 @@ class remoting_sites extends remoting {
 		return $app->remoting_lib->getDataRecord($primary_id);
 	}
 
+	//* A folder is protected once per website and a user exists once per folder, like in the panel (remote API v1: not checked)
+	private function web_folder_unique($table, $index, $parent_column, $column, $primary_id, $params, $message) {
+		global $app;
+		if($this->api_v1()) return;
+		$primary_id = $app->functions->intval($primary_id);
+		$stored = $primary_id > 0 ? $app->db->queryOneRecord('SELECT ?? AS parent, ?? AS value FROM ?? WHERE ?? = ?', $parent_column, $column, $table, $index, $primary_id) : array();
+		if(!is_array($stored)) return;
+		$parent = isset($params[$parent_column]) ? $params[$parent_column] : (isset($stored['parent']) ? $stored['parent'] : null);
+		$value = isset($params[$column]) ? $params[$column] : (isset($stored['value']) ? $stored['value'] : null);
+		if($parent === null || $value === null) return;
+		$rec = $app->db->queryOneRecord('SELECT ?? FROM ?? WHERE ?? = ? AND ?? = ? AND ?? != ?', $index, $table, $parent_column, $parent, $column, $value, $index, $primary_id);
+		if(is_array($rec)) throw new SoapFault('data_processing_error', $message);
+	}
+
 	//* Add a record
 	public function sites_web_folder_add($session_id, $client_id, $params)
 	{
@@ -848,6 +884,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_folder_unique('web_folder', 'web_folder_id', 'parent_domain_id', 'path', 0, $params, 'error_folder_already_protected_txt');
 		return $this->insertQuery('../sites/form/web_folder.tform.php', $client_id, $params);
 	}
 
@@ -858,6 +895,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_folder_unique('web_folder', 'web_folder_id', 'parent_domain_id', 'path', $primary_id, $params, 'error_folder_already_protected_txt');
 		$affected_rows = $this->updateQuery('../sites/form/web_folder.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -906,6 +944,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_folder_unique('web_folder_user', 'web_folder_user_id', 'web_folder_id', 'username', 0, $params, 'error_user_exists_already_txt');
 		return $this->insertQuery('../sites/form/web_folder_user.tform.php', $client_id, $params);
 	}
 
@@ -916,6 +955,7 @@ class remoting_sites extends remoting {
 			throw new SoapFault('permission_denied', 'You do not have the permissions to access this function.');
 			return false;
 		}
+		$this->web_folder_unique('web_folder_user', 'web_folder_user_id', 'web_folder_id', 'username', $primary_id, $params, 'error_user_exists_already_txt');
 		$affected_rows = $this->updateQuery('../sites/form/web_folder_user.tform.php', $client_id, $primary_id, $params);
 		return $affected_rows;
 	}
@@ -986,6 +1026,7 @@ class remoting_sites extends remoting {
 			} else {
 				$status = 'n';
 			}
+			$this->check_existing_web_domain_type($primary_id, 'vhost');
 			$app->remoting_lib->loadFormDef('../sites/form/web_vhost_domain.tform.php');
 			$params = $app->remoting_lib->getDataRecord($primary_id);
 			$params['active'] = $status;

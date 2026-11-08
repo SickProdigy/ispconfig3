@@ -1,35 +1,35 @@
 <?php
+/**
+ * client_get_sites_by_user
+ *
+ * Lists the websites (vhost) that a panel user or group may read.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - sys_userid: the ID of the panel user (sys_user.userid)
+ * - sys_groupid: the ID of a group, or several group IDs separated by commas
+ *
+ * Returns: an array of websites with domain, domain_id, document_root and active.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
 	$sys_userid = 1;
-	$sys_groupid = 1;
+	$sys_groupid = '1'; // one group ID or a comma list, e.g. '1,2'
 
-	$record_record = $client->client_get_sites_by_user($session_id, $sys_userid, $sys_groupid);
+	$sites = $client->client_get_sites_by_user($session_id, $sys_userid, $sys_groupid);
+	print_r($sites);
 
-	print_r($record_record);
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>

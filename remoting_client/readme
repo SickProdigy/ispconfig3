@@ -1,14 +1,8 @@
+Remote API documentation and examples
 
---------------------------------------------------------
-- Remote API example files
---------------------------------------------------------
-
-The examples folder contains an example script for every
-remote api function. The login details and URL for the
-remote connection are defined in the file soap_config.php
-
---------------------------------------------------------
-- Remote API documentation
---------------------------------------------------------
-
-The startpage of the API documentation is API-docs/index.html
+- API-docs/README.md: the documentation of the remote API, with one page per function
+  (generated from the examples with "php API-docs/build.php").
+- examples/<function>.php: a SOAP example for every function, the URL and login are set
+  in examples/soap_config.php.
+- examples/json/<function>.php: a JSON example for every function, the URL and login are
+  set in examples/json/json_config.php.

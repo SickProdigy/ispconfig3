@@ -591,7 +591,16 @@ class tform_actions {
 		$this->dataRecord = $record;
 
 		if(isset($app->tform->formDef['record_name_field'])) {
-			$app->tform->formDef['title'] = $app->lng($app->tform->formDef['title']) . ' - ' . $this->dataRecord[$app->tform->formDef['record_name_field']];
+			$name_field = $app->tform->formDef['record_name_field'];
+			$record_name = isset($this->dataRecord[$name_field]) ? $this->dataRecord[$name_field] : '';
+			//* after an error on a tab without the name field the name comes from the stored record
+			if($record_name == '' && $this->id > 0) {
+				$sql = "SELECT ?? AS record_name FROM ?? WHERE ?? = ?";
+				if($app->tform->formDef['auth'] == 'yes' && $_SESSION["s"]["user"]["typ"] != 'admin') $sql .= " AND ".$app->tform->getAuthSQL('r');
+				$stored = $app->db->queryOneRecord($sql, $name_field, $app->tform->formDef['db_table'], $app->tform->formDef['db_table_idx'], $this->id);
+				if(is_array($stored)) $record_name = $stored['record_name'];
+			}
+			$app->tform->formDef['title'] = $app->lng($app->tform->formDef['title']) . ' - ' . $app->functions->htmlentities((string)$record_name);
 		}
 
 		// Userdaten umwandeln

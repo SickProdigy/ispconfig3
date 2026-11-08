@@ -1,41 +1,42 @@
 <?php
+/**
+ * mail_transport_add
+ *
+ * Adds a mail transport: the mail for a domain or address is delivered to another server.
+ *
+ * Parameters:
+ * - session_id: the session ID returned by login
+ * - client_id: the ID of the client that owns the record (0: the admin)
+ * - params: the fields of the transport (see the example; fields that are not sent get the default of the panel
+ *   form)
+ *
+ * Returns: the ID of the new transport.
+ */
 
 require 'soap_config.php';
 
-
-$client = new SoapClient(null, array('location' => $soap_location,
-		'uri'      => $soap_uri,
-		'trace' => 1,
-		'exceptions' => 1));
-
+$client = new SoapClient(null, $soap_options);
 
 try {
-	if($session_id = $client->login($username, $password)) {
-		echo 'Logged successfull. Session ID:'.$session_id.'<br />';
-	}
+	$session_id = $client->login($username, $password);
+	echo "Logged in. Session ID: $session_id\n";
 
 	//* Set the function parameters.
 	$client_id = 1;
 	$params = array(
-		'server_id' => 1,
-		'domain' => 'test.int',
-		'transport' => '',
-		'sort_order' => 5,
+		'server_id' => 1, // a mail server that is not a mirror
+		'domain' => 'example.org', // a domain or an address; not a mail domain of the same server
+		'transport' => 'smtp:[mail.example.net]', // 'name:nexthop', e.g. 'smtp:[host]:port', or 'error:text'
+		'sort_order' => 5, // 1 to 10
 		'active' => 'y'
 	);
 
-	$affected_rows = $client->mail_transport_add($session_id, $client_id, $params);
+	$transport_id = $client->mail_transport_add($session_id, $client_id, $params);
+	echo "Transport ID: $transport_id\n";
 
-	echo "Transport ID: ".$affected_rows."<br>";
-
-	if($client->logout($session_id)) {
-		echo 'Logged out.<br />';
-	}
-
-
+	$client->logout($session_id);
+	echo "Logged out.\n";
 } catch (SoapFault $e) {
 	echo $client->__getLastResponse();
-	die('SOAP Error: '.$e->getMessage());
+	die('SOAP Error: ' . $e->getMessage() . "\n");
 }
-
-?>
