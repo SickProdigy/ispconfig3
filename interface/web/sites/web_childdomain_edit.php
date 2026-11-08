@@ -245,7 +245,9 @@ class page_action extends tform_actions {
 
 		//* make sure that the domain is lowercase
 		if(isset($this->dataRecord["domain"])) $this->dataRecord["domain"] = strtolower($this->dataRecord["domain"]);
-		
+
+		if($this->id > 0) $app->tform->stored_values = array_intersect_key((array)$app->tform->getDataRecord($this->id), array_flip($app->tform->formDef['keep_stored_values']));
+
 		parent::onSubmit();
 	}
 

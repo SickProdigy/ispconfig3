@@ -67,6 +67,12 @@ English text of the field's error message, for example `Invalid value for the fi
   refused with `data_processing_error` `error_folder_already_protected_txt`; `sites_web_folder_user_add`,
   `sites_web_folder_user_update`: a user name that exists already in the same folder is refused with
   `error_user_exists_already_txt`, like in the panel (before: the duplicate was stored; remote API v1 keeps that).
+- `sites_web_domain_update`, `sites_web_vhost_subdomain_update`, `sites_web_vhost_aliasdomain_update`:
+  `apache_directives`, `nginx_directives` and `proxy_directives`, and `sites_web_aliasdomain_update`,
+  `sites_web_subdomain_update`: `proxy_directives`, sent with their stored value are kept even when the directive
+  check refuses them (e.g. nginx directives of a website on an Apache server); a new or changed value is checked
+  as before (3.3.3: the update was refused with `Nginx directive blocked by security settings:` or the Apache
+  message).
 
 ## ISPConfig 3.3.3
 

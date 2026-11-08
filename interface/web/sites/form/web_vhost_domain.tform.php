@@ -69,7 +69,7 @@ $form["tab_default"] = "domain";
 $form["list_default"] = "web_vhost_domain_list.php";
 $form["auth"]   = 'yes'; // yes / no
 //* stored values of these fields are kept when they are sent back unchanged, also when they fail a check (panel: with a warning)
-$form["keep_stored_values"] = array('document_root', 'allow_override', 'php_open_basedir', 'http_port', 'https_port');
+$form["keep_stored_values"] = array('document_root', 'allow_override', 'php_open_basedir', 'http_port', 'https_port', 'apache_directives', 'nginx_directives', 'proxy_directives');
 
 $form["auth_preset"]["userid"]  = 0; // 0 = id of the user, > 0 id must match with id of current user
 $form["auth_preset"]["groupid"] = 0; // 0 = default groupid of the user, > 0 id must match with groupid of current user
