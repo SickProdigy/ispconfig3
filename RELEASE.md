@@ -2,6 +2,22 @@
 
 This release fixes security issues and bugs discovered after the 3.3.2p1 release. We recommend that all users update.
 
+Already on 3.3.3 or 3.3.3p1? The two sections below list what the patch releases changed; the rest of this document describes 3.3.3.
+
+### Changes in 3.3.3p2
+
+- Websites on Apache: saving the Options tab failed with "Nginx directive blocked by security settings: include" when the website had stored nginx or proxy directives, which are hidden on Apache (e.g. from a former nginx server or set through the remote API). Stored directives that are sent back unchanged are now kept with a notice; new or changed directives are checked as before.
+- Panel: after an error on a tab without the name field (e.g. the Options tab of a website), the heading shows the name of the record again instead of "Web Domain -".
+- Multiserver: slave servers no longer log "command denied" errors for the master database when the name of a client database or database user is refused because it exists already on the server.
+- Shell users: the jailkit maintenance accepts user and group names with a dot, like the creation of the shell user (#7096).
+- Update: the installer no longer shows the PHP message "Creation of dynamic property db::$errorMessage is deprecated". When the server users can not be read from the master database, the update warns that their rights are not updated and goes on instead of stopping.
+- Remote API: bugs found while writing the new API examples are fixed (#7095). The changes callers may notice are listed in docs/Remote_API_changes.md; `$conf['remote_api_version'] = 1;` keeps the old behaviour where noted there.
+- Remote API examples: every function has a SOAP and a JSON example in remoting_client/examples, and the documentation in remoting_client/API-docs is generated from them (#7094).
+
+### Changes in 3.3.3p1
+
+- New setting System > Server Config > Web > "Certificate of a website named like the server host name" (#7093), see the notes for the update below.
+
 ### Security issues fixed in this release
 
 - Privilege escalation of an authenticated client in the website module, reported by Saad ZITOUNI.

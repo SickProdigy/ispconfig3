@@ -7,7 +7,7 @@ the release notes.
 Validation errors of add and update functions are returned as a `data_processing_error` fault with the
 English text of the field's error message, for example `Invalid value for the field server_php_id.`.
 
-## Unreleased
+## ISPConfig 3.3.3p2
 
 - All add functions: an empty value of a select or radio field without an empty option (for example `ssl_country`
   of a website) is handled like a field that is not sent (3.3.3: refused with `Invalid value for the field
